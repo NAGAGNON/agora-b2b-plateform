@@ -163,6 +163,6 @@ test("Guide de dépôt en 3 étapes : encart en tête, vérification de l'éligi
   const panel = page.getByTestId("deposit-panel");
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Comment déposer votre candidature");
-  await panel.getByRole("button", { name: "Vérifier que je peux répondre" }).click();
+  await panel.getByRole("button", { name: /Vérifier d.abord que je peux répondre/ }).click();
   await expect(page.getByTestId("steps").getByRole("button", { name: /Vérifier votre éligibilité/ })).toHaveAttribute("aria-expanded", "true");
 });
