@@ -398,7 +398,7 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
               {(["dc1", "dc2"] as const).map((form) => (
                 <div key={form} className="rounded-2xl p-4 ring-1 ring-slate-200">
                   <p className="flex items-center gap-2 font-semibold text-navy">
-                    <FileText className="size-4" aria-hidden /> {form === "dc1" ? "DC1 — lettre de candidature" : "DC2 — déclaration du candidat"}
+                    <FileText className="size-4" aria-hidden /> {form === "dc1" ? "Lettre de candidature (DC1)" : "Présentation de votre entreprise (DC2)"}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" onClick={() => pdf(form)} className="inline-flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-sm font-semibold text-white" data-testid={`dc-pdf-${form}`}>

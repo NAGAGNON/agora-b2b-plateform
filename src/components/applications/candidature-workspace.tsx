@@ -1893,6 +1893,10 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
                     <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
                   </button>
+                ) : d.link ? (
+                  <a href={d.link.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300">
+                    <ExternalLink className="size-3.5" aria-hidden /> {d.link.label}
+                  </a>
                 ) : d.action === "memoir" ? (
                   <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
                     <PenLine className="size-3.5" aria-hidden /> Rédiger mon mémoire avec l&apos;assistant
