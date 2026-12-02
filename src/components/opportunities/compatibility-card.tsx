@@ -205,6 +205,8 @@ export function CompatibilityCard({
   opportunityId,
   locked = false,
   canEdit = false,
+  actions,
+  middle,
 }: {
   offer: CompatOffer;
   company: CompatCompany;
@@ -213,6 +215,10 @@ export function CompatibilityCard({
   opportunityId: string;
   locked?: boolean;
   canEdit?: boolean;
+  /** Le bouton « En savoir plus », à côté de la note */
+  actions?: React.ReactNode;
+  /** Contenu affiché entre la note et son détail (ce que cherche l'acheteur, date, lieu) */
+  middle?: React.ReactNode;
 }) {
   const storeKey = `compat:${opportunityId}`;
   const [answers, setAnswers] = useState<CompatAnswers>({});
@@ -248,32 +254,39 @@ export function CompatibilityCard({
   };
   const c = useMemo(() => computeCompatibility(offer, company, requirements, tradeName, locked ? {} : answers), [offer, company, requirements, tradeName, answers, locked]);
   const tone = TONE[c.level ?? "none"];
-  return (
-    <section className={cn("mt-5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1", tone.ring)} data-testid="compatibility" aria-labelledby="compat-title">
-      <div className="flex items-center gap-4 p-4 sm:p-5">
-        <div className="relative flex size-16 shrink-0 items-center justify-center rounded-2xl bg-slate-50 ring-1 ring-slate-200 sm:size-[4.5rem]">
-          {c.score != null ? (
-            <span className={cn("font-heading text-2xl font-extrabold sm:text-3xl", tone.text)} data-testid="compat-score">
-              {c.score}
-            </span>
-          ) : (
-            <Gauge className="size-7 text-slate-400" aria-hidden />
-          )}
-          {c.score != null && <span className="absolute right-1.5 bottom-1 text-[10px] font-bold text-slate-400">/100</span>}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p id="compat-title" className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-            Correspondance avec votre entreprise
-          </p>
-          <p className={cn("mt-1 inline-flex rounded-full px-2.5 py-0.5 text-sm font-bold ring-1", tone.chip)}>{c.levelLabel}</p>
-          {c.score != null && (
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-              <div className={cn("h-full rounded-full bg-gradient-to-r transition-all duration-700", tone.bar)} style={{ width: `${c.score}%` }} />
-            </div>
-          )}
-        </div>
+  const scoreBox = (
+    <div className={cn("flex items-center gap-4 rounded-2xl bg-white p-4 ring-1", tone.ring)} data-testid="compatibility" aria-labelledby="compat-title">
+      <div className="relative flex size-16 shrink-0 items-center justify-center rounded-2xl bg-slate-50 ring-1 ring-slate-200 sm:size-[4.5rem]">
+        {c.score != null ? (
+          <span className={cn("font-heading text-2xl font-extrabold sm:text-3xl", tone.text)} data-testid="compat-score">
+            {c.score}
+          </span>
+        ) : (
+          <Gauge className="size-7 text-slate-400" aria-hidden />
+        )}
+        {c.score != null && <span className="absolute right-1.5 bottom-1 text-[10px] font-bold text-slate-400">/100</span>}
       </div>
-      <div className="border-t border-slate-100">
+      <div className="min-w-0 flex-1">
+        <p id="compat-title" className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+          Votre note pour cette offre
+        </p>
+        <p className={cn("mt-1 inline-flex rounded-full px-2.5 py-0.5 text-sm font-bold ring-1", tone.chip)}>{c.levelLabel}</p>
+        <p className="mt-1.5 text-xs text-slate-600">
+          Une note que nous donnons à cette offre pour votre entreprise : plus elle est haute, plus elle correspond à votre métier, votre zone et vos certifications.{" "}
+          <a href="#detail-note" className="font-semibold text-teal-700 underline">Voir le détail</a>
+        </p>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 sm:items-start" data-testid="score-and-actions">
+        {scoreBox}
+        {actions && <div>{actions}</div>}
+      </div>
+      {middle}
+      <section id="detail-note" className={cn("mt-6 scroll-mt-24 overflow-hidden rounded-2xl bg-white shadow-sm ring-1", tone.ring)} data-testid="compat-details" aria-label="Le détail de votre note">
+        <p className="border-b border-slate-100 px-4 pt-4 pb-3 font-heading font-bold text-navy sm:px-5">Le détail de votre note ({c.score ?? "?"}/100)</p>
         {locked ? (
           <div className="space-y-3 p-3">
             <Gate c={c} />
@@ -285,11 +298,11 @@ export function CompatibilityCard({
           <Details c={c} opportunityId={opportunityId} onAnswer={answer} canEdit={canEdit} added={added} onAdd={add} adding={adding} />
         )}
         {error && <p className="px-4 pb-3 text-sm font-semibold text-rose-700 sm:px-5" role="alert">{error}</p>}
-      </div>
-      <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 sm:px-5">
-        Note de correspondance, pas une chance de gagner ni une garantie d&apos;éligibilité. Le règlement de la consultation fait foi.
-      </p>
-    </section>
+        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 sm:px-5">
+          Note de correspondance, pas une chance de gagner ni une garantie d&apos;éligibilité. Le règlement de la consultation fait foi.
+        </p>
+      </section>
+    </>
   );
 }
 
