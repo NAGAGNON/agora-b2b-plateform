@@ -33,20 +33,16 @@ test.afterAll(async () => {
   await db.from("opportunities").delete().eq("id", id);
 });
 
-test("« Oui, je prépare ma candidature » : la page remonte au guide de dépôt, étape 1 ouverte", async ({ browser }) => {
+test("Candidature encore « à l'étude » : on arrive directement sur le guide de dépôt, étape 1 ouverte", async ({ browser }) => {
   test.setTimeout(90_000);
   await db.from("pipeline_items").update({ stage: "DETECTED", guide_done: [] }).eq("opportunity_id", id);
   const page = await newPage(browser, { width: 390, height: 844 });
   await login(page, "acheteur@demo.linkprob2b.test");
   await page.goto(`/dashboard/candidatures/${id}`);
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const yes = page.getByRole("button", { name: /Oui, je prépare ma candidature/ });
-  await yes.scrollIntoViewIfNeeded();
-  await yes.click();
   const panel = page.getByTestId("deposit-panel");
-  await page.waitForTimeout(900);
-  await expect(panel).toBeInViewport();
+  await expect(panel).toBeVisible();
   await expect(panel.getByTestId("deposit-step-1")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: /Oui, je prépare ma candidature/ })).toHaveCount(0);
 });
 
 test("Guide de dépôt en 3 étapes : encart en tête, vérification de l'éligibilité avant de déposer", async ({ browser }) => {

@@ -155,7 +155,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
   const sent = ["RESPONSE_SENT", "DISCUSSION", "NEGOTIATION", "WON", "LOST"].includes(stage);
   // Offre « à l'étude » : la personne découvre avant de décider de répondre
-  const discovery = ["DETECTED", "QUALIFIED", "INTERESTED"].includes(stage);
+  // Plus d'étape « à l'étude » : on arrive directement sur le dépôt (conditions + 3 étapes). Le stade enregistré ne change pas.
+  const discovery = false;
   // « Oui, je prépare » : la personne est emmenée à l'étape 1, ouverte, pour savoir tout de suite quoi faire
   const prepare = () =>
     start(async () => {
@@ -605,6 +606,19 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </div>
       </section>
+      {!sent && brief && (brief.summary || visitHot) && (
+        <section className="plan-in rounded-2xl bg-white px-4 py-3 text-sm shadow-sm ring-1 ring-slate-200" data-testid="brief-mini">
+          {brief.summary && (
+            <p>
+              <span className="font-semibold text-navy">Ce que veut l&apos;acheteur : </span>
+              {brief.summary.length > 180 ? `${brief.summary.slice(0, 177).replace(/\s+\S*$/, "")}…` : brief.summary}
+            </p>
+          )}
+          {visitHot && (
+            <p className="mt-1 font-semibold text-rose-700">À ne pas manquer : la visite des lieux est obligatoire ({brief.site_visit}).</p>
+          )}
+        </section>
+      )}
       {!discovery && !sent && (
         <DepositPanel
           id={data.id}
