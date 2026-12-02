@@ -179,6 +179,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
   // Retour de l'annonce officielle (onglet de l'acheteur) : fenêtre obligatoire avec les questions de décision
   const leftForSource = useRef<number | null>(null);
   const [returnAsk, setReturnAsk] = useState<"ask" | null>(null);
+  // Retour du site de dépôt de l'acheteur : « Avez-vous déposé ? » (encart dans la page, jamais une fenêtre)
+  const [depositAsk, setDepositAsk] = useState(false);
   // Fenêtre rendue à la racine de la page : au-dessus de l'en-tête et du bouton de l'assistant
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -196,6 +198,39 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       // stockage indisponible : la mémoire de la page suffit sur ordinateur
     }
   };
+  const depositKey = `lp-left-deposit-${data.id}`;
+  const goToDeposit = () => {
+    try {
+      sessionStorage.setItem(depositKey, String(Date.now()));
+    } catch {
+      // stockage indisponible : pas de question au retour
+    }
+  };
+  useEffect(() => {
+    const onBackFromDeposit = () => {
+      if (document.visibilityState !== "visible") return;
+      let left: number | null = null;
+      try {
+        left = Number(sessionStorage.getItem(depositKey)) || null;
+        if (left) sessionStorage.removeItem(depositKey);
+      } catch {
+        // stockage indisponible
+      }
+      if (left === null) return;
+      const away = Date.now() - left;
+      if (away >= 5000 && away < 6 * 3_600_000) {
+        setDepositAsk(true);
+        setTimeout(() => document.getElementById("depot-question")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+      }
+    };
+    onBackFromDeposit();
+    document.addEventListener("visibilitychange", onBackFromDeposit);
+    window.addEventListener("pageshow", onBackFromDeposit);
+    return () => {
+      document.removeEventListener("visibilitychange", onBackFromDeposit);
+      window.removeEventListener("pageshow", onBackFromDeposit);
+    };
+  }, [depositKey]);
   useEffect(() => {
     const onBack = () => {
       if (document.visibilityState !== "visible") return;
@@ -373,7 +408,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                     {(brief.submission || brief.submission_url) && (
                       <EssentialRow icon={Send} title="Où déposer" text={brief.submission ?? "Sur le site de dépôt de l'acheteur"}>
                         {brief.submission_url ? (
-                          <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5">
+                          <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" onClick={goToDeposit} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5">
                             <ExternalLink className="size-4" aria-hidden /> Ouvrir le site de dépôt
                           </a>
                         ) : null}
@@ -455,8 +490,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
               <button type="button" disabled={pending} onClick={() => answerReturn("prepare")} className="btn-shine flex items-center gap-3 rounded-2xl bg-gradient-to-r from-teal to-electric px-4 py-3.5 text-left font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="return-prepare">
                 <ThumbsUp className="size-5 shrink-0" aria-hidden />
                 <span>
-                  Oui, je prépare ma réponse
-                  <span className="block text-xs font-normal text-navy/70">Le guide étape par étape s&apos;ouvre ici</span>
+                  Oui, je veux y répondre : préparez mon dépôt
+                  <span className="block text-xs font-normal text-navy/70">Étape 1 ouverte, puis le site de dépôt de l&apos;acheteur au bon moment</span>
                 </span>
               </button>
               <button type="button" disabled={pending} onClick={() => answerReturn("later")} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left font-semibold text-navy ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:ring-teal" data-testid="return-later">
@@ -486,6 +521,30 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           </div>
         </div>,
         document.body,
+      )}
+      {!discovery && !sent && (
+        <DepositPanel
+          platform={brief?.submission ?? null}
+          url={brief?.submission_url ?? null}
+          days={days}
+          done={done.length}
+          total={APPLICATION_GUIDE.length}
+          step1Done={done.includes(0)}
+          onDeposit={goToDeposit}
+          onPrepare={() => scrollTo(0)}
+        />
+      )}
+      {depositAsk && !sent && (
+        <DepositQuestion
+          id={data.id}
+          pending={pending}
+          onDeposited={() => {
+            setDepositAsk(false);
+            act(() => markApplicationSent(data.id), "RESPONSE_SENT");
+            setTimeout(() => document.querySelector('[data-testid="result"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+          }}
+          onClose={() => setDepositAsk(false)}
+        />
       )}
       {/* En-tête : l'annonce officielle en premier, puis l'offre en une ligne */}
       <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-sky via-white to-teal-50 p-5 shadow-sm ring-1 ring-slate-200 sm:p-10">
@@ -686,7 +745,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                         </a>
                       )}
                       {brief?.submission_url && (
-                        <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5">
+                        <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" onClick={goToDeposit} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5">
                           <ExternalLink className="size-4" aria-hidden /> Site de dépôt de l&apos;acheteur
                         </a>
                       )}
@@ -1853,4 +1912,98 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
   out.push("Puis-je répondre à plusieurs (groupement ou sous-traitance) ?");
   out.push("Que mettre dans mon mémoire technique ?");
   return out.slice(0, 5);
+}
+
+
+/** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
+function DepositPanel({ platform, url, days, done, total, step1Done, onDeposit, onPrepare }: { platform: string | null; url: string | null; days: number | null; done: number; total: number; step1Done: boolean; onDeposit: () => void; onPrepare: () => void }) {
+  return (
+    <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-1 ring-teal/30 sm:p-6" data-testid="deposit-panel">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-heading text-lg font-bold text-navy">
+            <Send className="size-5 text-teal-700" aria-hidden /> Votre dépôt
+          </p>
+          <p className="mt-1 text-sm text-slate-600">{platform ?? "Sur le site de dépôt de l'acheteur, indiqué dans l'annonce officielle."}</p>
+        </div>
+        <div className="flex gap-2 text-center text-xs font-semibold">
+          {days !== null && (
+            <span className={cn("rounded-xl px-3 py-2", days <= 7 ? "bg-rose-50 text-rose-700" : "bg-sky text-navy")}>
+              <span className="block font-heading text-xl font-extrabold">{Math.max(0, days)}</span> jour{days > 1 ? "s" : ""} restant{days > 1 ? "s" : ""}
+            </span>
+          )}
+          <span className="rounded-xl bg-teal-50 px-3 py-2 text-teal-800">
+            <span className="block font-heading text-xl font-extrabold">
+              {done}/{total}
+            </span>{" "}
+            étapes
+          </span>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {!step1Done && (
+          <button type="button" onClick={onPrepare} className="btn-shine inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5" data-testid="deposit-prepare">
+            <Check className="size-4" aria-hidden /> Avant de déposer : vérifier mon éligibilité (2 min)
+          </button>
+        )}
+        {url && (
+          <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5" data-testid="deposit-link">
+            <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt de l&apos;acheteur
+          </a>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-slate-500">Le dépôt se fait sur le site de l&apos;acheteur : LinkProB2B ne dépose rien à votre place, mais vous accompagne jusqu&apos;au bout.</p>
+    </section>
+  );
+}
+
+/** Au retour du site de dépôt : déposé (→ suivi du résultat), pas encore, ou plus tard avec un rappel. */
+function DepositQuestion({ id, pending, onDeposited, onClose }: { id: string; pending: boolean; onDeposited: () => void; onClose: () => void }) {
+  const [later, setLater] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [saving, start] = useTransition();
+  const inDays = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return d.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+  };
+  const remind = (date: string) =>
+    start(async () => {
+      const r = await setApplicationReminder(id, date, "Déposer ma candidature");
+      setMsg(r.ok ? `C'est noté : on vous le rappelle le ${new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}.` : r.error);
+    });
+  return (
+    <section id="depot-question" className="animate-rise rounded-3xl bg-gradient-to-br from-teal-50 to-sky p-5 shadow-md ring-1 ring-teal/40 sm:p-6" data-testid="deposit-question">
+      <p className="font-heading text-lg font-bold text-navy">Vous revenez du site de dépôt : avez-vous déposé votre candidature ?</p>
+      {msg ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <p className="text-sm font-semibold text-teal-800">{msg}</p>
+          <button type="button" onClick={onClose} className="text-sm font-semibold text-slate-500 underline">
+            Fermer
+          </button>
+        </div>
+      ) : later ? (
+        <div className="mt-3 flex flex-wrap gap-2" data-testid="deposit-remind">
+          {[1, 3, 7].map((n) => (
+            <button key={n} type="button" disabled={saving} onClick={() => remind(inDays(n))} className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-200 transition hover:ring-teal">
+              Dans {n} jour{n > 1 ? "s" : ""}
+            </button>
+          ))}
+          <input type="date" min={inDays(1)} onChange={(e) => e.target.value && remind(e.target.value)} aria-label="Choisir la date du rappel" className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={pending} onClick={onDeposited} className="btn-shine inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="deposit-yes">
+            <Check className="size-4" aria-hidden /> Oui, c&apos;est déposé
+          </button>
+          <button type="button" onClick={() => setLater(true)} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-slate-200" data-testid="deposit-later">
+            <BellRing className="size-4" aria-hidden /> Plus tard : rappelez-le-moi
+          </button>
+          <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 hover:bg-white" data-testid="deposit-not-yet">
+            Pas encore
+          </button>
+        </div>
+      )}
+    </section>
+  );
 }
