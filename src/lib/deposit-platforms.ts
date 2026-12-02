@@ -53,15 +53,38 @@ export function depositPlatform(url: string | null | undefined): DepositPlatform
   return hit ? { ...GENERIC, ...hit.p, tips: hit.p.tips ?? [] } : GENERIC;
 }
 
-/** Les pièces à préparer avant d'aller sur le site (pièces citées par l'annonce, sinon la liste habituelle). */
-export function depositDocuments(fromBrief: string[] | null | undefined): string[] {
-  const list = (fromBrief ?? []).map((s) => s.trim()).filter(Boolean);
-  if (list.length) return list.slice(0, 10);
-  return [
-    "Formulaires de candidature DC1 et DC2, ou le DUME (souvent proposé en ligne sur le site)",
-    "Extrait Kbis de moins de 3 mois et attestations d'assurance",
-    "Votre mémoire technique (préparé à l'étape « Préparer votre offre »)",
-    "Le document de prix rempli (bordereau, devis ou DPGF de l'acheteur)",
-    "L'acte d'engagement, si l'acheteur le demande",
-  ];
+export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" };
+
+/** Explication simple de chaque pièce courante (reconnue par mots-clés). */
+const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"] }[] = [
+  { match: /\bdc ?1\b|lettre de candidature/i, what: "La lettre qui dit « je candidate ». Nous la pré-remplissons avec votre fiche entreprise : il reste à signer.", action: "dc1" },
+  { match: /\bdc ?2\b|déclaration du candidat/i, what: "Votre carte d'identité d'entreprise : chiffre d'affaires, effectifs, références. Pré-remplie par nous, à compléter.", action: "dc2" },
+  { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne. Souvent proposée directement sur le site de dépôt." },
+  { match: /kbis|extrait/i, what: "Preuve que votre entreprise existe. À télécharger sur infogreffe.fr (ou monidenum.fr), moins de 3 mois." },
+  { match: /urssaf|vigilance|social/i, what: "Attestation que vous êtes à jour de vos cotisations. À télécharger dans votre espace URSSAF." },
+  { match: /fiscal|impôt|impot/i, what: "Attestation que vous êtes à jour de vos impôts. À télécharger dans votre espace professionnel impots.gouv.fr." },
+  { match: /assurance|rc pro|décennale|decennale/i, what: "Attestation de votre assureur pour l'année en cours. Demandez-la par e-mail à votre assureur." },
+  { match: /mémoire|memoire|technique/i, what: "Votre réponse détaillée : comment vous ferez le travail. Nous vous aidons à le rédiger, partie par partie.", action: "memoir" },
+  { match: /acte d.engagement|\bae\b|atti/i, what: "Le contrat que vous signez avec votre prix. Le modèle est dans le dossier de l'acheteur (DCE)." },
+  { match: /bpu|dpgf|dqe|bordereau|prix|devis/i, what: "Votre prix, sur le tableau fourni par l'acheteur (dans le DCE). Remplissez toutes les lignes, sans en laisser vide." },
+  { match: /rib/i, what: "Le relevé d'identité bancaire de l'entreprise." },
+  { match: /référence|reference/i, what: "La liste de 2 ou 3 travaux comparables : client, année, montant." },
+];
+
+export function explainDoc(name: string): DepositDoc {
+  const hit = EXPLAIN.find((e) => e.match.test(name));
+  return { name, what: hit?.what ?? "Demandé par l'acheteur : le détail est dans son règlement de la consultation (dans le DCE).", action: hit?.action };
+}
+
+/** Les pièces à préparer avant d'aller sur le site (pièces citées par l'annonce, sinon la liste habituelle), expliquées. */
+export function depositDocuments(fromBrief: string[] | null | undefined): DepositDoc[] {
+  const list = (fromBrief ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 10);
+  const names = list.length
+    ? list
+    : ["DC1 — lettre de candidature", "DC2 — déclaration du candidat", "Extrait Kbis", "Attestation d'assurance", "Mémoire technique", "Votre prix (bordereau ou devis de l'acheteur)", "Acte d'engagement"];
+  const docs = names.map(explainDoc);
+  // DC1 / DC2 toujours proposés (souvent demandés sans être cités dans l'avis)
+  for (const [n, a] of [["DC1 — lettre de candidature", "dc1"], ["DC2 — déclaration du candidat", "dc2"]] as const)
+    if (!docs.some((d) => d.action === a)) docs.unshift(explainDoc(n));
+  return docs;
 }

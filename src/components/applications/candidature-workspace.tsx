@@ -53,7 +53,7 @@ import { APPLICATION_GUIDE, LOST_ADVICE, followUpTemplate, questionTemplate, rej
 import { applicationPlan } from "@/lib/application-plan";
 import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
 import { replaceSection, splitSections } from "@/lib/memoir-sections";
-import { depositDocuments, depositPlatform } from "@/lib/deposit-platforms";
+import { depositDocuments, depositPlatform, type DepositDoc } from "@/lib/deposit-platforms";
 import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
 import { loadTenderBrief, toggleBriefStep } from "@/app/actions/tender-brief";
@@ -527,6 +527,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       )}
       {!discovery && !sent && (
         <DepositPanel
+          id={data.id}
           platform={brief?.submission ?? null}
           url={brief?.submission_url ?? null}
           days={days}
@@ -1938,7 +1939,7 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ platform, url, days, documents, onDeposit, onPrepare, onMemoir }: { platform: string | null; url: string | null; days: number | null; documents: string[]; onDeposit: () => void; onPrepare: () => void; onMemoir: () => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onPrepare, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onPrepare: () => void; onMemoir: () => void }) {
   const site = depositPlatform(url);
   const [open, setOpen] = useState<number>(0);
   const steps = [
@@ -1946,16 +1947,28 @@ function DepositPanel({ platform, url, days, documents, onDeposit, onPrepare, on
       title: "Préparez vos documents",
       body: (
         <>
-          <p>Avant d&apos;aller sur le site, rassemblez ces fichiers (en PDF de préférence) :</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
+          <p>Préparez ces fichiers (en PDF) :</p>
+          <ul className="mt-3 space-y-2" data-testid="deposit-docs">
             {documents.map((d) => (
-              <li key={d}>{d}</li>
+              <li key={d.name} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+                <p className="font-semibold text-navy">{d.name}</p>
+                <details className="mt-0.5 text-slate-600">
+                  <summary className="cursor-pointer text-xs font-semibold text-teal-700">En savoir plus</summary>
+                  <p className="mt-1">{d.what}</p>
+                </details>
+                {d.action === "dc1" || d.action === "dc2" ? (
+                  <a href={`/api/opportunites/${id}/dc?form=${d.action}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
+                    <Download className="size-3.5" aria-hidden /> Télécharger mon {d.action.toUpperCase()} pré-rempli (Word)
+                  </a>
+                ) : d.action === "memoir" ? (
+                  <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
+                    <PenLine className="size-3.5" aria-hidden /> Rédiger mon mémoire avec l&apos;assistant
+                  </button>
+                ) : null}
+              </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={onMemoir} className="rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white">Préparer mon mémoire technique</button>
-            <button type="button" onClick={onPrepare} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Vérifier que je peux répondre</button>
-          </div>
+          <button type="button" onClick={onPrepare} className="mt-3 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Vérifier d&apos;abord que je peux répondre</button>
         </>
       ),
     },

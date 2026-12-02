@@ -10,7 +10,9 @@ describe("guide de dépôt", () => {
     expect(depositPlatform("pas une url").key).toBe("generic");
   });
   it("liste les pièces de l'annonce, sinon les pièces habituelles", () => {
-    expect(depositDocuments(["Kbis", " "])).toEqual(["Kbis"]);
-    expect(depositDocuments([]).length).toBeGreaterThan(3);
+    const d = depositDocuments(["Extrait Kbis", " "]);
+    expect(d.map((x) => x.action)).toEqual(["dc2", "dc1", undefined]);
+    expect(d[2].what).toContain("infogreffe");
+    expect(depositDocuments([]).some((x) => x.action === "memoir")).toBe(true);
   });
 });
