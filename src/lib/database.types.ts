@@ -1719,6 +1719,9 @@ isOneToOne: false
             }
           }
           Functions: {
+            "admin_evolution":
+{ Args: { "p_since": string; "p_step": string }; Returns: { "bucket": string; "inscriptions": number; "entreprises": number; "visites": number; "actifs": number; "revenants": number; "candidatures": number; "messages": number; "revenus_cents": number }[]
+                           },
             "claim_brief_generation":
 { Args: { "p_opportunity_id": string }; Returns: boolean
                            },

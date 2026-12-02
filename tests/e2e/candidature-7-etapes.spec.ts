@@ -152,3 +152,16 @@ test("« Oui, je prépare ma candidature » : la page remonte à l'étape 1, ouv
   await page.waitForTimeout(900);
   await expect(step1).toBeInViewport();
 });
+
+test("« Votre dépôt » : encart en tête, vérification de l'éligibilité avant de déposer", async ({ browser }) => {
+  test.setTimeout(90_000);
+  await db.from("pipeline_items").update({ stage: "RESPONSE_PREPARING", guide_done: [] }).eq("opportunity_id", id);
+  const page = await newPage(browser, { width: 390, height: 844 });
+  await login(page, "acheteur@demo.linkprob2b.test");
+  await page.goto(`/dashboard/candidatures/${id}`);
+  const panel = page.getByTestId("deposit-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Votre dépôt");
+  await panel.getByTestId("deposit-prepare").click();
+  await expect(page.getByTestId("steps").getByRole("button", { name: /Vérifier votre éligibilité/ })).toHaveAttribute("aria-expanded", "true");
+});
