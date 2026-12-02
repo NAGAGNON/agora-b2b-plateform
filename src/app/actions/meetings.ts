@@ -34,9 +34,8 @@ export async function scheduleMeeting(input: z.input<typeof Input>): Promise<{ o
 
   const admin = createAdminClient();
   const { data: user } = await admin.from("users").select("id, full_name").ilike("email", d.email).maybeSingle();
-  const first = d.name?.split(" ")[0] || user?.full_name?.split(" ")[0] || null;
+  const first = d.name?.trim().split(" ")[0] || null;
   const when = fmtParis(start);
-  const where = d.kind === "TELEPHONE" ? (d.link ? `Par téléphone : ${d.link}` : "Par téléphone : nous vous appelons") : `${kindLabel(d.kind)} : ${d.link}`;
 
   const { html, text } = renderEmail({
     kicker: "Rendez-vous",
