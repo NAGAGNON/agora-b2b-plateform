@@ -1,0 +1,38 @@
+import { notFound } from "next/navigation";
+import { requireSession } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { CONTACT_STATUSES } from "@/lib/client-contacts";
+import { ContactsBoard, type ContactRow } from "@/components/prospection/contacts-board";
+
+export const metadata = { title: "Ma prospection" };
+export const dynamic = "force-dynamic";
+
+/**
+ * Outreach pour les clients, étape 1 : les contacts commerciaux de l'entreprise et leur suivi.
+ * En préparation : visible seulement par l'administration jusqu'au lancement.
+ */
+export default async function ProspectionPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const session = await requireSession("/dashboard/prospection");
+  if (!session.isAdmin || !session.activeCompany) notFound();
+  const sp = await props.searchParams;
+  const status = typeof sp.statut === "string" && CONTACT_STATUSES.some((s) => s.key === sp.statut) ? sp.statut : null;
+  const db = await createClient();
+  const { data } = await db
+    .from("client_contacts")
+    .select("id, name, email, phone, organization, city, status, notes, next_action_on, updated_at")
+    .eq("company_id", session.activeCompany.company.id)
+    .order("updated_at", { ascending: false })
+    .limit(2000);
+  const rows = (data ?? []) as ContactRow[];
+  const counts = Object.fromEntries(CONTACT_STATUSES.map((s) => [s.key, rows.filter((r) => r.status === s.key).length]));
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-xs font-bold tracking-wide text-violet uppercase">En préparation · visible par l&apos;administration seulement</p>
+        <h1 className="font-heading text-2xl font-bold text-navy">Ma prospection</h1>
+        <p className="text-sm text-slate-600">Vos contacts commerciaux, où en est chacun, et la prochaine action à faire.</p>
+      </div>
+      <ContactsBoard rows={status ? rows.filter((r) => r.status === status) : rows} total={rows.length} counts={counts} status={status} />
+    </div>
+  );
+}

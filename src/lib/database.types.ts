@@ -23,6 +23,18 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "client_contacts": {
+                  Row: {
+                    "id": string,"company_id": string,"name": string | null,"email": string | null,"phone": string | null,"organization": string | null,"city": string | null,"status": string,"notes": string | null,"source": string,"next_action_on": string | null,"created_by": string | null,"created_at": string,"updated_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"company_id": string,"name"?: string | null,"email"?: string | null,"phone"?: string | null,"organization"?: string | null,"city"?: string | null,"status"?: string,"notes"?: string | null,"source"?: string,"next_action_on"?: string | null,"created_by"?: string | null,"created_at"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"company_id"?: string,"name"?: string | null,"email"?: string | null,"phone"?: string | null,"organization"?: string | null,"city"?: string | null,"status"?: string,"notes"?: string | null,"source"?: string,"next_action_on"?: string | null,"created_by"?: string | null,"created_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: []
+                },
             "alert_leads": {
                   Row: {
                     "buyer_name": string | null,"buyer_slug": string | null,"confirmation_sent_at": string | null,"confirmed_at": string | null,"consent_text": string,"created_at": string,"department_code": string | null,"email": string,"emails_sent": number,"id": string,"last_sent_at": string | null,"region": string | null,"sector_slug": string | null,"source_opportunity_id": string | null,"source_path": string | null,"status": string,"token": string,"unsubscribed_at": string | null

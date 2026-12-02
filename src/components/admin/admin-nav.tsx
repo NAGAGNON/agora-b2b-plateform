@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/admin/moderation", label: "Modération", icon: ClipboardCheck, badge: "pending" },
   { href: "/admin/opportunites", label: "Opportunités", icon: FileStack },
   { href: "/admin/evolution", label: "Évolution (graphiques)", icon: TrendingUp, admin: true },
+  { href: "/dashboard/prospection", label: "Ma prospection (aperçu clients)", icon: TrendingUp, admin: true },
   { href: "/admin/inscriptions", label: "Inscriptions", icon: UserPlus, admin: true },
   { href: "/admin/conversion", label: "Conversion de l'accueil", icon: MousePointerClick, admin: true },
   { href: "/admin/referencement", label: "Référencement (inscrits)", icon: Search, admin: true },
