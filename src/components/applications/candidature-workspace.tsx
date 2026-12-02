@@ -52,6 +52,8 @@ import { certStatus } from "@/lib/certification-match";
 import { APPLICATION_GUIDE, LOST_ADVICE, followUpTemplate, questionTemplate, rejectionTemplate } from "@/lib/application-guide";
 import { applicationPlan } from "@/lib/application-plan";
 import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
+import { replaceSection, splitSections } from "@/lib/memoir-sections";
+import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
 import { loadTenderBrief, toggleBriefStep } from "@/app/actions/tender-brief";
 import { goBackToSearch } from "@/components/applications/return-point";
@@ -736,6 +738,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                       {brief.pricing && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200 sm:col-span-2"><span className="block text-xs font-semibold text-slate-500">Prix</span>{brief.pricing}</p>}
                     </div>
                   )}
+                  <DceTip />
                   <InfoCard icon={FolderDown} title="Où aller" tone="teal">
                     <p>{brief?.submission ?? "Sur le site de l'acheteur, indiqué dans l'annonce officielle."}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -819,6 +822,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
                 <Step n={5} notes={notesFor(4)} title="Préparer votre offre" subtitle="Ce qui rapporte des points, et une trame déjà préparée pour vous." done={done.includes(4)} open={openStep === 4} onOpen={() => setOpenStep(openStep === 4 ? -1 : 4)} onToggle={(v) => toggleStep(4, v)} pending={pending}>
                   {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
+                  <ScoringExplainer />
+                  <OfferCheck id={data.id} />
                   <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
                   <HowTo items={APPLICATION_GUIDE[4].how} />
                 </Step>
@@ -829,6 +834,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                       <p>{brief.submission}</p>
                     </InfoCard>
                   )}
+                  {!sent && <DepositEve id={data.id} deadline={data.deadline} />}
                   <HowTo items={APPLICATION_GUIDE[5].how} />
                   <SubmissionForm
                     opportunityId={data.id}
@@ -1253,9 +1259,10 @@ function DraftEditor({ id, initial, make }: { id: string; initial: string | null
     return () => document.removeEventListener("visibilitychange", flush);
   }, [id]);
   const download = () => {
-    const html = `<html><head><meta charset="utf-8"></head><body>${text
+    const esc = (l: string) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const html = `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.45}h1{font-size:20pt;color:#0b1631}h2{font-size:14pt;color:#0f766e;margin-top:18pt}</style></head><body>${text
       .split("\n")
-      .map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;") || "&nbsp;"}</p>`)
+      .map((l, i) => (i === 0 && l.trim() ? `<h1>${esc(l)}</h1>` : /^\d{1,2}\.\s+\S/.test(l.trim()) ? `<h2>${esc(l.trim())}</h2>` : `<p>${esc(l) || "&nbsp;"}</p>`))
       .join("")}</body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "application/msword" }));
     const a = document.createElement("a");
@@ -1283,6 +1290,7 @@ function DraftEditor({ id, initial, make }: { id: string; initial: string | null
             aria-label="Mémoire technique"
             className="block min-h-[28rem] w-full resize-y border-0 bg-white p-5 text-[15px] leading-relaxed whitespace-pre-wrap text-slate-800 focus:ring-2 focus:ring-teal focus:outline-none"
           />
+          <MemoirParts id={id} text={text} onChange={save} />
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
             <button type="button" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Copy className="size-4" aria-hidden /> {copied ? "Copié !" : "Copier"}
@@ -1330,6 +1338,10 @@ function Result({ stage, pending, onWon, onLost, submittedAt, rejection }: { sta
       <div className="space-y-4">
         <InfoCard icon={Lightbulb} title="Pour progresser" tone="teal">
           <Bullets items={LOST_ADVICE} />
+        </InfoCard>
+        <InfoCard icon={Scale} title="Vos droits après un rejet" tone="teal">
+          <p>L&apos;acheteur doit vous dire pourquoi votre offre n&apos;a pas été retenue : demandez-lui les motifs (modèle ci-dessous), ainsi que la note et le nom de l&apos;entreprise retenue.</p>
+          <p className="mt-2">Si vous pensez que la procédure n&apos;a pas été respectée, un recours est possible devant le tribunal administratif, en général dans les <strong>11 jours</strong> qui suivent le courrier de rejet (avant la signature du contrat). Pour cela, faites-vous conseiller par un avocat en droit public.</p>
         </InfoCard>
         <TemplateCard icon={MessageSquareText} title="Modèle de demande des motifs du rejet" text={rejection} />
       </div>
@@ -2005,5 +2017,190 @@ function DepositQuestion({ id, pending, onDeposited, onClose }: { id: string; pe
         </div>
       )}
     </section>
+  );
+}
+
+/** Étape 2 : récupérer le dossier de l'acheteur sans attendre. */
+function DceTip() {
+  return (
+    <InfoCard icon={FolderDown} title="Téléchargez le dossier de l'acheteur dès aujourd'hui" tone="teal">
+      <p>Le dossier (on dit « DCE ») contient tout : le besoin, les pièces demandées, la façon de noter les offres et la date limite. Il est gratuit.</p>
+      <p className="mt-2">Le récupérer tôt vous laisse le maximum de temps, et vous serez prévenu par l&apos;acheteur si le dossier change ou si des questions sont posées.</p>
+    </InfoCard>
+  );
+}
+
+/** Étape 5 : comment l'acheteur note les offres (règles générales, pas propres à cette offre). */
+function ScoringExplainer() {
+  return (
+    <InfoCard icon={Scale} title="Comment l'acheteur choisit" tone="teal">
+      <p>D&apos;abord, il vérifie que votre dossier est complet et que vous avez le droit de répondre. Ensuite seulement, il note les offres avec les critères annoncés dans son dossier.</p>
+      <p className="mt-2">Le prix n&apos;est pas tout : souvent, la qualité technique (votre méthode, votre équipe, vos moyens, vos délais) compte pour plus de la moitié de la note. Les critères environnementaux sont aussi de plus en plus présents. Soignez donc la partie technique autant que le prix.</p>
+    </InfoCard>
+  );
+}
+
+const OFFER_CHECKS = [
+  "J'ai répondu à chaque question posée dans le dossier, dans l'ordre de l'acheteur",
+  "Ma réponse parle de son besoin à lui (ses lieux, ses quantités, ses dates), pas d'un autre marché",
+  "Aucun copier-coller d'une ancienne offre : l'acheteur le voit tout de suite",
+  "Ma méthode, mon équipe, mon matériel et mes délais sont décrits",
+  "J'ai mis des références de travaux proches (avec des chiffres réels)",
+  "Mon prix est rempli dans le document de l'acheteur, sans case vide",
+  "Toutes les pièces demandées sont prêtes et signées si besoin",
+];
+
+/** Étape 5 : relecture avant envoi (mémorisée sur cet appareil). */
+function OfferCheck({ id }: { id: string }) {
+  const key = `lp-offer-check-${id}`;
+  const [checked, setChecked] = useState<number[]>(() => {
+    try {
+      return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (i: number) => {
+    const next = checked.includes(i) ? checked.filter((x) => x !== i) : [...checked, i];
+    setChecked(next);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+  };
+  return (
+    <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" data-testid="offer-check">
+      <p className="mb-1 flex items-center gap-2 font-bold text-navy">
+        <ListChecks className="size-5 text-teal-700" aria-hidden /> Avant d&apos;envoyer : avez-vous tout répondu ?
+      </p>
+      <p className="mb-3 text-sm text-slate-500">
+        L&apos;erreur la plus fréquente : oublier une question. Une offre incomplète est écartée. {checked.length}/{OFFER_CHECKS.length} vérifié
+      </p>
+      <ul className="space-y-2">
+        {OFFER_CHECKS.map((c, i) => (
+          <li key={c}>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+              <input type="checkbox" className="mt-0.5 size-4 accent-teal-600" checked={checked.includes(i)} onChange={() => toggle(i)} />
+              <span className={cn(checked.includes(i) && "text-slate-400 line-through")}>{c}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Étape 6 : déposer la veille, avec rappel la veille de la date limite. */
+function DepositEve({ id, deadline }: { id: string; deadline: string | null }) {
+  const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
+  const eve = deadline ? new Date(new Date(deadline).getTime() - 86_400_000) : null;
+  const eveDay = eve ? eve.toISOString().slice(0, 10) : null;
+  const future = eve ? eve.getTime() > nowMs() : false;
+  const remind = async () => {
+    if (!eveDay) return;
+    setState("saving");
+    const r = await setApplicationReminder(id, eveDay, "Déposer ma candidature (date limite demain)").catch(() => ({ ok: false }));
+    setState(r.ok ? "done" : "error");
+  };
+  return (
+    <InfoCard icon={Hourglass} title="Déposez la veille, pas le dernier jour" tone="rose">
+      <p>La date et l&apos;heure limites sont strictes : une offre arrivée une minute trop tard est refusée, sans recours possible. Déposez la veille, vérifiez votre connexion, et gardez l&apos;accusé de dépôt.</p>
+      {eve && future && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-rose-900">Objectif : déposer le {eve.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</span>
+          {state === "done" ? (
+            <span className="text-sm font-semibold text-teal-700" data-testid="deposit-eve-done">Rappel noté ✓</span>
+          ) : (
+            <button type="button" onClick={remind} disabled={state === "saving"} data-testid="deposit-eve-remind" className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-rose-800 ring-1 ring-rose-200 transition hover:ring-rose-400 disabled:opacity-60">
+              Me le rappeler ce jour-là
+            </button>
+          )}
+          {state === "error" && <span className="text-sm text-rose-700">Rappel non enregistré. Réessayez.</span>}
+        </div>
+      )}
+    </InfoCard>
+  );
+}
+
+/** Les parties du mémoire, avec leur état et l'assistant de rédaction (gratuit). */
+function MemoirParts({ id, text, onChange }: { id: string; text: string; onChange: (v: string) => void }) {
+  const parts = useMemo(() => splitSections(text), [text]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!parts.length) return null;
+  const ready = parts.filter((p) => p.todo === 0 && p.body.length > 0).length;
+  const run = async (title: string, current: string) => {
+    setBusy(true);
+    setError(null);
+    const r = await draftMemoirPart(id, title, current, notes).catch(() => ({ ok: false as const, error: "Connexion perdue. Réessayez." }));
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    onChange(replaceSection(text, title, r.text));
+    setOpen(null);
+    setNotes("");
+  };
+  return (
+    <div className="border-t border-slate-100 bg-white px-5 py-4" data-testid="memoir-parts">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-semibold text-navy">Rédiger partie par partie</p>
+        <p className="text-sm font-semibold text-teal-700">{ready}/{parts.length} partie{parts.length > 1 ? "s" : ""} terminée{ready > 1 ? "s" : ""}</p>
+      </div>
+      <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-gradient-to-r from-teal to-electric transition-all" style={{ width: `${Math.round((ready / parts.length) * 100)}%` }} />
+      </div>
+      <ul className="space-y-1.5">
+        {parts.map((p) => (
+          <li key={p.title} className="rounded-xl ring-1 ring-slate-200">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+              {p.todo === 0 && p.body ? <Check className="size-4 text-teal-700" aria-hidden /> : <PenLine className="size-4 text-slate-400" aria-hidden />}
+              <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">{p.title}</span>
+              {p.todo > 0 && <span className="text-xs font-semibold text-violet">{p.todo} à compléter</span>}
+              <button
+                type="button"
+                data-testid="memoir-part-open"
+                onClick={() => {
+                  setOpen(open === p.title ? null : p.title);
+                  setError(null);
+                  setNotes("");
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-sky px-2.5 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-200 transition hover:ring-teal"
+              >
+                <Sparkles className="size-3.5 text-teal-700" aria-hidden /> {p.todo > 0 || !p.body ? "Rédiger avec l'assistant" : "Améliorer"}
+              </button>
+            </div>
+            {open === p.title && (
+              <div className="space-y-2 border-t border-slate-100 bg-slate-50 px-3 py-3">
+                <label className="block text-sm text-slate-700" htmlFor={`notes-${p.start}`}>
+                  Donnez vos informations en vrac (chiffres, personnes, matériel, délais, exemples). L&apos;assistant les met en forme pour cet acheteur, sans rien inventer : ce qui manque restera « à compléter ».
+                </label>
+                <textarea
+                  id={`notes-${p.start}`}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={4}
+                  maxLength={3000}
+                  placeholder="Ex. : 2 agents à temps plein, 1 chef d'équipe, une autolaveuse, intervention le matin avant 8 h, remplacement sous 24 h en cas d'absence…"
+                  className="block w-full rounded-xl border-0 bg-white p-3 text-sm ring-1 ring-slate-200 focus:ring-2 focus:ring-teal focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    data-testid="memoir-part-write"
+                    onClick={() => run(p.title, p.body)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                  >
+                    <Sparkles className="size-4" aria-hidden /> {busy ? "Rédaction… (quelques secondes)" : "Rédiger cette partie"}
+                  </button>
+                  <span className="text-xs text-slate-500">Vous pourrez tout modifier ensuite. Relisez toujours avant d&apos;envoyer.</span>
+                </div>
+                {error && <p className="text-sm text-rose-700">{error}</p>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

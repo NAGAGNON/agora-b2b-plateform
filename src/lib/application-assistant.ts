@@ -113,3 +113,40 @@ export async function askAssistant(
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
   return text ? cleanAnswer(text).slice(0, 12_000) : null;
 }
+
+export const MEMOIR_SYSTEM = `Tu aides une PME ou un artisan français à rédiger UNE partie de son mémoire technique pour un appel d'offres public précis.
+Règles strictes :
+- Écris en français professionnel, clair et concret, à la première personne du pluriel (« nous »), adapté à CET acheteur et à CE besoin.
+- Utilise UNIQUEMENT : les informations de l'entreprise (fiche + notes données par la personne), l'avis et la fiche synthèse fournis. N'invente JAMAIS de chiffre, d'effectif, de matériel, de référence client, de certification, de délai ou de garantie.
+- Quand une information utile manque, écris à sa place « [À compléter : …] » en disant précisément quoi ajouter.
+- Relie la réponse au critère de notation concerné : montre à l'acheteur pourquoi l'offre répond à son besoin.
+- Structure courte : phrases simples, listes à tirets si utile. Pas de titre (il existe déjà), pas de markdown (#, **), pas de formule de politesse.
+- 120 à 400 mots.`;
+
+/** Rédige (ou améliore) une partie du mémoire technique à partir des notes de l'entreprise. */
+export async function writeMemoirPart(
+  context: string,
+  part: { title: string; current: string; notes: string },
+  client?: Pick<Anthropic, "messages">,
+): Promise<string | null> {
+  if (!process.env.ANTHROPIC_API_KEY && !client) return null;
+  const ai = client ?? new Anthropic({ timeout: 45_000, maxRetries: 1 });
+  const ask = `Partie à rédiger : « ${part.title} »
+
+Texte actuel de cette partie (à améliorer, peut contenir des [À compléter]) :
+${part.current || "(vide)"}
+
+Informations données par l'entreprise pour cette partie :
+${part.notes || "(aucune : améliore seulement le texte actuel, sans rien ajouter d'inventé)"}
+
+Écris uniquement le nouveau texte de cette partie.`;
+  const res = await ai.messages.create({
+    model: REPORT_MODEL,
+    max_tokens: 1500,
+    system: MEMOIR_SYSTEM,
+    messages: [{ role: "user", content: [{ type: "text", text: context, cache_control: { type: "ephemeral" } }, { type: "text", text: ask }] }],
+  });
+  if (res.stop_reason === "refusal") return null;
+  const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+  return text ? text.replace(/\*\*/g, "").replace(/^#+\s*/gm, "").slice(0, 6000) : null;
+}
