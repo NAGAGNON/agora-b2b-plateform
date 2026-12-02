@@ -38,6 +38,7 @@ test("parcours en 7 étapes : capacités enregistrées, dépôt détaillé, suiv
   const page = await newPage(browser);
   await login(page, "acheteur@demo.linkprob2b.test");
   await page.goto(`/dashboard/candidatures/${id}`);
+  await page.getByTestId("detail-steps").locator("summary").click();
   const steps = page.getByTestId("steps");
   for (const t of ["Vérifier votre éligibilité", "Comprendre le besoin de l'acheteur", "Évaluer vos capacités", "Rassembler les documents", "Préparer votre offre", "Organiser et déposer votre candidature", "Suivre le résultat"])
     await expect(steps.getByText(t, { exact: true })).toBeVisible();
@@ -50,6 +51,7 @@ test("parcours en 7 étapes : capacités enregistrées, dépôt détaillé, suiv
   await expect(caps).toContainText("Enregistré");
   await expect(caps).toContainText("1 manquant");
   await page.reload();
+  await page.getByTestId("detail-steps").locator("summary").click();
   await page.getByTestId("steps").getByText("Évaluer vos capacités", { exact: true }).click();
   await expect(page.getByTestId("checks-capacities").getByRole("radiogroup", { name: "Équipe disponible pour ce travail" }).getByRole("radio", { name: "Je l'ai" })).toHaveAttribute("aria-checked", "true");
 
@@ -81,6 +83,7 @@ test("une note dans chaque étape (retrouvée dans le journal) et l'équipe sur 
   const page = await newPage(browser, { width: 390, height: 844 });
   await login(page, "acheteur@demo.linkprob2b.test");
   await page.goto(`/dashboard/candidatures/${id}`);
+  await page.getByTestId("detail-steps").locator("summary").click();
   // Ouvre une étape (une seule ouverte à la fois ; la prochaine à faire l'est déjà à l'arrivée)
   const open = async (title: string) => {
     const b = page.getByTestId("steps").getByRole("button", { name: new RegExp(title) });
@@ -103,6 +106,7 @@ test("une note dans chaque étape (retrouvée dans le journal) et l'équipe sur 
   await expect(n2).not.toContainText("Kbis");
 
   await page.reload();
+  await page.getByTestId("detail-steps").locator("summary").click();
   await open("Vérifier votre éligibilité");
   await expect(page.getByTestId("step-notes-1")).toContainText(`Kbis demandé au comptable ${RUN}`);
 
@@ -127,6 +131,7 @@ test("téléphone : ouvrir une étape garde l'étape à l'écran (la page ne sau
   const page = await newPage(browser, { width: 390, height: 844 });
   await login(page, "acheteur@demo.linkprob2b.test");
   await page.goto(`/dashboard/candidatures/${id}`);
+  await page.getByTestId("detail-steps").locator("summary").click();
   const steps = page.getByTestId("steps");
   for (const title of ["Vérifier votre éligibilité", "Rassembler les documents", "Comprendre le besoin de l'acheteur", "Préparer votre offre"]) {
     const b = steps.getByRole("button", { name: new RegExp(title) });
@@ -163,6 +168,8 @@ test("Guide de dépôt en 3 étapes : encart en tête, vérification de l'éligi
   const panel = page.getByTestId("deposit-panel");
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Comment déposer votre candidature");
-  await panel.getByRole("button", { name: /Vérifier d.abord que je peux répondre/ }).click();
-  await expect(page.getByTestId("steps").getByRole("button", { name: /Vérifier votre éligibilité/ })).toHaveAttribute("aria-expanded", "true");
+  // Une étape à la fois : « C'est fait » ouvre la suivante
+  await panel.getByTestId("deposit-next-1").click();
+  await expect(panel.getByTestId("deposit-step-2")).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByTestId("download-dc1")).toHaveCount(0);
 });

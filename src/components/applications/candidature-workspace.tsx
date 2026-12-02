@@ -161,10 +161,13 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       const r = await startApplicationGuide(data.id);
       if (!r.ok) return setError(r.error ?? "Réessayez.");
       setStage("RESPONSE_PREPARING");
+      setDetailOpen(true);
       setOpenStep(0);
       setTimeout(() => document.getElementById("etape-1")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
     });
   const later = stage === "INTERESTED";
+  // Le détail en 7 étapes est replié : le guide de dépôt en 3 étapes suffit pour avancer
+  const [detailOpen, setDetailOpen] = useState(false);
   // Cocher « je la garde pour plus tard » : enregistré, la personne reste sur la page et continue de lire
   const keep = () => {
     const value = !later;
@@ -328,6 +331,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       else setError(r.error ?? "Réessayez.");
     });
   const scrollTo = (i: number) => {
+    setDetailOpen(true);
     setOpenStep(i);
     setTimeout(() => document.getElementById(`etape-${i + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
@@ -533,7 +537,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           days={days}
           documents={depositDocuments(brief?.documents)}
           onDeposit={goToDeposit}
-          onPrepare={() => scrollTo(0)}
           onMemoir={() => scrollTo(4)}
         />
       )}
@@ -704,7 +707,9 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
           {/* Préparation : où en est la candidature, puis une étape à la fois */}
           {!discovery && (
-            <>
+            <details open={detailOpen || sent} onToggle={(e) => setDetailOpen((e.currentTarget as HTMLDetailsElement).open)} className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="detail-steps">
+              <summary className="cursor-pointer list-none font-semibold text-navy">Le détail, étape par étape (facultatif) <span className="text-slate-400 group-open:hidden">▾</span></summary>
+              <div className="mt-4 space-y-6">
               <div className="plan-in">
                 <StepsProgress done={done} sent={sent} />
               </div>
@@ -850,7 +855,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                   <ResultTracker opportunityId={data.id} initial={data.journey.results ?? []} enabled={sent} />
                 </Step>
               </div>
-            </>
+              </div>
+            </details>
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
@@ -1939,9 +1945,24 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onPrepare, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onPrepare: () => void; onMemoir: () => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void }) {
   const site = depositPlatform(url);
-  const [open, setOpen] = useState<number>(0);
+  const key = `lp-deposit-steps-${id}`;
+  const [doneSteps, setDoneSteps] = useState<number[]>(() => {
+    try {
+      return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
+    } catch {
+      return [];
+    }
+  });
+  const [open, setOpen] = useState<number>(() => [0, 1, 2].find((n) => !doneSteps.includes(n)) ?? 2);
+  const markDone = (i: number) => {
+    const next = Array.from(new Set([...doneSteps, i]));
+    setDoneSteps(next);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+  };
   const steps = [
     {
       title: "Préparez vos documents",
@@ -1968,7 +1989,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onPrepare
               </li>
             ))}
           </ul>
-          <button type="button" onClick={onPrepare} className="mt-3 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Vérifier d&apos;abord que je peux répondre</button>
+
         </>
       ),
     },
@@ -2015,11 +2036,20 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onPrepare
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
             <button type="button" onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open === i} data-testid={`deposit-step-${i + 1}`}>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-navy font-bold text-white">{i + 1}</span>
+              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full font-bold text-white", doneSteps.includes(i) ? "bg-teal-600" : "bg-navy")}>{doneSteps.includes(i) ? <Check className="size-4" aria-hidden /> : i + 1}</span>
               <span className="flex-1 font-semibold text-navy">{st.title}</span>
               <ChevronDown className={cn("size-4 text-slate-400 transition", open === i && "rotate-180")} aria-hidden />
             </button>
-            {open === i && <div className="px-4 pb-4 text-sm text-slate-700 sm:pl-14">{st.body}</div>}
+            {open === i && (
+              <div className="px-4 pb-4 text-sm text-slate-700 sm:pl-14">
+                {st.body}
+                {i < steps.length - 1 && (
+                  <button type="button" onClick={() => { markDone(i); setOpen(i + 1); }} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid={`deposit-next-${i + 1}`}>
+                    <Check className="size-4" aria-hidden /> C&apos;est fait : étape suivante
+                  </button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ol>
