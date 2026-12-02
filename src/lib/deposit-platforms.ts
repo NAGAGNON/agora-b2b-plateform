@@ -59,7 +59,7 @@ export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | 
 const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"] }[] = [
   { match: /\bdc ?1\b|lettre de candidature/i, what: "La lettre qui dit « je candidate ». Nous la pré-remplissons avec votre fiche entreprise : il reste à signer.", action: "dc1" },
   { match: /\bdc ?2\b|déclaration du candidat/i, what: "Votre carte d'identité d'entreprise : chiffre d'affaires, effectifs, références. Pré-remplie par nous, à compléter.", action: "dc2" },
-  { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne. Souvent proposée directement sur le site de dépôt." },
+  { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne sur le site de dépôt. Vos informations sont les mêmes : remplissez-les ici une fois, puis recopiez-les.", action: "dc1" },
   { match: /kbis|extrait/i, what: "Preuve que votre entreprise existe. À télécharger sur infogreffe.fr (ou monidenum.fr), moins de 3 mois." },
   { match: /urssaf|vigilance|social/i, what: "Attestation que vous êtes à jour de vos cotisations. À télécharger dans votre espace URSSAF." },
   { match: /fiscal|impôt|impot/i, what: "Attestation que vous êtes à jour de vos impôts. À télécharger dans votre espace professionnel impots.gouv.fr." },
@@ -83,8 +83,9 @@ export function depositDocuments(fromBrief: string[] | null | undefined): Deposi
     ? list
     : ["DC1 — lettre de candidature", "DC2 — déclaration du candidat", "Extrait Kbis", "Attestation d'assurance", "Mémoire technique", "Votre prix (bordereau ou devis de l'acheteur)", "Acte d'engagement"];
   const docs = names.map(explainDoc);
-  // DC1 / DC2 toujours proposés (souvent demandés sans être cités dans l'avis)
-  for (const [n, a] of [["DC1 — lettre de candidature", "dc1"], ["DC2 — déclaration du candidat", "dc2"]] as const)
+  // DC1 / DC2 proposés (souvent demandés sans être cités dans l'avis), sauf si l'acheteur demande le DUME qui les remplace.
+  if (!docs.some((d) => /dume/i.test(d.name)))
+    for (const [n, a] of [["DC1 — lettre de candidature", "dc1"], ["DC2 — déclaration du candidat", "dc2"]] as const)
     if (!docs.some((d) => d.action === a)) docs.unshift(explainDoc(n));
   return docs;
 }

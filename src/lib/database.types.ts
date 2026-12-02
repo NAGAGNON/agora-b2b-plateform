@@ -35,6 +35,18 @@ export type Database = {
                   }
                   Relationships: []
                 },
+            "company_dc_info": {
+                  Row: {
+                    "company_id": string,"street": string | null,"postal_code": string | null,"city": string | null,"siret": string | null,"legal_form": string | null,"email": string | null,"phone": string | null,"employees": string | null,"revenue_1": string | null,"revenue_2": string | null,"revenue_3": string | null,"certifications": string | null,"references_text": string | null,"signatory_name": string | null,"signatory_role": string | null,"updated_by": string | null,"updated_at": string
+                  }
+                  Insert: {
+                    "company_id": string,"street"?: string | null,"postal_code"?: string | null,"city"?: string | null,"siret"?: string | null,"legal_form"?: string | null,"email"?: string | null,"phone"?: string | null,"employees"?: string | null,"revenue_1"?: string | null,"revenue_2"?: string | null,"revenue_3"?: string | null,"certifications"?: string | null,"references_text"?: string | null,"signatory_name"?: string | null,"signatory_role"?: string | null,"updated_by"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"street"?: string | null,"postal_code"?: string | null,"city"?: string | null,"siret"?: string | null,"legal_form"?: string | null,"email"?: string | null,"phone"?: string | null,"employees"?: string | null,"revenue_1"?: string | null,"revenue_2"?: string | null,"revenue_3"?: string | null,"certifications"?: string | null,"references_text"?: string | null,"signatory_name"?: string | null,"signatory_role"?: string | null,"updated_by"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: []
+                },
             "client_contacts": {
                   Row: {
                     "id": string,"company_id": string,"name": string | null,"email": string | null,"phone": string | null,"organization": string | null,"city": string | null,"status": string,"notes": string | null,"source": string,"next_action_on": string | null,"created_by": string | null,"created_at": string,"updated_at": string

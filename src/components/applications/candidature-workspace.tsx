@@ -63,6 +63,7 @@ import { StepsProgress } from "@/components/applications/steps-progress";
 import { ChecksList, ResultTracker, SubmissionForm } from "@/components/applications/journey-steps";
 import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
+import { DcForm } from "@/components/applications/dc-form";
 
 export type WorkspaceData = {
   id: string;
@@ -1803,6 +1804,7 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
+  const [dcOpen, setDcOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
       return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
@@ -1833,9 +1835,9 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
                   <p className="mt-1">{d.what}</p>
                 </details>
                 {d.action === "dc1" || d.action === "dc2" ? (
-                  <a href={`/api/opportunites/${id}/dc?form=${d.action}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
-                    <Download className="size-3.5" aria-hidden /> Télécharger mon {d.action.toUpperCase()} pré-rempli (Word)
-                  </a>
+                  <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
+                    <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
+                  </button>
                 ) : d.action === "memoir" ? (
                   <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
                     <PenLine className="size-3.5" aria-hidden /> Rédiger mon mémoire avec l&apos;assistant
@@ -1874,6 +1876,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
   ];
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
+      {dcOpen && createPortal(<DcForm id={id} onClose={() => setDcOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
