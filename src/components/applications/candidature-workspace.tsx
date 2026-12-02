@@ -52,6 +52,8 @@ import { certStatus } from "@/lib/certification-match";
 import { APPLICATION_GUIDE, LOST_ADVICE, followUpTemplate, questionTemplate, rejectionTemplate } from "@/lib/application-guide";
 import { applicationPlan } from "@/lib/application-plan";
 import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
+import { replaceSection, splitSections } from "@/lib/memoir-sections";
+import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
 import { loadTenderBrief, toggleBriefStep } from "@/app/actions/tender-brief";
 import { goBackToSearch } from "@/components/applications/return-point";
@@ -1257,9 +1259,10 @@ function DraftEditor({ id, initial, make }: { id: string; initial: string | null
     return () => document.removeEventListener("visibilitychange", flush);
   }, [id]);
   const download = () => {
-    const html = `<html><head><meta charset="utf-8"></head><body>${text
+    const esc = (l: string) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const html = `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.45}h1{font-size:20pt;color:#0b1631}h2{font-size:14pt;color:#0f766e;margin-top:18pt}</style></head><body>${text
       .split("\n")
-      .map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;") || "&nbsp;"}</p>`)
+      .map((l, i) => (i === 0 && l.trim() ? `<h1>${esc(l)}</h1>` : /^\d{1,2}\.\s+\S/.test(l.trim()) ? `<h2>${esc(l.trim())}</h2>` : `<p>${esc(l) || "&nbsp;"}</p>`))
       .join("")}</body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "application/msword" }));
     const a = document.createElement("a");
@@ -1287,6 +1290,7 @@ function DraftEditor({ id, initial, make }: { id: string; initial: string | null
             aria-label="Mémoire technique"
             className="block min-h-[28rem] w-full resize-y border-0 bg-white p-5 text-[15px] leading-relaxed whitespace-pre-wrap text-slate-800 focus:ring-2 focus:ring-teal focus:outline-none"
           />
+          <MemoirParts id={id} text={text} onChange={save} />
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
             <button type="button" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Copy className="size-4" aria-hidden /> {copied ? "Copié !" : "Copier"}
@@ -2114,5 +2118,89 @@ function DepositEve({ id, deadline }: { id: string; deadline: string | null }) {
         </div>
       )}
     </InfoCard>
+  );
+}
+
+/** Les parties du mémoire, avec leur état et l'assistant de rédaction (gratuit). */
+function MemoirParts({ id, text, onChange }: { id: string; text: string; onChange: (v: string) => void }) {
+  const parts = useMemo(() => splitSections(text), [text]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!parts.length) return null;
+  const ready = parts.filter((p) => p.todo === 0 && p.body.length > 0).length;
+  const run = async (title: string, current: string) => {
+    setBusy(true);
+    setError(null);
+    const r = await draftMemoirPart(id, title, current, notes).catch(() => ({ ok: false as const, error: "Connexion perdue. Réessayez." }));
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    onChange(replaceSection(text, title, r.text));
+    setOpen(null);
+    setNotes("");
+  };
+  return (
+    <div className="border-t border-slate-100 bg-white px-5 py-4" data-testid="memoir-parts">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-semibold text-navy">Rédiger partie par partie</p>
+        <p className="text-sm font-semibold text-teal-700">{ready}/{parts.length} partie{parts.length > 1 ? "s" : ""} terminée{ready > 1 ? "s" : ""}</p>
+      </div>
+      <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-gradient-to-r from-teal to-electric transition-all" style={{ width: `${Math.round((ready / parts.length) * 100)}%` }} />
+      </div>
+      <ul className="space-y-1.5">
+        {parts.map((p) => (
+          <li key={p.title} className="rounded-xl ring-1 ring-slate-200">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+              {p.todo === 0 && p.body ? <Check className="size-4 text-teal-700" aria-hidden /> : <PenLine className="size-4 text-slate-400" aria-hidden />}
+              <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">{p.title}</span>
+              {p.todo > 0 && <span className="text-xs font-semibold text-violet">{p.todo} à compléter</span>}
+              <button
+                type="button"
+                data-testid="memoir-part-open"
+                onClick={() => {
+                  setOpen(open === p.title ? null : p.title);
+                  setError(null);
+                  setNotes("");
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-sky px-2.5 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-200 transition hover:ring-teal"
+              >
+                <Sparkles className="size-3.5 text-teal-700" aria-hidden /> {p.todo > 0 || !p.body ? "Rédiger avec l'assistant" : "Améliorer"}
+              </button>
+            </div>
+            {open === p.title && (
+              <div className="space-y-2 border-t border-slate-100 bg-slate-50 px-3 py-3">
+                <label className="block text-sm text-slate-700" htmlFor={`notes-${p.start}`}>
+                  Donnez vos informations en vrac (chiffres, personnes, matériel, délais, exemples). L&apos;assistant les met en forme pour cet acheteur, sans rien inventer : ce qui manque restera « à compléter ».
+                </label>
+                <textarea
+                  id={`notes-${p.start}`}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={4}
+                  maxLength={3000}
+                  placeholder="Ex. : 2 agents à temps plein, 1 chef d'équipe, une autolaveuse, intervention le matin avant 8 h, remplacement sous 24 h en cas d'absence…"
+                  className="block w-full rounded-xl border-0 bg-white p-3 text-sm ring-1 ring-slate-200 focus:ring-2 focus:ring-teal focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    data-testid="memoir-part-write"
+                    onClick={() => run(p.title, p.body)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+                  >
+                    <Sparkles className="size-4" aria-hidden /> {busy ? "Rédaction… (quelques secondes)" : "Rédiger cette partie"}
+                  </button>
+                  <span className="text-xs text-slate-500">Vous pourrez tout modifier ensuite. Relisez toujours avant d&apos;envoyer.</span>
+                </div>
+                {error && <p className="text-sm text-rose-700">{error}</p>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

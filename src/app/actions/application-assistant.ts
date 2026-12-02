@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { logServerError } from "@/lib/errors";
 import { BriefSchema } from "@/lib/tender-brief";
-import { askAssistant, buildAssistantContext } from "@/lib/application-assistant";
+import { askAssistant, buildAssistantContext, writeMemoirPart } from "@/lib/application-assistant";
 
 export type AssistantMessage = { id: string; question: string; answer: string; created_at: string; mine: boolean };
 type Result = { ok: true; message: AssistantMessage } | { ok: false; error: string };
@@ -86,5 +86,62 @@ export async function askApplicationQuestion(opportunityId: string, question: st
   } catch (e) {
     logServerError("application assistant", e);
     return { ok: false, error: "L'assistant n'a pas pu répondre. Réessayez dans quelques minutes." };
+  }
+}
+
+const PartInput = z.object({
+  opportunityId: z.uuid(),
+  title: z.string().trim().min(2).max(200),
+  current: z.string().max(8000),
+  notes: z.string().trim().max(3000, "Vos informations sont trop longues (3 000 caractères au plus)."),
+});
+
+/** Rédige une partie du mémoire technique (gratuit, limité pour maîtriser le coût). Rien n'est enregistré ici : le texte revient dans l'éditeur. */
+export async function draftMemoirPart(opportunityId: string, title: string, current: string, notes: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  const parsed = PartInput.safeParse({ opportunityId, title, current, notes });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Demande invalide." };
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  if (!(await rateLimit("memoir-part", 15, 3600)) || !(await rateLimit("memoir-part-day", 30, 86_400)))
+    return { ok: false, error: "Vous avez beaucoup utilisé l'assistant aujourd'hui. Réessayez un peu plus tard." };
+  const companyId = session.activeCompany.company.id;
+  const db = await createClient();
+  const [{ data: o }, { data: profile }, { data: co }] = await Promise.all([
+    db.from("opportunities").select("title, origin, external_buyer_name, response_deadline, city, department_code, description, criteria, constraints").eq("id", parsed.data.opportunityId).maybeSingle(),
+    db.from("company_profiles").select("description, references_text, certifications, employees_range, founded_year").eq("company_id", companyId).maybeSingle(),
+    db.from("companies").select("name").eq("id", companyId).maybeSingle(),
+  ]);
+  if (!o) return { ok: false, error: "Offre introuvable." };
+  const { data: stored } = await createAdminClient().from("tender_briefs").select("content").eq("opportunity_id", parsed.data.opportunityId).maybeSingle();
+  const brief = BriefSchema.safeParse(stored?.content);
+  try {
+    const context = await buildAssistantContext({
+      opportunity: {
+        title: o.title,
+        buyer: o.origin === "EXTERNAL" ? o.external_buyer_name : "Entreprise inscrite sur LinkProB2B",
+        deadline: o.response_deadline,
+        place: [o.city, o.department_code ? `(${o.department_code})` : null].filter(Boolean).join(" ") || null,
+        description: o.description,
+        criteria: o.criteria,
+        constraints: o.constraints,
+        budget: null,
+      },
+      sources: [],
+      brief: brief.success ? brief.data : null,
+      company: {
+        name: co?.name ?? session.activeCompany.company.name,
+        description: profile?.description ?? null,
+        references: profile?.references_text ?? null,
+        certifications: profile?.certifications ?? [],
+        employees: profile?.employees_range ?? null,
+        founded: profile?.founded_year ?? null,
+      },
+      stage: "RESPONSE_PREPARING",
+    });
+    const text = await writeMemoirPart(context, { title: parsed.data.title, current: parsed.data.current, notes: parsed.data.notes });
+    return text ? { ok: true, text } : { ok: false, error: "L'assistant n'est pas disponible pour le moment. Réessayez dans quelques minutes." };
+  } catch (e) {
+    logServerError("memoir part", e);
+    return { ok: false, error: "L'assistant n'a pas pu rédiger. Réessayez dans quelques minutes." };
   }
 }
