@@ -3,7 +3,7 @@
  * on donne le chemin habituel et on le dit (« en général »), sans promettre un intitulé précis.
  * Fonctions pures (testées).
  */
-export type DepositPlatform = { key: string; name: string; account: string; find: string; deposit: string; tips: string[] };
+export type DepositPlatform = { key: string; name: string; account: string; find: string; deposit: string; tips: string[]; signup: string | null };
 
 const GENERIC: DepositPlatform = {
   key: "generic",
@@ -12,9 +12,29 @@ const GENERIC: DepositPlatform = {
   find: "Retrouvez la consultation : le lien LinkProB2B vous y amène directement. Sinon, cherchez-la avec sa référence ou son titre.",
   deposit: "Dans la consultation, cliquez sur le bouton de réponse (souvent « Déposer », « Répondre » ou « Remettre une offre »), ajoutez vos fichiers un par un, puis validez l'envoi.",
   tips: [],
+  signup: null,
 };
 
-const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips"> & { tips?: string[] } }[] = [
+/** Page d'inscription « entreprise » de chaque site (vérifiée sur les sites). Sinon, la page d'accueil du site de l'acheteur. */
+const ATEXO = "/index.php?page=Entreprise.EntrepriseHome&goto=%3Fpage%3DEntreprise.AccueilEntreprise";
+function signupUrl(key: string, u: URL): string {
+  switch (key) {
+    case "place":
+      return `https://www.marches-publics.gouv.fr${ATEXO}`;
+    case "localtrust":
+      return `${u.origin}${ATEXO}`;
+    case "dematis":
+      return `${u.origin}/pack/index/enregistremententreprise`;
+    case "maximilien":
+      return "https://marches.maximilien.fr/entreprise";
+    case "megalis":
+      return "https://marches.megalis.bretagne.bzh/entreprise";
+    default:
+      return u.origin;
+  }
+}
+
+const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips" | "signup"> & { tips?: string[] } }[] = [
   {
     match: /marches-publics\.gouv\.fr/,
     p: { key: "place", name: "PLACE (marches-publics.gouv.fr)", account: "Cliquez sur « Entreprise » puis « S'inscrire » : un compte gratuit, avec votre SIRET. Validez-le avec le lien reçu par e-mail.", find: "Ouvrez la consultation (le lien vous y amène) ; vous pouvez aussi la chercher avec sa référence.", deposit: "Dans la consultation, utilisez « Déposer une réponse » (ou « Répondre »), joignez vos fichiers, puis validez : vous recevez un accusé de réception par e-mail." },
@@ -43,14 +63,17 @@ const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips"> & { tips?: st
 
 export function depositPlatform(url: string | null | undefined): DepositPlatform {
   if (!url) return GENERIC;
-  let host = "";
+  let u: URL;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    u = new URL(url);
   } catch {
     return GENERIC;
   }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return GENERIC;
+  const host = u.hostname.toLowerCase();
   const hit = PLATFORMS.find((x) => x.match.test(host));
-  return hit ? { ...GENERIC, ...hit.p, tips: hit.p.tips ?? [] } : GENERIC;
+  const p = hit ? { ...GENERIC, ...hit.p, tips: hit.p.tips ?? [] } : GENERIC;
+  return { ...p, signup: signupUrl(p.key, u) };
 }
 
 export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" };

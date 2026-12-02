@@ -44,6 +44,7 @@ import {
   Landmark,
   ListChecks,
   Layers,
+  X,
 } from "lucide-react";
 import { offersLabel } from "@/lib/award-format";
 import { cn } from "@/lib/cn";
@@ -613,6 +614,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           documents={depositDocuments(brief?.documents)}
           onDeposit={goToDeposit}
           onMemoir={() => scrollTo(4)}
+          brief={brief}
+          mine={data.mine}
         />
       )}
 
@@ -1096,6 +1099,58 @@ function Conditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; i
           {mine.length ? "Mettre à jour mes certifications" : "Ajouter mes certifications"}
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** Les conditions pour répondre, en clair : chaque condition, et ce qu'il faut faire pour la remplir. */
+function SimpleConditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; id: string }) {
+  const certs = (brief.certifications ?? []).map((c) => ({ label: c, status: certStatus(c, mine) }));
+  const other = brief.capacity ?? [];
+  const missing = certs.some((c) => c.status === "missing");
+  if (!certs.length && !other.length)
+    return (
+      <p className="mt-4 flex items-center gap-2 rounded-2xl bg-teal-50 p-3 text-sm font-semibold text-teal-800 ring-1 ring-teal/30" data-testid="simple-conditions">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden /> Conditions pour répondre : aucune condition particulière dans l&apos;annonce.
+      </p>
+    );
+  return (
+    <div className={cn("mt-4 rounded-2xl p-4 text-sm ring-1", missing ? "bg-rose-50/60 ring-rose-200" : "bg-slate-50 ring-slate-200")} data-testid="simple-conditions">
+      <p className="font-semibold text-navy">Les conditions pour répondre</p>
+      <ul className="mt-2 space-y-2">
+        {certs.map((c) => (
+          <li key={c.label} className="flex items-start gap-2">
+            {c.status === "ok" ? <Check className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden /> : c.status === "missing" ? <X className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden /> : <CircleHelp className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />}
+            <span>
+              <span className="font-semibold text-navy">{c.label}</span>
+              {" : "}
+              {c.status === "ok" ? (
+                "vous l'avez."
+              ) : c.status === "missing" ? (
+                <>
+                  vous ne l&apos;avez pas sur votre fiche. Répondez avec une entreprise qui l&apos;a (
+                  <Link href={`/publier?partenaire=${id}`} className="font-semibold text-teal-700 underline">trouver un partenaire</Link>
+                  ), ou{" "}
+                  <Link href="/dashboard/entreprise" className="font-semibold text-teal-700 underline">ajoutez-la</Link> si vous l&apos;avez.
+                </>
+              ) : (
+                <>
+                  vérifiez que vous l&apos;avez, puis{" "}
+                  <Link href="/dashboard/entreprise" className="font-semibold text-teal-700 underline">ajoutez-la à votre fiche</Link>.
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+        {other.map((o) => (
+          <li key={o} className="flex items-start gap-2">
+            <CircleHelp className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />
+            <span>
+              {o} <span className="text-slate-500">: à montrer dans votre dossier (preuve ou explication).</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -1801,7 +1856,7 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[] }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState(false);
@@ -1855,7 +1910,12 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
       body: (
         <>
           <p>{site.account}</p>
-          <p className="mt-2">{site.find}</p>
+          {site.signup && (
+            <a href={site.signup} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="deposit-signup">
+              <ExternalLink className="size-4" aria-hidden /> {site.key === "generic" ? "Ouvrir le site de l'acheteur" : `Créer mon compte sur ${site.name.split(" (")[0]}`}
+            </a>
+          )}
+          <p className="mt-3">{site.find}</p>
           <p className="mt-2 text-slate-500">Astuce : faites-le dès aujourd&apos;hui. La validation du compte peut prendre un peu de temps.</p>
         </>
       ),
@@ -1890,6 +1950,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
           </span>
         )}
       </div>
+      {brief && <SimpleConditions brief={brief} mine={mine} id={id} />}
       <ol className="mt-4 space-y-2">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
