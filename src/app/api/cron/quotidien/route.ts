@@ -151,6 +151,12 @@ async function run(req: Request) {
     if (error) throw error;
     return data;
   });
+  // Annonce « Ma prospection » (J0 puis J7 si aucun contact ; textes validés par le propriétaire)
+  await step("annonce-prospection", async () => {
+    const { data, error } = await createAdminClient().rpc("process_prospection_announce", { p_limit: 40 });
+    if (error) throw error;
+    return data;
+  });
   // Pipeline : rappel le jour de la relance prévue
   await step("rappels-pipeline", async () => {
     const { data, error } = await createAdminClient().rpc("process_pipeline_reminders", { p_limit: 200 });

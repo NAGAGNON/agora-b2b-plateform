@@ -10,6 +10,7 @@ import { WEEKEND_HELD, isWeekendPause } from "@/lib/weekend";
 
 const CTA_LABELS: Record<string, string> = {
   visibility_announce: "Faire connaître mon entreprise",
+  prospection_announce: "Ouvrir Ma prospection",
   launch_announce: "Essayer Pro 7 jours",
   launch_reminder: "Démarrer mon essai",
   trial_ending: "Gérer mon abonnement",
@@ -77,6 +78,7 @@ const LOOK: Record<string, { kicker: string; hero: Hero }> = {
   trial_ending: { kicker: "Votre essai", hero: "bureau" },
   launch_announce: { kicker: "Nouveau sur LinkProB2B", hero: "bureau" },
   visibility_announce: { kicker: "Nouveau : Visibilité", hero: "reunion" },
+  prospection_announce: { kicker: "Nouveau : Ma prospection", hero: "tableau-de-bord" },
   launch_reminder: { kicker: "Votre essai Pro", hero: "tableau-de-bord" },
   subscription_changed: { kicker: "Abonnement", hero: "bureau" },
   payment_succeeded: { kicker: "Abonnement", hero: "bureau" },
@@ -90,7 +92,7 @@ export type NotificationPayload = { type?: string; title?: string; body?: string
 
 /** Gabarit des e-mails de notification (un par type d'événement, via le titre, le texte et l'action). */
 /** E-mails envoyés en nombre : par le SMTP d'abord (voir `bulk` dans sendEmail). */
-const BULK_TEMPLATES = new Set(["alert_digest", "reengagement", "testimonial_request"]);
+const BULK_TEMPLATES = new Set(["alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce"]);
 
 export function notificationLayout(template: string, payload: NotificationPayload, subject: string): Parameters<typeof renderEmail>[0] {
   const look = LOOK[payload.type ?? template];

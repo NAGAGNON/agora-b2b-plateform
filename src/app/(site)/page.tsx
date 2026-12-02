@@ -113,7 +113,7 @@ export default async function HomePage(props: PageProps<"/">) {
                 </span>{" "}
                 {openCount ? `${nf(openCount)} opportunité${openCount > 1 ? "s" : ""} disponible${openCount > 1 ? "s" : ""} aujourd'hui partout en France` : "Opportunités B2B partout en France"}
               </p>
-              <h1 className="mt-5 text-4xl leading-[1.05] font-extrabold text-navy [animation-delay:120ms] sm:text-5xl xl:text-6xl">
+              <h1 className="mt-5 text-3xl leading-[1.1] font-extrabold text-navy [animation-delay:120ms] sm:text-4xl xl:text-5xl">
                 <span className="word-in">
                   Les <span className="text-flow">appels d&apos;offres</span> de votre métier,
                 </span>{" "}

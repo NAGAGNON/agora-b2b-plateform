@@ -135,7 +135,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
         icon={<Megaphone />}
         image="/images/illustrations/reunion.webp"
         title="Campagnes de visibilité"
-        description={free ? "On présente votre entreprise chaque jour aux entreprises que vous choisissez. Gratuit pendant le lancement." : "On présente votre entreprise chaque jour aux entreprises que vous choisissez."}
+        description={free ? "On présente votre entreprise chaque jour aux entreprises que vous choisissez. Gratuit actuellement — deviendra payant après le lancement." : "On présente votre entreprise chaque jour aux entreprises que vous choisissez."}
       />
       <section aria-labelledby="mes-offres" hidden={!boosts?.length}>
         <h2 id="mes-offres" className="font-heading text-2xl font-extrabold text-navy">
