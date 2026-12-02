@@ -57,6 +57,9 @@ export async function scheduleMeeting(input: z.input<typeof Input>): Promise<{ o
     footer: "Vous recevez cet e-mail car un rendez-vous a été fixé avec vous par l'équipe LinkProB2B.",
   });
   const r = await sendEmail({ to: d.email, subject: `Rendez-vous LinkProB2B · ${when}`, html, text, fromName: "LinkProB2B" });
+  // Copie à l'administrateur : il voit exactement ce que le client a reçu
+  if (r.status === "SENT" && session.email && session.email.toLowerCase() !== d.email.toLowerCase())
+    await sendEmail({ to: session.email, subject: `[Copie envoyée à ${d.email}] Rendez-vous LinkProB2B · ${when}`, html, text, fromName: "LinkProB2B" }).catch(() => null);
   const { error } = await admin.from("client_meetings").insert({
     user_id: user?.id ?? null,
     email: d.email.toLowerCase(),
