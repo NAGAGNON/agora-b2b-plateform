@@ -23,6 +23,18 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "client_meetings": {
+                  Row: {
+                    "id": string,"user_id": string | null,"email": string,"name": string | null,"starts_at": string,"duration_min": number,"kind": string,"link": string | null,"topic": string,"message": string | null,"status": string,"error": string | null,"created_by": string | null,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"user_id"?: string | null,"email": string,"name"?: string | null,"starts_at": string,"duration_min"?: number,"kind": string,"link"?: string | null,"topic": string,"message"?: string | null,"status"?: string,"error"?: string | null,"created_by"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"user_id"?: string | null,"email"?: string,"name"?: string | null,"starts_at"?: string,"duration_min"?: number,"kind"?: string,"link"?: string | null,"topic"?: string,"message"?: string | null,"status"?: string,"error"?: string | null,"created_by"?: string | null,"created_at"?: string
+                  }
+                  Relationships: []
+                },
             "client_contacts": {
                   Row: {
                     "id": string,"company_id": string,"name": string | null,"email": string | null,"phone": string | null,"organization": string | null,"city": string | null,"status": string,"notes": string | null,"source": string,"next_action_on": string | null,"created_by": string | null,"created_at": string,"updated_at": string
