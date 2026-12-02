@@ -106,7 +106,8 @@ test("une note dans chaque étape (retrouvée dans le journal) et l'équipe sur 
   await open("Vérifier votre éligibilité");
   await expect(page.getByTestId("step-notes-1")).toContainText(`Kbis demandé au comptable ${RUN}`);
 
-  // Le journal de suivi reprend les notes, avec leur étape
+  // Le journal de suivi reprend les notes, avec leur étape (rangé dans « Résumé de l'annonce, équipe et journal »)
+  await page.getByTestId("more-tools").locator("summary").click();
   await page.getByRole("button", { name: /Journal de suivi/ }).click();
   await expect(page.locator("#journal")).toContainText(`Étape 2 · Question posée sur les quantités ${RUN}`);
 
@@ -153,7 +154,7 @@ test("« Oui, je prépare ma candidature » : la page remonte à l'étape 1, ouv
   await expect(step1).toBeInViewport();
 });
 
-test("« Votre dépôt » : encart en tête, vérification de l'éligibilité avant de déposer", async ({ browser }) => {
+test("Guide de dépôt en 3 étapes : encart en tête, vérification de l'éligibilité avant de déposer", async ({ browser }) => {
   test.setTimeout(90_000);
   await db.from("pipeline_items").update({ stage: "RESPONSE_PREPARING", guide_done: [] }).eq("opportunity_id", id);
   const page = await newPage(browser, { width: 390, height: 844 });
@@ -161,7 +162,7 @@ test("« Votre dépôt » : encart en tête, vérification de l'éligibilité av
   await page.goto(`/dashboard/candidatures/${id}`);
   const panel = page.getByTestId("deposit-panel");
   await expect(panel).toBeVisible();
-  await expect(panel).toContainText("Votre dépôt");
-  await panel.getByTestId("deposit-prepare").click();
+  await expect(panel).toContainText("Comment déposer votre candidature");
+  await panel.getByRole("button", { name: "Vérifier que je peux répondre" }).click();
   await expect(page.getByTestId("steps").getByRole("button", { name: /Vérifier votre éligibilité/ })).toHaveAttribute("aria-expanded", "true");
 });

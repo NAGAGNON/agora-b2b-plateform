@@ -53,6 +53,7 @@ import { APPLICATION_GUIDE, LOST_ADVICE, followUpTemplate, questionTemplate, rej
 import { applicationPlan } from "@/lib/application-plan";
 import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
 import { replaceSection, splitSections } from "@/lib/memoir-sections";
+import { depositDocuments, depositPlatform } from "@/lib/deposit-platforms";
 import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
 import { loadTenderBrief, toggleBriefStep } from "@/app/actions/tender-brief";
@@ -529,11 +530,10 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           platform={brief?.submission ?? null}
           url={brief?.submission_url ?? null}
           days={days}
-          done={done.length}
-          total={APPLICATION_GUIDE.length}
-          step1Done={done.includes(0)}
+          documents={depositDocuments(brief?.documents)}
           onDeposit={goToDeposit}
           onPrepare={() => scrollTo(0)}
+          onMemoir={() => scrollTo(4)}
         />
       )}
       {depositAsk && !sent && (
@@ -853,17 +853,22 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
-          {!discovery && essentials}
-
-          {!discovery && <TeamFollow id={data.id} team={data.team} initial={data.followers} />}
-
-          {stage !== "DETECTED" && <Journal id={data.id} entries={journal} setEntries={setJournal} />}
+          {!discovery && (
+            <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-tools">
+              <summary className="cursor-pointer list-none font-semibold text-navy">Résumé de l&apos;annonce, équipe et journal <span className="text-slate-400 group-open:hidden">▾</span></summary>
+              <div className="mt-4 space-y-6">
+                {essentials}
+                <TeamFollow id={data.id} team={data.team} initial={data.followers} />
+                {stage !== "DETECTED" && <Journal id={data.id} entries={journal} setEntries={setJournal} />}
+              </div>
+            </details>
+          )}
 
           {/* Une question ? L'assistant répond à partir de l'avis */}
           <ApplicationAssistant id={data.id} initial={data.questions} suggestions={assistantSuggestions(brief, data.mine)} backTo={backTo} />
 
-          {/* Fin de page : l'annonce officielle */}
-          {data.hasSource && (
+          {/* Fin de page : l'annonce officielle (pendant l'étude seulement ; ensuite le guide de dépôt suffit) */}
+          {data.hasSource && discovery && (
             <section className="plan-in relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-navy to-navy-900 p-6 text-white shadow-xl sm:p-8" data-testid="official-section">
               <div aria-hidden className="pointer-events-none absolute -top-20 -right-20 -z-10 size-64 animate-aurora rounded-full bg-teal/30 blur-3xl" />
               <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 -z-10 size-56 animate-aurora rounded-full bg-violet/25 blur-3xl [animation-delay:-5s]" />
@@ -892,7 +897,10 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         </div>
 
         {/* Repères : le temps qui reste et le planning */}
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <aside className="space-y-4 lg:self-start">
+          <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-details">
+            <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails (planning, annonce, équipe) <span className="text-slate-400 group-open:hidden">▾</span></summary>
+            <div className="mt-4 space-y-4">
           {days !== null && (
             <div className="plan-in relative overflow-hidden rounded-3xl bg-navy p-6 text-white shadow-xl">
               <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-teal/30 blur-3xl" />
@@ -942,6 +950,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
           {brief && brief.todo.length > 0 && <BuyerTodo id={data.id} items={brief.todo} initial={data.briefDone} />}
           {data.sourceLabel && <p className="px-2 text-xs text-slate-500">D&apos;après l&apos;annonce officielle ({data.sourceLabel}). En cas de doute, le dossier de l&apos;acheteur fait foi.</p>}
+            </div>
+          </details>
         </aside>
       </div>
     </div>
@@ -1928,43 +1938,85 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ platform, url, days, done, total, step1Done, onDeposit, onPrepare }: { platform: string | null; url: string | null; days: number | null; done: number; total: number; step1Done: boolean; onDeposit: () => void; onPrepare: () => void }) {
+function DepositPanel({ platform, url, days, documents, onDeposit, onPrepare, onMemoir }: { platform: string | null; url: string | null; days: number | null; documents: string[]; onDeposit: () => void; onPrepare: () => void; onMemoir: () => void }) {
+  const site = depositPlatform(url);
+  const [open, setOpen] = useState<number>(0);
+  const steps = [
+    {
+      title: "Préparez vos documents",
+      body: (
+        <>
+          <p>Avant d&apos;aller sur le site, rassemblez ces fichiers (en PDF de préférence) :</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {documents.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={onMemoir} className="rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white">Préparer mon mémoire technique</button>
+            <button type="button" onClick={onPrepare} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Vérifier que je peux répondre</button>
+          </div>
+        </>
+      ),
+    },
+    {
+      title: `Créez votre compte sur ${site.name}`,
+      body: (
+        <>
+          <p>{site.account}</p>
+          <p className="mt-2">{site.find}</p>
+          <p className="mt-2 text-slate-500">Astuce : faites-le dès aujourd&apos;hui. La validation du compte peut prendre un peu de temps.</p>
+        </>
+      ),
+    },
+    {
+      title: "Déposez votre offre",
+      body: (
+        <>
+          <p>{site.deposit}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Déposez au plus tard la veille : une offre arrivée une minute trop tard est refusée.</li>
+            <li>Gardez l&apos;accusé de dépôt (e-mail ou PDF) : c&apos;est votre preuve.</li>
+            <li>En revenant ici, dites-nous que c&apos;est fait : on suit le résultat avec vous.</li>
+          </ul>
+        </>
+      ),
+    },
+  ];
   return (
-    <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-1 ring-teal/30 sm:p-6" data-testid="deposit-panel">
+    <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-heading text-lg font-bold text-navy">
-            <Send className="size-5 text-teal-700" aria-hidden /> Votre dépôt
+          <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
+            <Send className="size-5 text-teal-700" aria-hidden /> Comment déposer votre candidature
           </p>
-          <p className="mt-1 text-sm text-slate-600">{platform ?? "Sur le site de dépôt de l'acheteur, indiqué dans l'annonce officielle."}</p>
+          <p className="mt-1 text-sm text-slate-600">3 étapes. Le dépôt se fait sur {site.name}, pas sur LinkProB2B : on vous guide jusqu&apos;au bout.</p>
         </div>
-        <div className="flex gap-2 text-center text-xs font-semibold">
-          {days !== null && (
-            <span className={cn("rounded-xl px-3 py-2", days <= 7 ? "bg-rose-50 text-rose-700" : "bg-sky text-navy")}>
-              <span className="block font-heading text-xl font-extrabold">{Math.max(0, days)}</span> jour{days > 1 ? "s" : ""} restant{days > 1 ? "s" : ""}
-            </span>
-          )}
-          <span className="rounded-xl bg-teal-50 px-3 py-2 text-teal-800">
-            <span className="block font-heading text-xl font-extrabold">
-              {done}/{total}
-            </span>{" "}
-            étapes
+        {days !== null && (
+          <span className={cn("rounded-xl px-3 py-2 text-center text-xs font-semibold", days <= 7 ? "bg-rose-50 text-rose-700" : "bg-sky text-navy")}>
+            <span className="block font-heading text-xl font-extrabold">{Math.max(0, days)}</span> jour{days > 1 ? "s" : ""} restant{days > 1 ? "s" : ""}
           </span>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {!step1Done && (
-          <button type="button" onClick={onPrepare} className="btn-shine inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5" data-testid="deposit-prepare">
-            <Check className="size-4" aria-hidden /> Avant de déposer : vérifier mon éligibilité (2 min)
-          </button>
-        )}
-        {url && (
-          <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5" data-testid="deposit-link">
-            <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt de l&apos;acheteur
-          </a>
         )}
       </div>
-      <p className="mt-3 text-xs text-slate-500">Le dépôt se fait sur le site de l&apos;acheteur : LinkProB2B ne dépose rien à votre place, mais vous accompagne jusqu&apos;au bout.</p>
+      <ol className="mt-4 space-y-2">
+        {steps.map((st, i) => (
+          <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
+            <button type="button" onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open === i} data-testid={`deposit-step-${i + 1}`}>
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-navy font-bold text-white">{i + 1}</span>
+              <span className="flex-1 font-semibold text-navy">{st.title}</span>
+              <ChevronDown className={cn("size-4 text-slate-400 transition", open === i && "rotate-180")} aria-hidden />
+            </button>
+            {open === i && <div className="px-4 pb-4 text-sm text-slate-700 sm:pl-14">{st.body}</div>}
+          </li>
+        ))}
+      </ol>
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
+          <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt ({site.name})
+        </a>
+      ) : (
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{platform ?? "Le lien du site de dépôt est dans l'annonce officielle (bouton « Voir l'annonce officielle »)."}</p>
+      )}
     </section>
   );
 }
