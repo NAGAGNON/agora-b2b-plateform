@@ -3,7 +3,7 @@
  * on donne le chemin habituel et on le dit (« en général »), sans promettre un intitulé précis.
  * Fonctions pures (testées).
  */
-export type DepositPlatform = { key: string; name: string; account: string; find: string; deposit: string; tips: string[]; signup: string | null };
+export type DepositPlatform = { key: string; name: string; account: string; find: string; deposit: string; tips: string[]; signup: string | null; shots?: { account?: { src: string; caption: string }; deposit?: { src: string; caption: string } } };
 
 const GENERIC: DepositPlatform = {
   key: "generic",
@@ -37,7 +37,7 @@ function signupUrl(key: string, u: URL): string {
 const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips" | "signup"> & { tips?: string[] } }[] = [
   {
     match: /marches-publics\.gouv\.fr/,
-    p: { key: "place", name: "PLACE (marches-publics.gouv.fr)", account: "Cliquez sur « Entreprise » puis « S'inscrire » : un compte gratuit, avec votre SIRET. Validez-le avec le lien reçu par e-mail.", find: "Ouvrez la consultation (le lien vous y amène) ; vous pouvez aussi la chercher avec sa référence.", deposit: "Dans la consultation, utilisez « Déposer une réponse » (ou « Répondre »), joignez vos fichiers, puis validez : vous recevez un accusé de réception par e-mail." },
+    p: { key: "place", name: "PLACE (marches-publics.gouv.fr)", shots: { account: { src: "/guides/place-compte.webp", caption: "Sur PLACE : entrez votre SIREN et votre SIRET dans le cadre entouré, puis « OK »." } }, account: "Cliquez sur « Entreprise » puis « S'inscrire » : un compte gratuit, avec votre SIRET. Validez-le avec le lien reçu par e-mail.", find: "Ouvrez la consultation (le lien vous y amène) ; vous pouvez aussi la chercher avec sa référence.", deposit: "Dans la consultation, utilisez « Déposer une réponse » (ou « Répondre »), joignez vos fichiers, puis validez : vous recevez un accusé de réception par e-mail." },
   },
   {
     match: /marches-publics\.info|aws-france|achatpublic\.com/,
@@ -45,7 +45,7 @@ const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips" | "signup"> & 
   },
   {
     match: /e-marchespublics\.com|dematis/,
-    p: { key: "dematis", name: "e-marchespublics (Dematis)", account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET et une adresse e-mail que vous consultez.", find: "Le lien ouvre la consultation. Téléchargez d'abord le dossier (DCE) : il faut souvent être connecté.", deposit: "Dans la consultation, cliquez sur le bouton de réponse électronique (« Déposer » / « Remettre une offre »), ajoutez vos fichiers, puis validez. Un accusé de réception vous est envoyé." },
+    p: { key: "dematis", name: "e-marchespublics (Dematis)", shots: { account: { src: "/guides/dematis-compte.webp", caption: "Sur e-marchespublics : cliquez sur « Créer un compte », dans la colonne de gauche." }, deposit: { src: "/guides/dematis-depot.webp", caption: "Dans la consultation, ouvrez l'onglet « depot » pour envoyer vos fichiers." } }, account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET et une adresse e-mail que vous consultez.", find: "Le lien ouvre la consultation. Téléchargez d'abord le dossier (DCE) : il faut souvent être connecté.", deposit: "Dans la consultation, cliquez sur le bouton de réponse électronique (« Déposer » / « Remettre une offre »), ajoutez vos fichiers, puis validez. Un accusé de réception vous est envoyé." },
   },
   {
     match: /maximilien\.fr/,
@@ -57,7 +57,7 @@ const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips" | "signup"> & 
   },
   {
     match: /local-trust\.com/,
-    p: { key: "localtrust", name: "Local Trust", account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET.", find: "Ouvrez la consultation par le lien.", deposit: "Cliquez sur « Répondre », ajoutez vos fichiers puis validez l'envoi. Gardez l'accusé de dépôt." },
+    p: { key: "localtrust", name: "Local Trust", shots: { account: { src: "/guides/localtrust-compte.webp", caption: "Sur Local Trust : entrez votre SIREN et votre SIRET dans le cadre entouré, puis « OK »." } }, account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET.", find: "Ouvrez la consultation par le lien.", deposit: "Cliquez sur « Répondre », ajoutez vos fichiers puis validez l'envoi. Gardez l'accusé de dépôt." },
   },
 ];
 

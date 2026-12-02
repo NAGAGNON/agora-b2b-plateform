@@ -1103,6 +1103,19 @@ function Conditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; i
   );
 }
 
+/** Capture du site de l'acheteur, avec le bouton où cliquer entouré (agrandie au clic). */
+function GuideShot({ src, caption }: { src: string; caption: string }) {
+  return (
+    <figure className="mt-3" data-testid="guide-shot">
+      <a href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-slate-200">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={caption} width={960} height={540} loading="lazy" className="h-auto w-full" />
+      </a>
+      <figcaption className="mt-1.5 text-xs font-semibold text-slate-600">{caption}</figcaption>
+    </figure>
+  );
+}
+
 /** Les conditions pour répondre, en clair : chaque condition, et ce qu'il faut faire pour la remplir. */
 function SimpleConditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; id: string }) {
   const certs = (brief.certifications ?? []).map((c) => ({ label: c, status: certStatus(c, mine) }));
@@ -1919,6 +1932,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
               <ExternalLink className="size-4" aria-hidden /> {site.key === "generic" ? "Ouvrir le site de l'acheteur" : `Créer mon compte sur ${site.name.split(" (")[0]}`}
             </a>
           )}
+          {site.shots?.account && <GuideShot {...site.shots.account} />}
           <p className="mt-3">{site.find}</p>
           <p className="mt-2 text-slate-500">Astuce : faites-le dès aujourd&apos;hui. La validation du compte peut prendre un peu de temps.</p>
         </>
@@ -1929,6 +1943,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
       body: (
         <>
           <p>{site.deposit}</p>
+          {site.shots?.deposit && <GuideShot {...site.shots.deposit} />}
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Déposez au plus tard la veille : une offre arrivée une minute trop tard est refusée.</li>
             <li>Gardez l&apos;accusé de dépôt (e-mail ou PDF) : c&apos;est votre preuve.</li>
