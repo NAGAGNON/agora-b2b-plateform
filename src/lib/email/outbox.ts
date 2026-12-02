@@ -92,7 +92,7 @@ export type NotificationPayload = { type?: string; title?: string; body?: string
 
 /** Gabarit des e-mails de notification (un par type d'événement, via le titre, le texte et l'action). */
 /** E-mails envoyés en nombre : par le SMTP d'abord (voir `bulk` dans sendEmail). */
-const BULK_TEMPLATES = new Set(["alert_digest", "reengagement", "testimonial_request"]);
+const BULK_TEMPLATES = new Set(["alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce"]);
 
 export function notificationLayout(template: string, payload: NotificationPayload, subject: string): Parameters<typeof renderEmail>[0] {
   const look = LOOK[payload.type ?? template];
