@@ -53,6 +53,7 @@ import { APPLICATION_GUIDE, LOST_ADVICE, followUpTemplate, questionTemplate, rej
 import { applicationPlan } from "@/lib/application-plan";
 import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
 import { replaceSection, splitSections } from "@/lib/memoir-sections";
+import { depositDocuments, depositPlatform, type DepositDoc } from "@/lib/deposit-platforms";
 import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
 import { loadTenderBrief, toggleBriefStep } from "@/app/actions/tender-brief";
@@ -160,10 +161,11 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       const r = await startApplicationGuide(data.id);
       if (!r.ok) return setError(r.error ?? "Réessayez.");
       setStage("RESPONSE_PREPARING");
-      setOpenStep(0);
-      setTimeout(() => document.getElementById("etape-1")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+      setTimeout(() => document.querySelector('[data-testid="deposit-panel"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
     });
   const later = stage === "INTERESTED";
+  // Le détail en 7 étapes est replié : le guide de dépôt en 3 étapes suffit pour avancer
+  const [detailOpen, setDetailOpen] = useState(false);
   // Cocher « je la garde pour plus tard » : enregistré, la personne reste sur la page et continue de lire
   const keep = () => {
     const value = !later;
@@ -327,14 +329,14 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       else setError(r.error ?? "Réessayez.");
     });
   const scrollTo = (i: number) => {
+    setDetailOpen(true);
     setOpenStep(i);
-    setTimeout(() => document.getElementById(`etape-${i + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    setTimeout(() => document.getElementById(i === 4 ? "memoire" : `etape-${i + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
-  // Retour depuis l'assistant : l'étape ouverte, sinon la prochaine à faire, sinon le haut de la candidature
-  const backStep = discovery || sent ? -1 : openStep >= 0 ? openStep : APPLICATION_GUIDE.findIndex((_, i) => !done.includes(i));
+  // Retour depuis l'assistant : le guide de dépôt (en préparation), sinon le haut de la candidature
   const backTo =
-    backStep >= 0
-      ? { label: `Étape ${backStep + 1} : ${APPLICATION_GUIDE[backStep]?.title ?? "Suivre le résultat"}`, onBack: () => scrollTo(backStep) }
+    !discovery && !sent
+      ? { label: "Votre dépôt en 3 étapes", onBack: () => document.querySelector('[data-testid="deposit-panel"]')?.scrollIntoView({ behavior: "smooth", block: "start" }) }
       : { label: "En haut de votre candidature", onBack: () => window.scrollTo({ top: 0, behavior: "smooth" }) };
 
   const visitHot = Boolean(brief?.site_visit && /obligatoire/i.test(brief.site_visit));
@@ -524,18 +526,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         </div>,
         document.body,
       )}
-      {!discovery && !sent && (
-        <DepositPanel
-          platform={brief?.submission ?? null}
-          url={brief?.submission_url ?? null}
-          days={days}
-          done={done.length}
-          total={APPLICATION_GUIDE.length}
-          step1Done={done.includes(0)}
-          onDeposit={goToDeposit}
-          onPrepare={() => scrollTo(0)}
-        />
-      )}
       {depositAsk && !sent && (
         <DepositQuestion
           id={data.id}
@@ -613,8 +603,19 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </div>
       </section>
+      {!discovery && !sent && (
+        <DepositPanel
+          id={data.id}
+          platform={brief?.submission ?? null}
+          url={brief?.submission_url ?? null}
+          days={days}
+          documents={depositDocuments(brief?.documents)}
+          onDeposit={goToDeposit}
+          onMemoir={() => scrollTo(4)}
+        />
+      )}
 
-      <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className={cn("grid gap-6 sm:gap-8", (discovery || sent) && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
         <div className="min-w-0 space-y-6">
           {/* À l'étude : l'essentiel de l'annonce d'abord, puis la décision (sans engagement) */}
           {discovery && essentials}
@@ -702,168 +703,32 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
 
           {/* Préparation : où en est la candidature, puis une étape à la fois */}
-          {!discovery && (
-            <>
-              <div className="plan-in">
-                <StepsProgress done={done} sent={sent} />
-              </div>
-              <div className="space-y-3" data-testid="steps">
-                <Step n={1} notes={notesFor(0)} title="Vérifier votre éligibilité" subtitle="Les conditions de l'acheteur, une par une." done={done.includes(0)} open={openStep === 0} onOpen={() => setOpenStep(openStep === 0 ? -1 : 0)} onToggle={(v) => toggleStep(0, v)} pending={pending}>
-                  <BriefZone state={briefState} brief={brief} allowed={data.briefAllowed} upgradeHref={data.upgradeHref}>
-                    {(b) => <Conditions brief={b} mine={data.mine} id={data.id} />}
-                  </BriefZone>
-                  {brief && (
-                    <div>
-                      <p className="mb-2 text-sm font-bold text-navy">Pour chaque condition : où en êtes-vous ?</p>
-                      <ChecksList
-                        opportunityId={data.id}
-                        section="eligibility"
-                        items={[...(brief.certifications ?? []), ...(brief.capacity ?? [])].map((x) => ({ key: x, label: x }))}
-                        initial={data.journey.eligibility}
-                        empty="L'annonce ne liste pas de condition particulière. Vérifiez le règlement de la consultation (sur le site de l'acheteur)."
-                      />
-                    </div>
-                  )}
-                  <HowTo items={APPLICATION_GUIDE[0].how} />
-                </Step>
-
-                <Step n={2} notes={notesFor(1)} title="Comprendre le besoin de l'acheteur" subtitle="Ce qu'il veut, le dossier, les questions et la visite." done={done.includes(1)} open={openStep === 1} onOpen={() => setOpenStep(openStep === 1 ? -1 : 1)} onToggle={(v) => toggleStep(1, v)} pending={pending}>
-                  {brief && (
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <p className="rounded-xl bg-sky px-3 py-2.5 text-sm text-navy ring-1 ring-slate-200 sm:col-span-3">
-                        <span className="block text-xs font-bold tracking-wide text-teal-700 uppercase">Ce que veut l&apos;acheteur</span>
-                        {brief.summary}
-                      </p>
-                      {brief.duration && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200"><span className="block text-xs font-semibold text-slate-500">Durée</span>{brief.duration}</p>}
-                      {brief.pricing && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200 sm:col-span-2"><span className="block text-xs font-semibold text-slate-500">Prix</span>{brief.pricing}</p>}
-                    </div>
-                  )}
-                  <DceTip />
-                  <InfoCard icon={FolderDown} title="Où aller" tone="teal">
-                    <p>{brief?.submission ?? "Sur le site de l'acheteur, indiqué dans l'annonce officielle."}</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {data.hasSource && (
-                        <a href={`/go/${data.id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={goToSource} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5">
-                          <ExternalLink className="size-4" aria-hidden /> Voir l&apos;annonce officielle
-                        </a>
-                      )}
-                      {brief?.submission_url && (
-                        <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" onClick={goToDeposit} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5">
-                          <ExternalLink className="size-4" aria-hidden /> Site de dépôt de l&apos;acheteur
-                        </a>
-                      )}
-                    </div>
-                  </InfoCard>
-                  {brief && brief.lots.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-sm font-bold text-navy">Les lots (on peut répondre à un seul)</p>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {brief.lots.map((l) => (
-                          <p key={l} className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 ring-1 ring-slate-200">
-                            {l}
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {brief?.site_visit ? (
-                    <InfoCard icon={MapPinned} title={visitHot ? "Visite obligatoire" : "Visite"} tone={visitHot ? "rose" : "teal"}>
-                      <p>{brief.site_visit}</p>
-                    </InfoCard>
-                  ) : briefState === "ready" ? (
-                    <p className="text-sm text-slate-600">L&apos;annonce ne parle pas de visite. Vérifiez dans le règlement de la consultation (sur le site de l&apos;acheteur).</p>
-                  ) : null}
-                  <TemplateCard icon={MessageSquareText} title="Modèle de question à l'acheteur" text={questionTemplate(tpl)} />
-                  <HowTo items={APPLICATION_GUIDE[1].how} />
-                </Step>
-
-                <Step n={3} notes={notesFor(2)} title="Évaluer vos capacités" subtitle="Équipe, matériel, trésorerie, délais : avez-vous ce qu'il faut ?" done={done.includes(2)} open={openStep === 2} onOpen={() => setOpenStep(openStep === 2 ? -1 : 2)} onToggle={(v) => toggleStep(2, v)} pending={pending}>
-                  <ChecksList opportunityId={data.id} section="capacities" items={CAPACITIES.map((c) => ({ key: c.key, label: c.label }))} initial={data.journey.capacities} />
-                  <HowTo items={APPLICATION_GUIDE[2].how} />
-                </Step>
-
-                <Step n={4} notes={notesFor(3)} title="Rassembler les documents" subtitle="Cochez chaque document dès qu'il est prêt." done={done.includes(3)} open={openStep === 3} onOpen={() => setOpenStep(openStep === 3 ? -1 : 3)} onToggle={(v) => toggleStep(3, v)} pending={pending}>
-                  <BriefZone state={briefState} brief={brief} allowed={data.briefAllowed} upgradeHref={data.upgradeHref}>
-                    {(b) =>
-                      b.documents.length ? (
-                        <div>
-                          <div className="mb-3 flex items-center gap-3">
-                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                              <div className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-all duration-500" style={{ width: `${(docs.length / b.documents.length) * 100}%` }} />
-                            </div>
-                            <span className="text-sm font-semibold text-navy">
-                              {docs.length}/{b.documents.length} prêtes
-                            </span>
-                          </div>
-                          <ul className="grid gap-2 sm:grid-cols-2">
-                            {b.documents.map((d, i) => {
-                              const ok = docs.includes(i);
-                              return (
-                                <li key={d}>
-                                  <label className={cn("flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 transition hover:-translate-y-0.5", ok ? "bg-teal-50 ring-teal/30" : "bg-white ring-slate-200 hover:ring-teal")}>
-                                    <input type="checkbox" className="peer sr-only" checked={ok} disabled={pending} onChange={(e) => toggleDoc(i, e.target.checked)} />
-                                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md ring-2 transition peer-focus-visible:ring-teal", ok ? "bg-gradient-to-br from-teal to-violet text-white ring-transparent" : "text-transparent ring-slate-300")}>
-                                      <Check className="size-4" aria-hidden />
-                                    </span>
-                                    <span className={cn("text-sm", ok ? "text-slate-500 line-through" : "font-medium text-slate-800")}>{d}</span>
-                                  </label>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-slate-600">La liste des pièces est dans le règlement de la consultation (sur le site de l&apos;acheteur).</p>
-                      )
-                    }
-                  </BriefZone>
-                  <HowTo items={APPLICATION_GUIDE[3].how} />
-                </Step>
-
-                <Step n={5} notes={notesFor(4)} title="Préparer votre offre" subtitle="Ce qui rapporte des points, et une trame déjà préparée pour vous." done={done.includes(4)} open={openStep === 4} onOpen={() => setOpenStep(openStep === 4 ? -1 : 4)} onToggle={(v) => toggleStep(4, v)} pending={pending}>
-                  {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
-                  <ScoringExplainer />
-                  <OfferCheck id={data.id} />
-                  <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
-                  <HowTo items={APPLICATION_GUIDE[4].how} />
-                </Step>
-
-                <Step n={6} notes={notesFor(5)} title="Organiser et déposer votre candidature" subtitle="Vérifiez tout, déposez sur le site de l'acheteur, notez la référence." done={sent || done.includes(5)} open={openStep === 5} onOpen={() => setOpenStep(openStep === 5 ? -1 : 5)} pending={pending}>
-                  {brief?.submission && (
-                    <InfoCard icon={Send} title="Où déposer" tone="teal">
-                      <p>{brief.submission}</p>
-                    </InfoCard>
-                  )}
-                  {!sent && <DepositEve id={data.id} deadline={data.deadline} />}
-                  <HowTo items={APPLICATION_GUIDE[5].how} />
-                  <SubmissionForm
-                    opportunityId={data.id}
-                    initial={data.journey.submission ?? (sent ? { status: "submitted", date: data.submittedAt ?? undefined } : undefined)}
-                    onSaved={(j) => {
-                      if (j.submission?.status === "submitted" && !sent) setStage("RESPONSE_SENT");
-                    }}
-                  />
-                </Step>
-
-                <Step n={7} notes={notesFor(6)} title="Suivre le résultat" subtitle="Notez chaque nouvelle de l'acheteur, jusqu'à la décision finale." done={stage === "WON" || stage === "LOST"} open={openStep === 6} onOpen={() => setOpenStep(openStep === 6 ? -1 : 6)} pending={pending}>
-                  <ResultTracker opportunityId={data.id} initial={data.journey.results ?? []} enabled={sent} />
-                </Step>
-              </div>
-            </>
+          {/* Mémoire technique : ouvert depuis le guide de dépôt, ou déjà commencé (rien n'est perdu) */}
+          {!discovery && !sent && (detailOpen || Boolean(data.draft)) && (
+            <section id="memoire" className="plan-in space-y-3" data-testid="memoir-section">
+              <h2 className="font-heading text-xl font-bold text-navy">Mon mémoire technique</h2>
+              {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
+              <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
+            </section>
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
-          {!discovery && essentials}
-
-          {!discovery && <TeamFollow id={data.id} team={data.team} initial={data.followers} />}
-
-          {stage !== "DETECTED" && <Journal id={data.id} entries={journal} setEntries={setJournal} />}
+          {!discovery && (
+            <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-tools">
+              <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails : résumé de l&apos;annonce, équipe, journal <span className="text-slate-400 group-open:hidden">▾</span></summary>
+              <div className="mt-4 space-y-6">
+                {essentials}
+                <TeamFollow id={data.id} team={data.team} initial={data.followers} />
+                {stage !== "DETECTED" && <Journal id={data.id} entries={journal} setEntries={setJournal} />}
+              </div>
+            </details>
+          )}
 
           {/* Une question ? L'assistant répond à partir de l'avis */}
           <ApplicationAssistant id={data.id} initial={data.questions} suggestions={assistantSuggestions(brief, data.mine)} backTo={backTo} />
 
-          {/* Fin de page : l'annonce officielle */}
-          {data.hasSource && (
+          {/* Fin de page : l'annonce officielle (pendant l'étude seulement ; ensuite le guide de dépôt suffit) */}
+          {data.hasSource && discovery && (
             <section className="plan-in relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-navy to-navy-900 p-6 text-white shadow-xl sm:p-8" data-testid="official-section">
               <div aria-hidden className="pointer-events-none absolute -top-20 -right-20 -z-10 size-64 animate-aurora rounded-full bg-teal/30 blur-3xl" />
               <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 -z-10 size-56 animate-aurora rounded-full bg-violet/25 blur-3xl [animation-delay:-5s]" />
@@ -892,7 +757,11 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         </div>
 
         {/* Repères : le temps qui reste et le planning */}
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        {(discovery || sent) && (
+        <aside className="space-y-4 lg:self-start">
+          <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-details">
+            <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails (planning, annonce, équipe) <span className="text-slate-400 group-open:hidden">▾</span></summary>
+            <div className="mt-4 space-y-4">
           {days !== null && (
             <div className="plan-in relative overflow-hidden rounded-3xl bg-navy p-6 text-white shadow-xl">
               <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-teal/30 blur-3xl" />
@@ -942,7 +811,10 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
           {brief && brief.todo.length > 0 && <BuyerTodo id={data.id} items={brief.todo} initial={data.briefDone} />}
           {data.sourceLabel && <p className="px-2 text-xs text-slate-500">D&apos;après l&apos;annonce officielle ({data.sourceLabel}). En cas de doute, le dossier de l&apos;acheteur fait foi.</p>}
+            </div>
+          </details>
         </aside>
+        )}
       </div>
     </div>
   );
@@ -1928,43 +1800,121 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ platform, url, days, done, total, step1Done, onDeposit, onPrepare }: { platform: string | null; url: string | null; days: number | null; done: number; total: number; step1Done: boolean; onDeposit: () => void; onPrepare: () => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void }) {
+  const site = depositPlatform(url);
+  const key = `lp-deposit-steps-${id}`;
+  const [doneSteps, setDoneSteps] = useState<number[]>(() => {
+    try {
+      return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
+    } catch {
+      return [];
+    }
+  });
+  const [open, setOpen] = useState<number>(() => [0, 1, 2].find((n) => !doneSteps.includes(n)) ?? 2);
+  const markDone = (i: number) => {
+    const next = Array.from(new Set([...doneSteps, i]));
+    setDoneSteps(next);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+  };
+  const steps = [
+    {
+      title: "Préparez vos documents",
+      body: (
+        <>
+          <p>Préparez ces fichiers (en PDF) :</p>
+          <ul className="mt-3 space-y-2" data-testid="deposit-docs">
+            {documents.map((d) => (
+              <li key={d.name} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+                <p className="font-semibold text-navy">{d.name}</p>
+                <details className="mt-0.5 text-slate-600">
+                  <summary className="cursor-pointer text-xs font-semibold text-teal-700">En savoir plus</summary>
+                  <p className="mt-1">{d.what}</p>
+                </details>
+                {d.action === "dc1" || d.action === "dc2" ? (
+                  <a href={`/api/opportunites/${id}/dc?form=${d.action}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
+                    <Download className="size-3.5" aria-hidden /> Télécharger mon {d.action.toUpperCase()} pré-rempli (Word)
+                  </a>
+                ) : d.action === "memoir" ? (
+                  <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
+                    <PenLine className="size-3.5" aria-hidden /> Rédiger mon mémoire avec l&apos;assistant
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+
+        </>
+      ),
+    },
+    {
+      title: `Créez votre compte sur ${site.name}`,
+      body: (
+        <>
+          <p>{site.account}</p>
+          <p className="mt-2">{site.find}</p>
+          <p className="mt-2 text-slate-500">Astuce : faites-le dès aujourd&apos;hui. La validation du compte peut prendre un peu de temps.</p>
+        </>
+      ),
+    },
+    {
+      title: "Déposez votre offre",
+      body: (
+        <>
+          <p>{site.deposit}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Déposez au plus tard la veille : une offre arrivée une minute trop tard est refusée.</li>
+            <li>Gardez l&apos;accusé de dépôt (e-mail ou PDF) : c&apos;est votre preuve.</li>
+            <li>En revenant ici, dites-nous que c&apos;est fait : on suit le résultat avec vous.</li>
+          </ul>
+        </>
+      ),
+    },
+  ];
   return (
-    <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-1 ring-teal/30 sm:p-6" data-testid="deposit-panel">
+    <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-heading text-lg font-bold text-navy">
-            <Send className="size-5 text-teal-700" aria-hidden /> Votre dépôt
+          <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
+            <Send className="size-5 text-teal-700" aria-hidden /> Comment déposer votre candidature
           </p>
-          <p className="mt-1 text-sm text-slate-600">{platform ?? "Sur le site de dépôt de l'acheteur, indiqué dans l'annonce officielle."}</p>
+          <p className="mt-1 text-sm text-slate-600">3 étapes. Le dépôt se fait sur {site.name}, pas sur LinkProB2B : on vous guide jusqu&apos;au bout.</p>
         </div>
-        <div className="flex gap-2 text-center text-xs font-semibold">
-          {days !== null && (
-            <span className={cn("rounded-xl px-3 py-2", days <= 7 ? "bg-rose-50 text-rose-700" : "bg-sky text-navy")}>
-              <span className="block font-heading text-xl font-extrabold">{Math.max(0, days)}</span> jour{days > 1 ? "s" : ""} restant{days > 1 ? "s" : ""}
-            </span>
-          )}
-          <span className="rounded-xl bg-teal-50 px-3 py-2 text-teal-800">
-            <span className="block font-heading text-xl font-extrabold">
-              {done}/{total}
-            </span>{" "}
-            étapes
+        {days !== null && (
+          <span className={cn("rounded-xl px-3 py-2 text-center text-xs font-semibold", days <= 7 ? "bg-rose-50 text-rose-700" : "bg-sky text-navy")}>
+            <span className="block font-heading text-xl font-extrabold">{Math.max(0, days)}</span> jour{days > 1 ? "s" : ""} restant{days > 1 ? "s" : ""}
           </span>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {!step1Done && (
-          <button type="button" onClick={onPrepare} className="btn-shine inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5" data-testid="deposit-prepare">
-            <Check className="size-4" aria-hidden /> Avant de déposer : vérifier mon éligibilité (2 min)
-          </button>
-        )}
-        {url && (
-          <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5" data-testid="deposit-link">
-            <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt de l&apos;acheteur
-          </a>
         )}
       </div>
-      <p className="mt-3 text-xs text-slate-500">Le dépôt se fait sur le site de l&apos;acheteur : LinkProB2B ne dépose rien à votre place, mais vous accompagne jusqu&apos;au bout.</p>
+      <ol className="mt-4 space-y-2">
+        {steps.map((st, i) => (
+          <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
+            <button type="button" onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open === i} data-testid={`deposit-step-${i + 1}`}>
+              <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full font-bold text-white", doneSteps.includes(i) ? "bg-teal-600" : "bg-navy")}>{doneSteps.includes(i) ? <Check className="size-4" aria-hidden /> : i + 1}</span>
+              <span className="flex-1 font-semibold text-navy">{st.title}</span>
+              <ChevronDown className={cn("size-4 text-slate-400 transition", open === i && "rotate-180")} aria-hidden />
+            </button>
+            {open === i && (
+              <div className="px-4 pb-4 text-sm text-slate-700 sm:pl-14">
+                {st.body}
+                {i < steps.length - 1 && (
+                  <button type="button" onClick={() => { markDone(i); setOpen(i + 1); }} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid={`deposit-next-${i + 1}`}>
+                    <Check className="size-4" aria-hidden /> C&apos;est fait : étape suivante
+                  </button>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
+          <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt ({site.name})
+        </a>
+      ) : (
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{platform ?? "Le lien du site de dépôt est dans l'annonce officielle (bouton « Voir l'annonce officielle »)."}</p>
+      )}
     </section>
   );
 }

@@ -32,7 +32,7 @@ export function MeetingForm({ members }: { members: { email: string; name: strin
           } catch {}
           const r = await scheduleMeeting({
             email: String(fd.get("email") ?? "").trim(),
-            name: String(fd.get("name") ?? "") || member?.name,
+            name: String(fd.get("name") ?? ""),
             date: String(fd.get("date") ?? ""),
             time: String(fd.get("time") ?? ""),
             duration: Number(fd.get("duration") ?? 30),

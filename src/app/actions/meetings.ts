@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
 import { renderEmail } from "@/lib/email/templates";
-import { calendarLinks, fmtParis, kindLabel, parisToUtc } from "@/lib/meetings";
+import { fmtParis, kindLabel, parisToUtc } from "@/lib/meetings";
 import { logServerError } from "@/lib/errors";
 
 const Input = z.object({
@@ -34,11 +34,8 @@ export async function scheduleMeeting(input: z.input<typeof Input>): Promise<{ o
 
   const admin = createAdminClient();
   const { data: user } = await admin.from("users").select("id, full_name").ilike("email", d.email).maybeSingle();
-  const first = d.name?.split(" ")[0] || user?.full_name?.split(" ")[0] || null;
+  const first = d.name?.trim().split(" ")[0] || null;
   const when = fmtParis(start);
-  const where = d.kind === "TELEPHONE" ? (d.link ? `Par téléphone : ${d.link}` : "Par téléphone : nous vous appelons") : `${kindLabel(d.kind)} : ${d.link}`;
-  const details = [d.topic, d.message ?? "", where].filter(Boolean).join("\n\n");
-  const cal = calendarLinks({ title: `LinkProB2B · ${d.topic}`, start, minutes: d.duration, details, location: d.kind === "TELEPHONE" ? "Téléphone" : (d.link ?? "") });
 
   const { html, text } = renderEmail({
     kicker: "Rendez-vous",
@@ -49,8 +46,8 @@ export async function scheduleMeeting(input: z.input<typeof Input>): Promise<{ o
       `Voici la confirmation de notre rendez-vous : ${d.topic}.`,
       `Quand : ${when} (heure de Paris), durée ${d.duration} minutes.`,
       d.kind === "TELEPHONE" ? (d.link ? `Comment : par téléphone, au ${d.link}.` : "Comment : par téléphone, nous vous appelons à l'heure prévue.") : `Comment : en visio ${kindLabel(d.kind)}, avec le bouton ci-dessous (aucune installation nécessaire depuis un ordinateur).`,
+      ...(d.kind !== "TELEPHONE" ? [`Lien de la réunion : ${d.link}`] : []),
       ...(d.message ? [d.message] : []),
-      `Ajouter à votre agenda : Google (${cal.google}) ou Outlook (${cal.outlook}).`,
       "Un empêchement ? Répondez simplement à cet e-mail.",
     ],
     cta: d.kind === "TELEPHONE" ? undefined : { label: `Rejoindre la réunion ${kindLabel(d.kind)}`, url: d.link! },
