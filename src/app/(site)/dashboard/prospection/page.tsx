@@ -29,6 +29,7 @@ export default async function ProspectionPage(props: { searchParams: Promise<Rec
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy">Ma prospection</h1>
+        <p className="mt-1 inline-flex rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal/30">Gratuit actuellement — deviendra payant après le lancement</p>
         <p className="text-sm text-slate-600">Vos contacts commerciaux, où en est chacun, et la prochaine action à faire.</p>
       </div>
       <ContactsBoard rows={status ? rows.filter((r) => r.status === status) : rows} total={rows.length} counts={counts} status={status} />
