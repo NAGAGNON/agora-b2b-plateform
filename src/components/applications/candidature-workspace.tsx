@@ -161,9 +161,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       const r = await startApplicationGuide(data.id);
       if (!r.ok) return setError(r.error ?? "Réessayez.");
       setStage("RESPONSE_PREPARING");
-      setDetailOpen(true);
-      setOpenStep(0);
-      setTimeout(() => document.getElementById("etape-1")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+      setTimeout(() => document.querySelector('[data-testid="deposit-panel"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
     });
   const later = stage === "INTERESTED";
   // Le détail en 7 étapes est replié : le guide de dépôt en 3 étapes suffit pour avancer
@@ -333,13 +331,12 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
   const scrollTo = (i: number) => {
     setDetailOpen(true);
     setOpenStep(i);
-    setTimeout(() => document.getElementById(`etape-${i + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    setTimeout(() => document.getElementById(i === 4 ? "memoire" : `etape-${i + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
-  // Retour depuis l'assistant : l'étape ouverte, sinon la prochaine à faire, sinon le haut de la candidature
-  const backStep = discovery || sent ? -1 : openStep >= 0 ? openStep : APPLICATION_GUIDE.findIndex((_, i) => !done.includes(i));
+  // Retour depuis l'assistant : le guide de dépôt (en préparation), sinon le haut de la candidature
   const backTo =
-    backStep >= 0
-      ? { label: `Étape ${backStep + 1} : ${APPLICATION_GUIDE[backStep]?.title ?? "Suivre le résultat"}`, onBack: () => scrollTo(backStep) }
+    !discovery && !sent
+      ? { label: "Votre dépôt en 3 étapes", onBack: () => document.querySelector('[data-testid="deposit-panel"]')?.scrollIntoView({ behavior: "smooth", block: "start" }) }
       : { label: "En haut de votre candidature", onBack: () => window.scrollTo({ top: 0, behavior: "smooth" }) };
 
   const visitHot = Boolean(brief?.site_visit && /obligatoire/i.test(brief.site_visit));
@@ -529,17 +526,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         </div>,
         document.body,
       )}
-      {!discovery && !sent && (
-        <DepositPanel
-          id={data.id}
-          platform={brief?.submission ?? null}
-          url={brief?.submission_url ?? null}
-          days={days}
-          documents={depositDocuments(brief?.documents)}
-          onDeposit={goToDeposit}
-          onMemoir={() => scrollTo(4)}
-        />
-      )}
       {depositAsk && !sent && (
         <DepositQuestion
           id={data.id}
@@ -617,8 +603,19 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </div>
       </section>
+      {!discovery && !sent && (
+        <DepositPanel
+          id={data.id}
+          platform={brief?.submission ?? null}
+          url={brief?.submission_url ?? null}
+          days={days}
+          documents={depositDocuments(brief?.documents)}
+          onDeposit={goToDeposit}
+          onMemoir={() => scrollTo(4)}
+        />
+      )}
 
-      <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className={cn("grid gap-6 sm:gap-8", (discovery || sent) && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
         <div className="min-w-0 space-y-6">
           {/* À l'étude : l'essentiel de l'annonce d'abord, puis la décision (sans engagement) */}
           {discovery && essentials}
@@ -706,163 +703,19 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
 
           {/* Préparation : où en est la candidature, puis une étape à la fois */}
-          {!discovery && (
-            <details open={detailOpen || sent} onToggle={(e) => setDetailOpen((e.currentTarget as HTMLDetailsElement).open)} className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="detail-steps">
-              <summary className="cursor-pointer list-none font-semibold text-navy">Le détail, étape par étape (facultatif) <span className="text-slate-400 group-open:hidden">▾</span></summary>
-              <div className="mt-4 space-y-6">
-              <div className="plan-in">
-                <StepsProgress done={done} sent={sent} />
-              </div>
-              <div className="space-y-3" data-testid="steps">
-                <Step n={1} notes={notesFor(0)} title="Vérifier votre éligibilité" subtitle="Les conditions de l'acheteur, une par une." done={done.includes(0)} open={openStep === 0} onOpen={() => setOpenStep(openStep === 0 ? -1 : 0)} onToggle={(v) => toggleStep(0, v)} pending={pending}>
-                  <BriefZone state={briefState} brief={brief} allowed={data.briefAllowed} upgradeHref={data.upgradeHref}>
-                    {(b) => <Conditions brief={b} mine={data.mine} id={data.id} />}
-                  </BriefZone>
-                  {brief && (
-                    <div>
-                      <p className="mb-2 text-sm font-bold text-navy">Pour chaque condition : où en êtes-vous ?</p>
-                      <ChecksList
-                        opportunityId={data.id}
-                        section="eligibility"
-                        items={[...(brief.certifications ?? []), ...(brief.capacity ?? [])].map((x) => ({ key: x, label: x }))}
-                        initial={data.journey.eligibility}
-                        empty="L'annonce ne liste pas de condition particulière. Vérifiez le règlement de la consultation (sur le site de l'acheteur)."
-                      />
-                    </div>
-                  )}
-                  <HowTo items={APPLICATION_GUIDE[0].how} />
-                </Step>
-
-                <Step n={2} notes={notesFor(1)} title="Comprendre le besoin de l'acheteur" subtitle="Ce qu'il veut, le dossier, les questions et la visite." done={done.includes(1)} open={openStep === 1} onOpen={() => setOpenStep(openStep === 1 ? -1 : 1)} onToggle={(v) => toggleStep(1, v)} pending={pending}>
-                  {brief && (
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <p className="rounded-xl bg-sky px-3 py-2.5 text-sm text-navy ring-1 ring-slate-200 sm:col-span-3">
-                        <span className="block text-xs font-bold tracking-wide text-teal-700 uppercase">Ce que veut l&apos;acheteur</span>
-                        {brief.summary}
-                      </p>
-                      {brief.duration && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200"><span className="block text-xs font-semibold text-slate-500">Durée</span>{brief.duration}</p>}
-                      {brief.pricing && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200 sm:col-span-2"><span className="block text-xs font-semibold text-slate-500">Prix</span>{brief.pricing}</p>}
-                    </div>
-                  )}
-                  <DceTip />
-                  <InfoCard icon={FolderDown} title="Où aller" tone="teal">
-                    <p>{brief?.submission ?? "Sur le site de l'acheteur, indiqué dans l'annonce officielle."}</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {data.hasSource && (
-                        <a href={`/go/${data.id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={goToSource} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5">
-                          <ExternalLink className="size-4" aria-hidden /> Voir l&apos;annonce officielle
-                        </a>
-                      )}
-                      {brief?.submission_url && (
-                        <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" onClick={goToDeposit} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal/40 transition hover:-translate-y-0.5">
-                          <ExternalLink className="size-4" aria-hidden /> Site de dépôt de l&apos;acheteur
-                        </a>
-                      )}
-                    </div>
-                  </InfoCard>
-                  {brief && brief.lots.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-sm font-bold text-navy">Les lots (on peut répondre à un seul)</p>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {brief.lots.map((l) => (
-                          <p key={l} className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 ring-1 ring-slate-200">
-                            {l}
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {brief?.site_visit ? (
-                    <InfoCard icon={MapPinned} title={visitHot ? "Visite obligatoire" : "Visite"} tone={visitHot ? "rose" : "teal"}>
-                      <p>{brief.site_visit}</p>
-                    </InfoCard>
-                  ) : briefState === "ready" ? (
-                    <p className="text-sm text-slate-600">L&apos;annonce ne parle pas de visite. Vérifiez dans le règlement de la consultation (sur le site de l&apos;acheteur).</p>
-                  ) : null}
-                  <TemplateCard icon={MessageSquareText} title="Modèle de question à l'acheteur" text={questionTemplate(tpl)} />
-                  <HowTo items={APPLICATION_GUIDE[1].how} />
-                </Step>
-
-                <Step n={3} notes={notesFor(2)} title="Évaluer vos capacités" subtitle="Équipe, matériel, trésorerie, délais : avez-vous ce qu'il faut ?" done={done.includes(2)} open={openStep === 2} onOpen={() => setOpenStep(openStep === 2 ? -1 : 2)} onToggle={(v) => toggleStep(2, v)} pending={pending}>
-                  <ChecksList opportunityId={data.id} section="capacities" items={CAPACITIES.map((c) => ({ key: c.key, label: c.label }))} initial={data.journey.capacities} />
-                  <HowTo items={APPLICATION_GUIDE[2].how} />
-                </Step>
-
-                <Step n={4} notes={notesFor(3)} title="Rassembler les documents" subtitle="Cochez chaque document dès qu'il est prêt." done={done.includes(3)} open={openStep === 3} onOpen={() => setOpenStep(openStep === 3 ? -1 : 3)} onToggle={(v) => toggleStep(3, v)} pending={pending}>
-                  <BriefZone state={briefState} brief={brief} allowed={data.briefAllowed} upgradeHref={data.upgradeHref}>
-                    {(b) =>
-                      b.documents.length ? (
-                        <div>
-                          <div className="mb-3 flex items-center gap-3">
-                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                              <div className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-all duration-500" style={{ width: `${(docs.length / b.documents.length) * 100}%` }} />
-                            </div>
-                            <span className="text-sm font-semibold text-navy">
-                              {docs.length}/{b.documents.length} prêtes
-                            </span>
-                          </div>
-                          <ul className="grid gap-2 sm:grid-cols-2">
-                            {b.documents.map((d, i) => {
-                              const ok = docs.includes(i);
-                              return (
-                                <li key={d}>
-                                  <label className={cn("flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 transition hover:-translate-y-0.5", ok ? "bg-teal-50 ring-teal/30" : "bg-white ring-slate-200 hover:ring-teal")}>
-                                    <input type="checkbox" className="peer sr-only" checked={ok} disabled={pending} onChange={(e) => toggleDoc(i, e.target.checked)} />
-                                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md ring-2 transition peer-focus-visible:ring-teal", ok ? "bg-gradient-to-br from-teal to-violet text-white ring-transparent" : "text-transparent ring-slate-300")}>
-                                      <Check className="size-4" aria-hidden />
-                                    </span>
-                                    <span className={cn("text-sm", ok ? "text-slate-500 line-through" : "font-medium text-slate-800")}>{d}</span>
-                                  </label>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-slate-600">La liste des pièces est dans le règlement de la consultation (sur le site de l&apos;acheteur).</p>
-                      )
-                    }
-                  </BriefZone>
-                  <HowTo items={APPLICATION_GUIDE[3].how} />
-                </Step>
-
-                <Step n={5} notes={notesFor(4)} title="Préparer votre offre" subtitle="Ce qui rapporte des points, et une trame déjà préparée pour vous." done={done.includes(4)} open={openStep === 4} onOpen={() => setOpenStep(openStep === 4 ? -1 : 4)} onToggle={(v) => toggleStep(4, v)} pending={pending}>
-                  {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
-                  <ScoringExplainer />
-                  <OfferCheck id={data.id} />
-                  <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
-                  <HowTo items={APPLICATION_GUIDE[4].how} />
-                </Step>
-
-                <Step n={6} notes={notesFor(5)} title="Organiser et déposer votre candidature" subtitle="Vérifiez tout, déposez sur le site de l'acheteur, notez la référence." done={sent || done.includes(5)} open={openStep === 5} onOpen={() => setOpenStep(openStep === 5 ? -1 : 5)} pending={pending}>
-                  {brief?.submission && (
-                    <InfoCard icon={Send} title="Où déposer" tone="teal">
-                      <p>{brief.submission}</p>
-                    </InfoCard>
-                  )}
-                  {!sent && <DepositEve id={data.id} deadline={data.deadline} />}
-                  <HowTo items={APPLICATION_GUIDE[5].how} />
-                  <SubmissionForm
-                    opportunityId={data.id}
-                    initial={data.journey.submission ?? (sent ? { status: "submitted", date: data.submittedAt ?? undefined } : undefined)}
-                    onSaved={(j) => {
-                      if (j.submission?.status === "submitted" && !sent) setStage("RESPONSE_SENT");
-                    }}
-                  />
-                </Step>
-
-                <Step n={7} notes={notesFor(6)} title="Suivre le résultat" subtitle="Notez chaque nouvelle de l'acheteur, jusqu'à la décision finale." done={stage === "WON" || stage === "LOST"} open={openStep === 6} onOpen={() => setOpenStep(openStep === 6 ? -1 : 6)} pending={pending}>
-                  <ResultTracker opportunityId={data.id} initial={data.journey.results ?? []} enabled={sent} />
-                </Step>
-              </div>
-              </div>
-            </details>
+          {/* Mémoire technique : ouvert depuis le guide de dépôt, ou déjà commencé (rien n'est perdu) */}
+          {!discovery && !sent && (detailOpen || Boolean(data.draft)) && (
+            <section id="memoire" className="plan-in space-y-3" data-testid="memoir-section">
+              <h2 className="font-heading text-xl font-bold text-navy">Mon mémoire technique</h2>
+              {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
+              <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
+            </section>
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
           {!discovery && (
             <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-tools">
-              <summary className="cursor-pointer list-none font-semibold text-navy">Résumé de l&apos;annonce, équipe et journal <span className="text-slate-400 group-open:hidden">▾</span></summary>
+              <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails : résumé de l&apos;annonce, équipe, journal <span className="text-slate-400 group-open:hidden">▾</span></summary>
               <div className="mt-4 space-y-6">
                 {essentials}
                 <TeamFollow id={data.id} team={data.team} initial={data.followers} />
@@ -904,6 +757,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         </div>
 
         {/* Repères : le temps qui reste et le planning */}
+        {(discovery || sent) && (
         <aside className="space-y-4 lg:self-start">
           <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-details">
             <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails (planning, annonce, équipe) <span className="text-slate-400 group-open:hidden">▾</span></summary>
@@ -960,6 +814,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             </div>
           </details>
         </aside>
+        )}
       </div>
     </div>
   );

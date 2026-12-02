@@ -24,7 +24,7 @@ test("assistant de candidature : petit bouton, aucune invitation automatique", a
 });
 
 // Après une réponse de l'assistant : bouton qui ramène à l'étape en cours de la candidature
-test("assistant de candidature : retour à l'étape en cours après une réponse", async ({ page }) => {
+test("assistant de candidature : retour au guide de dépôt après une réponse", async ({ page }) => {
   await login(page, "fournisseur@demo.linkprob2b.test");
   const { data: user } = await db.from("users").select("id").eq("email", "fournisseur@demo.linkprob2b.test").single();
   const { data: item } = await db
@@ -44,10 +44,10 @@ test("assistant de candidature : retour à l'étape en cours après une réponse
     await page.getByTestId("assistant-fab").click();
     const back = page.getByTestId("assistant-back");
     await expect(back).toBeVisible();
-    await expect(back).toContainText(/Étape \d : /);
+    await expect(back).toContainText("Votre dépôt en 3 étapes");
     await back.getByRole("button", { name: "Retour à ma candidature" }).click();
     await expect(page.getByTestId("assistant-panel")).not.toBeInViewport();
-    await expect(page.locator("section[id^='etape-'] button[aria-expanded='true']").first()).toBeInViewport();
+    await expect(page.getByTestId("deposit-panel")).toBeInViewport();
   } finally {
     await db.from("application_questions").delete().eq("id", q!.id);
   }
