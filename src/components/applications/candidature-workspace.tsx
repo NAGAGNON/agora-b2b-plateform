@@ -736,6 +736,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                       {brief.pricing && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200 sm:col-span-2"><span className="block text-xs font-semibold text-slate-500">Prix</span>{brief.pricing}</p>}
                     </div>
                   )}
+                  <DceTip />
                   <InfoCard icon={FolderDown} title="Où aller" tone="teal">
                     <p>{brief?.submission ?? "Sur le site de l'acheteur, indiqué dans l'annonce officielle."}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -819,6 +820,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
                 <Step n={5} notes={notesFor(4)} title="Préparer votre offre" subtitle="Ce qui rapporte des points, et une trame déjà préparée pour vous." done={done.includes(4)} open={openStep === 4} onOpen={() => setOpenStep(openStep === 4 ? -1 : 4)} onToggle={(v) => toggleStep(4, v)} pending={pending}>
                   {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
+                  <ScoringExplainer />
+                  <OfferCheck id={data.id} />
                   <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
                   <HowTo items={APPLICATION_GUIDE[4].how} />
                 </Step>
@@ -829,6 +832,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                       <p>{brief.submission}</p>
                     </InfoCard>
                   )}
+                  {!sent && <DepositEve id={data.id} deadline={data.deadline} />}
                   <HowTo items={APPLICATION_GUIDE[5].how} />
                   <SubmissionForm
                     opportunityId={data.id}
@@ -1330,6 +1334,10 @@ function Result({ stage, pending, onWon, onLost, submittedAt, rejection }: { sta
       <div className="space-y-4">
         <InfoCard icon={Lightbulb} title="Pour progresser" tone="teal">
           <Bullets items={LOST_ADVICE} />
+        </InfoCard>
+        <InfoCard icon={Scale} title="Vos droits après un rejet" tone="teal">
+          <p>L&apos;acheteur doit vous dire pourquoi votre offre n&apos;a pas été retenue : demandez-lui les motifs (modèle ci-dessous), ainsi que la note et le nom de l&apos;entreprise retenue.</p>
+          <p className="mt-2">Si vous pensez que la procédure n&apos;a pas été respectée, un recours est possible devant le tribunal administratif, en général dans les <strong>11 jours</strong> qui suivent le courrier de rejet (avant la signature du contrat). Pour cela, faites-vous conseiller par un avocat en droit public.</p>
         </InfoCard>
         <TemplateCard icon={MessageSquareText} title="Modèle de demande des motifs du rejet" text={rejection} />
       </div>
@@ -2005,5 +2013,106 @@ function DepositQuestion({ id, pending, onDeposited, onClose }: { id: string; pe
         </div>
       )}
     </section>
+  );
+}
+
+/** Étape 2 : récupérer le dossier de l'acheteur sans attendre. */
+function DceTip() {
+  return (
+    <InfoCard icon={FolderDown} title="Téléchargez le dossier de l'acheteur dès aujourd'hui" tone="teal">
+      <p>Le dossier (on dit « DCE ») contient tout : le besoin, les pièces demandées, la façon de noter les offres et la date limite. Il est gratuit.</p>
+      <p className="mt-2">Le récupérer tôt vous laisse le maximum de temps, et vous serez prévenu par l&apos;acheteur si le dossier change ou si des questions sont posées.</p>
+    </InfoCard>
+  );
+}
+
+/** Étape 5 : comment l'acheteur note les offres (règles générales, pas propres à cette offre). */
+function ScoringExplainer() {
+  return (
+    <InfoCard icon={Scale} title="Comment l'acheteur choisit" tone="teal">
+      <p>D&apos;abord, il vérifie que votre dossier est complet et que vous avez le droit de répondre. Ensuite seulement, il note les offres avec les critères annoncés dans son dossier.</p>
+      <p className="mt-2">Le prix n&apos;est pas tout : souvent, la qualité technique (votre méthode, votre équipe, vos moyens, vos délais) compte pour plus de la moitié de la note. Les critères environnementaux sont aussi de plus en plus présents. Soignez donc la partie technique autant que le prix.</p>
+    </InfoCard>
+  );
+}
+
+const OFFER_CHECKS = [
+  "J'ai répondu à chaque question posée dans le dossier, dans l'ordre de l'acheteur",
+  "Ma réponse parle de son besoin à lui (ses lieux, ses quantités, ses dates), pas d'un autre marché",
+  "Aucun copier-coller d'une ancienne offre : l'acheteur le voit tout de suite",
+  "Ma méthode, mon équipe, mon matériel et mes délais sont décrits",
+  "J'ai mis des références de travaux proches (avec des chiffres réels)",
+  "Mon prix est rempli dans le document de l'acheteur, sans case vide",
+  "Toutes les pièces demandées sont prêtes et signées si besoin",
+];
+
+/** Étape 5 : relecture avant envoi (mémorisée sur cet appareil). */
+function OfferCheck({ id }: { id: string }) {
+  const key = `lp-offer-check-${id}`;
+  const [checked, setChecked] = useState<number[]>(() => {
+    try {
+      return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (i: number) => {
+    const next = checked.includes(i) ? checked.filter((x) => x !== i) : [...checked, i];
+    setChecked(next);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+  };
+  return (
+    <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" data-testid="offer-check">
+      <p className="mb-1 flex items-center gap-2 font-bold text-navy">
+        <ListChecks className="size-5 text-teal-700" aria-hidden /> Avant d&apos;envoyer : avez-vous tout répondu ?
+      </p>
+      <p className="mb-3 text-sm text-slate-500">
+        L&apos;erreur la plus fréquente : oublier une question. Une offre incomplète est écartée. {checked.length}/{OFFER_CHECKS.length} vérifié
+      </p>
+      <ul className="space-y-2">
+        {OFFER_CHECKS.map((c, i) => (
+          <li key={c}>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+              <input type="checkbox" className="mt-0.5 size-4 accent-teal-600" checked={checked.includes(i)} onChange={() => toggle(i)} />
+              <span className={cn(checked.includes(i) && "text-slate-400 line-through")}>{c}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Étape 6 : déposer la veille, avec rappel la veille de la date limite. */
+function DepositEve({ id, deadline }: { id: string; deadline: string | null }) {
+  const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
+  const eve = deadline ? new Date(new Date(deadline).getTime() - 86_400_000) : null;
+  const eveDay = eve ? eve.toISOString().slice(0, 10) : null;
+  const future = eve ? eve.getTime() > nowMs() : false;
+  const remind = async () => {
+    if (!eveDay) return;
+    setState("saving");
+    const r = await setApplicationReminder(id, eveDay, "Déposer ma candidature (date limite demain)").catch(() => ({ ok: false }));
+    setState(r.ok ? "done" : "error");
+  };
+  return (
+    <InfoCard icon={Hourglass} title="Déposez la veille, pas le dernier jour" tone="rose">
+      <p>La date et l&apos;heure limites sont strictes : une offre arrivée une minute trop tard est refusée, sans recours possible. Déposez la veille, vérifiez votre connexion, et gardez l&apos;accusé de dépôt.</p>
+      {eve && future && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-rose-900">Objectif : déposer le {eve.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</span>
+          {state === "done" ? (
+            <span className="text-sm font-semibold text-teal-700" data-testid="deposit-eve-done">Rappel noté ✓</span>
+          ) : (
+            <button type="button" onClick={remind} disabled={state === "saving"} data-testid="deposit-eve-remind" className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-rose-800 ring-1 ring-rose-200 transition hover:ring-rose-400 disabled:opacity-60">
+              Me le rappeler ce jour-là
+            </button>
+          )}
+          {state === "error" && <span className="text-sm text-rose-700">Rappel non enregistré. Réessayez.</span>}
+        </div>
+      )}
+    </InfoCard>
   );
 }
