@@ -118,9 +118,11 @@ export async function generateMetadata(props: PageProps<"/opportunites/[id]">): 
     canonicalId = primaryOf(o, siblings ?? []);
   }
   // Mot-clé recherché (« appel d'offres ») dans le titre quand il tient en entier (65 signes au plus)
-  const keyworded = o.origin === "EXTERNAL" && location && `${o.title} – Appel d'offres ${location}`.length <= 65 && !/appel d.offres/i.test(o.title) ? `${o.title} – Appel d'offres ${location}` : null;
+  // Intitulés tout en majuscules (fréquents au BOAMP) : écrits normalement dans Google, plus lisibles
+  const t = /[A-Z]/.test(o.title) && o.title === o.title.toUpperCase() ? o.title.charAt(0) + o.title.slice(1).toLowerCase() : o.title;
+  const keyworded = o.origin === "EXTERNAL" && location && `${t} – Appel d'offres ${location}`.length <= 65 && !/appel d.offres/i.test(t) ? `${t} – Appel d'offres ${location}` : null;
   return pageMetadata({
-    title: keyworded ?? (qualifier && !o.title.toLowerCase().includes(qualifier.toLowerCase()) ? `${clip(o.title, 62 - Math.min(qualifier.length, 28) - 3)} – ${clip(qualifier, 28)}` : clip(o.title, 62)),
+    title: keyworded ?? (qualifier && !t.toLowerCase().includes(qualifier.toLowerCase()) ? `${clip(t, 62 - Math.min(qualifier.length, 28) - 3)} – ${clip(qualifier, 28)}` : clip(t, 62)),
     description: clip([intro, ...details].filter(Boolean).join(" · "), 160),
     path: `/opportunites/${canonicalId}`,
     noindex: !indexable,
