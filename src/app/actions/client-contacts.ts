@@ -12,8 +12,7 @@ const PATH = "/dashboard/prospection";
 
 async function ctx() {
   const session = await getSession();
-  // Fonction en préparation : réservée à l'administration jusqu'au lancement
-  if (!session?.activeCompany || !session.isAdmin) return null;
+  if (!session?.activeCompany) return null;
   return { companyId: session.activeCompany.company.id, userId: session.userId, db: await createClient() };
 }
 
@@ -29,7 +28,7 @@ const blank = (s?: string) => (s && s.trim() ? s.trim() : null);
 
 export async function addContact(input: z.input<typeof Contact>): Promise<Result> {
   const c = await ctx();
-  if (!c) return { ok: false, error: "Accès réservé." };
+  if (!c) return { ok: false, error: "Connectez-vous avec votre entreprise." };
   const p = Contact.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Contact invalide." };
   const d = p.data;
@@ -51,7 +50,7 @@ export async function addContact(input: z.input<typeof Contact>): Promise<Result
 
 export async function updateContact(id: string, patch: { status?: string; notes?: string; next_action_on?: string | null }): Promise<Result> {
   const c = await ctx();
-  if (!c || !z.uuid().safeParse(id).success) return { ok: false, error: "Accès réservé." };
+  if (!c || !z.uuid().safeParse(id).success) return { ok: false, error: "Connectez-vous avec votre entreprise." };
   const upd: { status?: string; notes?: string | null; next_action_on?: string | null; updated_at: string } = { updated_at: new Date().toISOString() };
   if (patch.status !== undefined) {
     if (!isStatus(patch.status)) return { ok: false, error: "Statut inconnu." };
@@ -70,7 +69,7 @@ export async function updateContact(id: string, patch: { status?: string; notes?
 
 export async function deleteContact(id: string): Promise<Result> {
   const c = await ctx();
-  if (!c || !z.uuid().safeParse(id).success) return { ok: false, error: "Accès réservé." };
+  if (!c || !z.uuid().safeParse(id).success) return { ok: false, error: "Connectez-vous avec votre entreprise." };
   const { error } = await c.db.from("client_contacts").delete().eq("id", id).eq("company_id", c.companyId);
   if (error) return { ok: false, error: "Suppression impossible." };
   revalidatePath(PATH);
@@ -80,7 +79,7 @@ export async function deleteContact(id: string): Promise<Result> {
 /** Import d'un fichier CSV : les contacts déjà présents (même e-mail) sont ignorés, rien n'est écrasé. */
 export async function importContacts(csv: string): Promise<Result> {
   const c = await ctx();
-  if (!c) return { ok: false, error: "Accès réservé." };
+  if (!c) return { ok: false, error: "Connectez-vous avec votre entreprise." };
   if (csv.length > 2_000_000) return { ok: false, error: "Fichier trop gros (2 000 contacts au plus)." };
   if (!(await rateLimit("contacts-import", 10, 3600))) return { ok: false, error: "Trop d'imports. Réessayez dans une heure." };
   const { contacts, skipped } = parseContactsCsv(csv);
