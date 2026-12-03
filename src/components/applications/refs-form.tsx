@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, Download, Loader2, Plus, Trash2, X } from "lucide-react";
 import { saveReferencesList } from "@/app/actions/dc-info";
 import { readRefs, refsDocument, refsMissing, type RefLine } from "@/lib/references-list";
+import { SignaturePad } from "@/components/applications/dc-form";
 
 type Loaded = { company: { name: string; siret?: string | null; city: string | null; signatory_name?: string | null; signatory_role?: string | null }; tender: { title: string; buyer: string | null; reference: string | null }; refs: unknown };
 
@@ -15,6 +16,7 @@ export function RefsForm({ id, onClose }: { id: string; onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [sig, setSig] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/opportunites/${id}/dc?format=json`, { cache: "no-store" })
@@ -44,6 +46,7 @@ export function RefsForm({ id, onClose }: { id: string; onClose: () => void }) {
           role: base.company.signatory_role,
           place: base.company.city,
           date,
+          signature: sig,
         })
       : "";
   const set = (i: number, p: Partial<RefLine>) => setLines((x) => x.map((l, j) => (j === i ? { ...l, ...p } : l)));
@@ -122,6 +125,10 @@ export function RefsForm({ id, onClose }: { id: string; onClose: () => void }) {
                   <Check className="size-4" aria-hidden /> Votre liste est prête.
                 </p>
               )}
+              <div>
+                <p className="font-semibold text-navy">Votre signature (facultative)</p>
+                <SignaturePad value={sig} onChange={setSig} />
+              </div>
               <iframe title="Aperçu de la liste" srcDoc={doc()} sandbox="" className="h-96 w-full rounded-xl bg-white ring-1 ring-slate-200" />
             </>
           )}

@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { unstable_cache } from "next/cache";
 import { REPORT_MODEL } from "@/lib/daily-report";
+import { MEMOIR_FULL_SYSTEM, MEMOIR_PARTS, cleanMemoirPart } from "@/lib/memoir-full";
 import { boampId, boampNoticeText, tedId, tedNoticeText, type TenderBrief } from "@/lib/tender-brief";
 
 /** Consignes de l'assistant d'une candidature : répondre juste, à partir de l'avis, sans jamais inventer. */
@@ -152,4 +153,110 @@ ${part.notes || "(aucune : améliore seulement le texte actuel, sans rien ajoute
   if (res.stop_reason === "refusal") return null;
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
   return text ? text.replace(/\*\*/g, "").replace(/^#+\s*/gm, "").slice(0, 6000) : null;
+}
+
+export const MEMOIR_FILL_SYSTEM = `Tu prépares une PREMIÈRE PROPOSITION de mémoire technique pour une PME ou un artisan français qui répond à UN appel d'offres public précis. La personne relira et modifiera tout.
+Règles strictes :
+- Français professionnel, simple et concret, « nous », adapté à CET acheteur et à CE besoin.
+- Utilise UNIQUEMENT la fiche de l'entreprise, l'avis et la fiche synthèse fournis. N'invente JAMAIS d'effectif, de chiffre, de nom de personne, de marque, de référence client, de certification, de label ou de garantie.
+- Tu peux proposer des méthodes, étapes, rôles, matériels et mesures HABITUELS pour ce type de prestation, formulés comme des engagements raisonnables (sans chiffre inventé).
+- Quand une information précise manque (nombre, durée, nom), écris « [À compléter : …] » à sa place.
+- ADAPTE CHAQUE RUBRIQUE À CETTE OFFRE : reprends les mots de l'acheteur, ses attentes, ses contraintes (lieu, délais, horaires, sécurité) et surtout ses critères de jugement. Chaque étape, moyen ou mesure doit répondre à un besoin précis de l'avis. Rien de passe-partout.
+- L'intro reformule le besoin de l'acheteur, cite les critères de jugement s'ils sont connus et annonce comment le mémoire y répond point par point.
+- Si l'entreprise a des références ou certifications dans sa fiche, relie-les explicitement au besoin.
+- Pas de markdown, pas de titre.
+Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :
+{"intro":"6 à 10 phrases : ce que veut l'acheteur et comment nous y répondons",
+"team":[{"role":"","missions":"","presence":""}],
+"equipment":[{"item":"","qty":"","use":""}],
+"steps":[{"step":"","detail":"4 à 7 phrases concrètes : qui fait quoi, comment, avec quel matériel, quels contrôles"}],
+"planning":[{"task":"même intitulé qu'une étape","from":"","to":""}],
+"environment":"5 à 8 tirets",
+"safety":"5 à 8 tirets",
+"quality":"5 à 8 tirets : interlocuteur, contrôles, comptes rendus, gestion des imprévus et réclamations"}
+Le mémoire doit être complet et détaillé, comme un mémoire professionnel de plusieurs pages. team : 3 à 5 rôles ; equipment : 4 à 8 lignes (qty « [À compléter] » si inconnu) ; steps : 5 à 8 étapes ; planning : laisse from et to vides.`;
+
+export type MemoirSuggestion = {
+  intro?: string;
+  team?: { role: string; missions: string; presence: string }[];
+  equipment?: { item: string; qty: string; use: string }[];
+  steps?: { step: string; detail: string }[];
+  planning?: { task: string; from: string; to: string }[];
+  environment?: string;
+  safety?: string;
+  quality?: string;
+};
+
+/** Lit la réponse JSON de l'assistant (tolère du texte autour) et ne garde que des champs propres. */
+export function parseMemoirSuggestion(raw: string): MemoirSuggestion | null {
+  const a = raw.indexOf("{");
+  const b = raw.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(raw.slice(a, b + 1));
+  } catch {
+    return null;
+  }
+  const s = (x: unknown, max = 2000) => (typeof x === "string" ? x.replace(/\*\*/g, "").trim().slice(0, max) : "");
+  const rows = <K extends string>(x: unknown, keys: K[], max: number) =>
+    Array.isArray(x)
+      ? x
+          .filter((r) => r && typeof r === "object")
+          .slice(0, max)
+          .map((r) => Object.fromEntries(keys.map((k) => [k, s((r as Record<string, unknown>)[k], 600)])) as Record<K, string>)
+          .filter((r) => s(r[keys[0]]))
+      : [];
+  return {
+    intro: s(j.intro),
+    team: rows(j.team, ["role", "missions", "presence"], 6),
+    equipment: rows(j.equipment, ["item", "qty", "use"], 8),
+    steps: rows(j.steps, ["step", "detail"], 8),
+    planning: rows(j.planning, ["task", "from", "to"], 8),
+    environment: s(j.environment),
+    safety: s(j.safety),
+    quality: s(j.quality),
+  };
+}
+
+/** Première proposition de toutes les rubriques du mémoire, à partir de l'entreprise et de l'appel d'offres. */
+export async function suggestMemoir(context: string, client?: Pick<Anthropic, "messages">): Promise<MemoirSuggestion | null> {
+  if (!process.env.ANTHROPIC_API_KEY && !client) return null;
+  const ai = client ?? new Anthropic({ timeout: 120_000, maxRetries: 1 });
+  const res = await ai.messages.create({
+    model: REPORT_MODEL,
+    max_tokens: 5000,
+    system: MEMOIR_FILL_SYSTEM,
+    messages: [{ role: "user", content: [{ type: "text", text: context, cache_control: { type: "ephemeral" } }, { type: "text", text: "Prépare la proposition de mémoire technique, en JSON uniquement." }] }],
+  });
+  if (res.stop_reason === "refusal") return null;
+  return parseMemoirSuggestion(res.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
+}
+
+/** Une partie du mémoire complet : longue, détaillée, au format lu par la mise en page PDF. */
+export async function writeMemoirPartText(context: string, rubriques: string, n: number, me: { name: string | null; role: string | null }, client?: Pick<Anthropic, "messages">): Promise<string | null> {
+  if (!process.env.ANTHROPIC_API_KEY && !client) return null;
+  const part = MEMOIR_PARTS[n - 1];
+  if (!part) return null;
+  const ai = client ?? new Anthropic({ timeout: 150_000, maxRetries: 1 });
+  const res = await ai.messages.create({
+    model: REPORT_MODEL,
+    max_tokens: 6000,
+    system: MEMOIR_FULL_SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: context, cache_control: { type: "ephemeral" } },
+          {
+            type: "text",
+            text: `Rubriques déjà remplies par l'entreprise (à reprendre et développer) :\n${rubriques}\n\nPersonne qui prépare la candidature : ${me.name ?? "[À compléter : nom]"}${me.role ? `, ${me.role}` : ""}.\n\nRédige la partie ${n} « ${part.title} ». Plan à suivre : ${part.outline}`,
+          },
+        ],
+      },
+    ],
+  });
+  if (res.stop_reason === "refusal") return null;
+  const raw = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+  return raw.length > 200 ? cleanMemoirPart(raw, n, part.title) : null;
 }

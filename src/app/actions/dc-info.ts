@@ -30,6 +30,9 @@ const DcInfo = z.object({
   insurance: text(400),
   decennale: z.enum(["", "oui", "non"]).optional(),
   proof_url: text(300),
+  is_legal_rep: z.enum(["", "oui", "non"]).optional(),
+  legal_rep_name: text(120),
+  legal_rep_role: text(120),
 });
 export type DcInfoInput = z.input<typeof DcInfo>;
 
@@ -41,8 +44,7 @@ export async function saveDcInfo(input: DcInfoInput): Promise<{ ok: true } | { o
   const n = (s?: string) => (s && s.trim() ? s.trim() : null);
   const d = p.data;
   const db = await createClient();
-  const { error } = await db.from("company_dc_info").upsert({
-    company_id: session.activeCompany.company.id,
+  const row = {
     street: n(d.street), postal_code: n(d.postal_code), city: n(d.city), siret: n(d.siret), legal_form: n(d.legal_form),
     email: n(d.email)?.toLowerCase() ?? null, phone: n(d.phone), employees: n(d.employees),
     revenue_1: n(d.revenue_1), revenue_2: n(d.revenue_2), revenue_3: n(d.revenue_3),
@@ -50,8 +52,11 @@ export async function saveDcInfo(input: DcInfoInput): Promise<{ ok: true } | { o
     signatory_name: n(d.signatory_name), signatory_role: n(d.signatory_role),
     head_office: n(d.head_office), is_sme: n(d.is_sme), registry: n(d.registry), fiscal_year_end: n(d.fiscal_year_end),
     last_fiscal_year: n(d.last_fiscal_year), insurance: n(d.insurance), decennale: n(d.decennale), proof_url: n(d.proof_url),
-    updated_by: session.userId, updated_at: new Date().toISOString(),
-  });
+    is_legal_rep: n(d.is_legal_rep), legal_rep_name: n(d.legal_rep_name), legal_rep_role: n(d.legal_rep_role),
+  };
+  // Seules les informations envoyées sont mises à jour : enregistrer le DC1 n'efface pas le représentant légal saisi ailleurs
+  const sent = Object.fromEntries(Object.entries(row).filter(([k]) => k in input));
+  const { error } = await db.from("company_dc_info").upsert({ company_id: session.activeCompany.company.id, ...sent, updated_by: session.userId, updated_at: new Date().toISOString() });
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
 }
 
@@ -64,5 +69,15 @@ export async function saveReferencesList(lines: unknown): Promise<{ ok: true } |
   if (!p.success) return { ok: false, error: "Liste invalide." };
   const db = await createClient();
   const { error } = await db.from("company_dc_info").upsert({ company_id: session.activeCompany.company.id, references_list: p.data, updated_by: session.userId, updated_at: new Date().toISOString() });
+  return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
+}
+
+/** Enregistre le représentant légal (délégation de pouvoir), sans toucher aux autres informations. */
+export async function saveLegalRep(name: string, role: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  if (typeof name !== "string" || typeof role !== "string" || name.length > 120 || role.length > 120) return { ok: false, error: "Informations invalides." };
+  const db = await createClient();
+  const { error } = await db.from("company_dc_info").upsert({ company_id: session.activeCompany.company.id, legal_rep_name: name.trim() || null, legal_rep_role: role.trim() || null, updated_by: session.userId, updated_at: new Date().toISOString() });
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { addProfileCertification } from "@/app/actions/company";
+import { addProfileCertification, addProfileSector, setCompanyPlace } from "@/app/actions/company";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, CircleDashed, CircleHelp, CircleX, Gauge, Handshake, Info, OctagonAlert, PenLine, Plus, ShieldQuestion } from "lucide-react";
 import { ProLock } from "@/components/billing/credits";
 import { COMPAT_CAP_BLOCKED, COMPAT_CAP_UNVERIFIED, COMPAT_WEIGHTS, computeCompatibility, type CompatAnswers, type CompatBasis, type CompatCompany, type CompatItem, type CompatOffer, type CompatQuestion, type CompatRequirements, type Compatibility } from "@/lib/compatibility";
@@ -26,7 +26,7 @@ const TONE = {
 
 const BASIS: Record<CompatBasis, string> = { notice: "Avis", profile: "Votre fiche · déclaré", answer: "Votre réponse · déclaré", computed: "Calculé" };
 
-function Row({ item }: { item: CompatItem }) {
+function Row({ item, fix }: { item: CompatItem; fix?: React.ReactNode }) {
   return (
     <li className="flex gap-2.5">
       {ICON[item.status]}
@@ -36,6 +36,7 @@ function Row({ item }: { item: CompatItem }) {
           {item.mandatory && <span className="rounded-md bg-navy px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">Obligatoire</span>}
         </span>
         {item.detail && <span className="block text-sm text-slate-600">{item.detail}</span>}
+        {fix}
         <span className="mt-1 flex flex-wrap gap-1">
           {item.basis.map((b) => (
             <span key={b} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
@@ -98,7 +99,7 @@ function Method() {
   );
 }
 
-type QuestionProps = { onAnswer?: (text: string, value: boolean) => void; canEdit?: boolean; added?: string[]; onAdd?: (text: string) => void; adding?: string | null };
+type QuestionProps = { fixFor?: (i: CompatItem) => React.ReactNode; onAnswer?: (text: string, value: boolean) => void; canEdit?: boolean; added?: string[]; onAdd?: (text: string) => void; adding?: string | null };
 
 function Question({ q, onAnswer, canEdit, added, onAdd, adding }: { q: CompatQuestion } & QuestionProps) {
   const btn = (value: boolean, label: string) => (
@@ -146,7 +147,7 @@ function Details({ c, opportunityId, ...qp }: { c: Compatibility; opportunityId:
       <Gate c={c} />
       <ul className="space-y-3">
         {c.items.map((i) => (
-          <Row key={i.key} item={i} />
+          <Row key={i.key} item={i} fix={qp.fixFor?.(i)} />
         ))}
       </ul>
       {c.questions.length > 0 && (
@@ -255,7 +256,51 @@ export function CompatibilityCard({
       else setError(r.error);
     });
   };
-  const c = useMemo(() => computeCompatibility(offer, company, requirements, tradeName, locked ? {} : answers), [offer, company, requirements, tradeName, answers, locked]);
+  const [patch, setPatch] = useState<Partial<CompatCompany>>({});
+  const [place, setPlace] = useState({ cp: "", city: "" });
+  const [fixing, setFixing] = useState(false);
+  const co = useMemo(() => ({ ...company, ...patch }), [company, patch]);
+  const run = (fn: () => Promise<{ ok: boolean; error?: string }>, onOk: () => void) => {
+    setFixing(true);
+    setError(null);
+    startTransition(async () => {
+      const r = await fn();
+      setFixing(false);
+      if (r.ok) onOk();
+      else setError(r.error ?? "Enregistrement impossible.");
+    });
+  };
+  const fixBtn = "mt-1.5 inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-bold text-white disabled:opacity-60";
+  const fixFor = (i: CompatItem): React.ReactNode => {
+    if (locked) return null;
+    if (!canEdit && (i.status === "missing" || i.status === "unknown") && (i.key === "trade" || i.key === "zone"))
+      return <span className="mt-1 block text-xs text-slate-500">Demandez à l&apos;administrateur de votre entreprise de compléter la fiche.</span>;
+    if (!canEdit) return null;
+    if (i.key === "trade" && (i.status === "missing" || i.status === "unknown") && offer.sector_slug && !co.sectors.includes(offer.sector_slug))
+      return (
+        <button type="button" disabled={fixing} className={fixBtn} onClick={() => run(() => addProfileSector(offer.sector_slug!), () => setPatch((p) => ({ ...p, sectors: [...co.sectors, offer.sector_slug!] })))} data-testid="fix-trade">
+          <Plus className="size-3.5" aria-hidden /> C&apos;est mon métier : l&apos;ajouter à ma fiche
+        </button>
+      );
+    if (i.key === "zone" && i.status === "unknown" && !co.department)
+      return (
+        <span className="mt-1.5 flex flex-wrap gap-1.5">
+          <input value={place.cp} onChange={(e) => setPlace({ ...place, cp: e.target.value })} inputMode="numeric" placeholder="Code postal" className="w-28 rounded-lg border border-slate-300 px-2 py-1 text-sm" data-testid="fix-cp" />
+          <input value={place.city} onChange={(e) => setPlace({ ...place, city: e.target.value })} placeholder="Ville" className="w-36 rounded-lg border border-slate-300 px-2 py-1 text-sm" data-testid="fix-city" />
+          <button type="button" disabled={fixing} className={fixBtn.replace("mt-1.5 ", "")} onClick={() => run(() => setCompanyPlace({ postalCode: place.cp, city: place.city }), () => setPatch((p) => ({ ...p, department: place.cp.startsWith("97") ? place.cp.slice(0, 3) : place.cp.slice(0, 2) })))} data-testid="fix-place">
+            Enregistrer
+          </button>
+        </span>
+      );
+    if (i.key === "zone" && i.status === "missing")
+      return (
+        <button type="button" disabled={fixing} className={fixBtn} onClick={() => run(() => setCompanyPlace({ national: true }), () => setPatch((p) => ({ ...p, zone: "Toute la France" })))} data-testid="fix-zone">
+          <Plus className="size-3.5" aria-hidden /> J&apos;interviens dans toute la France
+        </button>
+      );
+    return null;
+  };
+  const c = useMemo(() => computeCompatibility(offer, co, requirements, tradeName, locked ? {} : answers), [offer, co, requirements, tradeName, answers, locked]);
   const tone = TONE[c.level ?? "none"];
   const scoreBox = (
     <div className={cn("flex items-center gap-4 rounded-2xl bg-white p-4 ring-1", tone.ring)} data-testid="compatibility" aria-labelledby="compat-title">
@@ -298,7 +343,7 @@ export function CompatibilityCard({
             </ProLock>
           </div>
         ) : (
-          <Details c={c} opportunityId={opportunityId} onAnswer={answer} canEdit={canEdit} added={added} onAdd={add} adding={adding} />
+          <Details c={c} opportunityId={opportunityId} onAnswer={answer} canEdit={canEdit} added={added} onAdd={add} adding={adding} fixFor={fixFor} />
         )}
         {error && <p className="px-4 pb-3 text-sm font-semibold text-rose-700 sm:px-5" role="alert">{error}</p>}
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 sm:px-5">

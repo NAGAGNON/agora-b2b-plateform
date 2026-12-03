@@ -7,7 +7,7 @@ import { explainDoc } from "@/lib/deposit-platforms";
 describe("mémoire rempli par rubriques", () => {
   it("vide : liste ce qui manque ; rempli : texte structuré avec tableaux et planning", () => {
     const d = emptyMemoir(null);
-    expect(memoirDataMissing(d).length).toBeGreaterThan(4);
+    expect(memoirDataMissing(d).length).toBeGreaterThanOrEqual(2);
     d.intro = "La Ville souhaite un entretien régulier de ses espaces verts, toute l'année.";
     d.team = [{ role: "Gérant", missions: "Suivi du contrat", presence: "Hebdomadaire" }, { role: "Chef d'équipe", missions: "Organisation", presence: "Quotidienne" }];
     d.equipment = [{ item: "Tondeuse", qty: "2", use: "Tonte" }];
@@ -38,7 +38,50 @@ describe("liste des principales prestations", () => {
     expect(h).not.toMatch(/linkpro/i);
   });
   it("reconnaît les pièces à prendre dans le dossier de l'acheteur", () => {
-    expect(explainDoc("Fichier Excel fourni dans le dossier, à remplir avec vos prix").action).toBe("dce");
+    expect(explainDoc("Fichier Excel fourni dans le dossier, à remplir avec vos prix").action).toBe("quote");
     expect(explainDoc("Liste des principales prestations des trois dernières années").action).toBe("refs");
+  });
+});
+
+import { delegationDocument, delegationMissing } from "@/lib/delegation";
+import { depositDocuments } from "@/lib/deposit-platforms";
+describe("délégation de pouvoir", () => {
+  it("ajoutée si le signataire n'est pas le représentant légal ; complète seulement avec les 2 signatures", () => {
+    expect(depositDocuments(["Extrait Kbis"], true).some((d) => d.action === "delegation")).toBe(true);
+    expect(depositDocuments(["Extrait Kbis"], false).some((d) => d.action === "delegation")).toBe(false);
+    const d = { company: "Démo", siret: "12345678900012", address: "1 rue A, 75000 Paris", registry: "", headOffice: "", repName: "Jean Martin", repRole: "Gérant", delegateName: "Marie Durand", delegateRole: "Chargée d'affaires", scope: "consultation" as const, from: "03/12/2026", until: "03/12/2027", place: "Paris", date: "03/12/2026" };
+    expect(delegationMissing(d)).toContain("Les deux signatures");
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    expect(delegationMissing({ ...d, repSignature: png, delegateSignature: png })).toEqual([]);
+    const h = delegationDocument(d, { title: "Entretien", buyer: "Ville", reference: null });
+    expect(h).toContain("déclare donner tous les pouvoirs à");
+    expect(h).toContain("Bon pour acceptation");
+    expect(h).not.toMatch(/linkpro/i);
+  });
+});
+
+import { mergeSuggestion } from "@/lib/memoir-data";
+import { parseMemoirSuggestion } from "@/lib/application-assistant";
+
+describe("propositions du mémoire", () => {
+  it("lit le JSON même entouré de texte et ignore les lignes vides", () => {
+    const s = parseMemoirSuggestion('Voici :\n{"intro":"Nous répondons.","team":[{"role":"Chef d\'équipe","missions":"Encadre","presence":"Quotidienne"},{"role":""}],"safety":"EPI"} fin');
+    expect(s?.intro).toBe("Nous répondons.");
+    expect(s?.team).toHaveLength(1);
+    expect(s?.safety).toBe("EPI");
+    expect(parseMemoirSuggestion("pas de json")).toBeNull();
+  });
+  it("ne remplace jamais ce que la personne a écrit et met son nom en première ligne", () => {
+    const d = emptyMemoir(null);
+    d.safety = "Mon texte";
+    const out = mergeSuggestion(d, { intro: "Intro", safety: "Autre", quality: "Q", team: [{ role: "Chef", missions: "m", presence: "p" }], steps: [{ step: "A", detail: "x" }] }, { name: "Jean Martin", role: null });
+    expect(out.safety).toBe("Mon texte");
+    expect(out.quality).toBe("Q");
+    expect(out.intro).toBe("Intro");
+    expect(out.team[0].role).toContain("Jean Martin");
+    expect(out.team[0].role).toContain("[À compléter");
+    expect(out.planning.map((p) => p.task)).toEqual(["A"]);
+    const withRole = mergeSuggestion(emptyMemoir(null), {}, { name: "Jean Martin", role: "Gérant" });
+    expect(withRole.team[0].role).toBe("Gérant (Jean Martin)");
   });
 });

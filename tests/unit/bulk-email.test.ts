@@ -40,10 +40,16 @@ describe("e-mails envoyés en nombre", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("les e-mails importants restent sur Resend", async () => {
+  it("les e-mails de connexion restent sur Resend", async () => {
     const fetchMock = setup();
-    expect((await sendEmail(msg)).status).toBe("SENT");
+    expect((await sendEmail({ ...msg, important: true })).status).toBe("SENT");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sendSmtp).not.toHaveBeenCalled();
+  });
+  it("les autres e-mails partent par la boîte SMTP", async () => {
+    setup();
+    sendSmtp.mockResolvedValue({ status: "SENT", id: "s2" });
+    await sendEmail(msg);
+    expect(sendSmtp).toHaveBeenCalled();
   });
 });

@@ -7,7 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { logServerError } from "@/lib/errors";
 import { BriefSchema } from "@/lib/tender-brief";
-import { askAssistant, buildAssistantContext, writeMemoirPart } from "@/lib/application-assistant";
+import { MEMOIR_PARTS } from "@/lib/memoir-full";
+import { askAssistant, buildAssistantContext, suggestMemoir, writeMemoirPart, writeMemoirPartText, type MemoirSuggestion } from "@/lib/application-assistant";
 
 export type AssistantMessage = { id: string; question: string; answer: string; created_at: string; mine: boolean };
 type Result = { ok: true; message: AssistantMessage } | { ok: false; error: string };
@@ -143,5 +144,88 @@ export async function draftMemoirPart(opportunityId: string, title: string, curr
   } catch (e) {
     logServerError("memoir part", e);
     return { ok: false, error: "L'assistant n'a pas pu rédiger. Réessayez dans quelques minutes." };
+  }
+}
+
+/** Première proposition de toutes les rubriques du mémoire (gratuit, limité). Rien n'est enregistré : la personne relit et modifie. */
+/** Contexte commun aux propositions de mémoire : l'offre (avis, fiche synthèse), l'entreprise, la personne inscrite. */
+async function memoirContext(opportunityId: string): Promise<{ ok: true; context: string; me: { name: string | null; role: string | null } } | { ok: false; error: string }> {
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  const companyId = session.activeCompany.company.id;
+  const db = await createClient();
+  const [{ data: o }, { data: profile }, { data: co }, { data: dc }] = await Promise.all([
+    db.from("opportunities").select("title, origin, external_buyer_name, response_deadline, city, department_code, description, criteria, constraints").eq("id", opportunityId).maybeSingle(),
+    db.from("company_profiles").select("description, references_text, certifications, employees_range, founded_year").eq("company_id", companyId).maybeSingle(),
+    db.from("companies").select("name").eq("id", companyId).maybeSingle(),
+    db.from("company_dc_info").select("legal_rep_name, legal_rep_role, signatory_name, signatory_role").eq("company_id", companyId).maybeSingle(),
+  ]);
+  if (!o) return { ok: false, error: "Offre introuvable." };
+  const name = session.profile.full_name?.trim() || null;
+  const role = (dc?.signatory_name && name && dc.signatory_name.trim() === name ? dc.signatory_role : null) ?? (dc?.legal_rep_name && name && dc.legal_rep_name.trim() === name ? dc.legal_rep_role : null) ?? null;
+  const admin = createAdminClient();
+  const [{ data: stored }, { data: srcs }] = await Promise.all([
+    admin.from("tender_briefs").select("content").eq("opportunity_id", opportunityId).maybeSingle(),
+    admin.from("opportunity_sources").select("original_url").eq("opportunity_id", opportunityId),
+  ]);
+  const brief = BriefSchema.safeParse(stored?.content);
+  const context = await buildAssistantContext({
+    opportunity: {
+      title: o.title,
+      buyer: o.origin === "EXTERNAL" ? o.external_buyer_name : "Entreprise inscrite sur LinkProB2B",
+      deadline: o.response_deadline,
+      place: [o.city, o.department_code ? `(${o.department_code})` : null].filter(Boolean).join(" ") || null,
+      description: o.description,
+      criteria: o.criteria,
+      constraints: o.constraints,
+      budget: null,
+    },
+    sources: (srcs ?? []).map((x) => x.original_url).filter((u): u is string => Boolean(u)),
+    brief: brief.success ? brief.data : null,
+    company: {
+      name: co?.name ?? session.activeCompany.company.name,
+      description: profile?.description ?? null,
+      references: profile?.references_text ?? null,
+      certifications: profile?.certifications ?? [],
+      employees: profile?.employees_range ?? null,
+      founded: profile?.founded_year ?? null,
+    },
+    stage: "RESPONSE_PREPARING",
+  });
+  return { ok: true, context, me: { name, role } };
+}
+
+export async function suggestMemoirData(opportunityId: string): Promise<{ ok: true; data: MemoirSuggestion; me: { name: string | null; role: string | null } } | { ok: false; error: string }> {
+  if (!z.uuid().safeParse(opportunityId).success) return { ok: false, error: "Demande invalide." };
+  if (!(await getSession())?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  if (!(await rateLimit("memoir-fill", 6, 3600)) || !(await rateLimit("memoir-fill-day", 15, 86_400)))
+    return { ok: false, error: "Vous avez beaucoup utilisé les propositions aujourd'hui. Réessayez un peu plus tard." };
+  try {
+    const c = await memoirContext(opportunityId);
+    if (!c.ok) return c;
+    const data = await suggestMemoir(c.context);
+    return data ? { ok: true, data, me: c.me } : { ok: false, error: "Les propositions ne sont pas disponibles pour le moment. Vous pouvez remplir vous-même." };
+  } catch (e) {
+    logServerError("memoir suggest", e);
+    return { ok: false, error: "Les propositions ne sont pas disponibles pour le moment. Vous pouvez remplir vous-même." };
+  }
+}
+
+/** Une partie du mémoire complet (n = 1 à 9), rédigée à partir de l'offre, de l'entreprise et des rubriques remplies. */
+export async function writeFullMemoirPart(opportunityId: string, n: number, rubriques: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  if (!z.uuid().safeParse(opportunityId).success || !Number.isInteger(n) || n < 1 || n > MEMOIR_PARTS.length || typeof rubriques !== "string" || rubriques.length > 40000)
+    return { ok: false, error: "Demande invalide." };
+  if (!(await getSession())?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  // 9 parties par mémoire : environ 4 mémoires complets par jour
+  if (n === 1 && !(await rateLimit("memoir-full-day", 4, 86_400))) return { ok: false, error: "Vous avez déjà rédigé plusieurs mémoires complets aujourd'hui. Réessayez demain." };
+  if (!(await rateLimit("memoir-part", 40, 3600))) return { ok: false, error: "Trop de demandes. Réessayez dans un moment." };
+  try {
+    const c = await memoirContext(opportunityId);
+    if (!c.ok) return c;
+    const text = await writeMemoirPartText(c.context, rubriques, n, c.me);
+    return text ? { ok: true, text } : { ok: false, error: "La rédaction n'est pas disponible pour le moment. Réessayez." };
+  } catch (e) {
+    logServerError("memoir part", e);
+    return { ok: false, error: "La rédaction n'est pas disponible pour le moment. Réessayez." };
   }
 }

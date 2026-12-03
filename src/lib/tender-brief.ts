@@ -113,6 +113,31 @@ export function boampId(url: string | null | undefined): string | null {
   return url ? (/idweb[:=](\d{2}-\d+)/i.exec(url)?.[1] ?? null) : null;
 }
 
+export type NoticeLink = { label: string; url: string };
+/**
+ * Liens officiels d'un avis (site de dépôt, profil d'acheteur, documents), lus dans l'avis complet
+ * sans rien deviner : chaque adresse est recopiée telle qu'elle figure dans l'avis.
+ * Le premier lien est le plus utile pour déposer (dépôt, puis documents, puis site de l'acheteur).
+ */
+export function noticeLinks(raw: string): NoticeLink[] {
+  const rank = (k: string) =>
+    /AccessTools|Endpoint|Submission|submission-url|PROFIL|BuyerProfile|depot|DEPOT/i.test(k) ? 0 : /Document|DCE|document-url/i.test(k) ? 1 : /Website|internet|URL|URI/i.test(k) ? 2 : 3;
+  const label = ["Site de dépôt (profil d'acheteur)", "Documents de la consultation", "Site de l'acheteur", "Lien de l'avis"];
+  const found = new Map<string, number>();
+  for (const m of raw.matchAll(/"?([\w:@.-]+)"?\s*[:=]\s*"?(https?:\/\/[^\s"'<>|\\]+)/g)) {
+    const url = m[2].replace(/&amp;/g, "&").replace(/[.,;)]+$/, "");
+    if (/ted\.europa\.eu|boamp\.fr|w3\.org|europa\.eu\/eforms/i.test(url)) continue;
+    const r = rank(m[1]);
+    if (!found.has(url) || r < found.get(url)!) found.set(url, r);
+  }
+  for (const m of raw.matchAll(/https?:\/\/[^\s"'<>|\\]+/g)) {
+    const url = m[0].replace(/&amp;/g, "&").replace(/[.,;)]+$/, "");
+    if (!found.has(url) && !/ted\.europa\.eu|boamp\.fr|w3\.org|europa\.eu\/eforms/i.test(url)) found.set(url, 3);
+  }
+  return [...found].sort((a, b) => a[1] - b[1]).slice(0, 6).map(([url, r]) => ({ label: label[r], url }));
+}
+const linksBlock = (links: NoticeLink[]) => (links.length ? `Liens officiels figurant dans l'avis :\n${links.map((l) => `- ${l.label} : ${l.url}`).join("\n")}\n\n` : "");
+
 /** Avis BOAMP complet, en texte (données officielles publiques). */
 export async function boampNoticeText(idweb: string): Promise<string | null> {
   const url = `${BOAMP_ENDPOINT}?where=${encodeURIComponent(`idweb="${idweb}"`)}&limit=1`;
@@ -124,7 +149,8 @@ export async function boampNoticeText(idweb: string): Promise<string | null> {
     .map((k) => (r[k] != null ? `${k} : ${Array.isArray(r[k]) ? (r[k] as unknown[]).join(", ") : String(r[k])}` : null))
     .filter(Boolean)
     .join("\n");
-  return `${head}\n\nAvis complet (JSON officiel) :\n${String(r.donnees ?? "").slice(0, 14_000)}`;
+  const raw = String(r.donnees ?? "");
+  return `${linksBlock(noticeLinks(raw))}${head}\n\nAvis complet (JSON officiel) :\n${raw.slice(0, 14_000)}`;
 }
 
 /** Numéro de publication TED (« 771559-2026 ») tiré de l'adresse de la source. */
@@ -137,6 +163,7 @@ const TED_FIELDS = [
   "title-lot", "description-lot", "estimated-value-lot", "duration-period-value-lot", "duration-period-unit-lot",
   "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "award-criterion-description-lot",
   "selection-criterion-description-lot", "publication-date",
+  "submission-url-lot", "document-url-lot", "organisation-internet-address-buyer",
 ];
 
 /** Valeurs lisibles d'un champ TED (en français de préférence), toutes les valeurs des lots comprises. */
@@ -166,7 +193,8 @@ export async function tedNoticeText(pub: string): Promise<string | null> {
     const vals = [...new Set(tedValues(n[k]).map((x) => x.trim()).filter(Boolean))];
     return vals.length ? `${k} : ${vals.join(" | ")}` : null;
   }).filter(Boolean);
-  return lines.length ? `Avis européen (TED) n° ${pub}\n${lines.join("\n")}`.slice(0, 14_000) : null;
+  const links = noticeLinks(lines.join("\n"));
+  return lines.length ? `${linksBlock(links)}Avis européen (TED) n° ${pub}\n${lines.join("\n")}`.slice(0, 14_000) : null;
 }
 
 /** Fiche déjà préparée, ou null. */
@@ -204,6 +232,8 @@ async function generateBrief(opportunityId: string, existing: TenderBrief | null
     // Adresse de dépôt : gardée seulement si elle figure telle quelle dans l'avis (jamais devinée)
     const url = brief.submission_url?.trim() ?? null;
     brief.submission_url = url && /^https?:\/\/[^\s]+$/i.test(url) && text.includes(url.replace(/\/$/, "")) ? url : null;
+    // Si la rédaction ne l'a pas repris, le lien de dépôt lu directement dans l'avis officiel
+    if (!brief.submission_url) brief.submission_url = noticeLinks(text).find((l) => l.label.startsWith("Site de dépôt") || l.label.startsWith("Documents"))?.url ?? null;
     // Réécriture d'une fiche déjà suivie : les cases cochées par les membres (« à faire », pièces)
     // désignent des lignes par leur rang, ces listes sont donc gardées telles quelles
     if (existing) {

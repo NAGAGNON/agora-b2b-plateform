@@ -41,7 +41,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     siret: dc?.siret ?? null,
     legal_form: dc?.legal_form ?? null,
     revenue: [dc?.revenue_1 ?? null, dc?.revenue_2 ?? null, dc?.revenue_3 ?? null],
-    signatory_name: dc?.signatory_name ?? null,
+    // Par défaut, la personne inscrite : elle n'a plus qu'à vérifier
+    signatory_name: dc?.signatory_name ?? (session.profile.full_name?.trim() || null),
     signatory_role: dc?.signatory_role ?? null,
     head_office: dc?.head_office ?? null,
     is_sme: dc?.is_sme ?? null,
@@ -51,10 +52,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     insurance: dc?.insurance ?? null,
     decennale: dc?.decennale ?? null,
     proof_url: dc?.proof_url ?? null,
+    is_legal_rep: dc?.is_legal_rep ?? null,
   };
   const tender: DcTender = { title: o.title, buyer: o.external_buyer_name, reference: src?.source_ref ?? null, lots: brief?.lots ?? [], deadline: o.response_deadline };
   if (new URL(req.url).searchParams.get("format") === "json")
-    return NextResponse.json({ company, tender, refs: dc?.references_list ?? null }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
+    return NextResponse.json({ company, tender, refs: dc?.references_list ?? null, legal: { is: dc?.is_legal_rep ?? null, name: dc?.legal_rep_name ?? null, role: dc?.legal_rep_role ?? null } }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
   // Plus de téléchargement direct d'un document incomplet : on remplit et on signe dans la fiche de candidature.
   void form;
   return NextResponse.redirect(new URL(`/dashboard/candidatures/${id}`, req.url));

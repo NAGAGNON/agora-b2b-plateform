@@ -10,6 +10,7 @@ export type MemoirMeta = {
   reference: string | null;
   company: { name: string; city: string | null; description: string | null; references: string | null; certifications: string[]; employees: string | null; founded: number | null; logo: string | null };
   date: string;
+  buyerLogo?: string | null;
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -83,9 +84,11 @@ export function memoirPdfHtml(text: string, m: MemoirMeta): string {
       .map((r) => `<tr>${r.map((x, i) => (i === 0 ? `<td class="k">${esc(x)}</td>` : `<td>${esc(x)}</td>`)).join("")}</tr>`)
       .join("")}</tbody></table>`;
   let section = "";
+  const drawn = new Set<string>();
   const chartFor = (rows: string[][]): string => {
     const sec = section.toLowerCase();
-    if (/humain|équipe|personnel|organisation/.test(sec) && rows.length > 2) {
+    if (/humain|équipe|personnel|organisation/.test(sec) && rows.length > 2 && !drawn.has(sec)) {
+      drawn.add(sec);
       const [top, ...rest] = rows.slice(1).map((r) => r[0]);
       return `<div class="org"><div class="box top">${esc(top)}</div><div class="line"></div><div class="row">${rest.map((x) => `<div class="box">${esc(x)}</div>`).join("")}</div><p class="cap">Organisation proposée</p></div>`;
     }
@@ -124,21 +127,22 @@ export function memoirPdfHtml(text: string, m: MemoirMeta): string {
 @page:first{@bottom-left{content:none}@bottom-right{content:none}}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:Arial,"Helvetica Neue",sans-serif;color:#1e293b;font-size:10pt;line-height:1.5}
-.cover{height:262mm;display:flex;flex-direction:column;page-break-after:always}
+.cover{height:262mm;display:flex;flex-direction:column;page-break-after:always;position:relative;border-top:6mm solid #1e3a5f}
+.cover:after{content:"";position:absolute;left:0;right:0;top:0;height:1.5mm;background:linear-gradient(90deg,#0f766e,#2563a8)}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:10mm;text-align:center;margin-top:6mm}
 .parties img{max-height:26mm;max-width:55mm;object-fit:contain;margin:0 auto 3mm;display:block}
 .mono{width:24mm;height:24mm;margin:0 auto 3mm;border-radius:5mm;background:#1e3a5f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24pt;font-weight:bold}
 .mono.alt{background:#0f766e}
 .parties b{display:block;color:#0f172a}.parties span{display:block;color:#475569;font-size:9.5pt}
-.ttl{text-align:center;margin:30mm 0 14mm}.ttl h1{font-size:30pt;color:#1e3a5f;margin:0}
+.ttl{text-align:center;margin:30mm 0 14mm}.ttl h1{font-size:32pt;letter-spacing:.5pt;color:#1e3a5f;margin:0}.ttl h1:after{content:"";display:block;width:24mm;height:1.2mm;border-radius:1mm;background:linear-gradient(90deg,#0f766e,#2563a8);margin:5mm auto 0}
 .ttl .s1{margin-top:6mm;font-size:13pt;font-weight:bold;color:#475569}.ttl .s2{margin-top:7mm;font-size:14pt;font-weight:bold;color:#2563a8}
 table.t{border-collapse:collapse;width:100%;margin:3mm 0 5mm;font-size:9pt;page-break-inside:auto}
-table.t th{background:#1e3a5f;color:#fff;text-align:left;padding:2mm 2.5mm;font-weight:bold}
+table.t{border-radius:1.5mm;overflow:hidden}table.t tbody tr:nth-child(even) td:not(.k){background:#f8fafc}table.t th{background:#1e3a5f;color:#fff;text-align:left;padding:2mm 2.5mm;font-weight:bold}
 table.t td{border-bottom:1px solid #cbd5e1;padding:2mm 2.5mm;vertical-align:top}table.t td.k{background:#eef2f7;font-weight:bold;color:#0f172a}
 table.t tr{page-break-inside:avoid}
 .toc{page-break-after:always}.toc h2{border:0}.toc p{display:flex;gap:2mm;margin:1.6mm 0}.toc p span:nth-child(2){flex:1;border-bottom:1px dotted #94a3b8;margin-bottom:1.2mm}
 .toc .l2{padding-left:6mm;color:#334155;font-size:9.5pt}
-h2{font-size:14pt;color:#1e3a5f;margin:7mm 0 3mm;padding-bottom:1.5mm;border-bottom:1.5px solid #1e3a5f;page-break-after:avoid}
+h2{font-size:14pt;color:#1e3a5f;margin:8mm 0 3mm;padding:2mm 0 2mm 4mm;border-left:2mm solid #0f766e;background:linear-gradient(90deg,#eef2f7,#fff);page-break-after:avoid}
 h3{font-size:11pt;color:#2563a8;margin:5mm 0 2mm;page-break-after:avoid}
 p{margin:1.8mm 0;text-align:justify}ul{margin:1.5mm 0 3mm 5mm;padding:0}li{margin:1mm 0}
 .org{text-align:center;margin:3mm 0 6mm;page-break-inside:avoid}.org .box{display:inline-block;background:#2563a8;color:#fff;border-radius:2mm;padding:2.5mm 4mm;font-size:8.5pt;font-weight:bold;margin:1.5mm}.org .top{background:#1e3a5f}.org .line{width:1px;height:5mm;background:#1e3a5f;margin:0 auto}.org .row .box{background:#0f766e}
@@ -150,7 +154,7 @@ p{margin:1.8mm 0;text-align:justify}ul{margin:1.5mm 0 3mm 5mm;padding:0}li{margi
 <div class="cover">
   <div class="parties">
     <div>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : mono(c.name, true)}<b>${esc(c.name)}</b>${c.city ? `<span>${esc(c.city)}</span>` : ""}</div>
-    <div>${mono(m.buyer ?? "A", false)}<b>${esc(m.buyer ?? "Acheteur")}</b></div>
+    <div>${m.buyerLogo ? `<img src="${esc(m.buyerLogo)}" alt="">` : mono(m.buyer ?? "A", false)}<b>${esc(m.buyer ?? "Acheteur")}</b></div>
   </div>
   <div class="ttl"><h1>Mémoire technique</h1><div class="s1">${esc(title ?? m.title)}</div>${title && title !== m.title ? `<div class="s2">${esc(m.title)}</div>` : ""}</div>
   <table class="t" style="margin-top:auto"><thead><tr><th style="width:38%">Donnée</th><th>Information</th></tr></thead><tbody>
