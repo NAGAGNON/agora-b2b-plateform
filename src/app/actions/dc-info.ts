@@ -22,6 +22,14 @@ const DcInfo = z.object({
   references_text: text(4000),
   signatory_name: text(120),
   signatory_role: text(120),
+  head_office: text(300),
+  is_sme: z.enum(["", "oui", "non"]).optional(),
+  registry: text(200),
+  fiscal_year_end: z.union([z.literal(""), z.string().trim().regex(/^\d{2}\/\d{2}$/, "Date de clôture au format JJ/MM (ex. 31/12).")]).optional(),
+  last_fiscal_year: z.union([z.literal(""), z.string().trim().regex(/^20\d{2}$/, "Dernier exercice : une année (ex. 2025).")]).optional(),
+  insurance: text(400),
+  decennale: z.enum(["", "oui", "non"]).optional(),
+  proof_url: text(300),
 });
 export type DcInfoInput = z.input<typeof DcInfo>;
 
@@ -40,6 +48,8 @@ export async function saveDcInfo(input: DcInfoInput): Promise<{ ok: true } | { o
     revenue_1: n(d.revenue_1), revenue_2: n(d.revenue_2), revenue_3: n(d.revenue_3),
     certifications: n(d.certifications), references_text: n(d.references_text),
     signatory_name: n(d.signatory_name), signatory_role: n(d.signatory_role),
+    head_office: n(d.head_office), is_sme: n(d.is_sme), registry: n(d.registry), fiscal_year_end: n(d.fiscal_year_end),
+    last_fiscal_year: n(d.last_fiscal_year), insurance: n(d.insurance), decennale: n(d.decennale), proof_url: n(d.proof_url),
     updated_by: session.userId, updated_at: new Date().toISOString(),
   });
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };

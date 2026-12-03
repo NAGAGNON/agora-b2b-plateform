@@ -10,29 +10,48 @@ import { saveDcInfo, type DcInfoInput } from "@/app/actions/dc-info";
  * 2) la signature (au doigt, à la souris, ou les initiales), 3) le téléchargement (Word ou PDF).
  * Les informations sont enregistrées pour les prochaines candidatures ; la signature reste sur l'appareil.
  */
-type Field = { key: keyof DcInfoInput; label: string; hint?: string; long?: boolean; dc2?: boolean };
+type Field = { key: keyof DcInfoInput; label: string; hint?: string; long?: boolean; choice?: string[] };
+/** Rubriques dans l'ordre des formulaires officiels (DC1 2019, DC2 2023). */
 const FIELDS: { title: string; fields: Field[] }[] = [
   {
-    title: "Votre entreprise",
+    title: "Votre entreprise · DC1 rubrique D, DC2 rubrique C1",
     fields: [
       { key: "street", label: "Numéro et rue" },
       { key: "postal_code", label: "Code postal" },
       { key: "city", label: "Ville" },
+      { key: "head_office", label: "Siège social, s'il est à une autre adresse", hint: "Laissez vide si c'est la même adresse" },
       { key: "siret", label: "SIRET (14 chiffres)", hint: "Sur votre Kbis ou sur annuaire-entreprises.data.gouv.fr" },
-      { key: "legal_form", label: "Forme juridique", hint: "SARL, SAS, EURL, EI…", dc2: true },
+      { key: "legal_form", label: "Forme juridique", hint: "SARL, SAS, EURL, entreprise individuelle…" },
+      { key: "is_sme", label: "Votre entreprise est une PME (moins de 250 salariés, chiffre d'affaires de 50 M€ au plus) ?", choice: ["oui", "non"] },
       { key: "email", label: "E-mail" },
       { key: "phone", label: "Téléphone" },
     ],
   },
   {
-    title: "Vos chiffres (DC2)",
+    title: "Votre activité · DC2 rubrique E",
     fields: [
-      { key: "employees", label: "Nombre de salariés", dc2: true },
-      { key: "revenue_1", label: "Chiffre d'affaires HT, dernière année", hint: "Exemple : 250 000 €", dc2: true },
-      { key: "revenue_2", label: "Chiffre d'affaires HT, année d'avant", dc2: true },
-      { key: "revenue_3", label: "Chiffre d'affaires HT, il y a 3 ans", dc2: true },
-      { key: "certifications", label: "Certifications, qualifications", hint: "Séparées par des virgules. Laissez vide si aucune.", dc2: true },
-      { key: "references_text", label: "2 ou 3 travaux comparables", hint: "Client, année, montant", long: true, dc2: true },
+      { key: "registry", label: "Registre professionnel", hint: "Ex. : RCS de Versailles, ou Répertoire des métiers. Laissez vide : nous indiquons le registre avec votre SIRET." },
+      { key: "proof_url", label: "Adresse internet de vos justificatifs (facultatif)", hint: "Si vos attestations sont en ligne (ex. coffre-fort numérique)" },
+    ],
+  },
+  {
+    title: "Vos chiffres · DC2 rubrique F",
+    fields: [
+      { key: "last_fiscal_year", label: "Dernier exercice comptable clôturé (année)", hint: "Ex. : 2025" },
+      { key: "fiscal_year_end", label: "Date de clôture de l'exercice (JJ/MM)", hint: "Ex. : 31/12" },
+      { key: "revenue_1", label: "Chiffre d'affaires HT de ce dernier exercice", hint: "Ex. : 250 000 €" },
+      { key: "revenue_2", label: "Chiffre d'affaires HT de l'exercice d'avant", hint: "Laissez vide si l'entreprise n'existait pas" },
+      { key: "revenue_3", label: "Chiffre d'affaires HT d'il y a 3 exercices" },
+      { key: "insurance", label: "Assurance responsabilité civile professionnelle (assureur, n° de contrat)" },
+      { key: "decennale", label: "Pour un marché de travaux : avez-vous une assurance décennale ?", choice: ["oui", "non"] },
+    ],
+  },
+  {
+    title: "Vos moyens · DC2 rubrique G",
+    fields: [
+      { key: "employees", label: "Nombre de salariés" },
+      { key: "certifications", label: "Certifications, qualifications", hint: "Séparées par des virgules. Laissez vide si aucune." },
+      { key: "references_text", label: "2 ou 3 travaux comparables", hint: "Client, année, montant", long: true },
     ],
   },
   {
@@ -43,7 +62,7 @@ const FIELDS: { title: string; fields: Field[] }[] = [
     ],
   },
 ];
-const OPTIONAL = new Set<keyof DcInfoInput>(["certifications"]);
+const OPTIONAL = new Set<keyof DcInfoInput>(["certifications", "head_office", "registry", "proof_url", "revenue_2", "revenue_3", "insurance", "decennale", "references_text", "signatory_name", "signatory_role"]);
 const SIG_KEY = "lp-signature";
 
 function fromCompany(c: DcCompany): DcInfoInput {
@@ -53,6 +72,8 @@ function fromCompany(c: DcCompany): DcInfoInput {
     revenue_1: c.revenue?.[0] ?? "", revenue_2: c.revenue?.[1] ?? "", revenue_3: c.revenue?.[2] ?? "",
     certifications: c.certifications.join(", "), references_text: c.references ?? "",
     signatory_name: c.signatory_name ?? "", signatory_role: c.signatory_role ?? "",
+    head_office: c.head_office ?? "", is_sme: (c.is_sme as "oui" | "non" | null) ?? "", registry: c.registry ?? "", fiscal_year_end: c.fiscal_year_end ?? "",
+    last_fiscal_year: c.last_fiscal_year ?? "", insurance: c.insurance ?? "", decennale: (c.decennale as "oui" | "non" | null) ?? "", proof_url: c.proof_url ?? "",
   };
 }
 function toCompany(base: DcCompany, f: DcInfoInput): DcCompany {
@@ -63,6 +84,8 @@ function toCompany(base: DcCompany, f: DcInfoInput): DcCompany {
     email: s("email"), phone: s("phone"), employees: s("employees"), revenue: [s("revenue_1"), s("revenue_2"), s("revenue_3")],
     certifications: (f.certifications ?? "").split(/\s*[,;]\s*/).filter(Boolean), references: s("references_text"),
     signatory_name: s("signatory_name"), signatory_role: s("signatory_role"),
+    head_office: s("head_office"), is_sme: s("is_sme"), registry: s("registry"), fiscal_year_end: s("fiscal_year_end"),
+    last_fiscal_year: s("last_fiscal_year"), insurance: s("insurance"), decennale: s("decennale"), proof_url: s("proof_url"),
   };
 }
 
@@ -224,6 +247,15 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
   }, [onClose]);
 
   const all = FIELDS.flatMap((g) => g.fields);
+  // Entrée : passe à la case suivante (de préférence la prochaine encore vide)
+  const nextOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("[data-dc-input]"));
+    const i = inputs.indexOf(e.currentTarget);
+    const next = inputs.slice(i + 1).find((x) => !x.value.trim()) ?? inputs[i + 1];
+    next?.focus();
+  };
   const missing = all.filter((x) => !OPTIONAL.has(x.key) && !f[x.key]?.trim());
   const sign: DcSign = {
     lots,
@@ -308,6 +340,9 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
             </p>
           ) : step === 0 ? (
             <div className="space-y-5">
+              <p className="rounded-xl bg-sky px-3 py-2 text-xs font-semibold text-navy ring-1 ring-slate-200" data-testid="dc-official">
+                Formulaires officiels du ministère de l&apos;Économie : DC1 (lettre de candidature, version du 01/04/2019) et DC2 (déclaration du candidat, version du 21/11/2023). Mêmes rubriques, même ordre, prêts à remettre à l&apos;acheteur.
+              </p>
               <p className="text-slate-600">
                 {missing.length
                   ? `Nous avons déjà rempli ce que nous savions. Il manque ${missing.length} information${missing.length > 1 ? "s" : ""} : complétez les cases entourées. Vous ne les saisirez qu'une fois.`
@@ -334,12 +369,20 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
                       const empty = !OPTIONAL.has(x.key) && !f[x.key]?.trim();
                       const cls = `mt-1 w-full rounded-xl border px-3 py-2 text-sm outline-none focus:border-teal-600 ${empty ? "border-teal-500 bg-teal-50/40 ring-2 ring-teal-100" : "border-slate-300 bg-white"}`;
                       return (
-                        <label key={x.key} className={x.long ? "sm:col-span-2" : ""}>
+                        <label key={x.key} className={x.long || x.choice ? "sm:col-span-2" : ""}>
                           <span className="text-xs font-semibold text-slate-600">{x.label}</span>
-                          {x.long ? (
+                          {x.choice ? (
+                            <span className="mt-1 flex gap-2" role="radiogroup">
+                              {x.choice.map((o) => (
+                                <button key={o} type="button" role="radio" aria-checked={f[x.key] === o} onClick={() => setF({ ...f, [x.key]: o })} className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ${f[x.key] === o ? "bg-teal-600 text-white ring-teal-600" : empty ? "bg-teal-50/40 text-navy ring-2 ring-teal-300" : "bg-white text-navy ring-slate-300"}`} data-testid={`dc-field-${x.key}-${o}`}>
+                                  {o === "oui" ? "Oui" : "Non"}
+                                </button>
+                              ))}
+                            </span>
+                          ) : x.long ? (
                             <textarea rows={3} className={cls} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} data-testid={`dc-field-${x.key}`} />
                           ) : (
-                            <input className={cls} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} data-testid={`dc-field-${x.key}`} inputMode={x.key === "siret" || x.key === "postal_code" ? "numeric" : undefined} />
+                            <input className={cls} value={f[x.key] ?? ""} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} onKeyDown={nextOnEnter} data-dc-input data-testid={`dc-field-${x.key}`} inputMode={x.key === "siret" || x.key === "postal_code" ? "numeric" : undefined} />
                           )}
                           {x.hint && <span className="mt-0.5 block text-xs text-slate-500">{x.hint}</span>}
                         </label>
@@ -400,6 +443,10 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
                   <p className="flex items-center gap-2 font-semibold text-navy">
                     <FileText className="size-4" aria-hidden /> {form === "dc1" ? "Lettre de candidature (DC1)" : "Présentation de votre entreprise (DC2)"}
                   </p>
+                  <details className="mt-2" data-testid={`dc-preview-${form}`}>
+                    <summary className="cursor-pointer text-xs font-semibold text-teal-700">Voir le document rempli</summary>
+                    <iframe title={`Aperçu ${form.toUpperCase()}`} srcDoc={build(form)} sandbox="" className="mt-2 h-96 w-full rounded-xl bg-white ring-1 ring-slate-200" />
+                  </details>
                   {(() => {
                     const miss = base ? dcMissing(toCompany(base.company, f), base.tender, sign, form) : [];
                     return miss.length ? (

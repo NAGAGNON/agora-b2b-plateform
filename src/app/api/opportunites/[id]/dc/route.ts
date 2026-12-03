@@ -43,6 +43,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     revenue: [dc?.revenue_1 ?? null, dc?.revenue_2 ?? null, dc?.revenue_3 ?? null],
     signatory_name: dc?.signatory_name ?? null,
     signatory_role: dc?.signatory_role ?? null,
+    head_office: dc?.head_office ?? null,
+    is_sme: dc?.is_sme ?? null,
+    registry: dc?.registry ?? null,
+    fiscal_year_end: dc?.fiscal_year_end ?? null,
+    last_fiscal_year: dc?.last_fiscal_year ?? null,
+    insurance: dc?.insurance ?? null,
+    decennale: dc?.decennale ?? null,
+    proof_url: dc?.proof_url ?? null,
   };
   const tender: DcTender = { title: o.title, buyer: o.external_buyer_name, reference: src?.source_ref ?? null, lots: brief?.lots ?? [], deadline: o.response_deadline };
   if (new URL(req.url).searchParams.get("format") === "json")
