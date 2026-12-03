@@ -207,6 +207,18 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
                         autoOpen={sp.message === "1"}
                       />
                     )}
+                    {/* Appel direct : réservé aux membres ayant une entreprise, si l'entreprise a laissé un numéro */}
+                    {session && myCompany && !guest && profile?.contact_phone && (
+                      <a
+                        href={`tel:${profile.contact_phone.replace(/[^\d+]/g, "")}`}
+                        className="inline-flex size-11 items-center justify-center rounded-xl border border-teal-200 bg-white text-teal-700 shadow-sm transition hover:-translate-y-px hover:bg-teal-50"
+                        title={`Appeler ${c.name} (${profile.contact_phone})`}
+                        aria-label={`Appeler ${c.name}`}
+                        data-testid="call-company"
+                      >
+                        <Phone className="size-5" aria-hidden />
+                      </a>
+                    )}
                     <FollowButton companyId={c.id} initial={Boolean(followRow?.data)} signedIn={Boolean(session)} followers={Number(followers ?? 0)} />
                   </div>
                 )}
