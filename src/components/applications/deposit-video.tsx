@@ -28,8 +28,8 @@ export function DepositVideo({ path }: { path: string }) {
       <div className="relative aspect-video w-full bg-navy">
         <video
           ref={ref}
-          src="/videos/comment-deposer.mp4"
-          poster="/videos/comment-deposer.jpg"
+          src="/videos/comment-deposer-v2.mp4"
+          poster="/videos/comment-deposer-v2.jpg"
           preload="none"
           controls={playing}
           playsInline
