@@ -160,6 +160,9 @@ Règles strictes :
 - Utilise UNIQUEMENT la fiche de l'entreprise, l'avis et la fiche synthèse fournis. N'invente JAMAIS d'effectif, de chiffre, de nom de personne, de marque, de référence client, de certification, de label ou de garantie.
 - Tu peux proposer des méthodes, étapes, rôles, matériels et mesures HABITUELS pour ce type de prestation, formulés comme des engagements raisonnables (sans chiffre inventé).
 - Quand une information précise manque (nombre, durée, nom), écris « [À compléter : …] » à sa place.
+- ADAPTE CHAQUE RUBRIQUE À CETTE OFFRE : reprends les mots de l'acheteur, ses attentes, ses contraintes (lieu, délais, horaires, sécurité) et surtout ses critères de jugement. Chaque étape, moyen ou mesure doit répondre à un besoin précis de l'avis. Rien de passe-partout.
+- L'intro reformule le besoin de l'acheteur, cite les critères de jugement s'ils sont connus et annonce comment le mémoire y répond point par point.
+- Si l'entreprise a des références ou certifications dans sa fiche, relie-les explicitement au besoin.
 - Pas de markdown, pas de titre.
 Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :
 {"intro":"3 à 5 phrases : ce que veut l'acheteur et comment nous y répondons",

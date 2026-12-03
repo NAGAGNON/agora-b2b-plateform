@@ -165,7 +165,11 @@ export async function suggestMemoirData(opportunityId: string): Promise<{ ok: tr
   const me = { name, role };
   if (!(await rateLimit("memoir-fill", 6, 3600)) || !(await rateLimit("memoir-fill-day", 15, 86_400)))
     return { ok: false, error: "Vous avez beaucoup utilisé les propositions aujourd'hui. Réessayez un peu plus tard." };
-  const { data: stored } = await createAdminClient().from("tender_briefs").select("content").eq("opportunity_id", opportunityId).maybeSingle();
+  const admin = createAdminClient();
+  const [{ data: stored }, { data: srcs }] = await Promise.all([
+    admin.from("tender_briefs").select("content").eq("opportunity_id", opportunityId).maybeSingle(),
+    admin.from("opportunity_sources").select("original_url").eq("opportunity_id", opportunityId),
+  ]);
   const brief = BriefSchema.safeParse(stored?.content);
   try {
     const context = await buildAssistantContext({
@@ -179,7 +183,7 @@ export async function suggestMemoirData(opportunityId: string): Promise<{ ok: tr
         constraints: o.constraints,
         budget: null,
       },
-      sources: [],
+      sources: (srcs ?? []).map((x) => x.original_url).filter((u): u is string => Boolean(u)),
       brief: brief.success ? brief.data : null,
       company: {
         name: co?.name ?? session.activeCompany.company.name,
