@@ -15,3 +15,7 @@ describe("noticeLinks", () => {
   });
   it("rien si pas de lien", () => expect(noticeLinks("aucun lien")).toEqual([]));
 });
+
+describe("noticeLinks (entités)", () => {
+  it("décode &amp;", () => expect(noticeLinks(`"cbc:EndpointID": "https://x.fr/a?b=1&amp;c=2"`)[0].url).toBe("https://x.fr/a?b=1&c=2"));
+});

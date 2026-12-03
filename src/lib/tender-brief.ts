@@ -125,13 +125,13 @@ export function noticeLinks(raw: string): NoticeLink[] {
   const label = ["Site de dépôt (profil d'acheteur)", "Documents de la consultation", "Site de l'acheteur", "Lien de l'avis"];
   const found = new Map<string, number>();
   for (const m of raw.matchAll(/"?([\w:@.-]+)"?\s*[:=]\s*"?(https?:\/\/[^\s"'<>|\\]+)/g)) {
-    const url = m[2].replace(/[.,;)]+$/, "");
+    const url = m[2].replace(/&amp;/g, "&").replace(/[.,;)]+$/, "");
     if (/ted\.europa\.eu|boamp\.fr|w3\.org|europa\.eu\/eforms/i.test(url)) continue;
     const r = rank(m[1]);
     if (!found.has(url) || r < found.get(url)!) found.set(url, r);
   }
   for (const m of raw.matchAll(/https?:\/\/[^\s"'<>|\\]+/g)) {
-    const url = m[0].replace(/[.,;)]+$/, "");
+    const url = m[0].replace(/&amp;/g, "&").replace(/[.,;)]+$/, "");
     if (!found.has(url) && !/ted\.europa\.eu|boamp\.fr|w3\.org|europa\.eu\/eforms/i.test(url)) found.set(url, 3);
   }
   return [...found].sort((a, b) => a[1] - b[1]).slice(0, 6).map(([url, r]) => ({ label: label[r], url }));
@@ -233,7 +233,7 @@ async function generateBrief(opportunityId: string, existing: TenderBrief | null
     const url = brief.submission_url?.trim() ?? null;
     brief.submission_url = url && /^https?:\/\/[^\s]+$/i.test(url) && text.includes(url.replace(/\/$/, "")) ? url : null;
     // Si la rédaction ne l'a pas repris, le lien de dépôt lu directement dans l'avis officiel
-    if (!brief.submission_url) brief.submission_url = noticeLinks(text).find((l) => l.label !== "Lien de l'avis")?.url ?? null;
+    if (!brief.submission_url) brief.submission_url = noticeLinks(text).find((l) => l.label.startsWith("Site de dépôt") || l.label.startsWith("Documents"))?.url ?? null;
     // Réécriture d'une fiche déjà suivie : les cases cochées par les membres (« à faire », pièces)
     // désignent des lignes par leur rang, ces listes sont donc gardées telles quelles
     if (existing) {
