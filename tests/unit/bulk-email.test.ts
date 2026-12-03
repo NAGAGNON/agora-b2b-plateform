@@ -25,12 +25,11 @@ afterEach(() => {
 describe("e-mails envoyés en nombre", () => {
   const msg = { to: "a@b.fr", subject: "S", html: "<p>x</p>", text: "x", fromName: "LinkProB2B | Veille commerciale", headers: { "List-Unsubscribe": "<https://x>" } };
 
-  it("passent par le SMTP d'abord, sans toucher au quota Resend, avec le nom d'expéditeur", async () => {
+  it("partent par Resend : plus aucun envoi par la boîte personnelle", async () => {
     const fetchMock = setup();
-    sendSmtp.mockResolvedValue({ status: "SENT", id: "s1" });
-    expect(await sendEmail({ ...msg, bulk: true })).toMatchObject({ status: "SENT", id: "s1" });
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(sendSmtp.mock.calls[0][0]).toMatchObject({ from: '"LinkProB2B | Veille commerciale" <fondateur@gmail.com>', headers: { "List-Unsubscribe": "<https://x>" } });
+    expect(await sendEmail({ ...msg, bulk: true })).toMatchObject({ status: "SENT", id: "r1" });
+    expect(fetchMock).toHaveBeenCalled();
+    expect(sendSmtp).not.toHaveBeenCalled();
   });
 
   it("si le SMTP échoue, Resend prend le relais", async () => {
@@ -46,10 +45,9 @@ describe("e-mails envoyés en nombre", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sendSmtp).not.toHaveBeenCalled();
   });
-  it("les autres e-mails partent par la boîte SMTP", async () => {
+  it("les autres e-mails ne passent jamais par la boîte SMTP", async () => {
     setup();
-    sendSmtp.mockResolvedValue({ status: "SENT", id: "s2" });
     await sendEmail(msg);
-    expect(sendSmtp).toHaveBeenCalled();
+    expect(sendSmtp).not.toHaveBeenCalled();
   });
 });

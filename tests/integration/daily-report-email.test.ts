@@ -65,15 +65,15 @@ afterAll(async () => {
 });
 
 describe("Rapport de fin de journée par e-mail", () => {
-  it("destinataires : DAILY_REPORT_EMAIL (adresses invalides ignorées)", async () => {
-    expect(await reportRecipients()).toEqual([TO]);
+  it("destinataires : DAILY_REPORT_EMAIL + boîte personnelle SMTP_USER (adresses invalides ignorées)", async () => {
+    expect(await reportRecipients()).toEqual([TO, "rapport@linkprob2b.test"]);
   });
 
   it("le soir : bilan complet recalculé, envoyé une seule fois", async () => {
     const r = await sendDailyReportEmail();
-    expect(r.sent).toBe(1);
-    expect(received).toHaveLength(1);
-    expect(received[0].to).toEqual([TO]);
+    expect(r.sent).toBe(2);
+    expect(received).toHaveLength(2);
+    expect(received.map((m) => m.to).flat().sort()).toEqual([TO, "rapport@linkprob2b.test"].sort());
     // Bilan du soir : consigne « complet et détaillé » transmise à la rédaction
     expect(JSON.stringify(parse.mock.calls.at(-1)?.[0].system)).toContain("FIN DE JOURNÉE");
     const mail = received[0].data.replace(/=\r?\n/g, "");
@@ -85,13 +85,13 @@ describe("Rapport de fin de journée par e-mail", () => {
     // Deuxième passage du soir : rien n'est renvoyé
     const again = await sendDailyReportEmail();
     expect(again.sent).toBe(0);
-    expect(received).toHaveLength(1);
+    expect(received).toHaveLength(2);
   });
 
   it("à la demande (bouton) : envoyé même si le rapport du soir est déjà parti", async () => {
     const r = await sendDailyReportEmail({ force: true });
-    expect(r.sent).toBe(1);
-    expect(received).toHaveLength(2);
+    expect(r.sent).toBe(2);
+    expect(received).toHaveLength(4);
   });
 
   it("contenu détaillé et échappé (aucun HTML injecté)", async () => {

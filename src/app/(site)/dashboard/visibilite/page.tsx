@@ -3,13 +3,14 @@ import { CalendarDays, Crown, Eye, Mail, Megaphone, MessageSquare, Target, Users
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { Notice } from "@/components/ui/notice";
 import { BoostForm, type TargetingOptions } from "@/components/dashboard/boost-form";
+import { HubNav } from "@/components/prospection/hub-nav";
 import { NewCampaign } from "@/components/dashboard/new-campaign";
 import { CancelBoostButton, EditAdForm } from "@/components/dashboard/boost-actions";
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { freeLaunch } from "@/lib/billing/entitlements";
-import { PLAN_LABEL, type PlanCode } from "@/lib/billing/plans";
+import { DAILY_PRESENTATION_CAP, PLAN_LABEL, type PlanCode } from "@/lib/billing/plans";
 import { BOOST_STATUS_LABEL, reachLabel, totalPresentations, type Daily, type Duration } from "@/lib/visibility";
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { formatDate } from "@/lib/format";
@@ -118,6 +119,8 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
     ),
   );
   const isAdmin = session.activeCompany.role === "COMPANY_ADMIN";
+  // Entreprises contactées par jour par les campagnes déjà en cours (la limite de la formule est un total)
+  const liveDaily = (boosts ?? []).filter((b) => b.status === "ACTIVE" || b.status === "PENDING").reduce((t, b) => t + b.daily_presentations, 0);
   const targets = [{ value: "COMPANY", label: `Mon entreprise : ${company.name}` }, ...(needs ?? []).map((n) => ({ value: n.id, label: `Mon besoin : ${n.title}` }))];
   const chips = (t: unknown) => {
     const g = (t ?? {}) as { sectors?: string[]; regions?: string[]; sizes?: string[]; kinds?: string[] };
@@ -131,6 +134,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
 
   return (
     <div className="flex flex-col gap-8">
+      <div className="-mb-8"><HubNav active="campagnes" /></div>
       <DashboardPageHeader
         icon={<Megaphone />}
         image="/images/illustrations/reunion.webp"
@@ -315,7 +319,8 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           freeLaunch={free}
           initialAudience={{ members: Number(aud.members ?? 0), prospects: Number(aud.prospects ?? 0) }}
           includedLeft={free ? 0 : credit.left}
-          includedPlan={PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan}
+          includedPlan={free ? "Business (gratuite pour le moment)" : (PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan)}
+          maxDaily={Math.max(0, (free ? DAILY_PRESENTATION_CAP.BUSINESS : (DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE)) - liveDaily)}
           options={options}
           baseLabel={reachLabel(reach ? { total: Number(reach.total ?? 0), reachable: Number(reach.reachable ?? 0) } : null)}
           defaultTarget={typeof sp.cible === "string" ? sp.cible : undefined}

@@ -12,6 +12,10 @@ import { OpportunityCard } from "@/components/opportunities/opportunity-card";
 import { FavoriteButton } from "@/components/opportunities/favorite-button";
 import { FollowButton } from "@/components/companies/follow-button";
 import { MessageCompanyButton } from "@/components/companies/message-company-button";
+import { GuestContactCompany } from "@/components/companies/guest-contact-company";
+import { cookies } from "next/headers";
+import { OUTREACH_COOKIE, outreachVisitor } from "@/lib/outreach/tracking";
+import { guestCanContact } from "@/lib/outreach/guest";
 import { companyServiceOffers } from "@/lib/queries/service-offers";
 import { availabilityLabel } from "@/lib/service-offers-core";
 import { ReportButton } from "@/components/report-button";
@@ -94,6 +98,8 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
   // Disponibilités en ligne de l'entreprise (ce qu'elle peut faire en ce moment)
   const available = await companyServiceOffers(c.id).catch(() => []);
   const canMessage = !isMember && Boolean(profile?.is_public) && !c.is_internal && c.status === "ACTIVE";
+  // Entreprise arrivée depuis l'e-mail de présentation de CETTE entreprise : fiche complète et message sans compte
+  const guest = !session && canMessage && (await guestCanContact(await outreachVisitor((await cookies()).get(OUTREACH_COOKIE)?.value), c.id).catch(() => false));
   const [{ data: opps }, fav, { data: photos }, followRow, { data: followers }, directConv] = await Promise.all([
     supabase
       .from("opportunities")
@@ -189,7 +195,8 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
                 </div>
                 {!isMember && profile?.is_public && (
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    {canMessage && (
+                    {guest && <GuestContactCompany companyId={c.id} companyName={c.name} autoOpen={sp.message === "1"} />}
+                    {canMessage && !guest && (
                       <MessageCompanyButton
                         companyId={c.id}
                         companyName={c.name}
@@ -352,7 +359,7 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
                     </a>
                   </li>
                 )}
-                {session ? (
+                {session || guest ? (
                   <>
                     {profile?.contact_email && (
                       <li className="flex gap-2">

@@ -21,7 +21,6 @@ import {
   Users,
   Megaphone,
   CalendarCheck2,
-  Contact,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -33,7 +32,7 @@ const GROUPS = [
       { href: "/dashboard/opportunites", label: "Opportunités", icon: FileStack },
       { href: "/dashboard/recommandations", label: "Recommandations", icon: Sparkles },
       { href: "/dashboard/candidatures", label: "Mes candidatures", icon: ClipboardList },
-      { href: "/dashboard/prospection", label: "Ma prospection", icon: Contact },
+      { href: "/dashboard/prospection", label: "Prospection & visibilité", icon: Megaphone },
       { href: "/dashboard/disponibilites", label: "Mes disponibilités", icon: CalendarCheck2 },
       { href: "/dashboard/pipeline", label: "Pipeline", icon: KanbanSquare },
       { href: "/dashboard/favoris", label: "Favoris", icon: Heart },
@@ -52,7 +51,6 @@ const GROUPS = [
     links: [
       { href: "/dashboard/alertes", label: "Alertes", icon: BellRing },
       { href: "/dashboard/veille", label: "Veille par e-mail", icon: Mail },
-      { href: "/dashboard/visibilite", label: "Visibilité", icon: Megaphone },
     ],
   },
   {
@@ -95,7 +93,7 @@ export function DashboardNav({ unreadMessages = 0 }: { unreadMessages?: number }
         </ul>
       </nav>
       {/* Desktop : panneau latéral */}
-      <nav aria-label="Mon espace" className="hidden lg:block">
+      <nav aria-label="Mon espace" className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pb-4">
         <div className="space-y-5">
           <Link
             href="/publier"

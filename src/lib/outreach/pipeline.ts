@@ -6,6 +6,7 @@ import { analyzeOpportunity, contentFingerprint, groupByProspect, NEIGHBOR_REGIO
 import { DISCOVERY_SOURCE, companyAltNames, discoverCompanies } from "@/lib/outreach/discovery";
 import { buildEmail, loadRecipientBundles, loadReferentials, loadSettings, loadSuppressions, realSendBlockers, selectAll, type Db, type OutreachSettings } from "@/lib/outreach/data";
 import { sendOutreachEmail } from "@/lib/outreach/send";
+import { boostClientEmail, sendClientCopy } from "@/lib/outreach/client-copy";
 import { configuredSearchers, enrichCompany } from "@/lib/outreach/enrich";
 import { decideRamp, RAMP_INTERVAL_DAYS } from "@/lib/outreach/ramp";
 import { refreshPublicAwards } from "@/lib/outreach/public-awards";
@@ -665,6 +666,8 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
     const need = c.kind === "NEED" || c.kind === "BOOST";
     const boost = c.kind === "BOOST";
     const capped = c.kind === "AUTO";
+    // Offre « Visibilité » : le prospect peut répondre au client (et à nous, pour le suivi) ; le client reçoit une copie
+    const clientEmail = boost ? await boostClientEmail(db, c.boost_id) : null;
     // Besoins : quota quotidien propre à chaque besoin (chaque besoin publié reçoit sa part, chaque jour)
     if (need && !boost && !simulate) {
       const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "SENT").gte("sent_at", startOfDay);
@@ -755,7 +758,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           .in("status", ["PENDING", "QUEUED"])
           .select("id");
         if (!claimed?.length) continue;
-        const r = await sendOutreachEmail({ to: email, subject: message.subject, html: message.html, text: message.text, senderName: settings.sender_name, replyTo: settings.reply_to, unsubscribeUrl: message.urls.unsubscribeOneClick, idempotencyKey: `outreach-${rid}` });
+        const r = await sendOutreachEmail({ to: email, subject: message.subject, html: message.html, text: message.text, senderName: ("senderName" in message && typeof message.senderName === "string" && message.senderName) || settings.sender_name, replyTo: clientEmail ? [clientEmail, settings.reply_to].filter(Boolean).join(", ") : settings.reply_to, unsubscribeUrl: message.urls.unsubscribeOneClick, idempotencyKey: `outreach-${rid}` });
         const done = new Date().toISOString();
         const trace = { smtp_response: r.response?.slice(0, 500) ?? null, transport: r.transport ?? null, updated_at: done };
         if (r.status === "SENT") {
@@ -765,6 +768,14 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           // Offre « Visibilité » : présentation comptée dans le suivi de l'entreprise
           if (boost && c.boost_id)
             await db.from("boost_presentations").upsert({ boost_id: c.boost_id, prospect_id: b.prospect.id, channel: "PROSPECT" }, { onConflict: "boost_id,prospect_id", ignoreDuplicates: true });
+          if (boost && clientEmail)
+            await sendClientCopy({
+              to: clientEmail,
+              recipientId: rid,
+              subject: message.subject,
+              presented: b.campaign.intro_template,
+              prospect: { name: b.prospect.name, city: b.prospect.city ?? null, activity: b.prospect.naf_label ?? null, email },
+            }).catch(() => {});
           result.sent++;
           if (need) {
             needRemaining--;

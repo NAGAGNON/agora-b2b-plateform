@@ -21,7 +21,17 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   // Annonce personnalisée : aucun e-mail tant qu'elle n'est pas validée par l'équipe (ou si elle est à corriger)
   const boosts = (all ?? []).filter((b) => !b.ad_status || b.ad_status === "APPROVED");
   let queued = 0;
+  // Budget commun à toutes les campagnes (forfait Resend : 50 000 e-mails par mois, autres e-mails du site compris).
+  // Les campagnes qui ont le moins reçu aujourd'hui passent en premier, pour un partage équitable.
+  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 1500);
+  const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const { data: recent } = await db.from("boost_presentations").select("boost_id, created_at").gte("created_at", since).limit(20_000);
+  const todayBy = new Map<string, number>();
+  for (const r of recent ?? []) if (parisDay(new Date(r.created_at)) === today) todayBy.set(r.boost_id, (todayBy.get(r.boost_id) ?? 0) + 1);
+  let left = budget - [...todayBy.values()].reduce((t, n) => t + n, 0);
+  boosts.sort((a, b) => (todayBy.get(a.id) ?? 0) / a.daily_presentations - (todayBy.get(b.id) ?? 0) / b.daily_presentations);
   for (const b of boosts) {
+    if (left <= 0) break;
     try {
       const { data: pres } = await db.from("boost_presentations").select("created_at").eq("boost_id", b.id).gte("created_at", new Date(Date.now() - 2 * 86_400_000).toISOString());
       const doneToday = (pres ?? []).filter((p) => parisDay(new Date(p.created_at)) === today).length;
@@ -30,7 +40,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       const { count: waiting } = campaign
         ? await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).in("status", ["PENDING", "QUEUED", "SENDING"])
         : { count: 0 };
-      const room = b.daily_presentations - doneToday - (waiting ?? 0);
+      const room = Math.min(b.daily_presentations - doneToday - (waiting ?? 0), left);
       if (room <= 0) continue;
       if (!campaign) {
         const [{ data: co }, { data: prof }, { data: sectors }] = await Promise.all([
@@ -60,7 +70,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
             status: "VALIDATED",
             dry_run: settings.dry_run,
             min_score: 0,
-            subject_template: `${co!.name} souhaite se présenter à {entreprise}`,
+            subject_template: `${co!.name} souhaite travailler avec {entreprise}`,
             intro_template: JSON.stringify(presented),
             updated_at: new Date().toISOString(),
           })
@@ -82,12 +92,13 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         score: 100,
         reasons: ["Ciblage choisi par l'entreprise présentée"],
         status: "PENDING",
-        subject: `${co?.name ?? "Une entreprise"} souhaite se présenter à ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
+        subject: `${co?.name ?? "Une entreprise"} souhaite travailler avec ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
       }));
       const { error: insErr } = await db.from("outreach_recipients").upsert(rows, { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true });
       if (insErr) throw insErr;
       await db.from("outreach_campaigns").update({ status: "VALIDATED", updated_at: new Date().toISOString() }).eq("id", campaign!.id).in("status", ["SENT", "SIMULATED"]);
       queued += rows.length;
+      left -= rows.length;
     } catch (e) {
       logServerError(`visibility emails ${b.id}`, e);
     }

@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/auth";
 import { MemberProofCompact } from "@/components/home/member-proof";
 import { FeedbackPrompt, SatisfactionAsk } from "@/components/dashboard/feedback-prompt";
 import { PioneerBadge } from "@/components/dashboard/pioneer-badge";
-import { VisibilityPrompt } from "@/components/dashboard/visibility-prompt";
+import { DashboardProspection } from "@/components/prospection/dashboard-prospection";
 import { SirenPrompt } from "@/components/dashboard/siren-prompt";
 import { TrialInvite } from "@/components/dashboard/trial-invite";
 import { LaunchFounderNote } from "@/components/dashboard/launch-founder-note";
@@ -158,7 +158,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
       <SinceLastVisit userId={session.userId} companyId={cid} supplier={supplier} since={previousVisit(session.profile, nowMs())} now={nowMs()} includeDemo={await showDemoData()} />
       <LaunchFounderNote userId={session.userId} now={nowMs()} />
       <SirenPrompt companyId={cid} />
-      <VisibilityPrompt companyId={cid} welcome={Boolean(sp.bienvenue)} />
+      <DashboardProspection companyId={cid} />
       <QuickTiles
         tiles={[
           supplier

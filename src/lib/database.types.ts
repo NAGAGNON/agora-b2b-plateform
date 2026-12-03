@@ -780,6 +780,17 @@ isOneToOne: false
                     "content"?: Json,"created_at"?: string,"opportunity_id"?: string,"source_ref"?: string | null,"input_tokens"?: number | null,"output_tokens"?: number | null,"generated_at"?: string | null
                   }
                   Relationships: []
+                },"company_contacts": {
+                  Row: {
+                    "company": string,"created_at": string,"email": string,"id": string,"message": string,"name": string,"company_id": string,"outreach_recipient_id": string | null,"phone": string | null
+                  }
+                  Insert: {
+                    "company": string,"created_at"?: string,"email": string,"id"?: string,"message": string,"name": string,"company_id": string,"outreach_recipient_id"?: string | null,"phone"?: string | null
+                  }
+                  Update: {
+                    "company"?: string,"created_at"?: string,"email"?: string,"id"?: string,"message"?: string,"name"?: string,"company_id"?: string,"outreach_recipient_id"?: string | null,"phone"?: string | null
+                  }
+                  Relationships: []
                 },"need_contacts": {
                   Row: {
                     "company": string,"created_at": string,"email": string,"id": string,"message": string,"name": string,"opportunity_id": string,"outreach_recipient_id": string | null,"phone": string | null
@@ -2128,6 +2139,9 @@ isOneToOne: false
                            },
 "boost_audience_count":
 { Args: { "p_company_id": string; "p_targeting"?: Json }; Returns: number
+                           },
+"boost_target_sample":
+{ Args: { "p_company_id": string; "p_targeting"?: Json; "p_limit"?: number }; Returns: { "name": string; "city": string | null; "activity": string | null; "region": string | null }[]
                            },
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number }; Returns: { "id": string,"email": string }[]

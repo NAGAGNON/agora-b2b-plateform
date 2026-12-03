@@ -40,6 +40,8 @@ import { groupSectors } from "@/lib/sector-families";
 import { SectorVisual } from "@/components/opportunities/sector-visual";
 import { HeroVideo } from "@/components/home/hero-video";
 import { DirectoryShowcase } from "@/components/home/directory-showcase";
+import { ProspectionShowcase } from "@/components/prospection/prospection-showcase";
+import { freeLaunch } from "@/lib/billing/entitlements";
 
 export const metadata = pageMetadata({
   title: "LinkProB2B — Trouvez des opportunités B2B, gagnez du temps",
@@ -62,6 +64,7 @@ export default async function HomePage(props: PageProps<"/">) {
   const supabase = await createClient();
   // Base lente ou indisponible : chaque bloc a sa valeur de repli, la page s'affiche toujours
   const safe = <T, F = T>(p: PromiseLike<T>, fallback: F): Promise<T | F> => Promise.resolve(p).catch(() => fallback);
+  const free = await freeLaunch().catch(() => false);
   const trial = await cardTrial().catch(() => ({ enabled: false, days: 7 }));
   const [sectors, { data: analyses }, latest, stats, { data: growth }, labels, { total: needsTotal, rows: needsRows }, memberCompanies, activity] = await Promise.all([
     safe(getSectors(), []),
@@ -187,6 +190,11 @@ export default async function HomePage(props: PageProps<"/">) {
 
       {/* Compteurs en direct (chiffres réels) et entreprises membres de l'annuaire */}
       {live ? <MemberProof initial={live} companies={memberCompanies} /> : <PlatformProof stats={stats} activity={activity} />}
+
+      {/* Offre « Prospection & visibilité » : présentation de l'entreprise à sa cible, suivi au quotidien */}
+      <div className="container-page py-10 sm:py-14">
+        <ProspectionShowcase variant="home" free={free} href="/inscription?suite=/dashboard/prospection" cta="Lancer ma prospection" />
+      </div>
 
       {/* Avis réels de membres (affichés à partir de 2 avis publiés, relus, avec accord) */}
       <Testimonials />

@@ -287,8 +287,11 @@ function buildPresentationEmail(b: RecipientBundle, { withPixel }: { withPixel: 
   const activity = b.prospect.naf_label ?? (b.prospect.naf_code ? `code NAF ${b.prospect.naf_code}` : "votre activité");
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
-    subject: b.recipient.subject ?? `${p.name} souhaite se présenter à ${b.prospect.name}`,
-    presented: { ...p, url: `${siteUrl()}/entreprises/${p.slug}?utm_source=linkprob2b&utm_medium=email&utm_campaign=visibilite`, description: p.description ? clip(p.description, 260) : null },
+    subject: b.recipient.subject ?? `${p.name} souhaite travailler avec ${b.prospect.name}`,
+    presented: { ...p, url: p.slug ? `${urls.landingTracked}?p=1` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
+    messageUrl: p.slug ? `${urls.landingTracked}?p=1&m=1` : undefined,
+    replyReaches: true,
+    displayUrl: p.slug ? `${siteUrl().replace(/^https?:\/\//, "")}/entreprises/${p.slug}` : undefined,
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: withPixel ? urls.pixel : undefined,
     siteUrl: siteUrl(),
@@ -296,7 +299,7 @@ function buildPresentationEmail(b: RecipientBundle, { withPixel }: { withPixel: 
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
-  return { ...email, urls, opportunities: [] as EmailOpportunity[] };
+  return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? `${p.name.replace(/[<>"]/g, "").slice(0, 50)} via LinkProB2B` : undefined };
 }
 
 /** E-mail d'une campagne dédiée à un besoin (une seule annonce, action « Envoyer un message »). */

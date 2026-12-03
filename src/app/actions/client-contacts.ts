@@ -8,7 +8,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { isStatus, parseContactsCsv } from "@/lib/client-contacts";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
-const PATH = "/dashboard/prospection";
+const PATH = "/dashboard/prospection/contacts";
 
 async function ctx() {
   const session = await getSession();
