@@ -914,7 +914,7 @@ function Step({ n, title, subtitle, done, open, onOpen, onToggle, pending, notes
       const el = ref.current;
       if (!el) return;
       const top = el.getBoundingClientRect().top;
-      if (top < 64 || top > window.innerHeight * 0.5) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (top < 64 || top > window.innerHeight * 0.5) window.scrollBy({ top: top - 96 });
     });
     return () => cancelAnimationFrame(id);
   }, [open]);
@@ -2059,6 +2059,19 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 }
 
 
+/**
+ * Quand une étape s'ouvre, celle d'avant se referme et la page « saute » : on ramène l'étape cliquée en haut de l'écran
+ * (après la mise à jour de la page), sans animation pour ne pas se battre avec le changement de hauteur.
+ */
+function keepInView(el: HTMLElement) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const top = el.getBoundingClientRect().top;
+      if (top < 64 || top > window.innerHeight * 0.6) window.scrollBy({ top: top - 96 });
+    }),
+  );
+}
+
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
 function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
@@ -2271,7 +2284,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
       <ol className="mt-4 space-y-2">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
-            <button type="button" onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open === i} data-testid={`deposit-step-${i + 1}`}>
+            <button type="button" onClick={(e) => { setOpen(open === i ? -1 : i); keepInView(e.currentTarget); }} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open === i} data-testid={`deposit-step-${i + 1}`}>
               <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full font-bold text-white", doneSteps.includes(i) ? "bg-teal-600" : "bg-navy")}>{doneSteps.includes(i) ? <Check className="size-4" aria-hidden /> : i + 1}</span>
               <span className="flex-1 font-semibold text-navy">{st.title}</span>
               <ChevronDown className={cn("size-4 text-slate-400 transition", open === i && "rotate-180")} aria-hidden />
