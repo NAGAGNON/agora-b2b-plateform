@@ -75,7 +75,7 @@ const BriefGenSchema = BriefBase.merge(BriefExtra);
  */
 export const BRIEF_STYLE = 3;
 /** Fiche conservée : les fiches préparées avant l'ajout des rubriques « Préparer sa réponse » restent valides. */
-export const BriefSchema = BriefBase.merge(BriefExtra.partial()).extend({ style: z.number().optional() });
+export const BriefSchema = BriefBase.merge(BriefExtra.partial()).extend({ style: z.number().optional(), contact_emails: z.array(z.string()).optional() });
 export type TenderBrief = z.infer<typeof BriefSchema>;
 /** Fiche complète (avec les conditions pour candidater, le dépôt, la notation et les conseils) ? */
 export const isFullBrief = (b: TenderBrief | null | undefined): b is TenderBrief => Array.isArray(b?.certifications);
@@ -234,6 +234,8 @@ async function generateBrief(opportunityId: string, existing: TenderBrief | null
     brief.submission_url = url && /^https?:\/\/[^\s]+$/i.test(url) && text.includes(url.replace(/\/$/, "")) ? url : null;
     // Si la rédaction ne l'a pas repris, le lien de dépôt lu directement dans l'avis officiel
     if (!brief.submission_url) brief.submission_url = noticeLinks(text).find((l) => l.label.startsWith("Site de dépôt") || l.label.startsWith("Documents"))?.url ?? null;
+    // Contact de l'acheteur lu tel quel dans l'avis (souvent l'unique moyen de répondre quand il n'y a pas de site)
+    brief.contact_emails = noticeEmails(text);
     // Réécriture d'une fiche déjà suivie : les cases cochées par les membres (« à faire », pièces)
     // désignent des lignes par leur rang, ces listes sont donc gardées telles quelles
     if (existing) {
@@ -360,4 +362,11 @@ export async function prepareBriefs(db = createAdminClient(), { limit = 25, dead
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(8, concurrency)) }, worker));
   return { prepared, remaining: queue.length };
+}
+
+/** Adresses e-mail présentes telles quelles dans l'avis officiel (contact de l'acheteur), sans les adresses techniques. */
+export function noticeEmails(text: string): string[] {
+  const found = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? [];
+  const bad = /(noreply|no-reply|ne-pas-repondre|boamp|journal-officiel|dila\.gouv|ted\.europa|example)/i;
+  return Array.from(new Set(found.map((e) => e.replace(/\.$/, "").toLowerCase()))).filter((e) => !bad.test(e)).slice(0, 3);
 }

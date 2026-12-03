@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ContactTeamButton } from "@/components/contact-team-button";
 import { SectorVisual } from "@/components/opportunities/sector-visual";
 import { JsonLd, breadcrumbLd } from "@/components/json-ld";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Metadata } from "next";
 import {
@@ -232,11 +232,15 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
 
   const o = await getOpportunityDetail(id);
   if (!o) {
+    // Ancienne version d'une annonce republiée : renvoi définitif vers la version à jour (visiteurs et Google)
+    const { data: dup } = await createAdminClient().from("opportunities").select("duplicate_of").eq("id", id).maybeSingle();
+    if (dup?.duplicate_of) permanentRedirect(`/opportunites/${dup.duplicate_of}`);
     const gate = await membersOnlyGate(id);
     if (gate) return gate;
     notFound();
   }
   if (o.is_demo && !(await showDemoData())) notFound();
+  if (o.duplicate_of && o.status === "ARCHIVED") permanentRedirect(`/opportunites/${o.duplicate_of}`);
   const session = await getSession();
   // Détail réservé aux membres : sans compte, page d'accès (aperçu + « Créer mon compte »), quelle
   // que soit l'arrivée (e-mail de prospection, liste, moteur de recherche). Retour sur la fiche ensuite.
@@ -295,6 +299,21 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
           contact={needOpen ? <NeedContactForm opportunityId={o.id} /> : undefined}
           closed={o.status !== "PUBLISHED" || Boolean(o.response_deadline && new Date(o.response_deadline) < new Date())}
         >
+          {/* Pas prêt à créer un compte : les offres du même métier et du même lieu, juste avec son e-mail (comme sur les pages acheteurs) */}
+          {!needOpen && !o.is_demo && o.visibility === "PUBLIC" && (
+            <div className="mx-auto mt-6 max-w-xl">
+              <AlertLeadForm
+                compact
+                title="Pas encore prêt ? Recevez les offres similaires, juste avec votre e-mail"
+                label={leadLabel}
+                sector={o.sector_slug}
+                department={o.department_code}
+                region={o.region}
+                opportunityId={o.id}
+                path={`/opportunites/${o.id}`}
+              />
+            </div>
+          )}
           <div className="mt-6 flex justify-center">
             <ContactTeamButton context={o.title} />
           </div>
@@ -414,6 +433,11 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                   Voir les opportunités ouvertes
                 </Link>
               </Notice>
+            )}
+            {effectiveStatus === "EXPIRED" && (
+              <div className="mb-6" data-testid="expired-similar">
+                <SimilarOpportunities id={o.id} sector={o.sector_slug} department={o.department_code} region={o.region} signedIn={Boolean(session)} morePath={crumbs.at(-1)?.path ?? "/opportunites"} moreLabel={leadLabel} compact />
+              </div>
             )}
             {o.is_demo && (
               <Notice tone="warning" className="mb-6">

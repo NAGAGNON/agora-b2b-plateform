@@ -1945,6 +1945,9 @@ isOneToOne: false
 "enforce_rate_limit":
 { Args: { "p_max": number,"p_scope": string,"p_window_seconds": number }; Returns: undefined
                            },
+"archive_republished_duplicates":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "expire_opportunities":
 { Args: Record<PropertyKey, never>; Returns: number
                            },

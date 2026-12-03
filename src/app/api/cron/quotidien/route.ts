@@ -75,6 +75,12 @@ async function run(req: Request) {
     // Une source en échec est signalée (supervision, bilan du jour) ; les autres ont bien été collectées
     return failed.length ? { results, error: `Collecte en échec : ${failed.join(", ")}` } : results;
   });
+  // Annonce republiée (date corrigée) ou parue deux fois : une seule version visible, la plus récente
+  await step("doublons", async () => {
+    const { data, error } = await createAdminClient().rpc("archive_republished_duplicates");
+    if (error) throw error;
+    return data;
+  });
   await step("expired", async () => {
     const { data, error } = await createAdminClient().rpc("expire_opportunities");
     if (error) throw error;

@@ -9,6 +9,7 @@ import {
   BadgeCheck,
   CalendarClock,
   Check,
+  Loader2,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
@@ -55,6 +56,8 @@ import { APPLICATION_GUIDE, LOST_ADVICE, followUpTemplate, questionTemplate, rej
 import { applicationPlan } from "@/lib/application-plan";
 import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
 import { replaceSection, splitSections } from "@/lib/memoir-sections";
+import { DeclarationForm } from "@/components/applications/declaration-form";
+import type { DeclKind } from "@/lib/declarations";
 import { depositDocuments, depositPlatform, type DepositDoc } from "@/lib/deposit-platforms";
 import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
@@ -687,6 +690,9 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
       {!sent && <DepositVideo path={`/dashboard/candidatures/${data.id}`} />}
       {!discovery && !sent && (
         <DepositPanel
+          reference={data.reference}
+          loading={briefState === "loading"}
+          title={data.title}
           id={data.id}
           platform={brief?.submission ?? null}
           url={brief?.submission_url ?? null}
@@ -700,6 +706,22 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           onDone={toggleDoc}
           notes={journal}
           onNote={(e) => setJournal([e, ...journal])}
+          decision={
+            stage === "DETECTED" || stage === "INTERESTED" ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-sky/60 p-3 text-sm ring-1 ring-teal/30" data-testid="offer-decision">
+                <span className="mr-1 font-semibold text-navy">Cette offre vous intéresse ?</span>
+                <button type="button" disabled={pending} onClick={prepare} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50" data-testid="decision-yes">
+                  <ThumbsUp className="size-4" aria-hidden /> Oui, j&apos;y réponds
+                </button>
+                <button type="button" onClick={keep} aria-pressed={later} className={cn("inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-semibold ring-1", later ? "bg-teal-50 text-teal-800 ring-teal" : "bg-white text-navy ring-slate-300")} data-testid="decision-later">
+                  {later ? <Check className="size-4" aria-hidden /> : <Bookmark className="size-4" aria-hidden />} {later ? "Gardée pour plus tard" : "Plus tard"}
+                </button>
+                <Link href="/dashboard/candidatures" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-semibold text-slate-600 ring-1 ring-slate-300 hover:text-navy" data-testid="decision-back">
+                  <FolderOpen className="size-4" aria-hidden /> Retour à mes candidatures
+                </Link>
+              </div>
+            ) : null
+          }
         />
       )}
 
@@ -1228,7 +1250,7 @@ function MemoirPdfPanel({ text, meta, onDownload, onClose }: { text: string; met
 }
 
 /** Notes d'une pièce : « + Note », puis les notes en une ligne grise sous la pièce. */
-function DocNotes({ id, step, notes, onNote }: { id: string; step: number; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DocNotes({ id, step, notes, onNote, decision }: { decision?: React.ReactNode; id: string; step: number; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [pending, start] = useTransition();
@@ -1319,12 +1341,12 @@ function SimpleConditions({ brief, mine, id }: { brief: TenderBrief; mine: strin
                   vous ne l&apos;avez pas sur votre fiche. Répondez avec une entreprise qui l&apos;a (
                   <Link href={`/publier?partenaire=${id}`} className="font-semibold text-teal-700 underline">trouver un partenaire</Link>
                   ), ou{" "}
-                  <Link href="/dashboard/entreprise" className="font-semibold text-teal-700 underline">ajoutez-la</Link> si vous l&apos;avez.
+                  <Link href="/dashboard/entreprise#f-certifications" className="font-semibold text-teal-700 underline">ajoutez-la</Link> si vous l&apos;avez.
                 </>
               ) : (
                 <>
                   vérifiez que vous l&apos;avez, puis{" "}
-                  <Link href="/dashboard/entreprise" className="font-semibold text-teal-700 underline">ajoutez-la à votre fiche</Link>.
+                  <Link href="/dashboard/entreprise#f-certifications" className="font-semibold text-teal-700 underline">ajoutez-la à votre fiche</Link>.
                 </>
               )}
             </span>
@@ -2066,20 +2088,48 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 function keepInView(el: HTMLElement) {
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
+      // Toujours remettre le titre de l'étape ouverte en haut de l'écran (l'étape d'avant se replie : sans ça la page saute)
       const top = el.getBoundingClientRect().top;
-      if (top < 64 || top > window.innerHeight * 0.6) window.scrollBy({ top: top - 96 });
+      if (top < 64 || top > window.innerHeight * 0.4) window.scrollTo({ top: Math.max(0, window.scrollY + top - 96), behavior: "auto" });
     }),
   );
 }
 
+/** Référence (ou titre) de la consultation, à copier pour la retrouver sur le site de l'acheteur. */
+function CopyRef({ reference, title }: { reference: string | null; title: string }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const items = [reference ? { label: "Référence", v: reference } : null, title ? { label: "Titre", v: title } : null].filter(Boolean) as { label: string; v: string }[];
+  if (!items.length) return null;
+  return (
+    <div className="mt-2 space-y-1.5" data-testid="copy-ref">
+      {items.map((x) => (
+        <div key={x.label} className="flex items-center gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-200">
+          <span className="shrink-0 text-xs font-semibold text-slate-500">{x.label}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold text-navy">{x.v}</span>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(x.v).then(() => setCopied(x.label), () => undefined);
+            }}
+            className="shrink-0 rounded-lg bg-navy px-2.5 py-1 text-xs font-semibold text-white"
+          >
+            {copied === x.label ? "Copié" : "Copier"}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
   const [refsOpen, setRefsOpen] = useState(false);
   const [priceOpen, setPriceOpen] = useState<false | "ae" | "quote">(false);
   const [delegOpen, setDelegOpen] = useState(false);
+  const [declOpen, setDeclOpen] = useState<false | DeclKind>(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
       return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
@@ -2139,7 +2189,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   <p className={cn("font-semibold", ok ? "text-teal-800" : "text-navy")}>{d.name}</p>
                   <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600">
                     <input type="checkbox" className="size-4 accent-teal-600" checked={ok} onChange={(e) => onDone(k, e.target.checked)} data-testid={`doc-done-${di}`} />
-                    C&apos;est fait
+                    {d.action && d.action !== "dce" ? "C'est fait" : "Je l'ai"}
                   </label>
                 </div>
                 <DocNotes id={id} step={100 + di} notes={notes.filter((n) => n.step === 100 + di)} onNote={onNote} />
@@ -2154,6 +2204,10 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                 ) : d.action === "delegation" ? (
                   <button type="button" onClick={() => setDelegOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="delegation-open">
                     <PenLine className="size-3.5" aria-hidden /> Remplir et signer ma délégation ici
+                  </button>
+                ) : d.action === "staff" || d.action === "equipment" || d.action === "turnover" ? (
+                  <button type="button" onClick={() => setDeclOpen(d.action as DeclKind)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`decl-open-${d.action}`}>
+                    <PenLine className="size-3.5" aria-hidden /> Remplir ici en 1 minute
                   </button>
                 ) : d.action === "refs" ? (
                   <button type="button" onClick={() => setRefsOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="refs-open">
@@ -2172,7 +2226,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                         <li>Créez votre compte gratuit sur {site.name} (étape 2 ci-dessous), puis connectez-vous.</li>
                         <li>{site.find}</li>
                         <li>{site.dce ?? "Dans la consultation, cliquez sur « Télécharger le dossier » (ou « DCE ») : vous recevez un fichier .zip avec tous les modèles à remplir."}</li>
-                        <li>Ouvrez le fichier qui porte ce nom, remplissez-le, enregistrez-le, puis cochez « C&apos;est fait ».</li>
+                        <li>Ouvrez le fichier qui porte ce nom, remplissez-le, enregistrez-le, puis cochez « Je l&apos;ai ».</li>
                       </ol>
                       <p className="mt-1 text-slate-500">{d.action === "dce" ? "Pourquoi nous ne le remplissons pas ici : ce modèle appartient à l'acheteur et change à chaque marché. Il faut rendre son fichier à lui, rempli." : "Si l'acheteur fournit son modèle, c'est le sien qu'il faut rendre, rempli. Sinon, utilisez le bouton ci-dessous."}</p>
                     </details>
@@ -2226,13 +2280,25 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
             <div className="mt-3 rounded-xl bg-teal-50 p-3 ring-1 ring-teal/30" data-testid="account-question">
               <p className="font-semibold text-navy">Vous revenez du site de l&apos;acheteur : votre compte est-il créé ?</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={() => { markDone(1); setOpen(2); setAskAccount(false); }} className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white" data-testid="account-yes">Oui, c&apos;est fait</button>
+                <button type="button" onClick={() => { markDone(1); setOpen(2); setAskAccount(false); const li = document.querySelector('[data-testid="deposit-step-3"]'); if (li instanceof HTMLElement) keepInView(li); }} className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white" data-testid="account-yes">Oui, c&apos;est fait</button>
                 <button type="button" onClick={() => setAskAccount(false)} className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Je le ferai plus tard</button>
               </div>
             </div>
           )}
           {site.shots?.account && <GuideShot {...site.shots.account} />}
+          {(brief?.contact_emails ?? []).length > 0 && (
+            <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-slate-200" data-testid="buyer-emails">
+              <p className="font-semibold text-navy">{url ? "Une question ? Le contact indiqué dans l'annonce :" : "Pas de site de dépôt indiqué : l'annonce donne cette adresse pour répondre ou poser vos questions"}</p>
+              {(brief?.contact_emails ?? []).map((e) => (
+                <a key={e} href={`mailto:${e}?subject=${encodeURIComponent(reference ? `Consultation ${reference}` : title ?? "")}`} className="mt-1 block font-semibold break-all text-teal-700 underline">
+                  {e}
+                </a>
+              ))}
+              {!url && <p className="mt-1 text-xs text-slate-500">Vérifiez dans l&apos;annonce officielle si l&apos;envoi par e-mail est accepté pour déposer l&apos;offre, et envoyez vos pièces en PDF avec la référence en objet.</p>}
+            </div>
+          )}
           <p className="mt-3">{site.find}</p>
+          <CopyRef reference={reference ?? null} title={title ?? ""} />
           <p className="mt-2 text-slate-500">Astuce : faites-le dès aujourd&apos;hui. La validation du compte peut prendre un peu de temps.</p>
         </>
       ),
@@ -2258,6 +2324,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
       {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
       {priceOpen && createPortal(<PriceForm id={id} kind={priceOpen} onClose={() => setPriceOpen(false)} />, document.body)}
       {delegOpen && createPortal(<DelegationForm id={id} onClose={() => setDelegOpen(false)} />, document.body)}
+      {declOpen && createPortal(<DeclarationForm id={id} kind={declOpen} onClose={() => setDeclOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
@@ -2271,6 +2338,14 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
           </span>
         )}
       </div>
+      {!brief && loading && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl bg-sky/60 p-3 text-sm text-navy ring-1 ring-teal/30" role="status" data-testid="brief-loading">
+          <Loader2 className="size-5 shrink-0 animate-spin text-teal-700" aria-hidden />
+          <span>
+            <b>Nous lisons l&apos;annonce officielle pour vous.</b> Conditions, pièces à fournir, contact : patientez quelques secondes, tout s&apos;affiche ici automatiquement.
+          </span>
+        </div>
+      )}
       {brief && <SimpleConditions brief={brief} mine={mine} id={id} />}
       {brief && (brief.warnings ?? []).length > 0 && (
         <ul className="mt-2 space-y-1 rounded-2xl bg-rose-50/70 p-3 text-sm text-rose-900 ring-1 ring-rose-200" data-testid="warnings">
@@ -2281,7 +2356,8 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
           ))}
         </ul>
       )}
-      <ol className="mt-4 space-y-2">
+      {decision}
+      <ol className="mt-4 space-y-2 [overflow-anchor:none]">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
             <button type="button" onClick={(e) => { setOpen(open === i ? -1 : i); keepInView(e.currentTarget); }} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open === i} data-testid={`deposit-step-${i + 1}`}>
@@ -2293,7 +2369,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
               <div className="px-4 pb-4 text-sm text-slate-700 sm:pl-14">
                 {st.body}
                 {i < steps.length - 1 && (
-                  <button type="button" onClick={() => { markDone(i); setOpen(i + 1); }} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid={`deposit-next-${i + 1}`}>
+                  <button type="button" onClick={(e) => { markDone(i); setOpen(i + 1); const li = e.currentTarget.closest("li")?.nextElementSibling; if (li instanceof HTMLElement) keepInView(li); }} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid={`deposit-next-${i + 1}`}>
                     <Check className="size-4" aria-hidden /> C&apos;est fait : étape suivante
                   </button>
                 )}
