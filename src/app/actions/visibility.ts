@@ -8,7 +8,7 @@ import { requireCompany, requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
-import { AD_LIMITS, DAILY_OPTIONS, DURATION_OPTIONS, FEATURED_OPTIONS, OBJECTIVES, adIssues, boostPriceWithIncluded, type Daily, type Duration, type Featured } from "@/lib/visibility";
+import { AD_LIMITS, CHOOSABLE_DAILY, DURATION_OPTIONS, FEATURED_OPTIONS, OBJECTIVES, adIssues, boostPriceWithIncluded, type Daily, type Duration, type Featured } from "@/lib/visibility";
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { SECTOR_PROFILES } from "@/lib/outreach/profiles";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -17,7 +17,7 @@ import type { ActionResult } from "@/lib/validation";
 const schema = z
   .object({
     target: z.string().min(1),
-    daily: z.coerce.number().refine((v) => (DAILY_OPTIONS as readonly number[]).includes(v), "Choix invalide"),
+    daily: z.coerce.number().refine((v) => (CHOOSABLE_DAILY as readonly number[]).includes(v), "Choix invalide"),
     featured: z.coerce.number().refine((v) => (FEATURED_OPTIONS as readonly number[]).includes(v), "Choix invalide"),
     duration: z.coerce.number().refine((v) => (DURATION_OPTIONS as readonly number[]).includes(v), "Choix invalide"),
   })

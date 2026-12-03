@@ -87,12 +87,14 @@ export const env = {
    */
   get emailTransport(): "smtp" | "resend" | "mailpit" | null {
     const smtp = Boolean(pick("SMTP_HOST") && pick("SMTP_USER") && pick("SMTP_PASSWORD"));
-    // EMAIL_TRANSPORT=resend : Resend (adresse du domaine) en priorité, le SMTP reste en secours
+    // EMAIL_TRANSPORT=resend : tout part par Resend (adresse du domaine), sans secours SMTP
     if (pick("EMAIL_TRANSPORT") === "resend" && env.resendApiKey) return "resend";
     return smtp ? "smtp" : env.resendApiKey ? "resend" : env.mailpitUrl ? "mailpit" : null;
   },
-  /** SMTP configuré (utilisé en secours quand Resend est le transport principal). */
+  /** SMTP utilisable (jamais quand Resend est imposé). */
   get smtpConfigured() {
+    // EMAIL_TRANSPORT=resend : plus aucun envoi par la boîte personnelle (pas de secours SMTP)
+    if (pick("EMAIL_TRANSPORT") === "resend" && env.resendApiKey) return false;
     return Boolean(pick("SMTP_HOST") && pick("SMTP_USER") && pick("SMTP_PASSWORD"));
   },
   /** Expéditeur des envois Resend : toujours une adresse du domaine vérifié (jamais la boîte Gmail). */

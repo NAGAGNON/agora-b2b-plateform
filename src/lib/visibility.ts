@@ -3,7 +3,10 @@
  * jour, et/ou affichage « À la une ». Gratuite pendant la phase de lancement ; les prix ci-dessous
  * (hors taxes) s'appliqueront au lancement payant, après validation du propriétaire.
  */
-export const DAILY_OPTIONS = [0, 5, 10, 20, 40, 80] as const;
+/** Toutes les valeurs connues (anciennes campagnes comprises). */
+export const DAILY_OPTIONS = [0, 5, 10, 20, 40, 80, 200, 300, 400, 500] as const;
+/** Choix proposés pour une nouvelle campagne : de 200 à 500 entreprises par jour. */
+export const CHOOSABLE_DAILY = [0, 200, 300, 400, 500] as const;
 export const FEATURED_OPTIONS = [0, 7, 14, 30, 60] as const;
 export const DURATION_OPTIONS = [7, 14, 30, 60] as const;
 export type Daily = (typeof DAILY_OPTIONS)[number];
@@ -11,9 +14,9 @@ export type Featured = (typeof FEATURED_OPTIONS)[number];
 export type Duration = (typeof DURATION_OPTIONS)[number];
 
 /** Prix HT par jour selon le nombre d'entreprises présentées chaque jour. */
-export const PRESENTATION_DAY_PRICE: Record<Daily, number> = { 0: 0, 5: 1.5, 10: 2.5, 20: 4, 40: 7, 80: 13 };
+export const PRESENTATION_DAY_PRICE: Record<Daily, number> = { 0: 0, 5: 1.5, 10: 2.5, 20: 4, 40: 7, 80: 13, 200: 32.5, 300: 48.75, 400: 65, 500: 81.25 };
 /** Palier « Intensif » (le plus de présentations). */
-export const INTENSIVE_DAILY: Daily = 80;
+export const INTENSIVE_DAILY: Daily = 500;
 /** Prix HT par jour d'affichage « À la une ». */
 export const FEATURED_DAY_PRICE = 1;
 
@@ -33,7 +36,7 @@ export const BOOST_STATUS_LABEL: Record<string, string> = {
 };
 
 /** Offre proposée à la création de l'entreprise (cochée par la personne, jamais d'office). */
-export const STARTER_BOOST: { daily: Daily; featured: Featured; duration: Duration } = { daily: 10, featured: 7, duration: 14 };
+export const STARTER_BOOST: { daily: Daily; featured: Featured; duration: Duration } = { daily: 200, featured: 7, duration: 14 };
 
 /**
  * Prix après déduction des présentations incluses dans l'abonnement (Pro / Business) : les présentations
@@ -65,9 +68,9 @@ export type Objective = (typeof OBJECTIVES)[number]["value"];
 
 /** Trois formules prêtes (le détail reste réglable) : présentations par jour, durée, jours « À la une ». */
 export const FORMULAS: { key: string; label: string; daily: Daily; duration: Duration; featured: Featured; recommended?: boolean }[] = [
-  { key: "decouverte", label: "Découverte", daily: 5, duration: 14, featured: 0 },
-  { key: "essentielle", label: "Essentielle", daily: 10, duration: 14, featured: 7, recommended: true },
-  { key: "intensive", label: "Intensive", daily: 40, duration: 30, featured: 0 },
+  { key: "decouverte", label: "Découverte", daily: 200, duration: 14, featured: 0 },
+  { key: "essentielle", label: "Essentielle", daily: 300, duration: 14, featured: 7, recommended: true },
+  { key: "intensive", label: "Intensive", daily: 500, duration: 30, featured: 0 },
 ];
 
 /** Limites de l'annonce (identiques aux contrôles de la base). */

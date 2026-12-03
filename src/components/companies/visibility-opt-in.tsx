@@ -28,7 +28,7 @@ export function VisibilityOptIn({ freeLaunch, baseLabel }: { freeLaunch: boolean
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-heading text-lg font-extrabold">Faire connaître mon entreprise</span>
               <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-bold", freeLaunch ? "bg-gradient-to-r from-teal to-electric text-white" : "bg-navy text-white")}>
-                {freeLaunch ? "Offert pendant le lancement" : `${formatEuros(price)} HT`}
+                {freeLaunch ? "Gratuit pour le moment" : `${formatEuros(price)} HT`}
               </span>
             </span>
             <span className={cn("mt-1 block text-sm", on ? "text-slate-300" : "text-slate-600")}>
@@ -66,7 +66,7 @@ export function VisibilityOptIn({ freeLaunch, baseLabel }: { freeLaunch: boolean
         </span>
         <span className={cn("relative mt-3 flex items-center gap-1.5 text-xs", on ? "text-teal-100" : "text-slate-500")}>
           <Sparkles className="size-3.5 shrink-0" aria-hidden />
-          {freeLaunch ? "Offert pendant la phase de lancement. Suivi jour après jour dans « Visibilité »." : "Paiement unique, sans abonnement. Suivi jour après jour dans « Visibilité »."}
+          {freeLaunch ? "Gratuit pour le moment, pendant la phase de lancement. Suivi jour après jour dans « Prospection & visibilité »." : "Paiement unique, sans abonnement. Suivi jour après jour dans « Visibilité »."}
         </span>
       </label>
     </div>

@@ -9,7 +9,7 @@ import { SelectMenu } from "@/components/ui/select-menu";
 import { cn } from "@/lib/cn";
 import { formatEuros } from "@/lib/billing/plans";
 import {
-  DAILY_OPTIONS,
+  CHOOSABLE_DAILY,
   DURATION_OPTIONS,
   FEATURED_OPTIONS,
   INTENSIVE_DAILY,
@@ -92,7 +92,7 @@ export function BoostForm({
   initialAudience,
   includedLeft,
   includedPlan,
-  maxDaily = 80,
+  maxDaily = 5000,
   options,
   baseLabel,
   adDefaults,
@@ -120,7 +120,7 @@ export function BoostForm({
   // Assistant : une étape à la fois (objectif, cible, formule, annonce, récapitulatif)
   const [step, setStep] = useState(1);
   const [target, setTarget] = useState(defaultTarget && targets.some((t) => t.value === defaultTarget) ? defaultTarget : (targets[0]?.value ?? "COMPANY"));
-  const [daily, setDaily] = useState<Daily>(10 <= maxDaily ? 10 : ((DAILY_OPTIONS.filter((o) => o <= maxDaily).pop() ?? 0) as Daily));
+  const [daily, setDaily] = useState<Daily>(300);
   const [featured, setFeatured] = useState<Featured>(7);
   const [duration, setDuration] = useState<Duration>(14);
   const [sectors, setSectors] = useState<string[]>([]);
@@ -340,7 +340,7 @@ export function BoostForm({
                     {nf(f.daily * f.duration)} entreprises en {f.duration} jours{f.featured ? ` + ${f.featured} j « À la une »` : ""}
                   </span>
                   <span className={cn("mt-1 block text-xs font-bold", on ? "text-white" : "text-teal-700")}>
-                    {freeLaunch ? "Offert pendant le lancement" : `${formatEuros(boostPriceWithIncluded(f.daily, f.featured, f.duration, 0).price)} HT`}
+                    {freeLaunch ? "Gratuit pour le moment" : `${formatEuros(boostPriceWithIncluded(f.daily, f.featured, f.duration, 0).price)} HT`}
                   </span>
                   {!freeLaunch && (
                     <span className={cn("block text-[11px]", on ? "text-teal-50" : "text-slate-500")}>
@@ -352,9 +352,9 @@ export function BoostForm({
             })}
           </div>
           <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">Ou choisissez le nombre d&apos;entreprises par jour</p>
-          <p className="mb-2 text-xs text-slate-500">Formule {includedPlan} : vous pouvez encore ajouter jusqu&apos;à {maxDaily} entreprises contactées par jour (toutes campagnes en cours comprises). Vous pouvez lancer plusieurs campagnes en même temps, avec des cibles différentes.</p>
+          <p className="mb-2 text-xs text-slate-500">De 200 à 500 entreprises contactées par jour et par campagne. Vous pouvez lancer plusieurs campagnes en même temps, avec des cibles différentes. Une même entreprise n&apos;est jamais contactée deux fois.</p>
           <div role="radiogroup" aria-label="Présentations par jour" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {DAILY_OPTIONS.map((o) => {
+            {CHOOSABLE_DAILY.map((o) => {
               const on = daily === o;
               const locked = o > maxDaily;
               const intense = o === INTENSIVE_DAILY;

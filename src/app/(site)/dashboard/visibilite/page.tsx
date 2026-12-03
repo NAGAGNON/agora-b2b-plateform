@@ -319,7 +319,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           freeLaunch={free}
           initialAudience={{ members: Number(aud.members ?? 0), prospects: Number(aud.prospects ?? 0) }}
           includedLeft={free ? 0 : credit.left}
-          includedPlan={free ? "Business (offerte pendant le lancement)" : (PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan)}
+          includedPlan={free ? "Business (gratuite pour le moment)" : (PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan)}
           maxDaily={Math.max(0, (free ? DAILY_PRESENTATION_CAP.BUSINESS : (DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE)) - liveDaily)}
           options={options}
           baseLabel={reachLabel(reach ? { total: Number(reach.total ?? 0), reachable: Number(reach.reachable ?? 0) } : null)}

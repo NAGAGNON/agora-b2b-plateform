@@ -97,7 +97,7 @@ export function ProspectionShowcase({ variant, free, href, cta }: { variant: "ho
             >
               {cta} <ArrowRight className="size-4" aria-hidden />
             </Link>
-            {free && <span className="text-sm font-semibold text-teal-200">Offert pendant la phase de lancement</span>}
+            {free && <span className="text-sm font-semibold text-teal-200">Gratuit pour le moment, pendant la phase de lancement</span>}
           </div>
         </div>
         <div className="min-w-0">

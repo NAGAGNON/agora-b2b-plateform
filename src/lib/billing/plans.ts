@@ -122,4 +122,5 @@ export const LIMIT_LABEL: Record<string, string> = {
 export const VISIBILITY_INCLUDED: Record<PlanCode, number> = { FREE: 0, PRO: 100, BUSINESS: 400 };
 
 /** Nombre maximal d'entreprises contactées par jour dans une campagne « Visibilité », selon l'offre (validé par le fondateur). */
-export const DAILY_PRESENTATION_CAP: Record<PlanCode, number> = { FREE: 5, PRO: 20, BUSINESS: 80 };
+/** Plus de limite par formule : chaque campagne va de 200 à 500 entreprises par jour, plusieurs campagnes possibles. */
+export const DAILY_PRESENTATION_CAP: Record<PlanCode, number> = { FREE: 5000, PRO: 5000, BUSINESS: 5000 };

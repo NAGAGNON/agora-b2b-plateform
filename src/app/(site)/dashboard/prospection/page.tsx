@@ -81,7 +81,7 @@ export default async function ProspectionHubPage() {
           <span className="grid size-9 place-items-center rounded-xl bg-teal-50 text-teal-700" aria-hidden><Sparkles className="size-5" /></span>
           <div>
             <p className="text-sm font-bold text-navy">Formule {planName}</p>
-            <p className="text-xs text-slate-500">{free ? "Offerte pendant le lancement · " : ""}jusqu&apos;à {cap} entreprises / jour</p>
+            <p className="text-xs text-slate-500">{free ? "Gratuit pour le moment · " : ""}de 200 à 500 entreprises / jour par campagne</p>
           </div>
         </div>
       </header>
@@ -193,7 +193,7 @@ export default async function ProspectionHubPage() {
               ))}
             </ul>
           )}
-          <p className="mt-4 text-xs text-white/70">Utilisé : {hub.liveDaily} / {cap} entreprises par jour. Plusieurs campagnes possibles, avec des cibles différentes.</p>
+          <p className="mt-4 text-xs text-white/70">En cours : {hub.liveDaily} entreprises contactées par jour. Plusieurs campagnes possibles, avec des cibles différentes.</p>
           <div className="mt-auto flex flex-col gap-2 pt-4">
             <Link href="/dashboard/visibilite" className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal px-4 py-2.5 text-sm font-bold text-navy">
               {live.length ? "Gérer / lancer une campagne" : "Lancer ma campagne"} <ArrowRight className="size-4" aria-hidden />

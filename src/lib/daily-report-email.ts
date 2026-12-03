@@ -352,9 +352,10 @@ export function renderDailyReportEmail(row: ReportRow, { socialPost = null, grow
   return { subject, html, text: [...lines, "", footer].join("\n") };
 }
 
-/** Destinataires : DAILY_REPORT_EMAIL, sinon les super-administrateurs actifs. */
+/** Destinataires : DAILY_REPORT_EMAIL et la boîte personnelle (SMTP_USER), sinon les super-administrateurs actifs. */
 export async function reportRecipients(): Promise<string[]> {
-  const configured = (process.env.DAILY_REPORT_EMAIL ?? "")
+  // La boîte personnelle qui envoyait les e-mails (SMTP_USER) reçoit aussi les informations importantes
+  const configured = `${process.env.DAILY_REPORT_EMAIL ?? ""},${process.env.SMTP_USER ?? ""}`
     .split(/[,;\s]+/)
     .map((x) => x.trim().toLowerCase())
     .filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
