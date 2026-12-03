@@ -758,7 +758,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           .in("status", ["PENDING", "QUEUED"])
           .select("id");
         if (!claimed?.length) continue;
-        const r = await sendOutreachEmail({ to: email, subject: message.subject, html: message.html, text: message.text, senderName: settings.sender_name, replyTo: clientEmail ? [clientEmail, settings.reply_to].filter(Boolean).join(", ") : settings.reply_to, unsubscribeUrl: message.urls.unsubscribeOneClick, idempotencyKey: `outreach-${rid}` });
+        const r = await sendOutreachEmail({ to: email, subject: message.subject, html: message.html, text: message.text, senderName: ("senderName" in message && typeof message.senderName === "string" && message.senderName) || settings.sender_name, replyTo: clientEmail ? [clientEmail, settings.reply_to].filter(Boolean).join(", ") : settings.reply_to, unsubscribeUrl: message.urls.unsubscribeOneClick, idempotencyKey: `outreach-${rid}` });
         const done = new Date().toISOString();
         const trace = { smtp_response: r.response?.slice(0, 500) ?? null, transport: r.transport ?? null, updated_at: done };
         if (r.status === "SENT") {
