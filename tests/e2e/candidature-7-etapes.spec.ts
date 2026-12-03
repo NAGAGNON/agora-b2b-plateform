@@ -70,13 +70,15 @@ test("DC1/DC2 remplis et signés sur le site, puis téléchargés", async ({ bro
   await page.getByTestId("download-dc1").click();
   const form = page.getByTestId("dc-form");
   await expect(form).toBeVisible();
-  await form.getByTestId("dc-field-street").fill("3 rue du Test");
-  await form.getByTestId("dc-field-siret").fill("123 456 789 00012");
+  for (const [k, v] of [["street", "3 rue du Test"], ["postal_code", "29200"], ["city", "Brest"], ["siret", "123 456 789 00012"], ["legal_form", "SARL"], ["email", "contact@test.fr"], ["phone", "01 02 03 04 05"], ["signatory_name", "Jean Test"], ["signatory_role", "Gérant"]])
+    await form.getByTestId(`dc-field-${k}`).fill(v);
   await form.getByTestId("dc-next-info").click();
   await form.getByTestId("dc-mode-initials").click();
   await form.getByTestId("dc-initials").fill("J.T.");
   await form.getByTestId("dc-next-sign").click();
   await expect(form.getByTestId("dc-downloads")).toBeVisible();
+  // DC2 incomplet (chiffre d'affaires, effectifs) : téléchargement bloqué, la liste de ce qui manque s'affiche
+  await expect(form.getByTestId("dc-missing-dc2")).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent("download"), form.getByTestId("dc-word-dc1").click()]);
   expect(dl.suggestedFilename()).toMatch(/^DC1-.*\.doc$/);
   const { data: u } = await db.from("users").select("id").eq("email", "acheteur@demo.linkprob2b.test").single();

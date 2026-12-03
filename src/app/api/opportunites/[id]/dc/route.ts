@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { storedBrief } from "@/lib/tender-brief";
-import { dc1Document, dc2Document, type DcCompany, type DcTender } from "@/lib/dc-forms";
+import type { DcCompany, DcTender } from "@/lib/dc-forms";
 
 /** DC1 ou DC2 pré-rempli (?form=dc1|dc2), au format Word ; ?format=json renvoie les données pour le formulaire du site. Gratuit pour toute entreprise connectée. */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -47,13 +47,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const tender: DcTender = { title: o.title, buyer: o.external_buyer_name, reference: src?.source_ref ?? null, lots: brief?.lots ?? [], deadline: o.response_deadline };
   if (new URL(req.url).searchParams.get("format") === "json")
     return NextResponse.json({ company, tender }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
-  const html = form === "dc2" ? dc2Document(company, tender) : dc1Document(company, tender);
-  return new NextResponse(html, {
-    headers: {
-      "Content-Type": "application/msword; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${form.toUpperCase()}-${co.name.replace(/[^\w-]+/g, "-").slice(0, 40)}.doc"`,
-      "Cache-Control": "private, no-store",
-      "X-Robots-Tag": "noindex",
-    },
-  });
+  // Plus de téléchargement direct d'un document incomplet : on remplit et on signe dans la fiche de candidature.
+  void form;
+  return NextResponse.redirect(new URL(`/dashboard/candidatures/${id}`, req.url));
 }

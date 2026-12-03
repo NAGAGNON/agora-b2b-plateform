@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Download, Eraser, FileText, Loader2, PenLine, Printer, X } from "lucide-react";
-import { dc1Document, dc2Document, type DcCompany, type DcSign, type DcTender } from "@/lib/dc-forms";
+import { dc1Document, dc2Document, dcMissing, type DcCompany, type DcSign, type DcTender } from "@/lib/dc-forms";
 import { saveDcInfo, type DcInfoInput } from "@/app/actions/dc-info";
 
 /**
@@ -400,6 +400,22 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
                   <p className="flex items-center gap-2 font-semibold text-navy">
                     <FileText className="size-4" aria-hidden /> {form === "dc1" ? "Lettre de candidature (DC1)" : "Présentation de votre entreprise (DC2)"}
                   </p>
+                  {(() => {
+                    const miss = base ? dcMissing(toCompany(base.company, f), base.tender, sign, form) : [];
+                    return miss.length ? (
+                      <div className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200" data-testid={`dc-missing-${form}`}>
+                        <p className="font-semibold">Pour un document complet, il manque :</p>
+                        <ul className="mt-1 list-disc pl-5">
+                          {miss.map((m) => (
+                            <li key={m}>{m}</li>
+                          ))}
+                        </ul>
+                        <button type="button" onClick={() => setStep(0)} className="mt-2 font-semibold text-rose-800 underline">
+                          Compléter maintenant
+                        </button>
+                      </div>
+                    ) : null;
+                  })() ?? (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" onClick={() => pdf(form)} className="inline-flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-sm font-semibold text-white" data-testid={`dc-pdf-${form}`}>
                       <Printer className="size-4" aria-hidden /> En PDF
@@ -408,6 +424,7 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
                       <Download className="size-4" aria-hidden /> En Word
                     </button>
                   </div>
+                  )}
                 </div>
               ))}
               <p className="text-xs text-slate-500">« En PDF » ouvre le document : choisissez « Enregistrer au format PDF ». Ajoutez ensuite ces fichiers sur le site de dépôt.</p>
