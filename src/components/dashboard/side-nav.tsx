@@ -93,7 +93,7 @@ export function DashboardNav({ unreadMessages = 0 }: { unreadMessages?: number }
         </ul>
       </nav>
       {/* Desktop : panneau latéral */}
-      <nav aria-label="Mon espace" className="hidden lg:block">
+      <nav aria-label="Mon espace" className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pb-4">
         <div className="space-y-5">
           <Link
             href="/publier"
