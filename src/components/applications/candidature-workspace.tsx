@@ -644,6 +644,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             id={data.id}
             meta={{ title: data.title, buyer: data.buyer, reference: data.reference, company: { ...data.company, logo: data.company.logo ?? null } }}
             initial={readMemoir(data.memoirData, brief?.summary ?? null)}
+            fresh={!data.memoirData}
             scoring={brief ? notationLine(brief) : null}
             onClose={() => setMemoirOpen(false)}
             onSaved={setMemoirText}

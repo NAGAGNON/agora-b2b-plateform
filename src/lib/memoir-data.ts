@@ -91,3 +91,34 @@ export function readMemoir(raw: unknown, summary: string | null): MemoirData {
     quality: str(r.quality, ""),
   };
 }
+
+type Suggestion = Partial<Pick<MemoirData, "intro" | "team" | "equipment" | "steps" | "planning" | "environment" | "safety" | "quality">>;
+const blankRows = <T extends Record<string, string>>(rows: T[]) => rows.every((r) => Object.values(r).every((v) => !v.trim()));
+
+/**
+ * Ajoute les propositions UNIQUEMENT là où la personne n'a encore rien écrit (jamais d'écrasement).
+ * La première ligne de l'équipe reçoit le nom de la personne inscrite ; son poste est demandé s'il est inconnu.
+ */
+export function mergeSuggestion(d: MemoirData, s: Suggestion, me?: { name: string | null; role: string | null }): MemoirData {
+  const out = { ...d };
+  const text = (k: "environment" | "safety" | "quality") => {
+    if (!d[k].trim() && s[k]?.trim()) out[k] = s[k]!.trim();
+  };
+  text("environment");
+  text("safety");
+  text("quality");
+  if (s.intro?.trim() && !d.intro.trim()) out.intro = s.intro.trim();
+  if (s.team?.length && blankRows(d.team)) out.team = s.team.map((t) => ({ ...t }));
+  if (me?.name && !out.team.some((t) => t.role.includes(me.name!))) {
+    const first = out.team[0] ?? { role: "", missions: "", presence: "" };
+    const role = me.role?.trim() ? `${me.role.trim()} (${me.name})` : `${me.name} : [À compléter : votre poste, par exemple Gérant]`;
+    out.team = [{ ...first, role, missions: first.missions || "Responsable du marché, interlocuteur de l'acheteur", presence: first.presence || "Pendant toute la durée du marché" }, ...out.team.slice(1)];
+  }
+  if (s.equipment?.length && blankRows(d.equipment)) out.equipment = s.equipment.map((e) => ({ ...e }));
+  const defaultSteps = d.steps.every((x) => !x.detail.trim());
+  if (s.steps?.length && defaultSteps) {
+    out.steps = s.steps.map((x) => ({ ...x }));
+    if (d.planning.every((p) => !p.from.trim() && !p.to.trim())) out.planning = s.steps.map((x) => ({ task: x.step, from: "", to: "" }));
+  }
+  return out;
+}

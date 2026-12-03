@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { Check, Download, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Check, Download, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { suggestMemoirData } from "@/app/actions/application-assistant";
 import { saveMemoirData } from "@/app/actions/applications";
-import { memoirDataMissing, memoirText, type MemoirData } from "@/lib/memoir-data";
+import { memoirDataMissing, memoirText, mergeSuggestion, type MemoirData } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 /**
@@ -26,8 +27,28 @@ function Section({ n, title, hint, children }: { n: number; title: string; hint:
   );
 }
 
-export function MemoirForm({ id, meta, initial, onClose, onSaved, scoring }: { id: string; meta: Omit<MemoirMeta, "date">; initial: MemoirData; onClose: () => void; onSaved: (text: string) => void; scoring?: string | null }) {
+export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring }: { id: string; meta: Omit<MemoirMeta, "date">; initial: MemoirData; fresh?: boolean; onClose: () => void; onSaved: (text: string) => void; scoring?: string | null }) {
   const [d, setD] = useState<MemoirData>(initial);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggested, setSuggested] = useState<string | null>(null);
+  const propose = () => {
+    setSuggesting(true);
+    setSuggested(null);
+    suggestMemoirData(id)
+      .then((r) => {
+        if (!r.ok) return setSuggested(r.error);
+        setD((x) => mergeSuggestion(x.intro === initial.intro ? { ...x, intro: "" } : x, r.data, r.me));
+        setSuggested("ok");
+      })
+      .catch(() => setSuggested("Les propositions ne sont pas disponibles pour le moment. Vous pouvez remplir vous-même."))
+      .finally(() => setSuggesting(false));
+  };
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(propose, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -103,6 +124,22 @@ export function MemoirForm({ id, meta, initial, onClose, onSaved, scoring }: { i
                 {scoring && <span className="mb-1 block text-teal-800">Comment l&apos;offre sera notée : {scoring}. Soignez surtout ce qui compte le plus.</span>}
                 Remplissez chaque rubrique en quelques mots. Nous mettons tout en page comme un mémoire professionnel : page de garde, table des matières, tableaux, organigramme et planning.
               </p>
+              {suggesting ? (
+                <p className="flex items-center gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 ring-1 ring-teal-200" data-testid="memoir-suggesting">
+                  <Loader2 className="size-4 animate-spin" aria-hidden /> Nous préparons des propositions pour chaque rubrique, à partir de votre fiche et de l&apos;annonce (environ 30 secondes)…
+                </p>
+              ) : suggested === "ok" ? (
+                <p className="rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900 ring-1 ring-teal-200" data-testid="memoir-suggested">
+                  <b>Les rubriques sont pré-remplies avec des propositions.</b> Relisez-les et modifiez librement : c&apos;est votre mémoire. Remplacez chaque « [À compléter : …] » par vos vraies informations (nombre de personnes, matériel, délais).
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {suggested && <span className="text-slate-600">{suggested}</span>}
+                  <button type="button" onClick={propose} className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-semibold text-teal-700 ring-1 ring-teal-300 hover:bg-teal-50" data-testid="memoir-propose">
+                    <Sparkles className="size-4" aria-hidden /> Proposer un texte pour les rubriques vides
+                  </button>
+                </div>
+              )}
               <Section n={1} title="Compréhension du besoin" hint="Ce que veut l'acheteur, et comment vous y répondez. Nous l'avons pré-rempli avec l'annonce : adaptez-le.">
                 <textarea rows={4} className={input + need(d.intro.trim().length < 40)} value={d.intro} onChange={(e) => set("intro", e.target.value)} data-testid="memoir-intro" />
               </Section>

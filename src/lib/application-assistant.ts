@@ -153,3 +153,78 @@ ${part.notes || "(aucune : améliore seulement le texte actuel, sans rien ajoute
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
   return text ? text.replace(/\*\*/g, "").replace(/^#+\s*/gm, "").slice(0, 6000) : null;
 }
+
+export const MEMOIR_FILL_SYSTEM = `Tu prépares une PREMIÈRE PROPOSITION de mémoire technique pour une PME ou un artisan français qui répond à UN appel d'offres public précis. La personne relira et modifiera tout.
+Règles strictes :
+- Français professionnel, simple et concret, « nous », adapté à CET acheteur et à CE besoin.
+- Utilise UNIQUEMENT la fiche de l'entreprise, l'avis et la fiche synthèse fournis. N'invente JAMAIS d'effectif, de chiffre, de nom de personne, de marque, de référence client, de certification, de label ou de garantie.
+- Tu peux proposer des méthodes, étapes, rôles, matériels et mesures HABITUELS pour ce type de prestation, formulés comme des engagements raisonnables (sans chiffre inventé).
+- Quand une information précise manque (nombre, durée, nom), écris « [À compléter : …] » à sa place.
+- Pas de markdown, pas de titre.
+Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :
+{"intro":"3 à 5 phrases : ce que veut l'acheteur et comment nous y répondons",
+"team":[{"role":"","missions":"","presence":""}],
+"equipment":[{"item":"","qty":"","use":""}],
+"steps":[{"step":"","detail":"2 à 4 phrases"}],
+"planning":[{"task":"même intitulé qu'une étape","from":"","to":""}],
+"environment":"3 à 6 phrases ou tirets",
+"safety":"3 à 6 phrases ou tirets",
+"quality":"2 à 5 phrases ou tirets"}
+team : 2 à 4 rôles ; equipment : 3 à 6 lignes (qty « [À compléter] » si inconnu) ; steps : 4 à 6 étapes ; planning : laisse from et to vides.`;
+
+export type MemoirSuggestion = {
+  intro?: string;
+  team?: { role: string; missions: string; presence: string }[];
+  equipment?: { item: string; qty: string; use: string }[];
+  steps?: { step: string; detail: string }[];
+  planning?: { task: string; from: string; to: string }[];
+  environment?: string;
+  safety?: string;
+  quality?: string;
+};
+
+/** Lit la réponse JSON de l'assistant (tolère du texte autour) et ne garde que des champs propres. */
+export function parseMemoirSuggestion(raw: string): MemoirSuggestion | null {
+  const a = raw.indexOf("{");
+  const b = raw.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(raw.slice(a, b + 1));
+  } catch {
+    return null;
+  }
+  const s = (x: unknown, max = 2000) => (typeof x === "string" ? x.replace(/\*\*/g, "").trim().slice(0, max) : "");
+  const rows = <K extends string>(x: unknown, keys: K[], max: number) =>
+    Array.isArray(x)
+      ? x
+          .filter((r) => r && typeof r === "object")
+          .slice(0, max)
+          .map((r) => Object.fromEntries(keys.map((k) => [k, s((r as Record<string, unknown>)[k], 600)])) as Record<K, string>)
+          .filter((r) => s(r[keys[0]]))
+      : [];
+  return {
+    intro: s(j.intro),
+    team: rows(j.team, ["role", "missions", "presence"], 6),
+    equipment: rows(j.equipment, ["item", "qty", "use"], 8),
+    steps: rows(j.steps, ["step", "detail"], 8),
+    planning: rows(j.planning, ["task", "from", "to"], 8),
+    environment: s(j.environment),
+    safety: s(j.safety),
+    quality: s(j.quality),
+  };
+}
+
+/** Première proposition de toutes les rubriques du mémoire, à partir de l'entreprise et de l'appel d'offres. */
+export async function suggestMemoir(context: string, client?: Pick<Anthropic, "messages">): Promise<MemoirSuggestion | null> {
+  if (!process.env.ANTHROPIC_API_KEY && !client) return null;
+  const ai = client ?? new Anthropic({ timeout: 60_000, maxRetries: 1 });
+  const res = await ai.messages.create({
+    model: REPORT_MODEL,
+    max_tokens: 3000,
+    system: MEMOIR_FILL_SYSTEM,
+    messages: [{ role: "user", content: [{ type: "text", text: context, cache_control: { type: "ephemeral" } }, { type: "text", text: "Prépare la proposition de mémoire technique, en JSON uniquement." }] }],
+  });
+  if (res.stop_reason === "refusal") return null;
+  return parseMemoirSuggestion(res.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
+}

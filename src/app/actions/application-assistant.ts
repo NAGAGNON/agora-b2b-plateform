@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { logServerError } from "@/lib/errors";
 import { BriefSchema } from "@/lib/tender-brief";
-import { askAssistant, buildAssistantContext, writeMemoirPart } from "@/lib/application-assistant";
+import { askAssistant, buildAssistantContext, suggestMemoir, writeMemoirPart, type MemoirSuggestion } from "@/lib/application-assistant";
 
 export type AssistantMessage = { id: string; question: string; answer: string; created_at: string; mine: boolean };
 type Result = { ok: true; message: AssistantMessage } | { ok: false; error: string };
@@ -143,5 +143,58 @@ export async function draftMemoirPart(opportunityId: string, title: string, curr
   } catch (e) {
     logServerError("memoir part", e);
     return { ok: false, error: "L'assistant n'a pas pu rédiger. Réessayez dans quelques minutes." };
+  }
+}
+
+/** Première proposition de toutes les rubriques du mémoire (gratuit, limité). Rien n'est enregistré : la personne relit et modifie. */
+export async function suggestMemoirData(opportunityId: string): Promise<{ ok: true; data: MemoirSuggestion; me: { name: string | null; role: string | null } } | { ok: false; error: string }> {
+  if (!z.uuid().safeParse(opportunityId).success) return { ok: false, error: "Demande invalide." };
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  const companyId = session.activeCompany.company.id;
+  const db = await createClient();
+  const [{ data: o }, { data: profile }, { data: co }, { data: dc }] = await Promise.all([
+    db.from("opportunities").select("title, origin, external_buyer_name, response_deadline, city, department_code, description, criteria, constraints").eq("id", opportunityId).maybeSingle(),
+    db.from("company_profiles").select("description, references_text, certifications, employees_range, founded_year").eq("company_id", companyId).maybeSingle(),
+    db.from("companies").select("name").eq("id", companyId).maybeSingle(),
+    db.from("company_dc_info").select("legal_rep_name, legal_rep_role, signatory_name, signatory_role").eq("company_id", companyId).maybeSingle(),
+  ]);
+  if (!o) return { ok: false, error: "Offre introuvable." };
+  const name = session.profile.full_name?.trim() || null;
+  const role = (dc?.signatory_name && name && dc.signatory_name.trim() === name ? dc.signatory_role : null) ?? (dc?.legal_rep_name && name && dc.legal_rep_name.trim() === name ? dc.legal_rep_role : null) ?? null;
+  const me = { name, role };
+  if (!(await rateLimit("memoir-fill", 6, 3600)) || !(await rateLimit("memoir-fill-day", 15, 86_400)))
+    return { ok: false, error: "Vous avez beaucoup utilisé les propositions aujourd'hui. Réessayez un peu plus tard." };
+  const { data: stored } = await createAdminClient().from("tender_briefs").select("content").eq("opportunity_id", opportunityId).maybeSingle();
+  const brief = BriefSchema.safeParse(stored?.content);
+  try {
+    const context = await buildAssistantContext({
+      opportunity: {
+        title: o.title,
+        buyer: o.origin === "EXTERNAL" ? o.external_buyer_name : "Entreprise inscrite sur LinkProB2B",
+        deadline: o.response_deadline,
+        place: [o.city, o.department_code ? `(${o.department_code})` : null].filter(Boolean).join(" ") || null,
+        description: o.description,
+        criteria: o.criteria,
+        constraints: o.constraints,
+        budget: null,
+      },
+      sources: [],
+      brief: brief.success ? brief.data : null,
+      company: {
+        name: co?.name ?? session.activeCompany.company.name,
+        description: profile?.description ?? null,
+        references: profile?.references_text ?? null,
+        certifications: profile?.certifications ?? [],
+        employees: profile?.employees_range ?? null,
+        founded: profile?.founded_year ?? null,
+      },
+      stage: "RESPONSE_PREPARING",
+    });
+    const data = await suggestMemoir(context);
+    return data ? { ok: true, data, me } : { ok: false, error: "Les propositions ne sont pas disponibles pour le moment. Vous pouvez remplir vous-même." };
+  } catch (e) {
+    logServerError("memoir suggest", e);
+    return { ok: false, error: "Les propositions ne sont pas disponibles pour le moment. Vous pouvez remplir vous-même." };
   }
 }

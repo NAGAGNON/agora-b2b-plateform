@@ -59,3 +59,29 @@ describe("délégation de pouvoir", () => {
     expect(h).not.toMatch(/linkpro/i);
   });
 });
+
+import { mergeSuggestion } from "@/lib/memoir-data";
+import { parseMemoirSuggestion } from "@/lib/application-assistant";
+
+describe("propositions du mémoire", () => {
+  it("lit le JSON même entouré de texte et ignore les lignes vides", () => {
+    const s = parseMemoirSuggestion('Voici :\n{"intro":"Nous répondons.","team":[{"role":"Chef d\'équipe","missions":"Encadre","presence":"Quotidienne"},{"role":""}],"safety":"EPI"} fin');
+    expect(s?.intro).toBe("Nous répondons.");
+    expect(s?.team).toHaveLength(1);
+    expect(s?.safety).toBe("EPI");
+    expect(parseMemoirSuggestion("pas de json")).toBeNull();
+  });
+  it("ne remplace jamais ce que la personne a écrit et met son nom en première ligne", () => {
+    const d = emptyMemoir(null);
+    d.safety = "Mon texte";
+    const out = mergeSuggestion(d, { intro: "Intro", safety: "Autre", quality: "Q", team: [{ role: "Chef", missions: "m", presence: "p" }], steps: [{ step: "A", detail: "x" }] }, { name: "Jean Martin", role: null });
+    expect(out.safety).toBe("Mon texte");
+    expect(out.quality).toBe("Q");
+    expect(out.intro).toBe("Intro");
+    expect(out.team[0].role).toContain("Jean Martin");
+    expect(out.team[0].role).toContain("[À compléter");
+    expect(out.planning.map((p) => p.task)).toEqual(["A"]);
+    const withRole = mergeSuggestion(emptyMemoir(null), {}, { name: "Jean Martin", role: "Gérant" });
+    expect(withRole.team[0].role).toBe("Gérant (Jean Martin)");
+  });
+});
