@@ -66,7 +66,7 @@ import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
 import { DcForm } from "@/components/applications/dc-form";
 import { DepositVideo } from "@/components/applications/deposit-video";
-import { memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
+import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
   id: string;
@@ -1122,6 +1122,56 @@ function Conditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; i
   );
 }
 
+/** Mémoire en PDF : ce qui manque (logo, présentation, parties, passages à compléter), aperçu, puis téléchargement. */
+function MemoirPdfPanel({ text, meta, onDownload, onClose }: { text: string; meta: Omit<MemoirMeta, "date">; onDownload: () => void; onClose: () => void }) {
+  const missing = memoirMissing(text, meta);
+  const preview = memoirPdfHtml(text, { ...meta, date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) }).replace(/<script>.*<\/script>/, "");
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mon mémoire technique en PDF" data-testid="memoir-pdf-panel">
+      <div className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92vh] sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <p className="font-heading text-lg font-bold text-navy">Mon mémoire technique en PDF</p>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm">
+          {missing.length ? (
+            <div className="rounded-xl bg-rose-50 p-3 text-rose-900 ring-1 ring-rose-200" data-testid="memoir-missing">
+              <p className="font-semibold">Pour un mémoire complet et professionnel, il manque :</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {missing.map((x) => (
+                  <li key={x.label}>
+                    {x.label}
+                    {x.href && (
+                      <>
+                        {" "}
+                        <Link href={x.href} className="font-semibold underline">
+                          Ajouter
+                        </Link>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 font-semibold text-teal-800">
+              <Check className="size-4" aria-hidden /> Tout est rempli : votre mémoire est prêt.
+            </p>
+          )}
+          <iframe title="Aperçu du mémoire" srcDoc={preview} sandbox="" className="h-[28rem] w-full rounded-xl bg-white ring-1 ring-slate-200" />
+        </div>
+        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-5 py-3">
+          <button type="button" disabled={missing.length > 0} onClick={onDownload} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-pdf-download">
+            <Download className="size-4" aria-hidden /> Télécharger en PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Texte coupé proprement, avec « Voir plus » pour tout lire. */
 function MoreText({ text, limit }: { text: string; limit: number }) {
   const [open, setOpen] = useState(false);
@@ -1232,6 +1282,7 @@ function DraftEditor({ id, initial, make, meta }: { id: string; initial: string 
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
   }, [id]);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const downloadPdf = () => {
     const w = window.open("", "_blank");
     if (!w) return;
@@ -1276,9 +1327,14 @@ function DraftEditor({ id, initial, make, meta }: { id: string; initial: string 
             <button type="button" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Copy className="size-4" aria-hidden /> {copied ? "Copié !" : "Copier"}
             </button>
-            <button type="button" onClick={downloadPdf} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-px" data-testid="memoir-pdf">
+            <button type="button" onClick={() => setPdfOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-px" data-testid="memoir-pdf">
               <FileText className="size-4" aria-hidden /> Mémoire en PDF (mise en page pro)
             </button>
+            {pdfOpen &&
+              createPortal(
+                <MemoirPdfPanel text={text} meta={meta} onDownload={downloadPdf} onClose={() => setPdfOpen(false)} />,
+                document.body,
+              )}
             <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Download className="size-4" aria-hidden /> Télécharger (Word)
             </button>

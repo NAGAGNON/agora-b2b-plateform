@@ -82,17 +82,34 @@ export function memoirPdfHtml(text: string, m: MemoirMeta): string {
       .slice(1)
       .map((r) => `<tr>${r.map((x, i) => (i === 0 ? `<td class="k">${esc(x)}</td>` : `<td>${esc(x)}</td>`)).join("")}</tr>`)
       .join("")}</tbody></table>`;
+  let section = "";
+  const chartFor = (rows: string[][]): string => {
+    const sec = section.toLowerCase();
+    if (/humain|équipe|personnel|organisation/.test(sec) && rows.length > 2) {
+      const [top, ...rest] = rows.slice(1).map((r) => r.slice(0, 2).filter(Boolean).join(" · "));
+      return `<div class="org"><div class="box top">${esc(top)}</div><div class="line"></div><div class="row">${rest.map((x) => `<div class="box">${esc(x)}</div>`).join("")}</div><p class="cap">Organisation proposée</p></div>`;
+    }
+    if (/planning|délai|calendrier/.test(sec)) {
+      const items = rows.slice(1).map((r) => ({ name: r[0], span: r.slice(1).map((x) => /(\d+)\s*(?:-|à|au)\s*S?(\d+)/i.exec(x)).find(Boolean) })).filter((x) => x.span);
+      if (items.length >= 2) {
+        const max = Math.max(...items.map((x) => Number(x.span![2])));
+        return `<div class="gantt">${items.map((x) => { const a = Number(x.span![1]), b = Number(x.span![2]); return `<div class="g"><span>${esc(x.name)}</span><div class="bar"><i style="left:${((a - 1) / max) * 100}%;width:${((b - a + 1) / max) * 100}%"></i></div></div>`; }).join("")}<p class="cap">Diagramme de Gantt (en semaines)</p></div>`;
+      }
+    }
+    return "";
+  };
   const body = blocks
     .map((b) => {
       switch (b.kind) {
         case "h1":
+          section = b.text!;
           return `<h2 id="s${b.num}">${esc(b.num!)}. ${esc(b.text!)}</h2>`;
         case "h2":
           return `<h3>${esc(b.num!)}. ${esc(b.text!)}</h3>`;
         case "ul":
           return `<ul>${b.items!.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
         case "table":
-          return b.rows!.length > 1 ? table(b.rows!) : `<p>${esc(b.rows![0].join(" · "))}</p>`;
+          return b.rows!.length > 1 ? table(b.rows!) + chartFor(b.rows!) : `<p>${esc(b.rows![0].join(" · "))}</p>`;
         case "ref":
           return `<p class="ref">${esc(b.text!)}</p>`;
         default:
@@ -124,6 +141,9 @@ table.t tr{page-break-inside:avoid}
 h2{font-size:14pt;color:#1e3a5f;margin:7mm 0 3mm;padding-bottom:1.5mm;border-bottom:1.5px solid #1e3a5f;page-break-after:avoid}
 h3{font-size:11pt;color:#2563a8;margin:5mm 0 2mm;page-break-after:avoid}
 p{margin:1.8mm 0;text-align:justify}ul{margin:1.5mm 0 3mm 5mm;padding:0}li{margin:1mm 0}
+.org{text-align:center;margin:3mm 0 6mm;page-break-inside:avoid}.org .box{display:inline-block;background:#2563a8;color:#fff;border-radius:2mm;padding:2.5mm 4mm;font-size:8.5pt;font-weight:bold;margin:1.5mm}.org .top{background:#1e3a5f}.org .line{width:1px;height:5mm;background:#1e3a5f;margin:0 auto}.org .row .box{background:#0f766e}
+.gantt{margin:3mm 0 6mm;page-break-inside:avoid}.g{display:flex;align-items:center;gap:3mm;margin:1.5mm 0;font-size:8.5pt}.g span{width:45mm;flex:none}.bar{position:relative;flex:1;height:4mm;background:#eef2f7;border-radius:1mm}.bar i{position:absolute;top:0;bottom:0;background:#2563a8;border-radius:1mm}
+.cap{text-align:center;font-style:italic;font-size:8pt;color:#64748b}
 .ref{font-style:italic;font-size:8.5pt;color:#475569}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:3mm;margin:3mm 0 5mm}.fact{border-left:3px solid #2563a8;background:#f1f5f9;padding:2.5mm 3.5mm}.fact span{display:block;font-size:8.5pt;color:#64748b}.fact b{color:#0f172a}
 </style></head><body>
@@ -146,4 +166,18 @@ ${facts.length || c.description ? `<h2>Présentation de l'entreprise</h2>${c.des
 ${body}
 <script>window.onload=function(){setTimeout(function(){window.print()},400)}</script>
 </body></html>`;
+}
+
+/** Ce qui manque pour un mémoire complet (le téléchargement attend que tout soit rempli). */
+export function memoirMissing(text: string, m: Omit<MemoirMeta, "date">): { label: string; href?: string }[] {
+  const out: { label: string; href?: string }[] = [];
+  const todo = (text.match(/\[À compléter/g) ?? []).length;
+  const { blocks } = memoirParts(text);
+  const parts = blocks.filter((b) => b.kind === "h1").length;
+  if (!m.company.logo) out.push({ label: "Le logo de votre entreprise (page de garde)", href: "/dashboard/entreprise#logo" });
+  if (!m.company.description?.trim()) out.push({ label: "La présentation de votre entreprise", href: "/dashboard/entreprise" });
+  if (!m.company.references?.trim()) out.push({ label: "Vos références (travaux comparables)", href: "/dashboard/entreprise" });
+  if (parts < 3) out.push({ label: "Au moins 3 parties rédigées (moyens humains, moyens matériels, méthode…)" });
+  if (todo) out.push({ label: `${todo} passage${todo > 1 ? "s" : ""} « [À compléter] » dans le texte` });
+  return out;
 }
