@@ -99,7 +99,9 @@ export async function generateMetadata(props: PageProps<"/opportunites/[id]">): 
     ? clip((o.summary ?? o.description ?? "").replace(/\s+/g, " ").trim(), 90)
     : o.origin === "EXTERNAL" && gateExcerpt(o.description)
       ? clip(gateExcerpt(o.description)!, 90)
-      : "Détail réservé aux membres — inscription gratuite";
+      : o.origin === "EXTERNAL"
+        ? "Ce que demande l'acheteur, les pièces à fournir et le dépôt pas à pas, en français simple. Gratuit"
+        : "Détail réservé aux membres, inscription gratuite";
   // Titre distinctif : beaucoup d'annonces ont des intitulés génériques (« Travaux de voirie »)
   const qualifier = location ?? (o.origin === "EXTERNAL" ? o.external_buyer_name : null);
   // Même appel d'offres publié plusieurs fois : une seule page indexable, les autres y renvoient
