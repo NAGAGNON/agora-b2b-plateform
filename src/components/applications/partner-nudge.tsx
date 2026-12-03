@@ -53,7 +53,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
       shown.current = true;
       setToast(true);
       void trackPartner(partner.key, "shown", opportunityId, stage);
-    }, 6000);
+    }, 2000);
     return () => clearTimeout(id);
   }, [mounted, paused, partner.key, opportunityId, stage, forceOpen]);
 
@@ -85,13 +85,14 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
               <X className="size-4" aria-hidden />
             </button>
             <div className="flex gap-3 pr-6">
-              <PartnerLogo logo={logo} brand={partner.brand} />
+              <PartnerFace partner={partner} logo={logo} />
               <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide text-teal-700 uppercase">Partenaire LinkPro B2B</p>
                 <p className="mt-0.5 font-heading font-bold text-navy">Besoin d&apos;un coup de main pour ce dossier ?</p>
                 <p className="mt-1 text-sm text-slate-600">
                   {partner.person}, {partner.pitch[0].toLowerCase()}, peut monter votre dossier ou rédiger votre mémoire avec vous.
                 </p>
+                <p className="mt-1.5 inline-flex rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700">À partir de {partner.fromPrice}</p>
               </div>
             </div>
             <div className="mt-3 flex gap-2">
@@ -120,7 +121,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
                 <X className="size-5" aria-hidden />
               </button>
               <div className="flex items-center gap-4">
-                <PartnerLogo logo={logo} brand={partner.brand} big />
+                <PartnerFace partner={partner} logo={logo} big />
                 <div className="min-w-0">
                   <p className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase">
                     <BadgeCheck className="size-3.5" aria-hidden /> Partenaire recommandé
@@ -195,12 +196,16 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
   );
 }
 
-function PartnerLogo({ logo, brand, big = false }: { logo: string | null; brand: string; big?: boolean }) {
-  const size = big ? "size-16" : "size-12";
-  return logo ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={logo} alt={brand} className={`${size} shrink-0 rounded-2xl bg-white object-contain p-1 ring-1 ring-slate-200`} />
-  ) : (
-    <span className={`${size} flex shrink-0 items-center justify-center rounded-2xl bg-teal-50 font-heading font-bold text-teal-700`}>{brand[0]}</span>
+function PartnerFace({ partner, logo, big = false }: { partner: Partner; logo: string | null; big?: boolean }) {
+  const size = big ? "size-20" : "size-14";
+  return (
+    <span className={`relative block shrink-0 self-start ${size}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={partner.photo} alt={partner.person} className={`${size} rounded-full object-cover ring-2 ring-white shadow-md`} />
+      {logo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo} alt={partner.brand} className="absolute -right-1 -bottom-1 size-7 rounded-full bg-white object-contain p-0.5 shadow ring-1 ring-slate-200" />
+      )}
+    </span>
   );
 }

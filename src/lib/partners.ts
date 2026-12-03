@@ -12,6 +12,8 @@ export type Partner = {
   person: string;
   role: string;
   tagline: string;
+  photo: string;
+  fromPrice: string;
   pitch: string[];
   services: PartnerService[];
   phone: string;
@@ -27,6 +29,8 @@ export const CERESIO: Partner = {
   person: "Régine Moullet",
   role: "Prestataire marchés publics",
   tagline: "Le savoir-faire marché",
+  photo: "/partners/regine-moullet.jpg",
+  fromPrice: "50 €",
   pitch: [
     "Plus de 15 ans d'expérience dans les marchés publics",
     "Elle a travaillé du côté des acheteurs : elle sait ce qu'ils attendent",
@@ -35,9 +39,9 @@ export const CERESIO: Partner = {
   services: [
     { key: "detection", title: "Détection des appels d'offres", detail: "Entretien préalable de 2 h offert", price: "50 € / mois", question: "Je voudrais recevoir les appels d'offres qui correspondent à mon activité." },
     { key: "dossier", title: "Constitution du dossier de candidature", price: "80 € / dossier", question: "J'ai besoin d'aide pour constituer mon dossier de candidature." },
-    { key: "memoire", title: "Rédaction du mémoire technique", detail: "Travail sur mesure adapté à votre entreprise", price: "1 100 € (dossier simple)", question: "J'aimerais que vous rédigiez mon mémoire technique." },
     { key: "clauses", title: "Clauses sociales et environnementales", price: "450 €", question: "J'ai besoin d'aide pour répondre aux clauses sociales et environnementales." },
     { key: "relecture", title: "Relecture et amélioration de votre dossier", detail: "Dossier simple", price: "450 €", question: "J'aimerais une relecture de mon dossier avant de le déposer." },
+    { key: "memoire", title: "Rédaction du mémoire technique", detail: "Travail sur mesure adapté à votre entreprise", price: "1 100 € (dossier simple)", question: "J'aimerais que vous rédigiez mon mémoire technique." },
     { key: "coaching", title: "Coaching et accompagnement", price: "Sur devis", question: "J'aimerais être accompagné(e) sur ma réponse." },
     { key: "formation", title: "Formation : améliorer son offre pour gagner", detail: "Prise en charge OPCO possible", price: "Sur devis", question: "Je suis intéressé(e) par la formation pour mieux répondre aux marchés publics." },
   ],
