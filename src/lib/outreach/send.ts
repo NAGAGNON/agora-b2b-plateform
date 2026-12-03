@@ -36,7 +36,7 @@ export async function sendOutreachEmail(msg: {
       subject: msg.subject,
       html: msg.html,
       text: msg.text,
-      replyTo: msg.replyTo,
+      replyTo: msg.replyTo || env.emailReplyTo,
       messageId: `<${randomUUID()}@${domain}>`,
       headers: { ...unsubscribe, "X-Entity-Ref-ID": msg.idempotencyKey },
     });
@@ -58,7 +58,7 @@ export async function sendOutreachEmail(msg: {
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
-        ...(msg.replyTo ? { reply_to: msg.replyTo.split(",").map((x) => x.trim()).filter(Boolean) } : {}),
+        ...((msg.replyTo || env.emailReplyTo) ? { reply_to: (msg.replyTo || env.emailReplyTo)!.split(",").map((x) => x.trim()).filter(Boolean) } : {}),
         headers: unsubscribe,
         tags: [{ name: "category", value: "outreach" }],
       }),

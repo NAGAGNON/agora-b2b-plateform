@@ -4,9 +4,9 @@ import { cn } from "@/lib/cn";
 
 const STEPS = [
   { icon: Target, title: "Vous choisissez votre cible", text: "Métier, région, taille : les entreprises que vous voulez comme clients." },
-  { icon: MailCheck, title: "On vous présente chaque jour", text: "Votre entreprise est présentée par e-mail à des entreprises de votre cible. Vous recevez une copie de chaque envoi." },
+  { icon: MailCheck, title: "On vous présente chaque jour", text: "De 200 à 500 entreprises de votre cible découvrent votre entreprise par e-mail, chaque jour. Jamais deux fois la même." },
   { icon: Eye, title: "Vous voyez qui s'intéresse", text: "Qui a reçu l'e-mail, qui l'a lu, qui a ouvert votre fiche." },
-  { icon: MessageSquareText, title: "Les réponses arrivent chez vous", text: "Les entreprises intéressées vous écrivent directement, sur LinkProB2B ou par e-mail." },
+  { icon: MessageSquareText, title: "Les réponses arrivent chez vous", text: "Les entreprises intéressées vous écrivent directement, sans avoir à créer de compte." },
 ] as const;
 
 /** Petite illustration du tableau de bord (sans chiffres : uniquement les étapes suivies). */
@@ -73,7 +73,7 @@ export function ProspectionShowcase({ variant, free, href, cta }: { variant: "ho
             Trouvez vos prochains clients, sans faire de prospection vous-même
           </h2>
           <p className="mt-3 max-w-2xl text-slate-300">
-            Choisissez les entreprises que vous voulez toucher. Chaque jour, LinkProB2B leur présente votre entreprise, et vous suivez tout depuis un tableau de bord clair.
+            Choisissez les entreprises que vous voulez toucher. Chaque jour, LinkProB2B présente votre entreprise à 200, 300 ou 500 d&apos;entre elles, et vous suivez tout depuis un tableau de bord clair.
           </p>
           <ol className="mt-6 grid gap-3 sm:grid-cols-2">
             {STEPS.map((s, i) => (
