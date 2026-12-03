@@ -465,6 +465,8 @@ export async function markDocumentMade(opportunityId: string, doc: keyof typeof 
   if (!session?.activeCompany) return;
   const db = await createClient();
   const cid = session.activeCompany.company.id;
+  // Préparer un document, c'est répondre : le dossier est ouvert s'il ne l'était pas (jamais de recul)
+  await advance(opportunityId, "RESPONSE_PREPARING");
   await logJournal(db, cid, opportunityId, session.userId, "STEP", `Document préparé : ${DOC_LABEL[doc]}`);
   await markWorkStarted(db, cid, opportunityId);
 }

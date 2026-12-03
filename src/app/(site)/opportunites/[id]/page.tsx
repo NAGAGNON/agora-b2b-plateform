@@ -299,6 +299,21 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
           contact={needOpen ? <NeedContactForm opportunityId={o.id} /> : undefined}
           closed={o.status !== "PUBLISHED" || Boolean(o.response_deadline && new Date(o.response_deadline) < new Date())}
         >
+          {/* Pas prêt à créer un compte : les offres du même métier et du même lieu, juste avec son e-mail (comme sur les pages acheteurs) */}
+          {!needOpen && !o.is_demo && o.visibility === "PUBLIC" && (
+            <div className="mx-auto mt-6 max-w-xl">
+              <AlertLeadForm
+                compact
+                title="Pas encore prêt ? Recevez les offres similaires, juste avec votre e-mail"
+                label={leadLabel}
+                sector={o.sector_slug}
+                department={o.department_code}
+                region={o.region}
+                opportunityId={o.id}
+                path={`/opportunites/${o.id}`}
+              />
+            </div>
+          )}
           <div className="mt-6 flex justify-center">
             <ContactTeamButton context={o.title} />
           </div>
