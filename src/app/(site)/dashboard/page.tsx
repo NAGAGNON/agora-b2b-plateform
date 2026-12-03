@@ -23,6 +23,7 @@ import { NextActions } from "@/components/dashboard/next-actions";
 import { SinceLastVisit } from "@/components/dashboard/since-last-visit";
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
 import { QuickTiles } from "@/components/dashboard/quick-tiles";
+import { PartnerLeadsCard } from "@/components/dashboard/partner-leads-card";
 import { getMemberCompanies, getPlatformStats, getSectorLabels, liveStats, showDemoData } from "@/lib/queries/platform";
 import { PIPELINE_STAGES, type PipelineStage } from "@/lib/constants";
 import { formatMoney, relativeTime } from "@/lib/format";
@@ -112,6 +113,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const live = liveStats(platform);
   return (
     <div className="space-y-10">
+      <PartnerLeadsCard companyId={company.id} />
       {sp.bienvenue && (
         <Notice tone="success" title="Bienvenue sur LinkProB2B !">
           Votre entreprise est créée. Complétez son profil pour apparaître dans l&apos;annuaire et recevoir des recommandations pertinentes.{" "}
