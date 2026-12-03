@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ContactTeamButton } from "@/components/contact-team-button";
 import { SectorVisual } from "@/components/opportunities/sector-visual";
 import { JsonLd, breadcrumbLd } from "@/components/json-ld";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Metadata } from "next";
 import {
@@ -232,11 +232,15 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
 
   const o = await getOpportunityDetail(id);
   if (!o) {
+    // Ancienne version d'une annonce republiée : renvoi définitif vers la version à jour (visiteurs et Google)
+    const { data: dup } = await createAdminClient().from("opportunities").select("duplicate_of").eq("id", id).maybeSingle();
+    if (dup?.duplicate_of) permanentRedirect(`/opportunites/${dup.duplicate_of}`);
     const gate = await membersOnlyGate(id);
     if (gate) return gate;
     notFound();
   }
   if (o.is_demo && !(await showDemoData())) notFound();
+  if (o.duplicate_of && o.status === "ARCHIVED") permanentRedirect(`/opportunites/${o.duplicate_of}`);
   const session = await getSession();
   // Détail réservé aux membres : sans compte, page d'accès (aperçu + « Créer mon compte »), quelle
   // que soit l'arrivée (e-mail de prospection, liste, moteur de recherche). Retour sur la fiche ensuite.
