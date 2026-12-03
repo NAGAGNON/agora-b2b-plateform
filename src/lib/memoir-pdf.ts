@@ -86,7 +86,7 @@ export function memoirPdfHtml(text: string, m: MemoirMeta): string {
   const chartFor = (rows: string[][]): string => {
     const sec = section.toLowerCase();
     if (/humain|équipe|personnel|organisation/.test(sec) && rows.length > 2) {
-      const [top, ...rest] = rows.slice(1).map((r) => r.slice(0, 2).filter(Boolean).join(" · "));
+      const [top, ...rest] = rows.slice(1).map((r) => r[0]);
       return `<div class="org"><div class="box top">${esc(top)}</div><div class="line"></div><div class="row">${rest.map((x) => `<div class="box">${esc(x)}</div>`).join("")}</div><p class="cap">Organisation proposée</p></div>`;
     }
     if (/planning|délai|calendrier/.test(sec)) {

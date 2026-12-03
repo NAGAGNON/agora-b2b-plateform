@@ -76,7 +76,7 @@ export function depositPlatform(url: string | null | undefined): DepositPlatform
   return { ...p, signup: signupUrl(p.key, u) };
 }
 
-export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir"; link?: { href: string; label: string } };
+export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" | "dce" | "refs"; link?: { href: string; label: string } };
 
 /** Explication simple de chaque pièce courante (reconnue par mots-clés). */
 const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"]; link?: DepositDoc["link"] }[] = [
@@ -88,10 +88,11 @@ const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"]; lin
   { match: /fiscal|impôt|impot/i, what: "Attestation que vous êtes à jour de vos impôts. À télécharger dans votre espace professionnel impots.gouv.fr.", link: { href: "https://www.impots.gouv.fr/professionnel", label: "Aller sur impots.gouv.fr" } },
   { match: /assurance|rc pro|décennale|decennale/i, what: "Attestation de votre assureur pour l'année en cours. Demandez-la par e-mail à votre assureur." },
   { match: /mémoire|memoire|technique/i, what: "Votre réponse détaillée : comment vous ferez le travail. Nous vous aidons à le rédiger, partie par partie.", action: "memoir" },
-  { match: /acte d.engagement|\bae\b|atti/i, what: "Le contrat que vous signez avec votre prix. Le modèle est dans le dossier de l'acheteur (DCE)." },
-  { match: /bpu|dpgf|dqe|bordereau|prix|devis/i, what: "Votre prix, sur le tableau fourni par l'acheteur (dans le DCE). Remplissez toutes les lignes, sans en laisser vide." },
+  { match: /prestations|principaux (services|travaux)|références?|reference/i, what: "La liste de vos principales prestations des 3 dernières années : montant, date et client. Votre déclaration suffit ; les attestations de vos clients sont un plus. Remplissez-la ici, nous la mettons en page.", action: "refs" },
+  { match: /acte d.engagement|\bae\b|atti/i, what: "Le contrat que vous signez avec votre prix. Le modèle est dans le dossier de l'acheteur (DCE), sur son site.", action: "dce" },
+  { match: /bpu|dpgf|dqe|bordereau|prix|devis/i, what: "Votre prix, sur le tableau fourni par l'acheteur dans son dossier (DCE), sur son site. Remplissez toutes les lignes, sans en laisser vide.", action: "dce" },
+  { match: /excel|tableau|dossier|dce|cctp|ccap|annexe|formulaire de l.acheteur|cadre de réponse/i, what: "Un document fourni par l'acheteur dans son dossier (DCE), à télécharger sur son site, à remplir puis à joindre.", action: "dce" },
   { match: /rib/i, what: "Le relevé d'identité bancaire de l'entreprise." },
-  { match: /référence|reference/i, what: "La liste de 2 ou 3 travaux comparables : client, année, montant." },
 ];
 
 export function explainDoc(name: string): DepositDoc {

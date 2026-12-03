@@ -1,0 +1,221 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, useTransition } from "react";
+import { Check, Download, Loader2, Plus, Trash2, X } from "lucide-react";
+import { saveMemoirData } from "@/app/actions/applications";
+import { memoirDataMissing, memoirText, type MemoirData } from "@/lib/memoir-data";
+import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
+
+/**
+ * Mémoire technique rempli par rubriques, comme les DC1/DC2 : 1) les rubriques (équipe, matériel, méthode,
+ * planning, environnement, sécurité), 2) l'aperçu, 3) le téléchargement en PDF quand tout est rempli.
+ */
+const input = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600";
+const need = (empty: boolean) => (empty ? " border-teal-500 bg-teal-50/40 ring-2 ring-teal-100" : "");
+
+function Section({ n, title, hint, children }: { n: number; title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="rounded-2xl p-4 ring-1 ring-slate-200">
+      <legend className="px-1 font-semibold text-navy">
+        {n}. {title}
+      </legend>
+      <p className="text-xs text-slate-500">{hint}</p>
+      <div className="mt-2 space-y-2">{children}</div>
+    </fieldset>
+  );
+}
+
+export function MemoirForm({ id, meta, initial, onClose, onSaved }: { id: string; meta: Omit<MemoirMeta, "date">; initial: MemoirData; onClose: () => void; onSaved: (text: string) => void }) {
+  const [d, setD] = useState<MemoirData>(initial);
+  const [step, setStep] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const text = memoirText(d, meta.title);
+  const missing = [...memoirDataMissing(d).map((label) => ({ label, href: undefined as string | undefined })), ...memoirMissing(text, meta).filter((x) => x.href)];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
+  const set = <K extends keyof MemoirData>(k: K, v: MemoirData[K]) => setD((x) => ({ ...x, [k]: v }));
+  const row = <K extends "team" | "equipment" | "steps" | "planning">(k: K, i: number, patch: Partial<MemoirData[K][number]>) =>
+    setD((x) => ({ ...x, [k]: (x[k] as MemoirData[K][number][]).map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
+  const add = <K extends "team" | "equipment" | "steps" | "planning">(k: K, blank: MemoirData[K][number]) => setD((x) => ({ ...x, [k]: [...(x[k] as MemoirData[K][number][]), blank] }));
+  const del = <K extends "team" | "equipment" | "steps" | "planning">(k: K, i: number) => setD((x) => ({ ...x, [k]: (x[k] as MemoirData[K][number][]).filter((_, j) => j !== i) }));
+
+  const save = (next: number) =>
+    start(async () => {
+      setError(null);
+      const r = await saveMemoirData(id, d, text);
+      if (!r.ok) return setError(r.error);
+      onSaved(text);
+      setStep(next);
+    });
+  const download = () => {
+    const w = window.open("", "_blank");
+    if (!w) return setError("Votre navigateur a bloqué la fenêtre : autorisez les fenêtres pour ce site, puis recommencez.");
+    w.document.open();
+    w.document.write(memoirPdfHtml(text, { ...meta, date }));
+    w.document.close();
+  };
+  const del_ = (onClick: () => void) => (
+    <button type="button" onClick={onClick} aria-label="Retirer la ligne" className="self-end rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600">
+      <Trash2 className="size-4" aria-hidden />
+    </button>
+  );
+  const addBtn = (label: string, onClick: () => void) => (
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700">
+      <Plus className="size-4" aria-hidden /> {label}
+    </button>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mon mémoire technique" data-testid="memoir-form">
+      <div className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92vh] sm:rounded-3xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <p className="font-heading text-lg font-bold text-navy">Mon mémoire technique</p>
+            <ol className="mt-1 flex flex-wrap gap-x-3 text-xs font-semibold">
+              {["Remplir", "Aperçu et téléchargement"].map((s, i) => (
+                <li key={s} className={i === step ? "text-teal-700" : "text-slate-400"}>
+                  {i < step ? "✓" : `${i + 1}.`} {s}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm">
+          {step === 0 ? (
+            <>
+              <p className="rounded-xl bg-sky px-3 py-2 text-xs font-semibold text-navy ring-1 ring-slate-200">
+                Remplissez chaque rubrique en quelques mots. Nous mettons tout en page comme un mémoire professionnel : page de garde, table des matières, tableaux, organigramme et planning.
+              </p>
+              <Section n={1} title="Compréhension du besoin" hint="Ce que veut l'acheteur, et comment vous y répondez. Nous l'avons pré-rempli avec l'annonce : adaptez-le.">
+                <textarea rows={4} className={input + need(d.intro.trim().length < 40)} value={d.intro} onChange={(e) => set("intro", e.target.value)} data-testid="memoir-intro" />
+              </Section>
+              <Section n={2} title="Moyens humains" hint="Qui travaille sur ce marché : une ligne par personne ou par rôle (la première est le responsable).">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Effectif dédié au marché
+                  <input className={input} placeholder="Ex. : 4 personnes, dont 1 chef d'équipe" value={d.staffTotal} onChange={(e) => set("staffTotal", e.target.value)} />
+                </label>
+                {d.team.map((t, i) => (
+                  <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1.6fr_1fr_auto]">
+                    <input className={input + need(!t.role.trim() && i < 2)} placeholder="Rôle (ex. Gérant)" value={t.role} onChange={(e) => row("team", i, { role: e.target.value })} data-testid={`memoir-team-role-${i}`} />
+                    <input className={input + need(!t.missions.trim() && i < 2)} placeholder="Missions" value={t.missions} onChange={(e) => row("team", i, { missions: e.target.value })} data-testid={`memoir-team-missions-${i}`} />
+                    <input className={input} placeholder="Présence (ex. quotidienne)" value={t.presence} onChange={(e) => row("team", i, { presence: e.target.value })} />
+                    {d.team.length > 1 && del_(() => del("team", i))}
+                  </div>
+                ))}
+                {addBtn("Ajouter une personne", () => add("team", { role: "", missions: "", presence: "" }))}
+              </Section>
+              <Section n={3} title="Moyens matériels" hint="Véhicules, outillage, équipements utilisés pour ce marché.">
+                {d.equipment.map((e, i) => (
+                  <div key={i} className="grid gap-2 sm:grid-cols-[1.4fr_0.6fr_1.4fr_auto]">
+                    <input className={input + need(!e.item.trim() && i === 0)} placeholder="Matériel" value={e.item} onChange={(x) => row("equipment", i, { item: x.target.value })} data-testid={`memoir-eq-${i}`} />
+                    <input className={input} placeholder="Quantité" value={e.qty} onChange={(x) => row("equipment", i, { qty: x.target.value })} />
+                    <input className={input} placeholder="Utilisation" value={e.use} onChange={(x) => row("equipment", i, { use: x.target.value })} />
+                    {d.equipment.length > 1 && del_(() => del("equipment", i))}
+                  </div>
+                ))}
+                {addBtn("Ajouter un matériel", () => add("equipment", { item: "", qty: "", use: "" }))}
+              </Section>
+              <Section n={4} title="Méthodologie" hint="Comment vous ferez le travail, étape par étape.">
+                {d.steps.map((s, i) => (
+                  <div key={i} className="space-y-1 rounded-xl bg-slate-50 p-2">
+                    <div className="flex gap-2">
+                      <input className={input + " font-semibold"} value={s.step} onChange={(e) => row("steps", i, { step: e.target.value })} />
+                      {d.steps.length > 1 && del_(() => del("steps", i))}
+                    </div>
+                    <textarea rows={2} className={input + need(!s.detail.trim() && i < 2)} placeholder="Ce que vous faites à cette étape" value={s.detail} onChange={(e) => row("steps", i, { detail: e.target.value })} data-testid={`memoir-step-${i}`} />
+                  </div>
+                ))}
+                {addBtn("Ajouter une étape", () => add("steps", { step: "", detail: "" }))}
+              </Section>
+              <Section n={5} title="Planning" hint="Semaine de début et de fin de chaque étape : le diagramme de planning est dessiné automatiquement.">
+                {d.planning.map((p, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_5rem_5rem_auto] items-end gap-2">
+                    <input className={input} value={p.task} onChange={(e) => row("planning", i, { task: e.target.value })} />
+                    <input className={input + need(!/^\d+$/.test(p.from.trim()) && i < 2)} inputMode="numeric" placeholder="Sem. début" value={p.from} onChange={(e) => row("planning", i, { from: e.target.value })} data-testid={`memoir-plan-from-${i}`} />
+                    <input className={input + need(!/^\d+$/.test(p.to.trim()) && i < 2)} inputMode="numeric" placeholder="Sem. fin" value={p.to} onChange={(e) => row("planning", i, { to: e.target.value })} data-testid={`memoir-plan-to-${i}`} />
+                    {d.planning.length > 1 && del_(() => del("planning", i))}
+                  </div>
+                ))}
+                {addBtn("Ajouter une étape", () => add("planning", { task: "", from: "", to: "" }))}
+              </Section>
+              <Section n={6} title="Mesures environnementales" hint="Tri et évacuation des déchets, produits, déplacements…">
+                <textarea rows={3} className={input + need(d.environment.trim().length < 20)} value={d.environment} onChange={(e) => set("environment", e.target.value)} data-testid="memoir-env" />
+              </Section>
+              <Section n={7} title="Sécurité et prévention" hint="Équipements de protection, balisage, consignes, formation…">
+                <textarea rows={3} className={input + need(d.safety.trim().length < 20)} value={d.safety} onChange={(e) => set("safety", e.target.value)} data-testid="memoir-safety" />
+              </Section>
+              <Section n={8} title="Qualité et suivi (facultatif)" hint="Contrôles, interlocuteur unique, comptes rendus…">
+                <textarea rows={3} className={input} value={d.quality} onChange={(e) => set("quality", e.target.value)} />
+              </Section>
+            </>
+          ) : (
+            <>
+              {missing.length ? (
+                <div className="rounded-xl bg-rose-50 p-3 text-rose-900 ring-1 ring-rose-200" data-testid="memoir-missing">
+                  <p className="font-semibold">Pour un mémoire complet et professionnel, il manque :</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {missing.map((x) => (
+                      <li key={x.label}>
+                        {x.label}{" "}
+                        {x.href ? (
+                          <Link href={x.href} className="font-semibold underline">
+                            Ajouter
+                          </Link>
+                        ) : (
+                          <button type="button" onClick={() => setStep(0)} className="font-semibold underline">
+                            Compléter
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 font-semibold text-teal-800">
+                  <Check className="size-4" aria-hidden /> Tout est rempli : votre mémoire est prêt.
+                </p>
+              )}
+              <iframe title="Aperçu du mémoire" srcDoc={memoirPdfHtml(text, { ...meta, date }).replace(/<script>.*<\/script>/, "")} sandbox="" className="h-[30rem] w-full rounded-xl bg-white ring-1 ring-slate-200" data-testid="memoir-preview" />
+            </>
+          )}
+          {error && <p className="text-sm font-semibold text-rose-700">{error}</p>}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
+          {step > 0 ? (
+            <button type="button" onClick={() => setStep(0)} className="text-sm font-semibold text-slate-500 hover:text-navy">
+              ← Modifier
+            </button>
+          ) : (
+            <span />
+          )}
+          {step === 0 ? (
+            <button type="button" disabled={pending} onClick={() => save(1)} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="memoir-next">
+              {pending && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer et voir l&apos;aperçu
+            </button>
+          ) : (
+            <button type="button" disabled={missing.length > 0} onClick={download} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-download">
+              <Download className="size-4" aria-hidden /> Télécharger en PDF
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

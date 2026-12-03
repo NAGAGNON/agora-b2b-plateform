@@ -28,7 +28,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
   const company = session.activeCompany.company;
   const db = await createClient();
   const [{ data: item }, { data: o }, { data: profile }, { data: co }] = await Promise.all([
-    db.from("pipeline_items").select("stage, guide_done, docs_done, brief_done, draft, submitted_at, created_at, next_action, next_action_at, award, journey").eq("company_id", company.id).eq("opportunity_id", id).maybeSingle(),
+    db.from("pipeline_items").select("stage, guide_done, docs_done, brief_done, draft, memoir_data, submitted_at, created_at, next_action, next_action_at, award, journey").eq("company_id", company.id).eq("opportunity_id", id).maybeSingle(),
     db.from("opportunities").select("id, title, origin, external_buyer_name, response_deadline, city, department_code").eq("id", id).maybeSingle(),
     db.from("company_profiles").select("description, references_text, certifications, employees_range, founded_year").eq("company_id", company.id).maybeSingle(),
     db.from("companies").select("name, city, logo_path").eq("id", company.id).maybeSingle(),
@@ -89,6 +89,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
         briefDone: (item?.brief_done ?? []).map(Number),
         upgradeHref,
         draft: item?.draft ?? null,
+        memoirData: item?.memoir_data ?? null,
         // Fiche absente ou d'un style plus ancien : rédigée à l'ouverture (la personne voit « Lecture de l'annonce… »)
         brief: allowed && Boolean(idweb || ted) && !isCurrentBrief(brief) ? null : brief,
         briefAllowed: allowed,

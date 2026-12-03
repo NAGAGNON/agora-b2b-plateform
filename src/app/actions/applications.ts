@@ -429,3 +429,21 @@ export async function addJourneyResult(opportunityId: string, value: unknown): P
   revalidatePath("/dashboard/candidatures");
   return { ok: true, journey };
 }
+
+/** Enregistre le mémoire rempli par rubriques et régénère son texte (utilisé pour l'aperçu et le PDF). */
+export async function saveMemoirData(opportunityId: string, data: unknown, text: string): Promise<Result> {
+  if (!z.uuid().safeParse(opportunityId).success || typeof text !== "string" || text.length > 40000) return { ok: false, error: "Mémoire trop long." };
+  const json = JSON.stringify(data ?? null);
+  if (json.length > 60000) return { ok: false, error: "Mémoire trop long." };
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Créez d'abord le profil de votre entreprise." };
+  const db = await createClient();
+  const cid = session.activeCompany.company.id;
+  const { data: item } = await db.from("pipeline_items").select("id").eq("company_id", cid).eq("opportunity_id", opportunityId).maybeSingle();
+  const row = { draft: text, memoir_data: JSON.parse(json), updated_by: session.userId };
+  const { error } = item
+    ? await db.from("pipeline_items").update(row).eq("id", item.id)
+    : await db.from("pipeline_items").insert({ company_id: cid, opportunity_id: opportunityId, stage: "RESPONSE_PREPARING", ...row });
+  if (!error) await markWorkStarted(db, cid, opportunityId);
+  return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
+}

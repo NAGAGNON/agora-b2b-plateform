@@ -54,3 +54,15 @@ export async function saveDcInfo(input: DcInfoInput): Promise<{ ok: true } | { o
   });
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
 }
+
+/** Enregistre la liste des principales prestations (réutilisée d'une candidature à l'autre). */
+export async function saveReferencesList(lines: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  const Line = z.object({ year: z.string().max(20), client: z.string().max(200), kind: z.enum(["", "public", "privé"]), service: z.string().max(400), amount: z.string().max(40) });
+  const p = z.array(Line).max(30).safeParse(lines);
+  if (!p.success) return { ok: false, error: "Liste invalide." };
+  const db = await createClient();
+  const { error } = await db.from("company_dc_info").upsert({ company_id: session.activeCompany.company.id, references_list: p.data, updated_by: session.userId, updated_at: new Date().toISOString() });
+  return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
+}

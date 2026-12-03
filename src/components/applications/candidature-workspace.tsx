@@ -66,6 +66,9 @@ import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
 import { DcForm } from "@/components/applications/dc-form";
 import { DepositVideo } from "@/components/applications/deposit-video";
+import { MemoirForm } from "@/components/applications/memoir-form";
+import { RefsForm } from "@/components/applications/refs-form";
+import { readMemoir } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
@@ -89,6 +92,8 @@ export type WorkspaceData = {
   journey: Journey;
   docsDone: number[];
   draft: string | null;
+  /** Mémoire rempli par rubriques (formulaire) */
+  memoirData?: unknown;
   brief: TenderBrief | null;
   briefAllowed: boolean;
   canLoadBrief: boolean;
@@ -119,6 +124,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
   const [briefState, setBriefState] = useState<"ready" | "loading" | "none">(data.brief ? "ready" : data.canLoadBrief ? "loading" : "none");
   const [done, setDone] = useState<number[]>(data.guideDone);
   const [docs, setDocs] = useState<number[]>(data.docsDone);
+  const [memoirOpen, setMemoirOpen] = useState(false);
+  const [memoirText, setMemoirText] = useState<string | null>(data.draft);
   const [stage, setStage] = useState(data.stage);
   // Journal partagé entre les notes de chaque étape et le journal de suivi complet
   const [journal, setJournal] = useState<JournalEntry[]>(data.journal);
@@ -567,6 +574,11 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             <span className="hidden shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold ring-1 ring-white/20 transition group-hover:bg-white/20 sm:inline">Ouvrir ↗</span>
           </a>
         )}
+        {brief?.submission_url && (
+          <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" className="-mt-3 mb-6 flex items-center gap-2 rounded-2xl bg-white p-3 text-sm font-semibold text-navy shadow-sm ring-1 ring-slate-200 transition hover:ring-teal sm:-mt-5 sm:mb-8" data-testid="buyer-site-top">
+            <ExternalLink className="size-4 text-teal-700" aria-hidden /> Site de l&apos;acheteur (dossier, compte, dépôt) <span className="ml-auto text-slate-500">Ouvrir ↗</span>
+          </a>
+        )}
         <p className="inline-flex animate-rise items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-bold tracking-wide text-teal-700 uppercase shadow-sm ring-1 ring-teal/20">
           <Sparkles className="size-3.5" aria-hidden /> Ma candidature · {statusLabel}
         </p>
@@ -621,6 +633,17 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </section>
       )}
+      {memoirOpen &&
+        createPortal(
+          <MemoirForm
+            id={data.id}
+            meta={{ title: data.title, buyer: data.buyer, reference: data.reference, company: { ...data.company, logo: data.company.logo ?? null } }}
+            initial={readMemoir(data.memoirData, brief?.summary ?? null)}
+            onClose={() => setMemoirOpen(false)}
+            onSaved={setMemoirText}
+          />,
+          document.body,
+        )}
       {!sent && <DepositVideo path={`/dashboard/candidatures/${data.id}`} />}
       {!discovery && !sent && (
         <DepositPanel
@@ -630,7 +653,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           days={days}
           documents={depositDocuments(brief?.documents)}
           onDeposit={goToDeposit}
-          onMemoir={() => scrollTo(4)}
+          onMemoir={() => setMemoirOpen(true)}
           brief={brief}
           mine={data.mine}
           done={docs}
@@ -1972,6 +1995,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState(false);
+  const [refsOpen, setRefsOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
       return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
@@ -1980,6 +2004,33 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
     }
   });
   const [open, setOpen] = useState<number>(() => [0, 1, 2].find((n) => !doneSteps.includes(n)) ?? 2);
+  // Étape 2 : la personne part créer son compte ; à son retour, on lui demande si c'est fait (progression gardée)
+  const accountKey = `lp-left-account-${id}`;
+  const [askAccount, setAskAccount] = useState(false);
+  const leftForAccount = () => {
+    try {
+      sessionStorage.setItem(accountKey, String(Date.now()));
+    } catch {
+      // stockage indisponible
+    }
+  };
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const t = Number(sessionStorage.getItem(accountKey));
+        if (t && Date.now() - t > 5000) {
+          sessionStorage.removeItem(accountKey);
+          setOpen(1);
+          setAskAccount(true);
+        }
+      } catch {
+        // stockage indisponible
+      }
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [accountKey]);
   const markDone = (i: number) => {
     const next = Array.from(new Set([...doneSteps, i]));
     setDoneSteps(next);
@@ -2015,13 +2066,26 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
                     <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
                   </button>
+                ) : d.action === "refs" ? (
+                  <button type="button" onClick={() => setRefsOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="refs-open">
+                    <PenLine className="size-3.5" aria-hidden /> Remplir ma liste ici
+                  </button>
+                ) : d.action === "dce" ? (
+                  <span className="mt-2 block">
+                    {url && (
+                      <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300" data-testid="dce-link">
+                        <ExternalLink className="size-3.5" aria-hidden /> Récupérer le dossier sur le site de l&apos;acheteur
+                      </a>
+                    )}
+                    <span className="mt-1 block text-xs text-slate-500">Il faut souvent un compte sur ce site : voir l&apos;étape 2 ci-dessous.</span>
+                  </span>
                 ) : d.link ? (
                   <a href={d.link.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300">
                     <ExternalLink className="size-3.5" aria-hidden /> {d.link.label}
                   </a>
                 ) : d.action === "memoir" ? (
                   <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
-                    <PenLine className="size-3.5" aria-hidden /> Rédiger mon mémoire avec l&apos;assistant
+                    <PenLine className="size-3.5" aria-hidden /> Remplir mon mémoire technique ici
                   </button>
                 ) : null}
               </li>
@@ -2041,9 +2105,28 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
         <>
           <p>{site.account}</p>
           {site.signup && (
-            <a href={site.signup} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="deposit-signup">
+            <a href={site.signup} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" onClick={leftForAccount} data-testid="deposit-signup">
               <ExternalLink className="size-4" aria-hidden /> {site.key === "generic" ? "Ouvrir le site de l'acheteur" : `Créer mon compte sur ${site.name.split(" (")[0]}`}
             </a>
+          )}
+          {url && site.signup !== url && (
+            <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={leftForAccount} className="mt-3 ml-0 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-slate-300 sm:ml-2" data-testid="buyer-site-step2">
+              <ExternalLink className="size-4" aria-hidden /> Ouvrir la consultation sur le site de l&apos;acheteur
+            </a>
+          )}
+          {!url && (
+            <a href={`/go/${id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={leftForAccount} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="buyer-site-step2">
+              <ExternalLink className="size-4" aria-hidden /> Ouvrir l&apos;annonce : le lien du site de l&apos;acheteur y est indiqué
+            </a>
+          )}
+          {askAccount && (
+            <div className="mt-3 rounded-xl bg-teal-50 p-3 ring-1 ring-teal/30" data-testid="account-question">
+              <p className="font-semibold text-navy">Vous revenez du site de l&apos;acheteur : votre compte est-il créé ?</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => { markDone(1); setOpen(2); setAskAccount(false); }} className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white" data-testid="account-yes">Oui, c&apos;est fait</button>
+                <button type="button" onClick={() => setAskAccount(false)} className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Je le ferai plus tard</button>
+              </div>
+            </div>
           )}
           {site.shots?.account && <GuideShot {...site.shots.account} />}
           <p className="mt-3">{site.find}</p>
@@ -2069,6 +2152,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       {dcOpen && createPortal(<DcForm id={id} onClose={() => setDcOpen(false)} />, document.body)}
+      {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
@@ -2109,7 +2193,12 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
           <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt ({site.name})
         </a>
       ) : (
-        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{platform ?? "Le lien du site de dépôt est dans l'annonce officielle (bouton « Voir l'annonce officielle »)."}</p>
+        <a href={`/go/${id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
+          <ExternalLink className="size-4" aria-hidden /> Aller sur le site de l&apos;acheteur pour déposer
+        </a>
+      )}
+      {!url && platform && (
+        <p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{platform}</p>
       )}
     </section>
   );
