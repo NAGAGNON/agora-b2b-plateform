@@ -30,7 +30,7 @@ export function ContactsBoard({ rows, total, counts, status }: { rows: ContactRo
         {CONTACT_STATUSES.map((s) => (
           <Link
             key={s.key}
-            href={status === s.key ? "/dashboard/prospection" : `/dashboard/prospection?statut=${s.key}`}
+            href={status === s.key ? "/dashboard/prospection/contacts" : `/dashboard/prospection/contacts?statut=${s.key}`}
             className={cn("rounded-2xl bg-white p-3 ring-1 transition hover:ring-teal", status === s.key ? "ring-2 ring-navy" : "ring-slate-200")}
           >
             <p className="font-heading text-2xl font-extrabold text-navy">{counts[s.key] ?? 0}</p>

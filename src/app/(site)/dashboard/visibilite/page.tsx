@@ -3,6 +3,7 @@ import { CalendarDays, Crown, Eye, Mail, Megaphone, MessageSquare, Target, Users
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { Notice } from "@/components/ui/notice";
 import { BoostForm, type TargetingOptions } from "@/components/dashboard/boost-form";
+import { HubNav } from "@/components/prospection/hub-nav";
 import { NewCampaign } from "@/components/dashboard/new-campaign";
 import { CancelBoostButton, EditAdForm } from "@/components/dashboard/boost-actions";
 import { requireCompany } from "@/lib/auth";
@@ -133,6 +134,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
 
   return (
     <div className="flex flex-col gap-8">
+      <div className="-mb-8"><HubNav active="campagnes" /></div>
       <DashboardPageHeader
         icon={<Megaphone />}
         image="/images/illustrations/reunion.webp"
