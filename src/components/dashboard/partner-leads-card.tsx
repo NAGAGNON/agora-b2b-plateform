@@ -3,6 +3,7 @@ import { Handshake, MessageSquareText } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PARTNERS } from "@/lib/partners";
 import { relativeTime } from "@/lib/format";
+import { PartnerWelcome } from "./partner-welcome";
 
 /**
  * Espace du partenaire : les demandes reçues grâce à LinkPro B2B (encart sur les fiches de candidature),
@@ -31,6 +32,7 @@ export async function PartnerLeadsCard({ companyId }: { companyId: string }) {
           </p>
         </div>
       </div>
+      <div className="mt-2"><PartnerWelcome firstName={p.person.split(" ")[0]} /></div>
       {list.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">Aucune demande pour l&apos;instant. Votre offre est présentée sur les dossiers de candidature des membres.</p>
       ) : (
