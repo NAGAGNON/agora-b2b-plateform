@@ -65,6 +65,7 @@ import { ChecksList, ResultTracker, SubmissionForm } from "@/components/applicat
 import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
 import { DcForm } from "@/components/applications/dc-form";
+import { memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
   id: string;
@@ -630,6 +631,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           onMemoir={() => scrollTo(4)}
           brief={brief}
           mine={data.mine}
+          done={docs}
+          onDone={toggleDoc}
         />
       )}
 
@@ -726,7 +729,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             <section id="memoire" className="plan-in space-y-3" data-testid="memoir-section">
               <h2 className="font-heading text-xl font-bold text-navy">Mon mémoire technique</h2>
               {brief && ((brief.criteria ?? []).length > 0 || (brief.tips ?? []).length > 0) && <Notation brief={brief} />}
-              <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} />
+              <DraftEditor id={data.id} initial={data.draft} make={() => buildMemoirDraft({ title: data.title, buyer: data.buyer }, brief, data.company)} meta={{ title: data.title, buyer: data.buyer, reference: data.reference, company: { ...data.company, logo: data.company.logo ?? null } }} />
             </section>
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
@@ -1182,7 +1185,7 @@ function SimpleConditions({ brief, mine, id }: { brief: TenderBrief; mine: strin
   );
 }
 
-function DraftEditor({ id, initial, make }: { id: string; initial: string | null; make: () => string }) {
+function DraftEditor({ id, initial, make, meta }: { id: string; initial: string | null; make: () => string; meta: Omit<MemoirMeta, "date"> }) {
   const [text, setText] = useState(initial ?? "");
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(initial ? "saved" : "idle");
   const [copied, setCopied] = useState(false);
@@ -1213,6 +1216,13 @@ function DraftEditor({ id, initial, make }: { id: string; initial: string | null
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
   }, [id]);
+  const downloadPdf = () => {
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.open();
+    w.document.write(memoirPdfHtml(text, { ...meta, date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) }));
+    w.document.close();
+  };
   const download = () => {
     const esc = (l: string) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;");
     const html = `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.45}h1{font-size:20pt;color:#0b1631}h2{font-size:14pt;color:#0f766e;margin-top:18pt}</style></head><body>${text
@@ -1249,6 +1259,9 @@ function DraftEditor({ id, initial, make }: { id: string; initial: string | null
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
             <button type="button" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Copy className="size-4" aria-hidden /> {copied ? "Copié !" : "Copier"}
+            </button>
+            <button type="button" onClick={downloadPdf} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-px" data-testid="memoir-pdf">
+              <FileText className="size-4" aria-hidden /> Mémoire en PDF (mise en page pro)
             </button>
             <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Download className="size-4" aria-hidden /> Télécharger (Word)
@@ -1883,7 +1896,7 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[] }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState(false);
@@ -1909,9 +1922,19 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
         <>
           <p>Préparez ces fichiers (en PDF) :</p>
           <ul className="mt-3 space-y-2" data-testid="deposit-docs">
-            {documents.map((d) => (
-              <li key={d.name} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
-                <p className="font-semibold text-navy">{d.name}</p>
+            {documents.map((d, di) => {
+              // Pièces du guide de dépôt : index décalés de 20 (les anciens index restent ceux de l'ancienne liste)
+              const k = 20 + di;
+              const ok = done.includes(k);
+              return (
+              <li key={d.name} className={cn("rounded-xl p-3 ring-1", ok ? "bg-teal-50/60 ring-teal/40" : "bg-white ring-slate-200")}>
+                <div className="flex items-start justify-between gap-3">
+                  <p className={cn("font-semibold", ok ? "text-teal-800" : "text-navy")}>{d.name}</p>
+                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600">
+                    <input type="checkbox" className="size-4 accent-teal-600" checked={ok} onChange={(e) => onDone(k, e.target.checked)} data-testid={`doc-done-${di}`} />
+                    C&apos;est fait
+                  </label>
+                </div>
                 <details className="mt-0.5 text-slate-600">
                   <summary className="cursor-pointer text-xs font-semibold text-teal-700">En savoir plus</summary>
                   <p className="mt-1">{d.what}</p>
@@ -1930,8 +1953,12 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   </button>
                 ) : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
+          <p className="mt-2 text-xs font-semibold text-slate-600" data-testid="docs-progress">
+            {documents.filter((_, di) => done.includes(20 + di)).length} / {documents.length} pièces prêtes
+          </p>
 
         </>
       ),

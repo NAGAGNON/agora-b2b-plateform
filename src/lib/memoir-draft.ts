@@ -2,6 +2,7 @@ import type { TenderBrief } from "@/lib/tender-brief";
 
 export type DraftCompany = {
   name: string;
+  logo?: string | null;
   city: string | null;
   description: string | null;
   references: string | null;

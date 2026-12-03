@@ -1,3 +1,4 @@
+import { logoUrl } from "@/lib/storage-urls";
 import { readJourney } from "@/lib/journey";
 import { notFound } from "next/navigation";
 import { requireCompany } from "@/lib/auth";
@@ -30,7 +31,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
     db.from("pipeline_items").select("stage, guide_done, docs_done, brief_done, draft, submitted_at, created_at, next_action, next_action_at, award, journey").eq("company_id", company.id).eq("opportunity_id", id).maybeSingle(),
     db.from("opportunities").select("id, title, origin, external_buyer_name, response_deadline, city, department_code").eq("id", id).maybeSingle(),
     db.from("company_profiles").select("description, references_text, certifications, employees_range, founded_year").eq("company_id", company.id).maybeSingle(),
-    db.from("companies").select("name, city").eq("id", company.id).maybeSingle(),
+    db.from("companies").select("name, city, logo_path").eq("id", company.id).maybeSingle(),
   ]);
   if (!o) notFound();
   // Mesure de la consultation (aucune donnée de candidature n'est écrite)
@@ -115,6 +116,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
         questions: (questions ?? []).map((q) => ({ id: q.id, question: q.question, answer: q.answer, created_at: q.created_at, mine: q.user_id === session.userId })),
         company: {
           name: co?.name ?? company.name,
+          logo: logoUrl(co?.logo_path),
           city: co?.city ?? null,
           description: profile?.description ?? null,
           references: profile?.references_text ?? null,
