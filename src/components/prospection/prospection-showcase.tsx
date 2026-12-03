@@ -73,7 +73,7 @@ export function ProspectionShowcase({ variant, free, href, cta }: { variant: "ho
             Trouvez vos prochains clients, sans faire de prospection vous-même
           </h2>
           <p className="mt-3 max-w-2xl text-slate-300">
-            Choisissez les entreprises que vous voulez toucher. Chaque jour, LinkProB2B présente votre entreprise à 200, 300 ou 500 d'entre elles, et vous suivez tout depuis un tableau de bord clair.
+            Choisissez les entreprises que vous voulez toucher. Chaque jour, LinkProB2B présente votre entreprise à 200, 300 ou 500 d&apos;entre elles, et vous suivez tout depuis un tableau de bord clair.
           </p>
           <ol className="mt-6 grid gap-3 sm:grid-cols-2">
             {STEPS.map((s, i) => (
