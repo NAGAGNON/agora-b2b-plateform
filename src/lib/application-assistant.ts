@@ -120,8 +120,11 @@ Règles strictes :
 - Utilise UNIQUEMENT : les informations de l'entreprise (fiche + notes données par la personne), l'avis et la fiche synthèse fournis. N'invente JAMAIS de chiffre, d'effectif, de matériel, de référence client, de certification, de délai ou de garantie.
 - Quand une information utile manque, écris à sa place « [À compléter : …] » en disant précisément quoi ajouter.
 - Relie la réponse au critère de notation concerné : montre à l'acheteur pourquoi l'offre répond à son besoin.
-- Structure courte : phrases simples, listes à tirets si utile. Pas de titre (il existe déjà), pas de markdown (#, **), pas de formule de politesse.
-- 120 à 400 mots.`;
+- Présentation de mémoire professionnel : commence par 1 ou 2 phrases d'introduction, puis découpe en sous-parties numérotées à partir du numéro de la partie (pour la partie « 2. Moyens humains » : « 2.1 Organisation », « 2.2 Équipe »…), chacune sur sa propre ligne.
+- Quand c'est utile (rôles, matériel, étapes, planning, déchets), présente l'information en tableau, au format « | Colonne | Colonne | », une ligne de tableau par ligne de texte, la première ligne étant l'en-tête. Les cases inconnues contiennent « [À compléter : …] ».
+- Quand la partie répond à une exigence du dossier de l'acheteur, termine par une ligne « Référence DCE : … » citant le document ou la rubrique concernés, seulement s'ils sont connus.
+- Phrases simples, listes à tirets si utile. Pas de titre de partie (il existe déjà), pas de markdown (#, **), pas de formule de politesse.
+- 150 à 450 mots.`;
 
 /** Rédige (ou améliore) une partie du mémoire technique à partir des notes de l'entreprise. */
 export async function writeMemoirPart(

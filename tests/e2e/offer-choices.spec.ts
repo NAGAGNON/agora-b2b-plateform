@@ -80,8 +80,10 @@ test("offre : « En savoir plus », garder pour plus tard, pas pour moi, barre f
   await expect(page.getByTestId("offer-later")).toContainText("Gardée");
   await page.getByTestId("offer-not-for-me").click();
   await expect(page.getByRole("status").filter({ hasText: "C'est noté" })).toBeVisible();
-  // En faisant défiler, le bouton principal reste accessible en bas de l'écran
+  // « Plus tard / Pas pour moi » sont en bas : on remonte, le bouton principal est visible, pas de barre
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.getByTestId("offer-sticky")).toHaveAttribute("aria-hidden", "true");
+  // En faisant défiler, le bouton principal reste accessible en bas de l'écran
   await page.mouse.wheel(0, 1600);
   await expect(page.getByTestId("offer-sticky")).toHaveAttribute("aria-hidden", "false");
   await page.getByTestId("offer-sticky").getByRole("link").click({ timeout: 15_000 });

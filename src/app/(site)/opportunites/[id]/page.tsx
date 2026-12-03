@@ -491,6 +491,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       started={Boolean(pipeline?.data)}
                       saved={Boolean(fav?.data)}
                       declined={prompt?.data?.answer === "NOT_FOR_ME"}
+                      part="main"
                     />
                   </>
                 ) : source?.original_url ? (
@@ -503,6 +504,15 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 ) : null}
                                   </>
                   }
+                  footer={guided ? <OfferChoices
+                      opportunityId={o.id}
+                      signedIn={Boolean(session)}
+                      hasCompany={Boolean(session?.activeCompany)}
+                      started={Boolean(pipeline?.data)}
+                      saved={Boolean(fav?.data)}
+                      declined={prompt?.data?.answer === "NOT_FOR_ME"}
+                      part="secondary"
+                    /> : null}
                   middle={
                     <>
               {what && (

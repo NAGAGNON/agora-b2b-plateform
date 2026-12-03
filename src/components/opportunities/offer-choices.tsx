@@ -30,6 +30,7 @@ export function OfferChoices({
   started,
   saved,
   declined,
+  part = "all",
 }: {
   opportunityId: string;
   signedIn: boolean;
@@ -37,6 +38,8 @@ export function OfferChoices({
   started: boolean;
   saved: boolean;
   declined: boolean;
+  /** « main » : le bouton principal seul ; « secondary » : « Plus tard » et « Pas pour moi » seuls */
+  part?: "all" | "main" | "secondary";
 }) {
   const router = useRouter();
   const href = !signedIn
@@ -84,6 +87,8 @@ export function OfferChoices({
 
   return (
     <div data-testid="offer-choices">
+      {part !== "secondary" && (
+        <>
       <Link
         ref={mainRef}
         href={href}
@@ -98,7 +103,11 @@ export function OfferChoices({
         explique tout, étape par étape.{" "}
         <strong className="text-navy">Gratuit.</strong>
       </p>
-      <div className="mt-4 grid grid-cols-2 gap-2">
+        </>
+      )}
+      {part !== "main" && (
+        <>
+      <div className={cn("grid grid-cols-2 gap-2", part === "all" && "mt-4")}>
         <button
           type="button"
           disabled={pending}
@@ -179,9 +188,12 @@ export function OfferChoices({
         </p>
       )}
 
+        </>
+      )}
+
       {/* Téléphone : bouton principal toujours à portée de main (rendu à la racine de la page pour
           passer au-dessus de tout le contenu, même des blocs animés) */}
-      {mounted &&
+      {mounted && part !== "secondary" &&
         createPortal(
           <div
             className={cn(

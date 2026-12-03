@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { emptyMemoir, memoirDataMissing, memoirText, readMemoir } from "@/lib/memoir-data";
+import { memoirParts } from "@/lib/memoir-pdf";
+import { readRefs, refsDocument, refsMissing } from "@/lib/references-list";
+import { explainDoc } from "@/lib/deposit-platforms";
+
+describe("mémoire rempli par rubriques", () => {
+  it("vide : liste ce qui manque ; rempli : texte structuré avec tableaux et planning", () => {
+    const d = emptyMemoir(null);
+    expect(memoirDataMissing(d).length).toBeGreaterThan(4);
+    d.intro = "La Ville souhaite un entretien régulier de ses espaces verts, toute l'année.";
+    d.team = [{ role: "Gérant", missions: "Suivi du contrat", presence: "Hebdomadaire" }, { role: "Chef d'équipe", missions: "Organisation", presence: "Quotidienne" }];
+    d.equipment = [{ item: "Tondeuse", qty: "2", use: "Tonte" }];
+    d.steps = d.steps.map((s) => ({ ...s, detail: "Détail de l'étape." }));
+    d.planning = d.planning.map((p, i) => ({ ...p, from: String(i + 1), to: String(i + 2) }));
+    d.environment = "Tri des déchets verts en filière de compostage.";
+    d.safety = "Port des équipements de protection et balisage.";
+    expect(memoirDataMissing(d)).toEqual([]);
+    const t = memoirText(d, "Entretien");
+    const { blocks } = memoirParts(t);
+    expect(blocks.filter((b) => b.kind === "table").length).toBeGreaterThanOrEqual(3);
+    expect(t).toContain("| Préparation et visite des lieux | 1 à 2 |");
+  });
+  it("relit des données abîmées sans planter", () => {
+    expect(readMemoir({ team: "x" }, "Résumé").intro).toBe("Résumé");
+  });
+});
+
+describe("liste des principales prestations", () => {
+  it("demande au moins 2 lignes complètes, document sans mention du site", () => {
+    const l = readRefs(null);
+    expect(refsMissing(l).length).toBe(1);
+    l[0] = { year: "2025", client: "Mairie de Brest", kind: "public", service: "Entretien", amount: "18 000 €" };
+    l[1] = { year: "2024", client: "SCI Les Pins", kind: "privé", service: "Taille", amount: "4 000 €" };
+    expect(refsMissing(l)).toEqual([]);
+    const h = refsDocument(l, { name: "Démo", siret: "12345678900012", city: "Brest" }, { title: "Entretien", buyer: "Ville", reference: null });
+    expect(h).toContain("Mairie de Brest");
+    expect(h).not.toMatch(/linkpro/i);
+  });
+  it("reconnaît les pièces à prendre dans le dossier de l'acheteur", () => {
+    expect(explainDoc("Fichier Excel fourni dans le dossier, à remplir avec vos prix").action).toBe("dce");
+    expect(explainDoc("Liste des principales prestations des trois dernières années").action).toBe("refs");
+  });
+});

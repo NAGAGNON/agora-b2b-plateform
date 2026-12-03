@@ -207,6 +207,7 @@ export function CompatibilityCard({
   canEdit = false,
   actions,
   middle,
+  footer,
 }: {
   offer: CompatOffer;
   company: CompatCompany;
@@ -219,6 +220,8 @@ export function CompatibilityCard({
   actions?: React.ReactNode;
   /** Contenu affiché entre la note et son détail (ce que cherche l'acheteur, date, lieu) */
   middle?: React.ReactNode;
+  /** Tout en bas, après le détail de la note */
+  footer?: React.ReactNode;
 }) {
   const storeKey = `compat:${opportunityId}`;
   const [answers, setAnswers] = useState<CompatAnswers>({});
@@ -280,11 +283,11 @@ export function CompatibilityCard({
   );
   return (
     <>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 sm:items-start" data-testid="score-and-actions">
-        {scoreBox}
-        {actions && <div>{actions}</div>}
-      </div>
       {middle}
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 sm:items-start" data-testid="score-and-actions">
+        {actions && <div>{actions}</div>}
+        {scoreBox}
+      </div>
       <section id="detail-note" className={cn("mt-6 scroll-mt-24 overflow-hidden rounded-2xl bg-white shadow-sm ring-1", tone.ring)} data-testid="compat-details" aria-label="Le détail de votre note">
         <p className="border-b border-slate-100 px-4 pt-4 pb-3 font-heading font-bold text-navy sm:px-5">Le détail de votre note ({c.score ?? "?"}/100)</p>
         {locked ? (
@@ -302,6 +305,7 @@ export function CompatibilityCard({
           Note de correspondance, pas une chance de gagner ni une garantie d&apos;éligibilité. Le règlement de la consultation fait foi.
         </p>
       </section>
+      {footer && <div className="mt-5">{footer}</div>}
     </>
   );
 }

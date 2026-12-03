@@ -29,6 +29,7 @@ import {
   Trophy,
   UserPlus,
   Users,
+  History,
   NotebookPen,
   BookOpen,
   CalendarPlus,
@@ -65,7 +66,11 @@ import { ChecksList, ResultTracker, SubmissionForm } from "@/components/applicat
 import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
 import { DcForm } from "@/components/applications/dc-form";
-import { memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
+import { DepositVideo } from "@/components/applications/deposit-video";
+import { MemoirForm } from "@/components/applications/memoir-form";
+import { RefsForm } from "@/components/applications/refs-form";
+import { readMemoir } from "@/lib/memoir-data";
+import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
   id: string;
@@ -88,6 +93,8 @@ export type WorkspaceData = {
   journey: Journey;
   docsDone: number[];
   draft: string | null;
+  /** Mémoire rempli par rubriques (formulaire) */
+  memoirData?: unknown;
   brief: TenderBrief | null;
   briefAllowed: boolean;
   canLoadBrief: boolean;
@@ -118,6 +125,9 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
   const [briefState, setBriefState] = useState<"ready" | "loading" | "none">(data.brief ? "ready" : data.canLoadBrief ? "loading" : "none");
   const [done, setDone] = useState<number[]>(data.guideDone);
   const [docs, setDocs] = useState<number[]>(data.docsDone);
+  const [memoirOpen, setMemoirOpen] = useState(false);
+  const [panel, setPanel] = useState<"team" | "journal" | null>(null);
+  const [memoirText, setMemoirText] = useState<string | null>(data.draft);
   const [stage, setStage] = useState(data.stage);
   // Journal partagé entre les notes de chaque étape et le journal de suivi complet
   const [journal, setJournal] = useState<JournalEntry[]>(data.journal);
@@ -566,6 +576,11 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             <span className="hidden shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold ring-1 ring-white/20 transition group-hover:bg-white/20 sm:inline">Ouvrir ↗</span>
           </a>
         )}
+        {brief?.submission_url && (
+          <a href={brief.submission_url} target="_blank" rel="noopener noreferrer nofollow" className="-mt-3 mb-6 flex items-center gap-2 rounded-2xl bg-white p-3 text-sm font-semibold text-navy shadow-sm ring-1 ring-slate-200 transition hover:ring-teal sm:-mt-5 sm:mb-8" data-testid="buyer-site-top">
+            <ExternalLink className="size-4 text-teal-700" aria-hidden /> Site de l&apos;acheteur (dossier, compte, dépôt) <span className="ml-auto text-slate-500">Ouvrir ↗</span>
+          </a>
+        )}
         <p className="inline-flex animate-rise items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-bold tracking-wide text-teal-700 uppercase shadow-sm ring-1 ring-teal/20">
           <Sparkles className="size-3.5" aria-hidden /> Ma candidature · {statusLabel}
         </p>
@@ -612,7 +627,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           {brief.summary && (
             <p>
               <span className="font-semibold text-navy">Ce que veut l&apos;acheteur : </span>
-              {brief.summary.length > 180 ? `${brief.summary.slice(0, 177).replace(/\s+\S*$/, "")}…` : brief.summary}
+              <MoreText text={brief.summary} limit={180} />
             </p>
           )}
           {visitHot && (
@@ -620,6 +635,50 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </section>
       )}
+      {memoirOpen &&
+        createPortal(
+          <MemoirForm
+            id={data.id}
+            meta={{ title: data.title, buyer: data.buyer, reference: data.reference, company: { ...data.company, logo: data.company.logo ?? null } }}
+            initial={readMemoir(data.memoirData, brief?.summary ?? null)}
+            scoring={brief ? notationLine(brief) : null}
+            onClose={() => setMemoirOpen(false)}
+            onSaved={setMemoirText}
+          />,
+          document.body,
+        )}
+      {!sent && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="file-tools">
+          {(brief?.key_dates ?? []).slice(0, 3).map((k) => (
+            <span key={k.label + k.date} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy ring-1 ring-slate-200">
+              <CalendarClock className="size-3.5 text-teal-700" aria-hidden /> {k.label} : {k.date}
+            </span>
+          ))}
+          <span className="ml-auto flex gap-2">
+            <button type="button" onClick={() => setPanel("team")} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:text-navy" data-testid="open-team">
+              <Users className="size-3.5" aria-hidden /> Équipe{data.followers.length ? ` (${data.followers.length})` : ""}
+            </button>
+            <button type="button" onClick={() => setPanel("journal")} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:text-navy" data-testid="open-journal">
+              <History className="size-3.5" aria-hidden /> Historique
+            </button>
+          </span>
+        </div>
+      )}
+      {panel &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setPanel(null)}>
+            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-slate-50 p-3 sm:rounded-3xl">
+              <div className="flex justify-end">
+                <button type="button" onClick={() => setPanel(null)} aria-label="Fermer" className="rounded-lg p-1.5 text-slate-500 hover:bg-white">
+                  <X className="size-5" aria-hidden />
+                </button>
+              </div>
+              {panel === "team" ? <TeamFollow id={data.id} team={data.team} initial={data.followers} /> : <Journal id={data.id} entries={journal} setEntries={setJournal} />}
+            </div>
+          </div>,
+          document.body,
+        )}
+      {!sent && <DepositVideo path={`/dashboard/candidatures/${data.id}`} />}
       {!discovery && !sent && (
         <DepositPanel
           id={data.id}
@@ -628,11 +687,13 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           days={days}
           documents={depositDocuments(brief?.documents)}
           onDeposit={goToDeposit}
-          onMemoir={() => scrollTo(4)}
+          onMemoir={() => setMemoirOpen(true)}
           brief={brief}
           mine={data.mine}
           done={docs}
           onDone={toggleDoc}
+          notes={journal}
+          onNote={(e) => setJournal([e, ...journal])}
         />
       )}
 
@@ -734,16 +795,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
-          {!discovery && (
-            <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-tools">
-              <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails : résumé de l&apos;annonce, équipe, journal <span className="text-slate-400 group-open:hidden">▾</span></summary>
-              <div className="mt-4 space-y-6">
-                {essentials}
-                <TeamFollow id={data.id} team={data.team} initial={data.followers} />
-                {stage !== "DETECTED" && <Journal id={data.id} entries={journal} setEntries={setJournal} />}
-              </div>
-            </details>
-          )}
 
           {/* Une question ? L'assistant répond à partir de l'avis */}
           <ApplicationAssistant id={data.id} initial={data.questions} suggestions={assistantSuggestions(brief, data.mine)} backTo={backTo} />
@@ -1120,6 +1171,107 @@ function Conditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; i
   );
 }
 
+/** Mémoire en PDF : ce qui manque (logo, présentation, parties, passages à compléter), aperçu, puis téléchargement. */
+function MemoirPdfPanel({ text, meta, onDownload, onClose }: { text: string; meta: Omit<MemoirMeta, "date">; onDownload: () => void; onClose: () => void }) {
+  const missing = memoirMissing(text, meta);
+  const preview = memoirPdfHtml(text, { ...meta, date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) }).replace(/<script>.*<\/script>/, "");
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mon mémoire technique en PDF" data-testid="memoir-pdf-panel">
+      <div className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92vh] sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <p className="font-heading text-lg font-bold text-navy">Mon mémoire technique en PDF</p>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm">
+          {missing.length ? (
+            <div className="rounded-xl bg-rose-50 p-3 text-rose-900 ring-1 ring-rose-200" data-testid="memoir-missing">
+              <p className="font-semibold">Pour un mémoire complet et professionnel, il manque :</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {missing.map((x) => (
+                  <li key={x.label}>
+                    {x.label}
+                    {x.href && (
+                      <>
+                        {" "}
+                        <Link href={x.href} className="font-semibold underline">
+                          Ajouter
+                        </Link>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 font-semibold text-teal-800">
+              <Check className="size-4" aria-hidden /> Tout est rempli : votre mémoire est prêt.
+            </p>
+          )}
+          <iframe title="Aperçu du mémoire" srcDoc={preview} sandbox="" className="h-[28rem] w-full rounded-xl bg-white ring-1 ring-slate-200" />
+        </div>
+        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-5 py-3">
+          <button type="button" disabled={missing.length > 0} onClick={onDownload} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-pdf-download">
+            <Download className="size-4" aria-hidden /> Télécharger en PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Notes d'une pièce : « + Note », puis les notes en une ligne grise sous la pièce. */
+function DocNotes({ id, step, notes, onNote }: { id: string; step: number; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [pending, start] = useTransition();
+  const save = () =>
+    start(async () => {
+      const r = await addJournalNote(id, text, step);
+      if (r.ok) {
+        onNote(r.entry);
+        setText("");
+        setOpen(false);
+      }
+    });
+  return (
+    <div className="mt-0.5 text-xs">
+      {notes.map((n) => (
+        <p key={n.id} className="text-slate-500">
+          ✎ {n.body} <span className="text-slate-400">· {n.author ?? "Équipe"}</span>
+        </p>
+      ))}
+      {open ? (
+        <span className="mt-1 flex gap-1.5">
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && text.trim() && save()} placeholder="Ex. : Kbis demandé au greffe le 3/12" className="flex-1 rounded-lg border border-slate-300 px-2 py-1" data-testid={`doc-note-input-${step}`} />
+          <button type="button" disabled={pending || !text.trim()} onClick={save} className="rounded-lg bg-navy px-2 py-1 font-semibold text-white disabled:opacity-50">
+            OK
+          </button>
+        </span>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="font-semibold text-slate-400 hover:text-navy" data-testid={`doc-note-${step}`}>
+          + Note
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Texte coupé proprement, avec « Voir plus » pour tout lire. */
+function MoreText({ text, limit }: { text: string; limit: number }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= limit) return <>{text}</>;
+  return (
+    <>
+      {open ? text : `${text.slice(0, limit - 3).replace(/\s+\S*$/, "")}…`}{" "}
+      <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-teal-700 underline" data-testid="more-text">
+        {open ? "Voir moins" : "Voir plus"}
+      </button>
+    </>
+  );
+}
+
 /** Capture du site de l'acheteur, avec le bouton où cliquer entouré (agrandie au clic). */
 function GuideShot({ src, caption }: { src: string; caption: string }) {
   return (
@@ -1216,6 +1368,7 @@ function DraftEditor({ id, initial, make, meta }: { id: string; initial: string 
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
   }, [id]);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const downloadPdf = () => {
     const w = window.open("", "_blank");
     if (!w) return;
@@ -1260,9 +1413,14 @@ function DraftEditor({ id, initial, make, meta }: { id: string; initial: string 
             <button type="button" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Copy className="size-4" aria-hidden /> {copied ? "Copié !" : "Copier"}
             </button>
-            <button type="button" onClick={downloadPdf} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-px" data-testid="memoir-pdf">
+            <button type="button" onClick={() => setPdfOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white transition hover:-translate-y-px" data-testid="memoir-pdf">
               <FileText className="size-4" aria-hidden /> Mémoire en PDF (mise en page pro)
             </button>
+            {pdfOpen &&
+              createPortal(
+                <MemoirPdfPanel text={text} meta={meta} onDownload={downloadPdf} onClose={() => setPdfOpen(false)} />,
+                document.body,
+              )}
             <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:ring-teal">
               <Download className="size-4" aria-hidden /> Télécharger (Word)
             </button>
@@ -1896,10 +2054,11 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState(false);
+  const [refsOpen, setRefsOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
       return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
@@ -1908,6 +2067,33 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
     }
   });
   const [open, setOpen] = useState<number>(() => [0, 1, 2].find((n) => !doneSteps.includes(n)) ?? 2);
+  // Étape 2 : la personne part créer son compte ; à son retour, on lui demande si c'est fait (progression gardée)
+  const accountKey = `lp-left-account-${id}`;
+  const [askAccount, setAskAccount] = useState(false);
+  const leftForAccount = () => {
+    try {
+      sessionStorage.setItem(accountKey, String(Date.now()));
+    } catch {
+      // stockage indisponible
+    }
+  };
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const t = Number(sessionStorage.getItem(accountKey));
+        if (t && Date.now() - t > 5000) {
+          sessionStorage.removeItem(accountKey);
+          setOpen(1);
+          setAskAccount(true);
+        }
+      } catch {
+        // stockage indisponible
+      }
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [accountKey]);
   const markDone = (i: number) => {
     const next = Array.from(new Set([...doneSteps, i]));
     setDoneSteps(next);
@@ -1935,6 +2121,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                     C&apos;est fait
                   </label>
                 </div>
+                <DocNotes id={id} step={100 + di} notes={notes.filter((n) => n.step === 100 + di)} onNote={onNote} />
                 <details className="mt-0.5 text-slate-600">
                   <summary className="cursor-pointer text-xs font-semibold text-teal-700">En savoir plus</summary>
                   <p className="mt-1">{d.what}</p>
@@ -1943,13 +2130,26 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
                     <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
                   </button>
+                ) : d.action === "refs" ? (
+                  <button type="button" onClick={() => setRefsOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="refs-open">
+                    <PenLine className="size-3.5" aria-hidden /> Remplir ma liste ici
+                  </button>
+                ) : d.action === "dce" ? (
+                  <span className="mt-2 block">
+                    {url && (
+                      <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300" data-testid="dce-link">
+                        <ExternalLink className="size-3.5" aria-hidden /> Récupérer le dossier sur le site de l&apos;acheteur
+                      </a>
+                    )}
+                    <span className="mt-1 block text-xs text-slate-500">Il faut souvent un compte sur ce site : voir l&apos;étape 2 ci-dessous.</span>
+                  </span>
                 ) : d.link ? (
                   <a href={d.link.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300">
                     <ExternalLink className="size-3.5" aria-hidden /> {d.link.label}
                   </a>
                 ) : d.action === "memoir" ? (
                   <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
-                    <PenLine className="size-3.5" aria-hidden /> Rédiger mon mémoire avec l&apos;assistant
+                    <PenLine className="size-3.5" aria-hidden /> Remplir mon mémoire technique ici
                   </button>
                 ) : null}
               </li>
@@ -1969,9 +2169,28 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
         <>
           <p>{site.account}</p>
           {site.signup && (
-            <a href={site.signup} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="deposit-signup">
+            <a href={site.signup} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" onClick={leftForAccount} data-testid="deposit-signup">
               <ExternalLink className="size-4" aria-hidden /> {site.key === "generic" ? "Ouvrir le site de l'acheteur" : `Créer mon compte sur ${site.name.split(" (")[0]}`}
             </a>
+          )}
+          {url && site.signup !== url && (
+            <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={leftForAccount} className="mt-3 ml-0 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-slate-300 sm:ml-2" data-testid="buyer-site-step2">
+              <ExternalLink className="size-4" aria-hidden /> Ouvrir la consultation sur le site de l&apos;acheteur
+            </a>
+          )}
+          {!url && (
+            <a href={`/go/${id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={leftForAccount} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="buyer-site-step2">
+              <ExternalLink className="size-4" aria-hidden /> Ouvrir l&apos;annonce : le lien du site de l&apos;acheteur y est indiqué
+            </a>
+          )}
+          {askAccount && (
+            <div className="mt-3 rounded-xl bg-teal-50 p-3 ring-1 ring-teal/30" data-testid="account-question">
+              <p className="font-semibold text-navy">Vous revenez du site de l&apos;acheteur : votre compte est-il créé ?</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => { markDone(1); setOpen(2); setAskAccount(false); }} className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white" data-testid="account-yes">Oui, c&apos;est fait</button>
+                <button type="button" onClick={() => setAskAccount(false)} className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Je le ferai plus tard</button>
+              </div>
+            </div>
           )}
           {site.shots?.account && <GuideShot {...site.shots.account} />}
           <p className="mt-3">{site.find}</p>
@@ -1997,6 +2216,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       {dcOpen && createPortal(<DcForm id={id} onClose={() => setDcOpen(false)} />, document.body)}
+      {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
@@ -2011,6 +2231,15 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
         )}
       </div>
       {brief && <SimpleConditions brief={brief} mine={mine} id={id} />}
+      {brief && (brief.warnings ?? []).length > 0 && (
+        <ul className="mt-2 space-y-1 rounded-2xl bg-rose-50/70 p-3 text-sm text-rose-900 ring-1 ring-rose-200" data-testid="warnings">
+          {(brief.warnings ?? []).slice(0, 3).map((w) => (
+            <li key={w} className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden /> {w}
+            </li>
+          ))}
+        </ul>
+      )}
       <ol className="mt-4 space-y-2">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
@@ -2037,7 +2266,12 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
           <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt ({site.name})
         </a>
       ) : (
-        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{platform ?? "Le lien du site de dépôt est dans l'annonce officielle (bouton « Voir l'annonce officielle »)."}</p>
+        <a href={`/go/${id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
+          <ExternalLink className="size-4" aria-hidden /> Aller sur le site de l&apos;acheteur pour déposer
+        </a>
+      )}
+      {!url && platform && (
+        <p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{platform}</p>
       )}
     </section>
   );

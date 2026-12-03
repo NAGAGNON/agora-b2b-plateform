@@ -43,10 +43,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     revenue: [dc?.revenue_1 ?? null, dc?.revenue_2 ?? null, dc?.revenue_3 ?? null],
     signatory_name: dc?.signatory_name ?? null,
     signatory_role: dc?.signatory_role ?? null,
+    head_office: dc?.head_office ?? null,
+    is_sme: dc?.is_sme ?? null,
+    registry: dc?.registry ?? null,
+    fiscal_year_end: dc?.fiscal_year_end ?? null,
+    last_fiscal_year: dc?.last_fiscal_year ?? null,
+    insurance: dc?.insurance ?? null,
+    decennale: dc?.decennale ?? null,
+    proof_url: dc?.proof_url ?? null,
   };
   const tender: DcTender = { title: o.title, buyer: o.external_buyer_name, reference: src?.source_ref ?? null, lots: brief?.lots ?? [], deadline: o.response_deadline };
   if (new URL(req.url).searchParams.get("format") === "json")
-    return NextResponse.json({ company, tender }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
+    return NextResponse.json({ company, tender, refs: dc?.references_list ?? null }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
   // Plus de téléchargement direct d'un document incomplet : on remplit et on signe dans la fiche de candidature.
   void form;
   return NextResponse.redirect(new URL(`/dashboard/candidatures/${id}`, req.url));
