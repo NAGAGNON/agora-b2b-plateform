@@ -1,6 +1,7 @@
 "use server";
 
 import { DAILY_PRESENTATION_CAP, type PlanCode } from "@/lib/billing/plans";
+import { freeLaunch } from "@/lib/billing/entitlements";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCompany, requireStaff } from "@/lib/auth";
@@ -74,8 +75,12 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
   const companyId = session.activeCompany.company.id;
   // Présentations incluses dans l'abonnement (Pro / Business) : déduites du prix
   const credit = await includedPresentationsLeft(companyId);
-  const cap = DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE;
-  if (daily > cap) return { ok: false, error: `Votre abonnement permet de contacter ${cap} entreprises par jour au maximum.` };
+  // Limite par jour, toutes campagnes en cours confondues (pendant le lancement : formule Business offerte)
+  const cap = (await freeLaunch()) ? DAILY_PRESENTATION_CAP.BUSINESS : (DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE);
+  const { data: live } = await supabase.from("visibility_boosts").select("daily_presentations").eq("company_id", companyId).in("status", ["PENDING", "ACTIVE"]);
+  const used = (live ?? []).reduce((t, b) => t + (b.daily_presentations ?? 0), 0);
+  if (used + daily > cap)
+    return { ok: false, error: used ? `Vos campagnes en cours contactent déjà ${used} entreprises par jour ; votre formule permet ${cap} au total. Choisissez ${Math.max(0, cap - used)} par jour au maximum pour cette nouvelle campagne.` : `Votre formule permet de contacter ${cap} entreprises par jour au maximum.` };
   const { price, covered } = boostPriceWithIncluded(daily as Daily, featured as Featured, duration as Duration, credit.left);
   const { data: boostId, error } = await supabase.rpc("request_visibility_boost", {
     p_company_id: companyId,

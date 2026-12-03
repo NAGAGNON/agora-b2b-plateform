@@ -352,7 +352,7 @@ export function BoostForm({
             })}
           </div>
           <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">Ou choisissez le nombre d&apos;entreprises par jour</p>
-          <p className="mb-2 text-xs text-slate-500">Votre abonnement {includedPlan} : jusqu&apos;à {maxDaily} entreprises contactées par jour.</p>
+          <p className="mb-2 text-xs text-slate-500">Formule {includedPlan} : vous pouvez encore ajouter jusqu&apos;à {maxDaily} entreprises contactées par jour (toutes campagnes en cours comprises). Vous pouvez lancer plusieurs campagnes en même temps, avec des cibles différentes.</p>
           <div role="radiogroup" aria-label="Présentations par jour" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {DAILY_OPTIONS.map((o) => {
               const on = daily === o;

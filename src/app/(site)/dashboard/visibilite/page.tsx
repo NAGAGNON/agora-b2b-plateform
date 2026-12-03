@@ -118,6 +118,8 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
     ),
   );
   const isAdmin = session.activeCompany.role === "COMPANY_ADMIN";
+  // Entreprises contactées par jour par les campagnes déjà en cours (la limite de la formule est un total)
+  const liveDaily = (boosts ?? []).filter((b) => b.status === "ACTIVE" || b.status === "PENDING").reduce((t, b) => t + b.daily_presentations, 0);
   const targets = [{ value: "COMPANY", label: `Mon entreprise : ${company.name}` }, ...(needs ?? []).map((n) => ({ value: n.id, label: `Mon besoin : ${n.title}` }))];
   const chips = (t: unknown) => {
     const g = (t ?? {}) as { sectors?: string[]; regions?: string[]; sizes?: string[]; kinds?: string[] };
@@ -315,8 +317,8 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           freeLaunch={free}
           initialAudience={{ members: Number(aud.members ?? 0), prospects: Number(aud.prospects ?? 0) }}
           includedLeft={free ? 0 : credit.left}
-          includedPlan={PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan}
-          maxDaily={DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE}
+          includedPlan={free ? "Business (offerte pendant le lancement)" : (PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan)}
+          maxDaily={Math.max(0, (free ? DAILY_PRESENTATION_CAP.BUSINESS : (DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE)) - liveDaily)}
           options={options}
           baseLabel={reachLabel(reach ? { total: Number(reach.total ?? 0), reachable: Number(reach.reachable ?? 0) } : null)}
           defaultTarget={typeof sp.cible === "string" ? sp.cible : undefined}

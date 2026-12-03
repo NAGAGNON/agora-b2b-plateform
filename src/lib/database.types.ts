@@ -2129,6 +2129,9 @@ isOneToOne: false
 "boost_audience_count":
 { Args: { "p_company_id": string; "p_targeting"?: Json }; Returns: number
                            },
+"boost_target_sample":
+{ Args: { "p_company_id": string; "p_targeting"?: Json; "p_limit"?: number }; Returns: { "name": string; "city": string | null; "activity": string | null; "region": string | null }[]
+                           },
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number }; Returns: { "id": string,"email": string }[]
                            },
