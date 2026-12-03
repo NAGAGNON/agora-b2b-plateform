@@ -2061,7 +2061,7 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
-  const [dcOpen, setDcOpen] = useState(false);
+  const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
   const [refsOpen, setRefsOpen] = useState(false);
   const [delegOpen, setDelegOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
@@ -2132,7 +2132,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   <p className="mt-1">{d.what}</p>
                 </details>
                 {d.action === "dc1" || d.action === "dc2" ? (
-                  <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
+                  <button type="button" onClick={() => setDcOpen(d.action as "dc1" | "dc2")} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
                     <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
                   </button>
                 ) : d.action === "delegation" ? (
@@ -2224,7 +2224,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
   ];
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
-      {dcOpen && createPortal(<DcForm id={id} onClose={() => setDcOpen(false)} />, document.body)}
+      {dcOpen && createPortal(<DcForm id={id} form={dcOpen} onClose={() => setDcOpen(false)} />, document.body)}
       {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
       {delegOpen && createPortal(<DelegationForm id={id} onClose={() => setDelegOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">

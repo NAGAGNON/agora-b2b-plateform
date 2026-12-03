@@ -10,32 +10,32 @@ import { saveDcInfo, type DcInfoInput } from "@/app/actions/dc-info";
  * 2) la signature (au doigt, à la souris, ou les initiales), 3) le téléchargement (Word ou PDF).
  * Les informations sont enregistrées pour les prochaines candidatures ; la signature reste sur l'appareil.
  */
-type Field = { key: keyof DcInfoInput; label: string; hint?: string; long?: boolean; choice?: string[] };
+type Field = { key: keyof DcInfoInput; label: string; hint?: string; long?: boolean; choice?: string[]; dc2?: boolean };
 /** Rubriques dans l'ordre des formulaires officiels (DC1 2019, DC2 2023). */
-const FIELDS: { title: string; fields: Field[] }[] = [
+const FIELDS: { title: string; fields: Field[]; dc2?: boolean }[] = [
   {
-    title: "Votre entreprise · DC1 rubrique D, DC2 rubrique C1",
+    title: "Votre entreprise",
     fields: [
       { key: "street", label: "Numéro et rue" },
       { key: "postal_code", label: "Code postal" },
       { key: "city", label: "Ville" },
       { key: "head_office", label: "Siège social, s'il est à une autre adresse", hint: "Laissez vide si c'est la même adresse" },
       { key: "siret", label: "SIRET (14 chiffres)", hint: "Sur votre Kbis ou sur annuaire-entreprises.data.gouv.fr" },
-      { key: "legal_form", label: "Forme juridique", hint: "SARL, SAS, EURL, entreprise individuelle…" },
-      { key: "is_sme", label: "Votre entreprise est une PME (moins de 250 salariés, chiffre d'affaires de 50 M€ au plus) ?", choice: ["oui", "non"] },
+      { key: "legal_form", label: "Forme juridique", hint: "SARL, SAS, EURL, entreprise individuelle…", dc2: true },
+      { key: "is_sme", label: "Votre entreprise est une PME (moins de 250 salariés, chiffre d'affaires de 50 M€ au plus) ?", choice: ["oui", "non"], dc2: true },
       { key: "email", label: "E-mail" },
       { key: "phone", label: "Téléphone" },
     ],
   },
   {
-    title: "Votre activité · DC2 rubrique E",
+    title: "Votre activité · DC2 rubrique E", dc2: true,
     fields: [
       { key: "registry", label: "Registre professionnel", hint: "Ex. : RCS de Versailles, ou Répertoire des métiers. Laissez vide : nous indiquons le registre avec votre SIRET." },
       { key: "proof_url", label: "Adresse internet de vos justificatifs (facultatif)", hint: "Si vos attestations sont en ligne (ex. coffre-fort numérique)" },
     ],
   },
   {
-    title: "Vos chiffres · DC2 rubrique F",
+    title: "Vos chiffres · DC2 rubrique F", dc2: true,
     fields: [
       { key: "last_fiscal_year", label: "Dernier exercice comptable clôturé (année)", hint: "Ex. : 2025" },
       { key: "fiscal_year_end", label: "Date de clôture de l'exercice (JJ/MM)", hint: "Ex. : 31/12" },
@@ -47,7 +47,7 @@ const FIELDS: { title: string; fields: Field[] }[] = [
     ],
   },
   {
-    title: "Vos moyens · DC2 rubrique G",
+    title: "Vos moyens · DC2 rubrique G", dc2: true,
     fields: [
       { key: "employees", label: "Nombre de salariés" },
       { key: "certifications", label: "Certifications, qualifications", hint: "Séparées par des virgules. Laissez vide si aucune." },
@@ -205,8 +205,12 @@ export function SignaturePad({ value, onChange }: { value: string | null; onChan
   );
 }
 
-export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
+export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; onClose: () => void; form?: "dc1" | "dc2" }) {
   const [step, setStep] = useState(0);
+  // DC1 puis DC2 : un formulaire à la fois, chacun pré-rempli avec ce que nous savons déjà
+  const [form, setForm] = useState<"dc1" | "dc2">(startForm);
+  const groups = FIELDS.filter((g) => form === "dc2" || !g.dc2).map((g) => ({ ...g, fields: g.fields.filter((x) => form === "dc2" || !x.dc2) }));
+  const label = form === "dc1" ? "Lettre de candidature (DC1)" : "Présentation de votre entreprise (DC2)";
   const [base, setBase] = useState<{ company: DcCompany; tender: DcTender } | null>(null);
   const [failed, setFailed] = useState(false);
   const [f, setF] = useState<DcInfoInput>({});
@@ -248,7 +252,7 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
     };
   }, [onClose]);
 
-  const all = FIELDS.flatMap((g) => g.fields);
+  const all = groups.flatMap((g) => g.fields);
   // Entrée : passe à la case suivante (de préférence la prochaine encore vide)
   const nextOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -315,11 +319,14 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
 
   const steps = ["Vos informations", "Signature", "Télécharger"];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Remplir mes DC1 et DC2" data-testid="dc-form">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Remplir ma ${label}`} data-testid="dc-form">
       <div className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92vh] sm:rounded-3xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <p className="font-heading text-lg font-bold text-navy">Remplir mes DC1 et DC2</p>
+            <p className="font-heading text-lg font-bold text-navy">
+              {form === "dc1" ? "1/2 · " : "2/2 · "}
+              {label}
+            </p>
             <ol className="mt-1 flex flex-wrap gap-x-3 text-xs font-semibold">
               {steps.map((s, i) => (
                 <li key={s} className={i === step ? "text-teal-700" : i < step ? "text-slate-500" : "text-slate-400"}>
@@ -343,14 +350,16 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
           ) : step === 0 ? (
             <div className="space-y-5">
               <p className="rounded-xl bg-sky px-3 py-2 text-xs font-semibold text-navy ring-1 ring-slate-200" data-testid="dc-official">
-                Formulaires officiels du ministère de l&apos;Économie : DC1 (lettre de candidature, version du 01/04/2019) et DC2 (déclaration du candidat, version du 21/11/2023). Mêmes rubriques, même ordre, prêts à remettre à l&apos;acheteur.
+                {form === "dc1"
+                  ? "Formulaire officiel du ministère de l'Économie : DC1, lettre de candidature (version du 01/04/2019). Il dit qui vous êtes et à quoi vous répondez. Ensuite, nous passerons au DC2."
+                  : "Formulaire officiel du ministère de l'Économie : DC2, déclaration du candidat (version du 21/11/2023). Il présente vos chiffres, vos moyens et vos références. Ce que vous avez saisi pour le DC1 est déjà repris."}
               </p>
               <p className="text-slate-600">
                 {missing.length
                   ? `Nous avons déjà rempli ce que nous savions. Il manque ${missing.length} information${missing.length > 1 ? "s" : ""} : complétez les cases entourées. Vous ne les saisirez qu'une fois.`
                   : "Tout est rempli. Vérifiez, puis passez à la signature."}
               </p>
-              {base.tender.lots.length > 0 && (
+              {form === "dc1" && base.tender.lots.length > 0 && (
                 <fieldset>
                   <legend className="font-semibold text-navy">Pour quel(s) lot(s) candidatez-vous ?</legend>
                   <div className="mt-2 space-y-1.5">
@@ -363,7 +372,7 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
                   </div>
                 </fieldset>
               )}
-              {FIELDS.map((g) => (
+              {groups.map((g) => (
                 <fieldset key={g.title}>
                   <legend className="font-semibold text-navy">{g.title}</legend>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -438,9 +447,9 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
           ) : (
             <div className="space-y-3" data-testid="dc-downloads">
               <p className="flex items-center gap-2 font-semibold text-teal-800">
-                <Check className="size-4" aria-hidden /> Vos documents sont prêts.
+                <Check className="size-4" aria-hidden /> Votre {form.toUpperCase()} est prêt.
               </p>
-              {(["dc1", "dc2"] as const).map((form) => (
+              {[form].map((form) => (
                 <div key={form} className="rounded-2xl p-4 ring-1 ring-slate-200">
                   <p className="flex items-center gap-2 font-semibold text-navy">
                     <FileText className="size-4" aria-hidden /> {form === "dc1" ? "Lettre de candidature (DC1)" : "Présentation de votre entreprise (DC2)"}
@@ -498,6 +507,18 @@ export function DcForm({ id, onClose }: { id: string; onClose: () => void }) {
             ) : step === 1 ? (
               <button type="button" onClick={goDownload} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold ${signed ? "bg-teal-600 text-white" : "bg-white text-navy ring-1 ring-slate-300"}`} data-testid="dc-next-sign">
                 <PenLine className="size-4" aria-hidden /> {signed ? "Valider ma signature" : "Continuer sans signer"}
+              </button>
+            ) : form === "dc1" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm("dc2");
+                  setStep(0);
+                }}
+                className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white"
+                data-testid="dc-go-dc2"
+              >
+                Passer au DC2 →
               </button>
             ) : (
               <button type="button" onClick={onClose} className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white">
