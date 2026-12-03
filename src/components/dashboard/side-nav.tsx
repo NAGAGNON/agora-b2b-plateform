@@ -78,6 +78,7 @@ export function DashboardNav({ unreadMessages = 0 }: { unreadMessages?: number }
             <li key={l.href}>
               <Link
                 href={l.href}
+                scroll={false}
                 aria-current={isActive(l.href, l.exact) ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition",
@@ -111,6 +112,7 @@ export function DashboardNav({ unreadMessages = 0 }: { unreadMessages?: number }
                     <li key={l.href}>
                       <Link
                         href={l.href}
+                        scroll={false}
                         aria-current={on ? "page" : undefined}
                         className={cn(
                           "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition",
