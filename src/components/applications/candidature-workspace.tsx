@@ -29,6 +29,7 @@ import {
   Trophy,
   UserPlus,
   Users,
+  History,
   NotebookPen,
   BookOpen,
   CalendarPlus,
@@ -125,6 +126,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
   const [done, setDone] = useState<number[]>(data.guideDone);
   const [docs, setDocs] = useState<number[]>(data.docsDone);
   const [memoirOpen, setMemoirOpen] = useState(false);
+  const [panel, setPanel] = useState<"team" | "journal" | null>(null);
   const [memoirText, setMemoirText] = useState<string | null>(data.draft);
   const [stage, setStage] = useState(data.stage);
   // Journal partagé entre les notes de chaque étape et le journal de suivi complet
@@ -639,9 +641,41 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             id={data.id}
             meta={{ title: data.title, buyer: data.buyer, reference: data.reference, company: { ...data.company, logo: data.company.logo ?? null } }}
             initial={readMemoir(data.memoirData, brief?.summary ?? null)}
+            scoring={brief ? notationLine(brief) : null}
             onClose={() => setMemoirOpen(false)}
             onSaved={setMemoirText}
           />,
+          document.body,
+        )}
+      {!sent && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="file-tools">
+          {(brief?.key_dates ?? []).slice(0, 3).map((k) => (
+            <span key={k.label + k.date} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy ring-1 ring-slate-200">
+              <CalendarClock className="size-3.5 text-teal-700" aria-hidden /> {k.label} : {k.date}
+            </span>
+          ))}
+          <span className="ml-auto flex gap-2">
+            <button type="button" onClick={() => setPanel("team")} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:text-navy" data-testid="open-team">
+              <Users className="size-3.5" aria-hidden /> Équipe{data.followers.length ? ` (${data.followers.length})` : ""}
+            </button>
+            <button type="button" onClick={() => setPanel("journal")} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:text-navy" data-testid="open-journal">
+              <History className="size-3.5" aria-hidden /> Historique
+            </button>
+          </span>
+        </div>
+      )}
+      {panel &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setPanel(null)}>
+            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-slate-50 p-3 sm:rounded-3xl">
+              <div className="flex justify-end">
+                <button type="button" onClick={() => setPanel(null)} aria-label="Fermer" className="rounded-lg p-1.5 text-slate-500 hover:bg-white">
+                  <X className="size-5" aria-hidden />
+                </button>
+              </div>
+              {panel === "team" ? <TeamFollow id={data.id} team={data.team} initial={data.followers} /> : <Journal id={data.id} entries={journal} setEntries={setJournal} />}
+            </div>
+          </div>,
           document.body,
         )}
       {!sent && <DepositVideo path={`/dashboard/candidatures/${data.id}`} />}
@@ -658,6 +692,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           mine={data.mine}
           done={docs}
           onDone={toggleDoc}
+          notes={journal}
+          onNote={(e) => setJournal([e, ...journal])}
         />
       )}
 
@@ -759,16 +795,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
           {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">{error}</p>}
 
-          {!discovery && (
-            <details className="group rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200" data-testid="more-tools">
-              <summary className="cursor-pointer list-none font-semibold text-navy">Plus de détails : résumé de l&apos;annonce, équipe, journal <span className="text-slate-400 group-open:hidden">▾</span></summary>
-              <div className="mt-4 space-y-6">
-                {essentials}
-                <TeamFollow id={data.id} team={data.team} initial={data.followers} />
-                {stage !== "DETECTED" && <Journal id={data.id} entries={journal} setEntries={setJournal} />}
-              </div>
-            </details>
-          )}
 
           {/* Une question ? L'assistant répond à partir de l'avis */}
           <ApplicationAssistant id={data.id} initial={data.questions} suggestions={assistantSuggestions(brief, data.mine)} backTo={backTo} />
@@ -1191,6 +1217,43 @@ function MemoirPdfPanel({ text, meta, onDownload, onClose }: { text: string; met
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Notes d'une pièce : « + Note », puis les notes en une ligne grise sous la pièce. */
+function DocNotes({ id, step, notes, onNote }: { id: string; step: number; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [pending, start] = useTransition();
+  const save = () =>
+    start(async () => {
+      const r = await addJournalNote(id, text, step);
+      if (r.ok) {
+        onNote(r.entry);
+        setText("");
+        setOpen(false);
+      }
+    });
+  return (
+    <div className="mt-0.5 text-xs">
+      {notes.map((n) => (
+        <p key={n.id} className="text-slate-500">
+          ✎ {n.body} <span className="text-slate-400">· {n.author ?? "Équipe"}</span>
+        </p>
+      ))}
+      {open ? (
+        <span className="mt-1 flex gap-1.5">
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && text.trim() && save()} placeholder="Ex. : Kbis demandé au greffe le 3/12" className="flex-1 rounded-lg border border-slate-300 px-2 py-1" data-testid={`doc-note-input-${step}`} />
+          <button type="button" disabled={pending || !text.trim()} onClick={save} className="rounded-lg bg-navy px-2 py-1 font-semibold text-white disabled:opacity-50">
+            OK
+          </button>
+        </span>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="font-semibold text-slate-400 hover:text-navy" data-testid={`doc-note-${step}`}>
+          + Note
+        </button>
+      )}
     </div>
   );
 }
@@ -1991,7 +2054,7 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState(false);
@@ -2058,6 +2121,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                     C&apos;est fait
                   </label>
                 </div>
+                <DocNotes id={id} step={100 + di} notes={notes.filter((n) => n.step === 100 + di)} onNote={onNote} />
                 <details className="mt-0.5 text-slate-600">
                   <summary className="cursor-pointer text-xs font-semibold text-teal-700">En savoir plus</summary>
                   <p className="mt-1">{d.what}</p>
@@ -2167,6 +2231,15 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
         )}
       </div>
       {brief && <SimpleConditions brief={brief} mine={mine} id={id} />}
+      {brief && (brief.warnings ?? []).length > 0 && (
+        <ul className="mt-2 space-y-1 rounded-2xl bg-rose-50/70 p-3 text-sm text-rose-900 ring-1 ring-rose-200" data-testid="warnings">
+          {(brief.warnings ?? []).slice(0, 3).map((w) => (
+            <li key={w} className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden /> {w}
+            </li>
+          ))}
+        </ul>
+      )}
       <ol className="mt-4 space-y-2">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>

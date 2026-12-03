@@ -322,7 +322,7 @@ export type JournalEntry = { id: string; kind: string; body: string; created_at:
 export async function addJournalNote(opportunityId: string, body: string, step: number | null = null): Promise<Result<{ entry: JournalEntry }>> {
   const text = typeof body === "string" ? body.trim() : "";
   if (!z.uuid().safeParse(opportunityId).success || !text || text.length > 2000) return { ok: false, error: "Note vide ou trop longue." };
-  if (step !== null && !(Number.isInteger(step) && step >= 0 && step <= 6)) return { ok: false, error: "Étape inconnue." };
+  if (step !== null && !(Number.isInteger(step) && ((step >= 0 && step <= 6) || (step >= 100 && step <= 199)))) return { ok: false, error: "Étape inconnue." };
   const session = await getSession();
   if (!session?.activeCompany) return { ok: false, error: "Créez d'abord le profil de votre entreprise." };
   if (!(await rateLimit("application-journal", 120, 3600))) return { ok: false, error: "Trop de notes. Réessayez plus tard." };

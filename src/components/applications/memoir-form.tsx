@@ -26,7 +26,7 @@ function Section({ n, title, hint, children }: { n: number; title: string; hint:
   );
 }
 
-export function MemoirForm({ id, meta, initial, onClose, onSaved }: { id: string; meta: Omit<MemoirMeta, "date">; initial: MemoirData; onClose: () => void; onSaved: (text: string) => void }) {
+export function MemoirForm({ id, meta, initial, onClose, onSaved, scoring }: { id: string; meta: Omit<MemoirMeta, "date">; initial: MemoirData; onClose: () => void; onSaved: (text: string) => void; scoring?: string | null }) {
   const [d, setD] = useState<MemoirData>(initial);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +100,7 @@ export function MemoirForm({ id, meta, initial, onClose, onSaved }: { id: string
           {step === 0 ? (
             <>
               <p className="rounded-xl bg-sky px-3 py-2 text-xs font-semibold text-navy ring-1 ring-slate-200">
+                {scoring && <span className="mb-1 block text-teal-800">Comment l&apos;offre sera notée : {scoring}. Soignez surtout ce qui compte le plus.</span>}
                 Remplissez chaque rubrique en quelques mots. Nous mettons tout en page comme un mémoire professionnel : page de garde, table des matières, tableaux, organigramme et planning.
               </p>
               <Section n={1} title="Compréhension du besoin" hint="Ce que veut l'acheteur, et comment vous y répondez. Nous l'avons pré-rempli avec l'annonce : adaptez-le.">
