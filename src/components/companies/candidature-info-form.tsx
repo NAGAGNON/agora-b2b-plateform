@@ -6,7 +6,7 @@ import { saveDcInfo, type DcInfoInput } from "@/app/actions/dc-info";
 import { FIELDS } from "@/components/applications/dc-form";
 
 /**
- * Fiche entreprise : informations facultatives qui pré-remplissent les DC1, DC2, la délégation et le mémoire.
+ * Fiche entreprise : informations facultatives réutilisées et adaptées à chaque candidature.
  * Rien n'est obligatoire pour être inscrit ; on explique simplement le gain de temps.
  */
 export function CandidatureInfoForm({ initial }: { initial: DcInfoInput }) {
@@ -33,7 +33,7 @@ export function CandidatureInfoForm({ initial }: { initial: DcInfoInput }) {
       <div className="rounded-xl bg-sky px-3 py-2 text-navy ring-1 ring-slate-200">
         <p className="font-semibold">Facultatif, mais vous gagnerez beaucoup de temps.</p>
         <p className="mt-0.5 text-xs text-slate-600">
-          Ces informations remplissent pour vous les formulaires officiels (DC1, DC2), la délégation de pouvoir et votre mémoire technique, à chaque appel d&apos;offres. Remplissez ce que vous
+          Ces informations nous servent à préparer vos candidatures. À chaque appel d&apos;offres, nous les reprenons et les adaptons à l&apos;offre visée. Remplissez ce que vous
           avez sous la main ; le reste vous sera demandé au moment de candidater. Elles ne sont jamais affichées sur votre page publique.
         </p>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white">
