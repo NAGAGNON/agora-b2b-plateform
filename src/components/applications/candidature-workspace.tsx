@@ -613,7 +613,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           {brief.summary && (
             <p>
               <span className="font-semibold text-navy">Ce que veut l&apos;acheteur : </span>
-              {brief.summary.length > 180 ? `${brief.summary.slice(0, 177).replace(/\s+\S*$/, "")}…` : brief.summary}
+              <MoreText text={brief.summary} limit={180} />
             </p>
           )}
           {visitHot && (
@@ -1119,6 +1119,20 @@ function Conditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; i
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Texte coupé proprement, avec « Voir plus » pour tout lire. */
+function MoreText({ text, limit }: { text: string; limit: number }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= limit) return <>{text}</>;
+  return (
+    <>
+      {open ? text : `${text.slice(0, limit - 3).replace(/\s+\S*$/, "")}…`}{" "}
+      <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-teal-700 underline" data-testid="more-text">
+        {open ? "Voir moins" : "Voir plus"}
+      </button>
+    </>
   );
 }
 
