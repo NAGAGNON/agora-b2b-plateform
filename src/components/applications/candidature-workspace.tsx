@@ -58,6 +58,8 @@ import { buildMemoirDraft, type DraftCompany } from "@/lib/memoir-draft";
 import { replaceSection, splitSections } from "@/lib/memoir-sections";
 import { DeclarationForm } from "@/components/applications/declaration-form";
 import type { DeclKind } from "@/lib/declarations";
+import { PartnerNudge } from "@/components/applications/partner-nudge";
+import { CERESIO } from "@/lib/partners";
 import { depositDocuments, depositPlatform, type DepositDoc } from "@/lib/deposit-platforms";
 import { draftMemoirPart } from "@/app/actions/application-assistant";
 import { addFollower, addJournalNote, answerApplicationResult, deleteJournalNote, removeFollower, keepForLater, markApplicationSent, saveDraft, setApplicationReminder, startApplicationGuide, toggleDocStep, toggleGuideStep, withdrawApplication, type JournalEntry, type TeamMember } from "@/app/actions/applications";
@@ -78,6 +80,8 @@ import { readMemoir, withDefaults } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
+  /** Partenaire d'accompagnement affiché (absent pour l'entreprise partenaire elle-même) */
+  partner?: { logo: string | null; forceOpen: boolean } | null;
   id: string;
   title: string;
   buyer: string | null;
@@ -497,6 +501,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
   return (
     <div className="space-y-6 pb-16 sm:space-y-8">
+      {data.partner && <PartnerNudge partner={CERESIO} logo={data.partner.logo} opportunityId={data.id} offerTitle={data.title} stage={stage} paused={Boolean(returnAsk)} forceOpen={data.partner.forceOpen} />}
       {returnAsk && mounted && createPortal(
         // Fenêtre bloquante : pas de fermeture en cliquant à côté, il faut répondre
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-navy/50 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="return-title" data-testid="return-ask">

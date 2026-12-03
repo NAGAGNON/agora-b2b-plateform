@@ -20,3 +20,21 @@ export const NATIONAL_BUYERS = { slug: "national", name: "France entière" } as 
 export function buyerRegionSlug(region: string | null): string {
   return region ? (REGIONS.find((r) => r.name === region)?.slug ?? slugify(region)) : NATIONAL_BUYERS.slug;
 }
+
+/**
+ * Même acheteur écrit de deux façons (« CHU de Dijon Bourgogne » / « CHU Dijon Bourgogne ») : deux adresses
+ * qui se partagent les visites Google. Clé sans les petits mots pour les regrouper.
+ */
+export function looseBuyerKey(slug: string): string {
+  let k = `-${slug}-`;
+  for (let i = 0; i < 3; i++) k = k.replace(/-(de|du|des|la|le|les|l|d|et)-/g, "-");
+  return k.replace(/^-+|-+$/g, "");
+}
+
+/** Adresse principale d'un acheteur : celle qui a le plus d'annonces parmi ses variantes d'écriture. */
+export function canonicalBuyerSlug<T extends { slug: string; total: number }>(slug: string, all: T[]): string {
+  const k = looseBuyerKey(slug);
+  const same = all.filter((b) => looseBuyerKey(b.slug) === k);
+  if (same.length < 2) return slug;
+  return same.sort((a, b) => b.total - a.total || a.slug.localeCompare(b.slug))[0].slug;
+}

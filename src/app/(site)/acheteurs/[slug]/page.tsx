@@ -34,7 +34,7 @@ import { getDepartments, getMemberCompanies, getPlatformStats, liveStats } from 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BriefSchema } from "@/lib/tender-brief";
 import { regionByName } from "@/lib/geo";
-import { allBuyers, buyerRegionSlug } from "@/lib/queries/buyers";
+import { allBuyers, buyerRegionSlug, canonicalBuyerSlug } from "@/lib/queries/buyers";
 import { getLatestAwards } from "@/lib/queries/awards";
 import { AwardList } from "@/components/awards/award-list";
 import { ClipboardCheck, Layers, Sparkles } from "lucide-react";
@@ -86,7 +86,10 @@ export async function generateMetadata(props: PageProps<"/acheteurs/[slug]">) {
   const b = await getBuyer(slug);
   if (!b) return { title: "Acheteur introuvable", robots: { index: false } };
   // Compteurs réels (la liste chargée est limitée à 100 annonces)
-  const real = (await allBuyers().catch(() => [])).find((x) => x.slug === slug);
+  const everyBuyer = await allBuyers().catch(() => []);
+  const real = everyBuyer.find((x) => x.slug === slug);
+  // Variante d'écriture du même acheteur : Google est renvoyé vers l'adresse principale
+  const main = canonicalBuyerSlug(slug, everyBuyer);
   const n = Math.max(b.open.length, real?.open ?? 0);
   const year = new Date().getFullYear();
   const total = Math.max(b.all.length, real?.total ?? 0);
@@ -94,7 +97,7 @@ export async function generateMetadata(props: PageProps<"/acheteurs/[slug]">) {
     // Formulation des recherches réelles (« [acheteur] appel d'offre »), année pour la fraîcheur
     title: buyerTitle(b.name, n, year),
     description: `${n ? `${nf.format(n)} appel${n > 1 ? "s" : ""} d'offres en cours` : "Aucun appel d'offres en cours"} et historique de ${nf.format(total)} annonce${total > 1 ? "s" : ""} de ${b.name} : objet, lieu, date limite, délai pour répondre, d'après les annonces officielles (BOAMP, TED). Alerte e-mail gratuite à chaque nouveau marché.`,
-    path: `/acheteurs/${slug}`,
+    path: `/acheteurs/${main}`,
     // Indexée avec au moins un appel d'offres ouvert, ou un historique réel (2 annonces ou plus) :
     // une page bien classée ne disparaît plus de Google dès que les marchés de l'acheteur se terminent
     noindex: n === 0 && b.all.length < 2,
