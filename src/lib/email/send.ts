@@ -1,9 +1,10 @@
 import "server-only";
 import { env } from "@/lib/env";
 
-/** `bulk` : e-mail envoyé en nombre (veille, relances, alertes) : par le SMTP d'abord, pour garder le quota
- * quotidien de Resend aux e-mails importants (mot de passe, bienvenue, entreprise créée, alertes admin). */
-export type EmailMessage = { to: string; subject: string; html: string; text: string; idempotencyKey?: string; fromName?: string; headers?: Record<string, string>; bulk?: boolean };
+/** `important` : e-mail de connexion (confirmation d'inscription, mot de passe, lien de connexion) : seul à passer
+ * par Resend en priorité. Tous les autres partent par le SMTP (la boîte de l'entreprise), Resend en secours.
+ * `bulk` : gardé pour compatibilité (même traitement que les e-mails non importants). */
+export type EmailMessage = { to: string; subject: string; html: string; text: string; idempotencyKey?: string; fromName?: string; headers?: Record<string, string>; bulk?: boolean; important?: boolean };
 /** `retryable` : erreur temporaire (réseau, 429, 5xx) — la file réessaiera. */
 export type SendResult = { status: "SENT" | "SKIPPED" | "FAILED"; error?: string; retryable?: boolean; id?: string };
 
@@ -44,8 +45,8 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
     return { status: r.status, error: r.error, retryable: r.retryable, id: r.id };
   }
   const key = env.resendApiKey;
-  // Envoi en nombre : SMTP d'abord (quota Resend gratuit limité à 100 par jour), Resend en secours
-  if (msg.bulk && key && env.smtpConfigured) {
+  // Tout sauf les e-mails de connexion : SMTP d'abord (quota Resend gratuit limité à 100 par jour), Resend en secours
+  if (!msg.important && key && env.smtpConfigured) {
     const { sendSmtp } = await import("@/lib/email/smtp");
     const address = (env.emailFrom.match(/<(.+)>/)?.[1] ?? env.emailFrom).trim();
     const from = msg.fromName ? `"${msg.fromName.replace(/["<>]/g, "")}" <${address}>` : env.emailFrom;

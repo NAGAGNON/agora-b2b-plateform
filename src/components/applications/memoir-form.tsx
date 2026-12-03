@@ -122,7 +122,14 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
             <>
               <p className="rounded-xl bg-sky px-3 py-2 text-xs font-semibold text-navy ring-1 ring-slate-200">
                 {scoring && <span className="mb-1 block text-teal-800">Comment l&apos;offre sera notée : {scoring}. Soignez surtout ce qui compte le plus.</span>}
-                Remplissez chaque rubrique en quelques mots. Nous mettons tout en page comme un mémoire professionnel : page de garde, table des matières, tableaux, organigramme et planning.
+                Chaque rubrique est déjà pré-remplie avec un texte de départ : précisez-le avec vos vraies informations et remplacez chaque « [À compléter : …] ». Nous mettons tout en page comme un mémoire professionnel : page de garde, table des matières, tableaux, organigramme et planning.
+                <span className="mt-1 block font-normal text-slate-600">
+                  Astuce : remplissez une fois vos{" "}
+                  <Link href="/dashboard/entreprise#candidatures" className="font-semibold text-teal-700 underline">
+                    informations de candidature
+                  </Link>{" "}
+                  sur votre fiche entreprise : vos prochains documents seront encore plus complets.
+                </span>
               </p>
               {suggesting ? (
                 <p className="flex items-center gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 ring-1 ring-teal-200" data-testid="memoir-suggesting">

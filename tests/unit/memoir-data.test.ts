@@ -7,7 +7,7 @@ import { explainDoc } from "@/lib/deposit-platforms";
 describe("mémoire rempli par rubriques", () => {
   it("vide : liste ce qui manque ; rempli : texte structuré avec tableaux et planning", () => {
     const d = emptyMemoir(null);
-    expect(memoirDataMissing(d).length).toBeGreaterThan(4);
+    expect(memoirDataMissing(d).length).toBeGreaterThanOrEqual(2);
     d.intro = "La Ville souhaite un entretien régulier de ses espaces verts, toute l'année.";
     d.team = [{ role: "Gérant", missions: "Suivi du contrat", presence: "Hebdomadaire" }, { role: "Chef d'équipe", missions: "Organisation", presence: "Quotidienne" }];
     d.equipment = [{ item: "Tondeuse", qty: "2", use: "Tonte" }];

@@ -359,6 +359,13 @@ export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; o
                   ? `Nous avons déjà rempli ce que nous savions. Il manque ${missing.length} information${missing.length > 1 ? "s" : ""} : complétez les cases entourées. Vous ne les saisirez qu'une fois.`
                   : "Tout est rempli. Vérifiez, puis passez à la signature."}
               </p>
+              <p className="text-xs text-slate-500">
+                Ce que vous saisissez ici est gardé pour vos prochaines candidatures. Vous pouvez aussi tout remplir à l&apos;avance dans{" "}
+                <a href="/dashboard/entreprise#candidatures" className="font-semibold text-teal-700 underline">
+                  votre fiche entreprise, rubrique « Informations pour vos candidatures »
+                </a>
+                .
+              </p>
               {form === "dc1" && base.tender.lots.length > 0 && (
                 <fieldset>
                   <legend className="font-semibold text-navy">Pour quel(s) lot(s) candidatez-vous ?</legend>

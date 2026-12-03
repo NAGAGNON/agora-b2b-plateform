@@ -125,7 +125,7 @@ function confirmationUrl(tokenHash: string, type: "signup" | "recovery" | "magic
 
 async function deliver(to: string, userId: string | null, template: string, subject: string, layout: Parameters<typeof renderEmail>[0]): Promise<SendResult> {
   const { html, text } = renderEmail(layout);
-  const result = await sendEmail({ to, subject, html, text });
+  const result = await sendEmail({ to, subject, html, text, important: true });
   try {
     await createAdminClient()
       .from("email_outbox")
