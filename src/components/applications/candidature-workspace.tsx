@@ -700,6 +700,22 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           onDone={toggleDoc}
           notes={journal}
           onNote={(e) => setJournal([e, ...journal])}
+          decision={
+            stage === "DETECTED" || stage === "INTERESTED" ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-sky/60 p-3 text-sm ring-1 ring-teal/30" data-testid="offer-decision">
+                <span className="mr-1 font-semibold text-navy">Cette offre vous intéresse ?</span>
+                <button type="button" disabled={pending} onClick={prepare} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50" data-testid="decision-yes">
+                  <ThumbsUp className="size-4" aria-hidden /> Oui, j&apos;y réponds
+                </button>
+                <button type="button" onClick={keep} aria-pressed={later} className={cn("inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-semibold ring-1", later ? "bg-teal-50 text-teal-800 ring-teal" : "bg-white text-navy ring-slate-300")} data-testid="decision-later">
+                  {later ? <Check className="size-4" aria-hidden /> : <Bookmark className="size-4" aria-hidden />} {later ? "Gardée pour plus tard" : "Plus tard"}
+                </button>
+                <Link href="/dashboard/candidatures" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-semibold text-slate-600 ring-1 ring-slate-300 hover:text-navy" data-testid="decision-back">
+                  <FolderOpen className="size-4" aria-hidden /> Retour à mes candidatures
+                </Link>
+              </div>
+            ) : null
+          }
         />
       )}
 
@@ -1228,7 +1244,7 @@ function MemoirPdfPanel({ text, meta, onDownload, onClose }: { text: string; met
 }
 
 /** Notes d'une pièce : « + Note », puis les notes en une ligne grise sous la pièce. */
-function DocNotes({ id, step, notes, onNote }: { id: string; step: number; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DocNotes({ id, step, notes, onNote, decision }: { decision?: React.ReactNode; id: string; step: number; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [pending, start] = useTransition();
@@ -2073,7 +2089,7 @@ function keepInView(el: HTMLElement) {
 }
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
@@ -2281,6 +2297,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
           ))}
         </ul>
       )}
+      {decision}
       <ol className="mt-4 space-y-2">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>
