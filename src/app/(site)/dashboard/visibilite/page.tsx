@@ -9,7 +9,7 @@ import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { freeLaunch } from "@/lib/billing/entitlements";
-import { PLAN_LABEL, type PlanCode } from "@/lib/billing/plans";
+import { DAILY_PRESENTATION_CAP, PLAN_LABEL, type PlanCode } from "@/lib/billing/plans";
 import { BOOST_STATUS_LABEL, reachLabel, totalPresentations, type Daily, type Duration } from "@/lib/visibility";
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { formatDate } from "@/lib/format";
@@ -316,6 +316,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           initialAudience={{ members: Number(aud.members ?? 0), prospects: Number(aud.prospects ?? 0) }}
           includedLeft={free ? 0 : credit.left}
           includedPlan={PLAN_LABEL[credit.plan as PlanCode] ?? credit.plan}
+          maxDaily={DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE}
           options={options}
           baseLabel={reachLabel(reach ? { total: Number(reach.total ?? 0), reachable: Number(reach.reachable ?? 0) } : null)}
           defaultTarget={typeof sp.cible === "string" ? sp.cible : undefined}

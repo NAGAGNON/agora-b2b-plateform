@@ -58,7 +58,7 @@ export async function sendOutreachEmail(msg: {
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
-        ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
+        ...(msg.replyTo ? { reply_to: msg.replyTo.split(",").map((x) => x.trim()).filter(Boolean) } : {}),
         headers: unsubscribe,
         tags: [{ name: "category", value: "outreach" }],
       }),

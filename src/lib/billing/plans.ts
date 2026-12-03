@@ -120,3 +120,6 @@ export const LIMIT_LABEL: Record<string, string> = {
 
 /** Présentations « Visibilité » incluses chaque mois selon l'offre (au-delà : option payante). */
 export const VISIBILITY_INCLUDED: Record<PlanCode, number> = { FREE: 0, PRO: 100, BUSINESS: 400 };
+
+/** Nombre maximal d'entreprises contactées par jour dans une campagne « Visibilité », selon l'offre (validé par le fondateur). */
+export const DAILY_PRESENTATION_CAP: Record<PlanCode, number> = { FREE: 5, PRO: 20, BUSINESS: 80 };

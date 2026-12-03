@@ -92,6 +92,7 @@ export function BoostForm({
   initialAudience,
   includedLeft,
   includedPlan,
+  maxDaily = 80,
   options,
   baseLabel,
   adDefaults,
@@ -104,6 +105,8 @@ export function BoostForm({
   initialAudience: Audience;
   includedLeft: number;
   includedPlan: string;
+  /** Maximum par jour permis par l'abonnement */
+  maxDaily?: number;
   options: TargetingOptions;
   baseLabel?: string | null;
   /** Annonce pré-remplie depuis la fiche de l'entreprise */
@@ -117,7 +120,7 @@ export function BoostForm({
   // Assistant : une étape à la fois (objectif, cible, formule, annonce, récapitulatif)
   const [step, setStep] = useState(1);
   const [target, setTarget] = useState(defaultTarget && targets.some((t) => t.value === defaultTarget) ? defaultTarget : (targets[0]?.value ?? "COMPANY"));
-  const [daily, setDaily] = useState<Daily>(10);
+  const [daily, setDaily] = useState<Daily>(10 <= maxDaily ? 10 : ((DAILY_OPTIONS.filter((o) => o <= maxDaily).pop() ?? 0) as Daily));
   const [featured, setFeatured] = useState<Featured>(7);
   const [duration, setDuration] = useState<Duration>(14);
   const [sectors, setSectors] = useState<string[]>([]);
@@ -310,13 +313,17 @@ export function BoostForm({
           <div role="radiogroup" aria-label="Formule" className="mb-4 grid gap-2 sm:grid-cols-3">
             {FORMULAS.map((f) => {
               const on = formula === f.key;
+              const locked = f.daily > maxDaily;
               return (
                 <button
                   key={f.key}
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  disabled={locked}
+                  title={locked ? `Votre abonnement permet ${maxDaily} entreprises par jour au maximum` : undefined}
                   onClick={() => {
+                    if (locked) return;
                     setDaily(f.daily);
                     setDuration(f.duration);
                     setFeatured(f.featured);
@@ -324,6 +331,7 @@ export function BoostForm({
                   className={cn(
                     "relative rounded-2xl p-3 text-left ring-1 transition-all duration-200 active:scale-[0.98]",
                     on ? "bg-gradient-to-br from-teal-600 to-teal-800 text-white shadow-xl ring-teal-700" : "bg-white text-navy ring-slate-200 hover:ring-teal",
+                    locked && "cursor-not-allowed opacity-40",
                   )}
                 >
                   {f.recommended && <span className="absolute -top-2 right-2 rounded-full bg-navy px-2 py-0.5 text-[10px] font-bold text-white shadow">Conseillée</span>}
@@ -344,9 +352,11 @@ export function BoostForm({
             })}
           </div>
           <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">Ou choisissez le nombre d&apos;entreprises par jour</p>
+          <p className="mb-2 text-xs text-slate-500">Votre abonnement {includedPlan} : jusqu&apos;à {maxDaily} entreprises contactées par jour.</p>
           <div role="radiogroup" aria-label="Présentations par jour" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {DAILY_OPTIONS.map((o) => {
               const on = daily === o;
+              const locked = o > maxDaily;
               const intense = o === INTENSIVE_DAILY;
               return (
                 <button
@@ -354,11 +364,14 @@ export function BoostForm({
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  disabled={locked}
+                  title={locked ? `Votre abonnement permet ${maxDaily} entreprises par jour au maximum` : undefined}
                   onClick={() => setDaily(o)}
                   className={cn(
                     "relative rounded-2xl p-3 text-left ring-1 transition-all duration-200 active:scale-[0.98]",
                     on ? "bg-navy text-white shadow-xl ring-navy" : "bg-white text-navy ring-slate-200 hover:-translate-y-0.5 hover:shadow-md hover:ring-teal",
                     intense && !on && "ring-teal/50",
+                    locked && "cursor-not-allowed opacity-40 hover:translate-y-0 hover:shadow-none",
                   )}
                 >
                   {intense && <span className="absolute -top-2 right-2 rounded-full bg-gradient-to-r from-teal to-electric px-2 py-0.5 text-[10px] font-bold text-white shadow">Intensif</span>}

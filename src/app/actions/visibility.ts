@@ -1,5 +1,6 @@
 "use server";
 
+import { DAILY_PRESENTATION_CAP, type PlanCode } from "@/lib/billing/plans";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCompany, requireStaff } from "@/lib/auth";
@@ -73,6 +74,8 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
   const companyId = session.activeCompany.company.id;
   // Présentations incluses dans l'abonnement (Pro / Business) : déduites du prix
   const credit = await includedPresentationsLeft(companyId);
+  const cap = DAILY_PRESENTATION_CAP[credit.plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE;
+  if (daily > cap) return { ok: false, error: `Votre abonnement permet de contacter ${cap} entreprises par jour au maximum.` };
   const { price, covered } = boostPriceWithIncluded(daily as Daily, featured as Featured, duration as Duration, credit.left);
   const { data: boostId, error } = await supabase.rpc("request_visibility_boost", {
     p_company_id: companyId,
