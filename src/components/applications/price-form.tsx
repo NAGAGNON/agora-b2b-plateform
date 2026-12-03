@@ -93,6 +93,20 @@ export function PriceForm({ id, kind, onClose }: { id: string; kind: "quote" | "
             </p>
           ) : step === 0 ? (
             <>
+              <div className="space-y-1.5 rounded-xl bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200" data-testid="price-explain">
+                <p className="font-semibold text-navy">{ae ? "C'est quoi, un acte d'engagement ?" : "C'est quoi, ce devis ?"}</p>
+                <p>
+                  {ae
+                    ? "C'est le contrat que vous signez avec votre prix : vous vous engagez à réaliser le marché au montant indiqué, et l'acheteur le signe à son tour s'il vous choisit."
+                    : "C'est votre prix, détaillé ligne par ligne : ce que vous ferez, en quelle quantité, à quel prix. L'acheteur s'en sert pour comparer les offres."}
+                </p>
+                <p>
+                  <b>Le vrai document est chez l&apos;acheteur.</b> Regardez d&apos;abord dans son dossier sur son site (le lien est sur la fiche de candidature) : s&apos;il fournit {ae ? "son acte d'engagement (« AE » ou formulaire officiel ATTRI1)" : "son tableau de prix (« BPU », « DPGF » ou « DQE »)"}, c&apos;est celui-là qu&apos;il faut remplir et rendre. Ici, nous vous donnons seulement un modèle pour travailler, à utiliser s&apos;il n&apos;y en a pas.
+                </p>
+                <p>
+                  <b>Comment fixer vos prix :</b> partez de ce que demande l&apos;offre (cahier des charges, quantités, délais), de vos compétences et de vos coûts réels (temps passé, salaires, matériel, déplacements, fournitures), puis ajoutez votre marge. N&apos;inventez rien : chaque ligne doit correspondre à une prestation demandée et à un prix que vous êtes prêt à tenir.
+                </p>
+              </div>
               <p className="rounded-xl bg-sky px-3 py-2 text-xs text-navy ring-1 ring-slate-200">
                 Votre entreprise, l&apos;acheteur et l&apos;objet du marché sont déjà repris. Indiquez une ligne par prestation demandée dans le cahier des charges. {ae ? "Le total est reporté dans l'acte d'engagement ; joignez aussi le devis détaillé." : "Les mêmes prix servent à l'acte d'engagement si on vous le demande."}
               </p>
