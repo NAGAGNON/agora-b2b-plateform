@@ -38,7 +38,7 @@ describe("liste des principales prestations", () => {
     expect(h).not.toMatch(/linkpro/i);
   });
   it("reconnaît les pièces à prendre dans le dossier de l'acheteur", () => {
-    expect(explainDoc("Fichier Excel fourni dans le dossier, à remplir avec vos prix").action).toBe("dce");
+    expect(explainDoc("Fichier Excel fourni dans le dossier, à remplir avec vos prix").action).toBe("quote");
     expect(explainDoc("Liste des principales prestations des trois dernières années").action).toBe("refs");
   });
 });

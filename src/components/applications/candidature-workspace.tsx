@@ -69,6 +69,7 @@ import { DcForm } from "@/components/applications/dc-form";
 import { DepositVideo } from "@/components/applications/deposit-video";
 import { MemoirForm } from "@/components/applications/memoir-form";
 import { RefsForm } from "@/components/applications/refs-form";
+import { PriceForm } from "@/components/applications/price-form";
 import { DelegationForm } from "@/components/applications/delegation-form";
 import { readMemoir, withDefaults } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
@@ -2064,6 +2065,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
   const [refsOpen, setRefsOpen] = useState(false);
+  const [priceOpen, setPriceOpen] = useState<false | "ae" | "quote">(false);
   const [delegOpen, setDelegOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
@@ -2144,7 +2146,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                   <button type="button" onClick={() => setRefsOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="refs-open">
                     <PenLine className="size-3.5" aria-hidden /> Remplir ma liste ici
                   </button>
-                ) : d.action === "dce" ? (
+                ) : d.action === "dce" || d.action === "ae" || d.action === "quote" ? (
                   <span className="mt-2 block">
                     {url && (
                       <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300" data-testid="dce-link">
@@ -2159,8 +2161,13 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                         <li>{site.dce ?? "Dans la consultation, cliquez sur « Télécharger le dossier » (ou « DCE ») : vous recevez un fichier .zip avec tous les modèles à remplir."}</li>
                         <li>Ouvrez le fichier qui porte ce nom, remplissez-le, enregistrez-le, puis cochez « C&apos;est fait ».</li>
                       </ol>
-                      <p className="mt-1 text-slate-500">Pourquoi nous ne le remplissons pas ici : ce modèle appartient à l&apos;acheteur et change à chaque marché. Il faut rendre son fichier à lui, rempli.</p>
+                      <p className="mt-1 text-slate-500">{d.action === "dce" ? "Pourquoi nous ne le remplissons pas ici : ce modèle appartient à l'acheteur et change à chaque marché. Il faut rendre son fichier à lui, rempli." : "Si l'acheteur fournit son modèle, c'est le sien qu'il faut rendre, rempli. Sinon, utilisez le bouton ci-dessous."}</p>
                     </details>
+                    {(d.action === "ae" || d.action === "quote") && (
+                      <button type="button" onClick={() => setPriceOpen(d.action as "ae" | "quote")} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`price-open-${d.action}`}>
+                        <PenLine className="size-3.5" aria-hidden /> {d.action === "ae" ? "Pas de modèle dans le dossier ? Remplir l'acte d'engagement ici" : "Pas de tableau dans le dossier ? Faire mon devis ici"}
+                      </button>
+                    )}
                   </span>
                 ) : d.link ? (
                   <a href={d.link.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300">
@@ -2236,6 +2243,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       {dcOpen && createPortal(<DcForm id={id} form={dcOpen} onClose={() => setDcOpen(false)} />, document.body)}
       {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
+      {priceOpen && createPortal(<PriceForm id={id} kind={priceOpen} onClose={() => setPriceOpen(false)} />, document.body)}
       {delegOpen && createPortal(<DelegationForm id={id} onClose={() => setDelegOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
