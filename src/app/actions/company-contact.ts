@@ -1,0 +1,88 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { rateLimit } from "@/lib/rate-limit";
+import { logServerError } from "@/lib/errors";
+import { flushEmailsAfterResponse } from "@/lib/email/flush";
+import { OUTREACH_COOKIE, outreachVisitor, track } from "@/lib/outreach/tracking";
+import { companyContactSchema, parseForm, type ActionResult } from "@/lib/validation";
+import { guestCanContact } from "@/lib/outreach/guest";
+
+const SENT = "Votre message a été transmis. L'entreprise vous répondra directement par e-mail.";
+
+/**
+ * Message à une entreprise inscrite, sans création de compte. Réservé aux visiteurs arrivés depuis
+ * un e-mail de présentation de CETTE entreprise (cookie signé du parcours). Anti-robot, limitation
+ * de débit, un seul envoi par adresse et par entreprise sur 24 h.
+ */
+export async function contactCompanyAsGuest(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const parsed = parseForm(companyContactSchema, fd);
+  if (!parsed.success) {
+    if (parsed.result.fieldErrors?.website) return { ok: true, message: SENT };
+    return parsed.result;
+  }
+  const d = parsed.data;
+  const visitor = await outreachVisitor((await cookies()).get(OUTREACH_COOKIE)?.value);
+  if (!visitor || !(await guestCanContact(visitor, d.companyId))) return { ok: false, error: "Connectez-vous ou créez un compte gratuit pour écrire à cette entreprise." };
+  if (!(await rateLimit("company-contact", 5, 3600))) return { ok: false, error: "Trop de messages envoyés. Réessayez dans une heure." };
+
+  const db = createAdminClient();
+  const { data: c } = await db.from("companies").select("id, name, slug, status").eq("id", d.companyId).maybeSingle();
+  if (!c || c.status !== "ACTIVE") return { ok: false, error: "Cette entreprise ne peut pas recevoir de message pour le moment." };
+
+  const { count: already } = await db
+    .from("company_contacts")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", c.id)
+    .eq("email", d.email)
+    .gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
+  if (already) return { ok: true, message: SENT };
+
+  const { data: members } = await db.from("company_members").select("user_id").eq("company_id", c.id);
+  const ids = (members ?? []).map((m) => m.user_id);
+  const { data: users } = ids.length ? await db.from("users").select("id, email").in("id", ids) : { data: [] };
+  const to = (users ?? []).filter((u) => u.email);
+  if (!to.length) {
+    logServerError("company contact", new Error(`Entreprise ${c.id} sans membre joignable`));
+    return { ok: false, error: "Le message n'a pas pu être transmis. Réessayez plus tard." };
+  }
+
+  const { error } = await db.from("company_contacts").insert({
+    company_id: c.id,
+    name: d.name,
+    company: d.company,
+    email: d.email,
+    phone: d.phone ?? null,
+    message: d.message,
+    outreach_recipient_id: visitor.id,
+  });
+  if (error) {
+    logServerError("company contact", error);
+    return { ok: false, error: "Le message n'a pas pu être transmis. Réessayez plus tard." };
+  }
+
+  const contact = [`${d.name} — ${d.company}`, `E-mail : ${d.email}`, d.phone ? `Téléphone : ${d.phone}` : null].filter(Boolean).join(" · ");
+  await db.from("email_outbox").insert(
+    to.map((u) => ({
+      user_id: u.id,
+      to_email: u.email!,
+      template: "need_contact",
+      subject: `Nouveau contact pour ${c.name} : ${d.company.slice(0, 80)}`,
+      payload: {
+        type: "need_contact",
+        title: "Une entreprise contactée par votre campagne vous écrit",
+        paragraphs: [
+          `${d.company} a découvert ${c.name} grâce à votre campagne de prospection et vous a écrit :`,
+          `« ${d.message} »`,
+          contact,
+          `Répondez-lui directement par e-mail à ${d.email}${d.phone ? ` ou par téléphone au ${d.phone}` : ""}.`,
+        ],
+        link: "/dashboard/prospection",
+      },
+    })),
+  );
+  await track(visitor, "CONVERSION", { meta: { kind: "company_contact", company: c.id } });
+  flushEmailsAfterResponse();
+  return { ok: true, message: SENT };
+}

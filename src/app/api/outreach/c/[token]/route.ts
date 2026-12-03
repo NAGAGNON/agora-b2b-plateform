@@ -35,7 +35,10 @@ export async function GET(req: Request, ctx: RouteContext<"/api/outreach/c/[toke
     if (slug && /^[a-z0-9-]+$/.test(slug)) {
       const dest = `${base}/entreprises/${slug}?${sp.get("m") === "1" ? "message=1&" : ""}utm_source=linkprob2b&utm_medium=email&utm_campaign=visibilite`;
       if (!isAutomatedHit(req, r.sent_at)) await track(r, "CLICK", { meta: { to: sp.get("m") === "1" ? "message" : "fiche" } });
-      return NextResponse.redirect(dest, { status: 302, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      const out = NextResponse.redirect(dest, { status: 302, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      // Parcours mémorisé : la fiche s'affiche en entier et le message peut être envoyé sans compte
+      out.cookies.set(OUTREACH_COOKIE, token, { httpOnly: true, secure: base.startsWith("https://"), sameSite: "lax", path: "/", maxAge: OUTREACH_COOKIE_MAX_AGE });
+      return out;
     }
   }
   if (o && isUuid(o)) {
