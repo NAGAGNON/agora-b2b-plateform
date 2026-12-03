@@ -385,3 +385,44 @@ export async function addProfileCertification(certification: string): Promise<Ac
   revalidatePath("/dashboard/entreprise");
   return { ok: true };
 }
+
+/** Depuis la note d'une offre : ajoute un métier à la fiche (administrateur). */
+export async function addProfileSector(slug: string): Promise<ActionResult> {
+  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return { ok: false, error: "Métier inconnu." };
+  const session = await getSession();
+  const company = session?.activeCompany;
+  if (!company) return { ok: false, error: "Aucune entreprise active." };
+  if (company.role !== "COMPANY_ADMIN") return { ok: false, error: "Seul un administrateur de l'entreprise peut modifier la fiche." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("company_profiles").select("sectors").eq("company_id", company.company.id).maybeSingle();
+  if (error) return actionError(error);
+  const current = data?.sectors ?? [];
+  if (current.includes(slug)) return { ok: true };
+  if (current.length >= 10) return { ok: false, error: "Votre fiche compte déjà 10 métiers : modifiez-la depuis votre espace." };
+  const { error: e2 } = await supabase.from("company_profiles").update({ sectors: [...current, slug] }).eq("company_id", company.company.id);
+  if (e2) return actionError(e2);
+  revalidatePath("/dashboard/entreprise");
+  return { ok: true };
+}
+
+/** Depuis la note d'une offre : ville et code postal de l'entreprise, ou « j'interviens dans toute la France ». */
+export async function setCompanyPlace(input: { postalCode?: string; city?: string; national?: boolean }): Promise<ActionResult> {
+  const session = await getSession();
+  const company = session?.activeCompany;
+  if (!company) return { ok: false, error: "Aucune entreprise active." };
+  if (company.role !== "COMPANY_ADMIN") return { ok: false, error: "Seul un administrateur de l'entreprise peut modifier la fiche." };
+  const supabase = await createClient();
+  if (input.national) {
+    const { error } = await supabase.from("company_profiles").update({ intervention_zone: "Toute la France" }).eq("company_id", company.company.id);
+    if (error) return actionError(error);
+  } else {
+    const cp = (input.postalCode ?? "").trim();
+    const city = (input.city ?? "").trim().slice(0, 120);
+    if (!/^\d{5}$/.test(cp) || city.length < 2) return { ok: false, error: "Indiquez un code postal (5 chiffres) et une ville." };
+    const dep = cp.startsWith("97") ? cp.slice(0, 3) : cp.startsWith("20") ? (Number(cp) < 20200 ? "2A" : "2B") : cp.slice(0, 2);
+    const { error } = await supabase.from("companies").update({ postal_code: cp, city, department_code: dep }).eq("id", company.company.id);
+    if (error) return actionError(error);
+  }
+  revalidatePath("/dashboard/entreprise");
+  return { ok: true };
+}
