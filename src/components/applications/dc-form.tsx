@@ -59,10 +59,11 @@ const FIELDS: { title: string; fields: Field[] }[] = [
     fields: [
       { key: "signatory_name", label: "Prénom et nom" },
       { key: "signatory_role", label: "Fonction", hint: "Gérant, Président…" },
+      { key: "is_legal_rep", label: "Cette personne est-elle le représentant légal de l'entreprise (gérant, président) ?", hint: "Si non, une délégation de pouvoir est ajoutée à vos pièces : elle prouve que cette personne peut signer au nom de l'entreprise.", choice: ["oui", "non"] },
     ],
   },
 ];
-const OPTIONAL = new Set<keyof DcInfoInput>(["certifications", "head_office", "registry", "proof_url", "revenue_2", "revenue_3", "insurance", "decennale", "references_text", "signatory_name", "signatory_role"]);
+const OPTIONAL = new Set<keyof DcInfoInput>(["certifications", "head_office", "registry", "proof_url", "revenue_2", "revenue_3", "insurance", "decennale", "references_text", "signatory_name", "signatory_role", "is_legal_rep"]);
 const SIG_KEY = "lp-signature";
 
 function fromCompany(c: DcCompany): DcInfoInput {
@@ -74,6 +75,7 @@ function fromCompany(c: DcCompany): DcInfoInput {
     signatory_name: c.signatory_name ?? "", signatory_role: c.signatory_role ?? "",
     head_office: c.head_office ?? "", is_sme: (c.is_sme as "oui" | "non" | null) ?? "", registry: c.registry ?? "", fiscal_year_end: c.fiscal_year_end ?? "",
     last_fiscal_year: c.last_fiscal_year ?? "", insurance: c.insurance ?? "", decennale: (c.decennale as "oui" | "non" | null) ?? "", proof_url: c.proof_url ?? "",
+    is_legal_rep: (c.is_legal_rep as "oui" | "non" | null) ?? "",
   };
 }
 function toCompany(base: DcCompany, f: DcInfoInput): DcCompany {
@@ -119,7 +121,7 @@ function wordFile(html: string): Blob {
   return new Blob([mht], { type: "application/msword" });
 }
 
-function SignaturePad({ value, onChange }: { value: string | null; onChange: (png: string | null) => void }) {
+export function SignaturePad({ value, onChange }: { value: string | null; onChange: (png: string | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const dirty = useRef(false);

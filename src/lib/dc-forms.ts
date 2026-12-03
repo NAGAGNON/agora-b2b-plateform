@@ -8,7 +8,7 @@ export type DcCompany = {
   name: string; siren: string | null; city: string | null; postal_code: string | null; email: string | null; phone: string | null; employees: string | null; references: string | null; certifications: string[];
   street?: string | null; siret?: string | null; legal_form?: string | null; revenue?: (string | null)[]; signatory_name?: string | null; signatory_role?: string | null;
   head_office?: string | null; is_sme?: string | null; registry?: string | null; fiscal_year_end?: string | null; last_fiscal_year?: string | null;
-  insurance?: string | null; decennale?: string | null; proof_url?: string | null;
+  insurance?: string | null; decennale?: string | null; proof_url?: string | null; is_legal_rep?: string | null;
 };
 /** Propre à ce dépôt : lots choisis, lieu, date et signature (image dessinée ou initiales). */
 export type DcSign = { lots?: string[]; place?: string | null; date?: string | null; signature?: string | null; initials?: string | null };

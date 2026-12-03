@@ -30,6 +30,9 @@ const DcInfo = z.object({
   insurance: text(400),
   decennale: z.enum(["", "oui", "non"]).optional(),
   proof_url: text(300),
+  is_legal_rep: z.enum(["", "oui", "non"]).optional(),
+  legal_rep_name: text(120),
+  legal_rep_role: text(120),
 });
 export type DcInfoInput = z.input<typeof DcInfo>;
 
@@ -50,6 +53,7 @@ export async function saveDcInfo(input: DcInfoInput): Promise<{ ok: true } | { o
     signatory_name: n(d.signatory_name), signatory_role: n(d.signatory_role),
     head_office: n(d.head_office), is_sme: n(d.is_sme), registry: n(d.registry), fiscal_year_end: n(d.fiscal_year_end),
     last_fiscal_year: n(d.last_fiscal_year), insurance: n(d.insurance), decennale: n(d.decennale), proof_url: n(d.proof_url),
+    is_legal_rep: n(d.is_legal_rep), legal_rep_name: n(d.legal_rep_name), legal_rep_role: n(d.legal_rep_role),
     updated_by: session.userId, updated_at: new Date().toISOString(),
   });
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
@@ -64,5 +68,15 @@ export async function saveReferencesList(lines: unknown): Promise<{ ok: true } |
   if (!p.success) return { ok: false, error: "Liste invalide." };
   const db = await createClient();
   const { error } = await db.from("company_dc_info").upsert({ company_id: session.activeCompany.company.id, references_list: p.data, updated_by: session.userId, updated_at: new Date().toISOString() });
+  return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
+}
+
+/** Enregistre le représentant légal (délégation de pouvoir), sans toucher aux autres informations. */
+export async function saveLegalRep(name: string, role: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  if (typeof name !== "string" || typeof role !== "string" || name.length > 120 || role.length > 120) return { ok: false, error: "Informations invalides." };
+  const db = await createClient();
+  const { error } = await db.from("company_dc_info").upsert({ company_id: session.activeCompany.company.id, legal_rep_name: name.trim() || null, legal_rep_role: role.trim() || null, updated_by: session.userId, updated_at: new Date().toISOString() });
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
 }

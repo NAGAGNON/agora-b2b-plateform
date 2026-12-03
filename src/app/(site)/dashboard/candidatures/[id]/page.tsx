@@ -70,6 +70,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
   const parsed = BriefSchema.safeParse(stored?.content);
   const brief = allowed && parsed.success ? parsed.data : null;
 
+  const { data: dcInfo } = await db.from("company_dc_info").select("is_legal_rep").eq("company_id", company.id).maybeSingle();
   return (
     <CandidatureWorkspace
       data={{
@@ -90,6 +91,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
         upgradeHref,
         draft: item?.draft ?? null,
         memoirData: item?.memoir_data ?? null,
+        legalRep: dcInfo?.is_legal_rep ?? null,
         // Fiche absente ou d'un style plus ancien : rédigée à l'ouverture (la personne voit « Lecture de l'annonce… »)
         brief: allowed && Boolean(idweb || ted) && !isCurrentBrief(brief) ? null : brief,
         briefAllowed: allowed,

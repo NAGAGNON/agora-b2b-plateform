@@ -69,6 +69,7 @@ import { DcForm } from "@/components/applications/dc-form";
 import { DepositVideo } from "@/components/applications/deposit-video";
 import { MemoirForm } from "@/components/applications/memoir-form";
 import { RefsForm } from "@/components/applications/refs-form";
+import { DelegationForm } from "@/components/applications/delegation-form";
 import { readMemoir } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
@@ -95,6 +96,8 @@ export type WorkspaceData = {
   draft: string | null;
   /** Mémoire rempli par rubriques (formulaire) */
   memoirData?: unknown;
+  /** La personne qui signe est-elle le représentant légal ? (« non » : délégation de pouvoir à fournir) */
+  legalRep?: string | null;
   brief: TenderBrief | null;
   briefAllowed: boolean;
   canLoadBrief: boolean;
@@ -685,7 +688,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           platform={brief?.submission ?? null}
           url={brief?.submission_url ?? null}
           days={days}
-          documents={depositDocuments(brief?.documents)}
+          documents={depositDocuments(brief?.documents, data.legalRep === "non")}
           onDeposit={goToDeposit}
           onMemoir={() => setMemoirOpen(true)}
           brief={brief}
@@ -2059,6 +2062,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState(false);
   const [refsOpen, setRefsOpen] = useState(false);
+  const [delegOpen, setDelegOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
       return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
@@ -2129,6 +2133,10 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                 {d.action === "dc1" || d.action === "dc2" ? (
                   <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
                     <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
+                  </button>
+                ) : d.action === "delegation" ? (
+                  <button type="button" onClick={() => setDelegOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="delegation-open">
+                    <PenLine className="size-3.5" aria-hidden /> Remplir et signer ma délégation ici
                   </button>
                 ) : d.action === "refs" ? (
                   <button type="button" onClick={() => setRefsOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid="refs-open">
@@ -2217,6 +2225,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       {dcOpen && createPortal(<DcForm id={id} onClose={() => setDcOpen(false)} />, document.body)}
       {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
+      {delegOpen && createPortal(<DelegationForm id={id} onClose={() => setDelegOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">

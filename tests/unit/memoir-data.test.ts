@@ -42,3 +42,20 @@ describe("liste des principales prestations", () => {
     expect(explainDoc("Liste des principales prestations des trois dernières années").action).toBe("refs");
   });
 });
+
+import { delegationDocument, delegationMissing } from "@/lib/delegation";
+import { depositDocuments } from "@/lib/deposit-platforms";
+describe("délégation de pouvoir", () => {
+  it("ajoutée si le signataire n'est pas le représentant légal ; complète seulement avec les 2 signatures", () => {
+    expect(depositDocuments(["Extrait Kbis"], true).some((d) => d.action === "delegation")).toBe(true);
+    expect(depositDocuments(["Extrait Kbis"], false).some((d) => d.action === "delegation")).toBe(false);
+    const d = { company: "Démo", siret: "12345678900012", address: "1 rue A, 75000 Paris", registry: "", headOffice: "", repName: "Jean Martin", repRole: "Gérant", delegateName: "Marie Durand", delegateRole: "Chargée d'affaires", scope: "consultation" as const, from: "03/12/2026", until: "03/12/2027", place: "Paris", date: "03/12/2026" };
+    expect(delegationMissing(d)).toContain("Les deux signatures");
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    expect(delegationMissing({ ...d, repSignature: png, delegateSignature: png })).toEqual([]);
+    const h = delegationDocument(d, { title: "Entretien", buyer: "Ville", reference: null });
+    expect(h).toContain("déclare donner tous les pouvoirs à");
+    expect(h).toContain("Bon pour acceptation");
+    expect(h).not.toMatch(/linkpro/i);
+  });
+});

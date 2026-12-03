@@ -76,10 +76,11 @@ export function depositPlatform(url: string | null | undefined): DepositPlatform
   return { ...p, signup: signupUrl(p.key, u) };
 }
 
-export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" | "dce" | "refs"; link?: { href: string; label: string } };
+export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" | "dce" | "refs" | "delegation"; link?: { href: string; label: string } };
 
 /** Explication simple de chaque pièce courante (reconnue par mots-clés). */
 const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"]; link?: DepositDoc["link"] }[] = [
+  { match: /pouvoir|habilitation|délégation|delegation/i, what: "Utile seulement si la personne qui signe n'est pas le représentant légal (gérant, président) : ce document prouve qu'elle a le droit d'engager l'entreprise. Remplissez-le ici, il est signé par les deux personnes.", action: "delegation" },
   { match: /\bdc ?1\b|lettre de candidature/i, what: "La lettre qui dit « je candidate ». Nous la pré-remplissons avec votre fiche entreprise : il reste à signer.", action: "dc1" },
   { match: /\bdc ?2\b|déclaration du candidat/i, what: "Votre carte d'identité d'entreprise : chiffre d'affaires, effectifs, références. Pré-remplie par nous, à compléter.", action: "dc2" },
   { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne sur le site de dépôt. Vos informations sont les mêmes : remplissez-les ici une fois, puis recopiez-les.", action: "dc1" },
@@ -101,7 +102,7 @@ export function explainDoc(name: string): DepositDoc {
 }
 
 /** Les pièces à préparer avant d'aller sur le site (pièces citées par l'annonce, sinon la liste habituelle), expliquées. */
-export function depositDocuments(fromBrief: string[] | null | undefined): DepositDoc[] {
+export function depositDocuments(fromBrief: string[] | null | undefined, needsDelegation = false): DepositDoc[] {
   const list = (fromBrief ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 10);
   const names = list.length
     ? list
@@ -111,5 +112,6 @@ export function depositDocuments(fromBrief: string[] | null | undefined): Deposi
   if (!docs.some((d) => /dume/i.test(d.name)))
     for (const [n, a] of [["Lettre de candidature (DC1)", "dc1"], ["Présentation de votre entreprise (DC2)", "dc2"]] as const)
     if (!docs.some((d) => d.action === a)) docs.unshift(explainDoc(n));
+  if (needsDelegation && !docs.some((d) => d.action === "delegation")) docs.push(explainDoc("Délégation de pouvoir de signature"));
   return docs;
 }
