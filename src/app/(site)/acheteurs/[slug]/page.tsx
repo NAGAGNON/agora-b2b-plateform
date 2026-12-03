@@ -550,6 +550,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
           {/* Téléphone : bandeau photo */}
           <SectorVisual
             sector={mainSectors[0] ?? null}
+            priority
             className="mt-6 h-36 rounded-2xl lg:hidden"
           />
           <dl className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
