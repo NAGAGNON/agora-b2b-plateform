@@ -23,6 +23,18 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "partner_events": {
+                  Row: { "id": string,"partner_company_id": string,"company_id": string | null,"user_id": string | null,"opportunity_id": string | null,"event": string,"service": string | null,"stage": string | null,"created_at": string }
+                  Insert: { "id"?: string,"partner_company_id": string,"company_id"?: string | null,"user_id"?: string | null,"opportunity_id"?: string | null,"event": string,"service"?: string | null,"stage"?: string | null,"created_at"?: string }
+                  Update: { "id"?: string,"partner_company_id"?: string,"company_id"?: string | null,"user_id"?: string | null,"opportunity_id"?: string | null,"event"?: string,"service"?: string | null,"stage"?: string | null,"created_at"?: string }
+                  Relationships: []
+                },
+            "partner_leads": {
+                  Row: { "id": string,"partner_company_id": string,"company_id": string,"user_id": string | null,"opportunity_id": string | null,"service": string | null,"conversation_id": string | null,"status": string,"amount_eur": number | null,"commission_rate": number,"note": string | null,"created_at": string,"updated_at": string }
+                  Insert: { "id"?: string,"partner_company_id": string,"company_id": string,"user_id"?: string | null,"opportunity_id"?: string | null,"service"?: string | null,"conversation_id"?: string | null,"status"?: string,"amount_eur"?: number | null,"commission_rate"?: number,"note"?: string | null,"created_at"?: string,"updated_at"?: string }
+                  Update: { "id"?: string,"partner_company_id"?: string,"company_id"?: string,"user_id"?: string | null,"opportunity_id"?: string | null,"service"?: string | null,"conversation_id"?: string | null,"status"?: string,"amount_eur"?: number | null,"commission_rate"?: number,"note"?: string | null,"created_at"?: string,"updated_at"?: string }
+                  Relationships: []
+                },
             "client_meetings": {
                   Row: {
                     "id": string,"user_id": string | null,"email": string,"name": string | null,"starts_at": string,"duration_min": number,"kind": string,"link": string | null,"topic": string,"message": string | null,"status": string,"error": string | null,"created_by": string | null,"created_at": string

@@ -10,6 +10,7 @@ import { CandidatureWorkspace } from "@/components/applications/candidature-work
 import type { Award } from "@/lib/award-watch";
 import { track } from "@/lib/analytics";
 import { founderOffer, founderOpen } from "@/lib/billing/founder";
+import { CERESIO } from "@/lib/partners";
 
 export const metadata = { title: "Ma candidature" };
 // La rédaction du mémoire complet se fait partie par partie : chaque partie peut prendre jusqu'à 2 minutes
@@ -25,6 +26,7 @@ const nowMs = () => Date.now();
 
 export default async function CandidaturePage(props: PageProps<"/dashboard/candidatures/[id]">) {
   const { id } = await props.params;
+  const sp = await props.searchParams;
   if (!isUuid(id)) notFound();
   const session = await requireCompany(`/dashboard/candidatures/${id}`);
   const company = session.activeCompany.company;
@@ -72,11 +74,14 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
   const parsed = BriefSchema.safeParse(stored?.content);
   const brief = allowed && parsed.success ? parsed.data : null;
 
+  // Partenaire d'accompagnement (pas affiché à l'entreprise partenaire elle-même)
+  const { data: partnerCo } = company.id === CERESIO.companyId ? { data: null } : await admin.from("companies").select("logo_path, status").eq("id", CERESIO.companyId).maybeSingle();
   const { data: dcInfo } = await db.from("company_dc_info").select("is_legal_rep, memoir_defaults").eq("company_id", company.id).maybeSingle();
   return (
     <CandidatureWorkspace
       data={{
         id,
+        partner: partnerCo?.status === "ACTIVE" ? { logo: logoUrl(partnerCo.logo_path), forceOpen: sp?.partenaire === "1" } : null,
         title: o.title,
         buyer: o.origin === "EXTERNAL" ? o.external_buyer_name : null,
         external: o.origin === "EXTERNAL",
