@@ -324,7 +324,7 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
                 ) : d.full ? (
                   <>
                     <p className="font-semibold text-navy">Version complète et détaillée</p>
-                    <p className="text-xs text-slate-600">Rédigée pour cette offre à partir de vos rubriques. Relisez-la et remplacez chaque « [À compléter] » par vos vraies informations.</p>
+                    <p className="text-xs text-slate-600">Rédigée pour cette offre à partir de vos rubriques. Il reste quelques informations que vous seul connaissez : répondez ci-dessous, nous les plaçons au bon endroit dans le texte.</p>
                     <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
                       <button type="button" onClick={() => setEditFull((x) => !x)} className="text-teal-700 underline">
                         {editFull ? "Fermer le texte" : "Modifier le texte"}
@@ -336,6 +336,18 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
                         Revenir à la version courte
                       </button>
                     </div>
+                    <FillBlanks
+                      text={d.full}
+                      onApply={(t) => {
+                        const next = { ...d, full: t };
+                        setD(next);
+                        start(async () => {
+                          const r = await saveMemoirData(id, next, t);
+                          if (r.ok) onSaved(t);
+                          else setError(r.error);
+                        });
+                      }}
+                    />
                     {editFull && <textarea rows={18} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs" value={d.full} onChange={(e) => setD((x) => ({ ...x, full: e.target.value }))} data-testid="memoir-full-text" />}
                   </>
                 ) : (
@@ -373,6 +385,50 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Les « [À compléter : …] » de la version complète, posés comme de simples questions : la réponse remplace chaque endroit concerné. */
+function FillBlanks({ text, onApply }: { text: string; onApply: (t: string) => void }) {
+  const holes = Array.from(new Set(Array.from(text.matchAll(/\[À compléter\s*:?\s*([^\]]*)\]/g), (m) => m[0])));
+  const [v, setV] = useState<Record<string, string>>({});
+  if (!holes.length)
+    return <p className="mt-2 text-xs font-semibold text-teal-800">Toutes les informations sont remplies.</p>;
+  const label = (h: string) => h.replace(/^\[À compléter\s*:?\s*/, "").replace(/\]$/, "").trim() || "Information à préciser";
+  const filled = holes.filter((h) => (v[h] ?? "").trim());
+  return (
+    <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-slate-200" data-testid="memoir-blanks">
+      <p className="text-sm font-semibold text-navy">
+        {holes.length} information{holes.length > 1 ? "s" : ""} à donner
+      </p>
+      <div className="mt-2 max-h-80 space-y-2 overflow-y-auto pr-1">
+        {holes.map((h, i) => (
+          <label key={h} className="block text-xs">
+            <span className="font-semibold text-slate-700">{label(h)}</span>
+            <input
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm outline-none focus:border-teal-600"
+              value={v[h] ?? ""}
+              onChange={(e) => setV((x) => ({ ...x, [h]: e.target.value }))}
+              data-testid={`memoir-blank-${i}`}
+            />
+          </label>
+        ))}
+      </div>
+      <button
+        type="button"
+        disabled={!filled.length}
+        onClick={() => {
+          let t = text;
+          for (const h of filled) t = t.split(h).join(v[h].trim());
+          setV({});
+          onApply(t);
+        }}
+        className="mt-3 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        data-testid="memoir-blanks-apply"
+      >
+        Placer mes réponses dans le mémoire
+      </button>
     </div>
   );
 }

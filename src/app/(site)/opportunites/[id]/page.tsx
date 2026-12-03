@@ -434,6 +434,11 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 </Link>
               </Notice>
             )}
+            {effectiveStatus === "EXPIRED" && (
+              <div className="mb-6" data-testid="expired-similar">
+                <SimilarOpportunities id={o.id} sector={o.sector_slug} department={o.department_code} region={o.region} signedIn={Boolean(session)} morePath={crumbs.at(-1)?.path ?? "/opportunites"} moreLabel={leadLabel} compact />
+              </div>
+            )}
             {o.is_demo && (
               <Notice tone="warning" className="mb-6">
                 {DEMO_NOTICE}

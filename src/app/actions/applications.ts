@@ -302,7 +302,7 @@ export async function toggleDocStep(opportunityId: string, index: number, done: 
 
 /** Enregistre le brouillon du mémoire technique (privé à l'entreprise). */
 export async function saveDraft(opportunityId: string, draft: string): Promise<Result> {
-  if (!z.uuid().safeParse(opportunityId).success || typeof draft !== "string" || draft.length > 40000) return { ok: false, error: "Brouillon trop long." };
+  if (!z.uuid().safeParse(opportunityId).success || typeof draft !== "string" || draft.length > 200000) return { ok: false, error: "Brouillon trop long." };
   const session = await getSession();
   if (!session?.activeCompany) return { ok: false, error: "Créez d'abord le profil de votre entreprise." };
   const db = await createClient();
@@ -456,7 +456,7 @@ export async function saveMemoirData(opportunityId: string, data: unknown, text:
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
 }
 
-const DOC_LABEL = { dc1: "DC1 (lettre de candidature)", dc2: "DC2 (présentation de l'entreprise)", ae: "Acte d'engagement", quote: "Devis", delegation: "Délégation de pouvoir", memoir: "Mémoire technique (PDF)" } as const;
+const DOC_LABEL = { dc1: "DC1 (lettre de candidature)", dc2: "DC2 (présentation de l'entreprise)", ae: "Acte d'engagement", quote: "Devis", delegation: "Délégation de pouvoir", memoir: "Mémoire technique (PDF)", staff: "Déclaration des effectifs", equipment: "Déclaration du matériel", turnover: "Déclaration du chiffre d'affaires" } as const;
 
 /** Document téléchargé (DC1, DC2, acte d'engagement, devis, délégation, mémoire) : noté au journal et compté comme travail commencé. Jamais bloquant. */
 export async function markDocumentMade(opportunityId: string, doc: keyof typeof DOC_LABEL): Promise<void> {

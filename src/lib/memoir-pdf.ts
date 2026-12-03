@@ -179,8 +179,8 @@ export function memoirMissing(text: string, m: Omit<MemoirMeta, "date">): { labe
   const { blocks } = memoirParts(text);
   const parts = blocks.filter((b) => b.kind === "h1").length;
   if (!m.company.logo) out.push({ label: "Le logo de votre entreprise (page de garde)", href: "/dashboard/entreprise#logo" });
-  if (!m.company.description?.trim()) out.push({ label: "La présentation de votre entreprise", href: "/dashboard/entreprise" });
-  if (!m.company.references?.trim()) out.push({ label: "Vos références (travaux comparables)", href: "/dashboard/entreprise" });
+  if (!m.company.description?.trim()) out.push({ label: "La présentation de votre entreprise", href: "/dashboard/entreprise#f-description" });
+  if (!m.company.references?.trim()) out.push({ label: "Vos références (travaux comparables)", href: "/dashboard/entreprise#f-referencesText" });
   if (parts < 3) out.push({ label: "Au moins 3 parties rédigées (moyens humains, moyens matériels, méthode…)" });
   if (todo) out.push({ label: `${todo} passage${todo > 1 ? "s" : ""} « [À compléter] » dans le texte` });
   return out;

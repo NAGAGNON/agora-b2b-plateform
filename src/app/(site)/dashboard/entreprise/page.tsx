@@ -8,6 +8,7 @@ import { getDepartments, getPlaces, getSectors } from "@/lib/queries/platform";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { CompanyForm } from "@/components/companies/company-form";
+import { FocusHash } from "@/components/companies/focus-hash";
 import { LogoForm } from "@/components/dashboard/logo-form";
 import { CompanyPhotosForm } from "@/components/dashboard/photo-forms";
 import { companyPhotoUrl } from "@/lib/storage-urls";
@@ -81,7 +82,10 @@ export default async function CompanySettingsPage() {
         <CardHeader title="Profil de l'entreprise" description={isAdmin ? "Visible dans l'annuaire si l'option est cochée." : "Seuls les administrateurs de l'entreprise peuvent le modifier."} />
         <div className="p-5">
           {isAdmin ? (
-            <CompanyForm mode="edit" values={{ ...company, ...(profile ?? {}) }} places={places} departments={departments} sectors={await getSectors()} />
+            <>
+              <FocusHash />
+              <CompanyForm mode="edit" values={{ ...company, ...(profile ?? {}) }} places={places} departments={departments} sectors={await getSectors()} />
+            </>
           ) : (
             <Notice tone="info">Vous êtes membre de cette entreprise. Demandez à un administrateur de modifier le profil.</Notice>
           )}

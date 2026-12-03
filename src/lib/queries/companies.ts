@@ -8,13 +8,37 @@ import { visitorRpc } from "@/lib/queries/public-cache";
 import type { CompanyFilters } from "@/lib/search-params";
 import { SECTOR_FAMILIES } from "@/lib/sector-families";
 
+// Mots courants tapés dans la recherche → métiers de l'annuaire (« BTP » trouve les entreprises du bâtiment, pas le texte « BTP »)
+const QUERY_SECTORS: { re: RegExp; sectors: string[] }[] = [
+  { re: /^(btp|b\.t\.p|batiment|bâtiment|travaux|construction|gros oeuvre|gros œuvre|second oeuvre|second œuvre|maçonnerie|maconnerie)$/i, sectors: ["travaux-btp", "batiment-technique", "ingenierie-etudes"] },
+  { re: /^(nettoyage|propreté|proprete|ménage|menage|entretien)$/i, sectors: ["nettoyage-proprete"] },
+  { re: /^(transport|logistique|livraison|transporteur)$/i, sectors: ["transport-logistique"] },
+  { re: /^(informatique|it|numérique|numerique|digital|développement|developpement|web)$/i, sectors: ["informatique", "cybersecurite", "telecoms"] },
+  { re: /^(sécurité|securite|gardiennage|surveillance)$/i, sectors: ["securite-surete"] },
+  { re: /^(industrie|industriel|usinage|mécanique|mecanique)$/i, sectors: ["maintenance-industrielle", "fournitures-industrielles", "sous-traitance-industrielle", "electricite-automatisme"] },
+  { re: /^(électricité|electricite|électricien|electricien)$/i, sectors: ["electricite-automatisme", "batiment-technique"] },
+  { re: /^(espaces verts|paysagiste|jardinage|élagage|elagage)$/i, sectors: ["espaces-verts"] },
+  { re: /^(restauration|traiteur|alimentation)$/i, sectors: ["restauration-alimentation"] },
+  { re: /^(formation|formateur)$/i, sectors: ["formation"] },
+  { re: /^(conseil|consultant)$/i, sectors: ["conseil"] },
+  { re: /^(communication|événementiel|evenementiel)$/i, sectors: ["communication-evenementiel"] },
+];
+
 export async function searchCompanies(f: CompanyFilters, pageSize = PAGE_SIZE) {
-  // Famille de métiers (tuiles « Explorer par domaine ») : ignorée si un secteur précis est choisi
+  const qs = !f.sector && !f.family && f.q ? QUERY_SECTORS.find((x) => x.re.test(f.q!.trim())) : undefined;
+  if (qs) {
+    const r = await runSearch({ ...f, q: undefined }, qs.sectors, pageSize);
+    if (r.error || r.total > 0) return r;
+  }
   const family = !f.sector && f.family ? SECTOR_FAMILIES.find((x) => x.slug === f.family) : undefined;
+  return runSearch(f, family?.sectors, pageSize);
+}
+
+async function runSearch(f: CompanyFilters, sectors: string[] | undefined, pageSize: number) {
   const { data, error } = await visitorRpc("search_companies", {
     p_q: f.q,
     p_sector: f.sector,
-    p_sectors: family?.sectors,
+    p_sectors: sectors,
     p_department: f.department,
     p_kind: f.kind,
     p_size: f.size,

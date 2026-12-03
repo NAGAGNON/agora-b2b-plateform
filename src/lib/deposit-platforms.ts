@@ -77,11 +77,14 @@ export function depositPlatform(url: string | null | undefined): DepositPlatform
   return { ...p, signup: signupUrl(p.key, u) };
 }
 
-export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" | "dce" | "refs" | "delegation" | "ae" | "quote"; link?: { href: string; label: string } };
+export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" | "dce" | "refs" | "delegation" | "ae" | "quote" | "staff" | "equipment" | "turnover"; link?: { href: string; label: string } };
 
 /** Explication simple de chaque pièce courante (reconnue par mots-clés). */
 const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"]; link?: DepositDoc["link"] }[] = [
   { match: /pouvoir|habilitation|délégation|delegation/i, what: "Utile seulement si la personne qui signe n'est pas le représentant légal (gérant, président) : ce document prouve qu'elle a le droit d'engager l'entreprise. Remplissez-le ici, il est signé par les deux personnes.", action: "delegation" },
+  { match: /effectif|personnel employ|nombre de (personnes|salariés)|moyens humains/i, what: "Le nombre de personnes que vous employez (en moyenne, sur les dernières années). Remplissez-le ici en 1 minute, nous le mettons en page.", action: "staff" },
+  { match: /matériel|materiel|machines?|outillage|équipements?|moyens (techniques|matériels)/i, what: "La liste du matériel, des machines et des outils dont vous disposez pour ce marché. Remplissez-la ici, nous la mettons en page.", action: "equipment" },
+  { match: /chiffre d.affaires|\bca\b.*exercices|capacité(s)? financière/i, what: "Votre chiffre d'affaires hors taxe sur les 3 derniers exercices. Remplissez-le ici, nous le mettons en page.", action: "turnover" },
   { match: /\bdc ?1\b|lettre de candidature/i, what: "La lettre qui dit « je candidate ». Nous la pré-remplissons avec votre fiche entreprise : il reste à signer.", action: "dc1" },
   { match: /\bdc ?2\b|déclaration du candidat/i, what: "Votre carte d'identité d'entreprise : chiffre d'affaires, effectifs, références. Pré-remplie par nous, à compléter.", action: "dc2" },
   { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne sur le site de dépôt. Vos informations sont les mêmes : remplissez-les ici une fois, puis recopiez-les.", action: "dc1" },
