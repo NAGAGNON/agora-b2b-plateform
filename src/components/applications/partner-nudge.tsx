@@ -125,11 +125,11 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
                   <p className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase">
                     <BadgeCheck className="size-3.5" aria-hidden /> Partenaire recommandé
                   </p>
-                  <h2 id="partner-title" className="mt-1.5 font-heading text-xl font-bold sm:text-2xl">{partner.person}</h2>
+                  <h2 id="partner-title" className="mt-1.5 font-heading text-xl font-bold text-white sm:text-2xl">{partner.person}</h2>
                   <p className="text-sm text-white/80">{partner.role} · {partner.brand}</p>
                 </div>
               </div>
-              <p className="mt-4 font-heading text-lg font-bold sm:text-xl">Vous voulez vous développer avec les marchés publics ? {first} vous aide à les remporter.</p>
+              <p className="mt-4 font-heading text-lg font-bold text-white sm:text-xl">Vous voulez vous développer avec les marchés publics ? {first} vous aide à les remporter.</p>
               <ul className="mt-3 grid gap-1.5 text-sm sm:grid-cols-1">
                 {partner.pitch.map((p) => (
                   <li key={p} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden /> {p}</li>
