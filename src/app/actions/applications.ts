@@ -433,9 +433,9 @@ export async function addJourneyResult(opportunityId: string, value: unknown): P
 
 /** Enregistre le mémoire rempli par rubriques et régénère son texte (utilisé pour l'aperçu et le PDF). */
 export async function saveMemoirData(opportunityId: string, data: unknown, text: string): Promise<Result> {
-  if (!z.uuid().safeParse(opportunityId).success || typeof text !== "string" || text.length > 40000) return { ok: false, error: "Mémoire trop long." };
+  if (!z.uuid().safeParse(opportunityId).success || typeof text !== "string" || text.length > 200000) return { ok: false, error: "Mémoire trop long." };
   const json = JSON.stringify(data ?? null);
-  if (json.length > 60000) return { ok: false, error: "Mémoire trop long." };
+  if (json.length > 300000) return { ok: false, error: "Mémoire trop long." };
   const session = await getSession();
   if (!session?.activeCompany) return { ok: false, error: "Créez d'abord le profil de votre entreprise." };
   const db = await createClient();

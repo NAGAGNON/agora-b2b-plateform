@@ -13,6 +13,11 @@ export type MemoirData = {
   environment: string;
   safety: string;
   quality: string;
+  /** Logos ajoutés depuis le formulaire (image réduite), pour la page de garde. */
+  myLogo?: string;
+  buyerLogo?: string;
+  /** Version complète rédigée partie par partie (20 à 30 pages) ; remplace la version courte dans le PDF. */
+  full?: string;
 };
 
 const DEFAULT_STEPS = ["Préparation et visite des lieux", "Installation et sécurisation", "Exécution des prestations", "Contrôles et réception"];
@@ -97,6 +102,8 @@ export function memoirDataMissing(d: MemoirData): string[] {
   return m;
 }
 
+const img = (x: unknown): x is string => typeof x === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(x) && x.length < 120000;
+
 /** Données lues depuis la base (forme non garantie) : complétées par les valeurs vides. */
 export function readMemoir(raw: unknown, summary: string | null): MemoirData {
   const base = emptyMemoir(summary);
@@ -114,6 +121,9 @@ export function readMemoir(raw: unknown, summary: string | null): MemoirData {
     environment: str(r.environment, ""),
     safety: str(r.safety, ""),
     quality: str(r.quality, ""),
+    ...(img(r.myLogo) ? { myLogo: r.myLogo } : {}),
+    ...(img(r.buyerLogo) ? { buyerLogo: r.buyerLogo } : {}),
+    ...(typeof r.full === "string" && r.full.trim() ? { full: r.full.slice(0, 200000) } : {}),
   };
 }
 

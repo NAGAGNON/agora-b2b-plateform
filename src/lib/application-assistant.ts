@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { unstable_cache } from "next/cache";
 import { REPORT_MODEL } from "@/lib/daily-report";
+import { MEMOIR_FULL_SYSTEM, MEMOIR_PARTS, cleanMemoirPart } from "@/lib/memoir-full";
 import { boampId, boampNoticeText, tedId, tedNoticeText, type TenderBrief } from "@/lib/tender-brief";
 
 /** Consignes de l'assistant d'une candidature : répondre juste, à partir de l'avis, sans jamais inventer. */
@@ -165,15 +166,15 @@ Règles strictes :
 - Si l'entreprise a des références ou certifications dans sa fiche, relie-les explicitement au besoin.
 - Pas de markdown, pas de titre.
 Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :
-{"intro":"3 à 5 phrases : ce que veut l'acheteur et comment nous y répondons",
+{"intro":"6 à 10 phrases : ce que veut l'acheteur et comment nous y répondons",
 "team":[{"role":"","missions":"","presence":""}],
 "equipment":[{"item":"","qty":"","use":""}],
-"steps":[{"step":"","detail":"2 à 4 phrases"}],
+"steps":[{"step":"","detail":"4 à 7 phrases concrètes : qui fait quoi, comment, avec quel matériel, quels contrôles"}],
 "planning":[{"task":"même intitulé qu'une étape","from":"","to":""}],
-"environment":"3 à 6 phrases ou tirets",
-"safety":"3 à 6 phrases ou tirets",
-"quality":"2 à 5 phrases ou tirets"}
-team : 2 à 4 rôles ; equipment : 3 à 6 lignes (qty « [À compléter] » si inconnu) ; steps : 4 à 6 étapes ; planning : laisse from et to vides.`;
+"environment":"5 à 8 tirets",
+"safety":"5 à 8 tirets",
+"quality":"5 à 8 tirets : interlocuteur, contrôles, comptes rendus, gestion des imprévus et réclamations"}
+Le mémoire doit être complet et détaillé, comme un mémoire professionnel de plusieurs pages. team : 3 à 5 rôles ; equipment : 4 à 8 lignes (qty « [À compléter] » si inconnu) ; steps : 5 à 8 étapes ; planning : laisse from et to vides.`;
 
 export type MemoirSuggestion = {
   intro?: string;
@@ -221,13 +222,41 @@ export function parseMemoirSuggestion(raw: string): MemoirSuggestion | null {
 /** Première proposition de toutes les rubriques du mémoire, à partir de l'entreprise et de l'appel d'offres. */
 export async function suggestMemoir(context: string, client?: Pick<Anthropic, "messages">): Promise<MemoirSuggestion | null> {
   if (!process.env.ANTHROPIC_API_KEY && !client) return null;
-  const ai = client ?? new Anthropic({ timeout: 60_000, maxRetries: 1 });
+  const ai = client ?? new Anthropic({ timeout: 120_000, maxRetries: 1 });
   const res = await ai.messages.create({
     model: REPORT_MODEL,
-    max_tokens: 3000,
+    max_tokens: 5000,
     system: MEMOIR_FILL_SYSTEM,
     messages: [{ role: "user", content: [{ type: "text", text: context, cache_control: { type: "ephemeral" } }, { type: "text", text: "Prépare la proposition de mémoire technique, en JSON uniquement." }] }],
   });
   if (res.stop_reason === "refusal") return null;
   return parseMemoirSuggestion(res.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
+}
+
+/** Une partie du mémoire complet : longue, détaillée, au format lu par la mise en page PDF. */
+export async function writeMemoirPartText(context: string, rubriques: string, n: number, me: { name: string | null; role: string | null }, client?: Pick<Anthropic, "messages">): Promise<string | null> {
+  if (!process.env.ANTHROPIC_API_KEY && !client) return null;
+  const part = MEMOIR_PARTS[n - 1];
+  if (!part) return null;
+  const ai = client ?? new Anthropic({ timeout: 150_000, maxRetries: 1 });
+  const res = await ai.messages.create({
+    model: REPORT_MODEL,
+    max_tokens: 6000,
+    system: MEMOIR_FULL_SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: context, cache_control: { type: "ephemeral" } },
+          {
+            type: "text",
+            text: `Rubriques déjà remplies par l'entreprise (à reprendre et développer) :\n${rubriques}\n\nPersonne qui prépare la candidature : ${me.name ?? "[À compléter : nom]"}${me.role ? `, ${me.role}` : ""}.\n\nRédige la partie ${n} « ${part.title} ». Plan à suivre : ${part.outline}`,
+          },
+        ],
+      },
+    ],
+  });
+  if (res.stop_reason === "refusal") return null;
+  const raw = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+  return raw.length > 200 ? cleanMemoirPart(raw, n, part.title) : null;
 }

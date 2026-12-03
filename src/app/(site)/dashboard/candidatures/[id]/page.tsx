@@ -12,6 +12,8 @@ import { track } from "@/lib/analytics";
 import { founderOffer, founderOpen } from "@/lib/billing/founder";
 
 export const metadata = { title: "Ma candidature" };
+// La rédaction du mémoire complet se fait partie par partie : chaque partie peut prendre jusqu'à 2 minutes
+export const maxDuration = 180;
 
 /**
  * Une candidature, tout au même endroit : conditions comparées à la fiche entreprise, dossier, visite,

@@ -10,6 +10,7 @@ export type MemoirMeta = {
   reference: string | null;
   company: { name: string; city: string | null; description: string | null; references: string | null; certifications: string[]; employees: string | null; founded: number | null; logo: string | null };
   date: string;
+  buyerLogo?: string | null;
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -83,9 +84,11 @@ export function memoirPdfHtml(text: string, m: MemoirMeta): string {
       .map((r) => `<tr>${r.map((x, i) => (i === 0 ? `<td class="k">${esc(x)}</td>` : `<td>${esc(x)}</td>`)).join("")}</tr>`)
       .join("")}</tbody></table>`;
   let section = "";
+  const drawn = new Set<string>();
   const chartFor = (rows: string[][]): string => {
     const sec = section.toLowerCase();
-    if (/humain|équipe|personnel|organisation/.test(sec) && rows.length > 2) {
+    if (/humain|équipe|personnel|organisation/.test(sec) && rows.length > 2 && !drawn.has(sec)) {
+      drawn.add(sec);
       const [top, ...rest] = rows.slice(1).map((r) => r[0]);
       return `<div class="org"><div class="box top">${esc(top)}</div><div class="line"></div><div class="row">${rest.map((x) => `<div class="box">${esc(x)}</div>`).join("")}</div><p class="cap">Organisation proposée</p></div>`;
     }
@@ -151,7 +154,7 @@ p{margin:1.8mm 0;text-align:justify}ul{margin:1.5mm 0 3mm 5mm;padding:0}li{margi
 <div class="cover">
   <div class="parties">
     <div>${c.logo ? `<img src="${esc(c.logo)}" alt="">` : mono(c.name, true)}<b>${esc(c.name)}</b>${c.city ? `<span>${esc(c.city)}</span>` : ""}</div>
-    <div>${mono(m.buyer ?? "A", false)}<b>${esc(m.buyer ?? "Acheteur")}</b></div>
+    <div>${m.buyerLogo ? `<img src="${esc(m.buyerLogo)}" alt="">` : mono(m.buyer ?? "A", false)}<b>${esc(m.buyer ?? "Acheteur")}</b></div>
   </div>
   <div class="ttl"><h1>Mémoire technique</h1><div class="s1">${esc(title ?? m.title)}</div>${title && title !== m.title ? `<div class="s2">${esc(m.title)}</div>` : ""}</div>
   <table class="t" style="margin-top:auto"><thead><tr><th style="width:38%">Donnée</th><th>Information</th></tr></thead><tbody>
