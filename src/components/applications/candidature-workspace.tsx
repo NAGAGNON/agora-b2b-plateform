@@ -65,6 +65,7 @@ import { ChecksList, ResultTracker, SubmissionForm } from "@/components/applicat
 import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
 import { DcForm } from "@/components/applications/dc-form";
+import { DepositVideo } from "@/components/applications/deposit-video";
 import { memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
@@ -620,6 +621,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </section>
       )}
+      {!sent && <DepositVideo path={`/dashboard/candidatures/${data.id}`} />}
       {!discovery && !sent && (
         <DepositPanel
           id={data.id}
