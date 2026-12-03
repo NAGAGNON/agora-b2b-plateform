@@ -2150,7 +2150,16 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir,
                         <ExternalLink className="size-3.5" aria-hidden /> Récupérer le dossier sur le site de l&apos;acheteur
                       </a>
                     )}
-                    <span className="mt-1 block text-xs text-slate-500">Il faut souvent un compte sur ce site : voir l&apos;étape 2 ci-dessous.</span>
+                    <details className="mt-1 rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700" data-testid="dce-where">
+                      <summary className="cursor-pointer font-semibold text-teal-700">Où trouver ce document, pas à pas</summary>
+                      <ol className="mt-1 list-decimal space-y-1 pl-4">
+                        <li>Créez votre compte gratuit sur {site.name} (étape 2 ci-dessous), puis connectez-vous.</li>
+                        <li>{site.find}</li>
+                        <li>{site.dce ?? "Dans la consultation, cliquez sur « Télécharger le dossier » (ou « DCE ») : vous recevez un fichier .zip avec tous les modèles à remplir."}</li>
+                        <li>Ouvrez le fichier qui porte ce nom, remplissez-le, enregistrez-le, puis cochez « C&apos;est fait ».</li>
+                      </ol>
+                      <p className="mt-1 text-slate-500">Pourquoi nous ne le remplissons pas ici : ce modèle appartient à l&apos;acheteur et change à chaque marché. Il faut rendre son fichier à lui, rempli.</p>
+                    </details>
                   </span>
                 ) : d.link ? (
                   <a href={d.link.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300">
