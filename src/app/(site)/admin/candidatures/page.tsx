@@ -55,7 +55,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
       .order("updated_at", { ascending: false })
       .limit(2000),
     db.from("application_prompts").select("answer, reason, updated_at, user_id").gte("updated_at", since30).limit(2000),
-    db.from("application_journal").select("kind, body, created_at, company_id, opportunity_id, user_id").gte("created_at", since30).order("created_at", { ascending: false }).limit(200),
+    db.from("application_journal").select("kind, body, created_at, company_id, opportunity_id, user_id").gte("created_at", since30).order("created_at", { ascending: false }).limit(3000),
     db.from("application_questions").select("question, answer, created_at, company_id, opportunity_id, user_id").order("created_at", { ascending: false }).limit(500),
   ]);
 
@@ -136,6 +136,18 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
       }, new Map<string, { id: string; interested: number; preparing: number; sent: number; names: string[]; offers: string | null }>())
       .values(),
   ].sort((a, b) => b.sent - a.sent || b.names.length - a.names.length || b.preparing - a.preparing);
+  // Date réelle de « Oui, je prépare » et de « Plus tard » (journal), sinon la création de la ligne
+  const pk = (c: string, o: string) => `${c}:${o}`;
+  const firstAt = (kind: string, test: (b: string) => boolean) => {
+    const m = new Map<string, string>();
+    for (const j of journal ?? []) if (j.kind === kind && test(j.body)) { const k = pk(j.company_id, j.opportunity_id); if (!m.has(k) || j.created_at < m.get(k)!) m.set(k, j.created_at); }
+    return m;
+  };
+  const startedAt = firstAt("START", () => true);
+  const keptAt = firstAt("NOTE", (b) => b.startsWith("Offre gardée"));
+  const docsMade = (activity ?? []).filter((j) => j.kind === "STEP" && j.body.startsWith("Document préparé"));
+  const { data: ctaRows } = await db.from("analytics_events").select("user_id, properties, created_at").eq("event_name", "cta_click").gte("created_at", since30).limit(5000);
+  const videoPlays = (ctaRows ?? []).filter((e) => (e.properties as { cta?: string } | null)?.cta === "deposit_video_play" && !(e.user_id && internalIds.includes(e.user_id)));
   const periodStats = PERIODS.map(({ key, label, long, since }) => {
     const created = rows.filter((r) => r.created_at >= since);
     return {
@@ -145,13 +157,16 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
       since,
       values: [
         new Set(realViews.filter((v) => v.created_at >= since).map((v) => `${v.user_id}:${(v.properties as { opportunity_id?: string } | null)?.opportunity_id ?? ""}`)).size,
-        created.filter((r) => r.stage === "INTERESTED").length,
-        created.filter((r) => OPENED.includes(r.stage)).length,
+        // « Plus tard » cliqué sur la période (même si le dossier a été ouvert ensuite)
+        rows.filter((r) => (keptAt.get(pk(r.company_id, r.opportunity_id)) ?? (r.stage === "INTERESTED" ? r.created_at : "")) >= since).length,
+        rows.filter((r) => OPENED.includes(r.stage) && (startedAt.get(pk(r.company_id, r.opportunity_id)) ?? r.created_at) >= since).length,
         rows.filter((r) => r.work_started_at && r.work_started_at >= since).length,
         rows.filter((r) => SENT_STAGES.includes(r.stage) && (r.submitted_at ?? r.updated_at) >= since.slice(0, 10)).length,
         rows.filter((r) => r.stage === "WON" && r.updated_at >= since).length,
         asked.filter((q) => q.created_at >= since).length,
         new Set([...created.map((r) => r.company_id)]).size,
+        docsMade.filter((d) => d.created_at >= since).length,
+        videoPlays.filter((v) => v.created_at >= since).length,
       ],
     };
   });
@@ -175,7 +190,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
   for (const r of rows.filter((r) => r.created_at >= period.since && r.stage === "INTERESTED")) push(r.updated_by, { at: r.created_at, what: "a gardé pour plus tard", offer: opp.get(r.opportunity_id) ?? null, tone: "keep" });
   for (const j of activity.filter((j) => j.created_at >= period.since)) {
     const k = KIND_TEXT[j.kind] ?? { what: j.kind, tone: "work" as const };
-    const what = j.kind === "STEP" ? j.body.replace(/^Étape faite : /, "a fait l'étape « ").replace(/\.$/, "") + (j.kind === "STEP" ? " »" : "") : j.kind === "NOTE" && j.body.startsWith("Offre gardée") ? "a gardé pour plus tard" : k.what;
+    const what = j.kind === "STEP" && j.body.startsWith("Document préparé : ") ? `a préparé « ${j.body.slice(19)} »` : j.kind === "STEP" ? j.body.replace(/^Étape faite : /, "a fait l'étape « ").replace(/\.$/, "") + (j.kind === "STEP" ? " »" : "") : j.kind === "NOTE" && j.body.startsWith("Offre gardée") ? "a gardé pour plus tard" : k.what;
     push(j.user_id, { at: j.created_at, what, offer: opp.get(j.opportunity_id) ?? null, tone: j.kind === "NOTE" && j.body.startsWith("Offre gardée") ? "keep" : k.tone });
   }
   for (const q of asked.filter((q) => q.created_at >= period.since)) push(q.user_id, { at: q.created_at, what: `a demandé à l'assistant : « ${q.question.length > 90 ? `${q.question.slice(0, 87)}…` : q.question} »`, offer: opp.get(q.opportunity_id) ?? null, tone: "ask" });
@@ -347,7 +362,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
         </ol>
         <p className="relative mt-4 text-sm text-white/60">
           <MessageCircleQuestion className="mr-1 inline size-4 align-[-3px]" aria-hidden />
-          {pl(period.values[6], "question posée", "questions posées")} à l&apos;assistant · {pl(period.values[7], "entreprise active", "entreprises actives")} · vos comptes de test ne sont jamais comptés.
+          {pl(period.values[6], "question posée", "questions posées")} à l&apos;assistant · {pl(period.values[7], "entreprise active", "entreprises actives")} · {pl(period.values[8], "document préparé", "documents préparés")} (DC1, DC2, acte d&apos;engagement, devis, mémoire) · {pl(period.values[9], "lecture", "lectures")} de la vidéo « Comment déposer » · vos comptes de test ne sont jamais comptés.
         </p>
       </section>
 

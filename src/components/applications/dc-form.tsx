@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Download, Eraser, FileText, Loader2, PenLine, Printer, X } from "lucide-react";
 import { dc1Document, dc2Document, dcMissing, type DcCompany, type DcSign, type DcTender } from "@/lib/dc-forms";
+import { markDocumentMade } from "@/app/actions/applications";
 import { saveDcInfo, type DcInfoInput } from "@/app/actions/dc-info";
 
 /**
@@ -297,6 +298,7 @@ export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; o
   };
   const fileName = (form: string, ext: string) => `${form.toUpperCase()}-${(base?.company.name ?? "entreprise").replace(/[^\w-]+/g, "-").slice(0, 40)}.${ext}`;
   const word = (form: "dc1" | "dc2") => {
+    void markDocumentMade(id, form).catch(() => undefined);
     const url = URL.createObjectURL(wordFile(build(form)));
     const a = document.createElement("a");
     a.href = url;
@@ -305,6 +307,7 @@ export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; o
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
   const pdf = (form: "dc1" | "dc2") => {
+    void markDocumentMade(id, form).catch(() => undefined);
     const w = window.open("", "_blank");
     if (!w) return setError("Votre navigateur a bloqué la fenêtre : autorisez les fenêtres pour ce site, puis recommencez.");
     const html = build(form).replace(

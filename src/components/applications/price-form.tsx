@@ -1,5 +1,6 @@
 "use client";
 
+import { markDocumentMade } from "@/app/actions/applications";
 import { useEffect, useState } from "react";
 import { Check, Download, Loader2, Plus, Trash2, X } from "lucide-react";
 import { SignaturePad } from "@/components/applications/dc-form";
@@ -55,6 +56,7 @@ export function PriceForm({ id, kind, onClose }: { id: string; kind: "quote" | "
   const doc = () => (d && base ? (ae ? engagementDocument(d, base, sig) : quoteDocument(d, base, sig)) : "");
   const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600";
   const pdf = () => {
+    void markDocumentMade(id, kind).catch(() => undefined);
     const w = window.open("", "_blank");
     if (!w) return setError("Votre navigateur a bloqué la fenêtre : autorisez les fenêtres pour ce site, puis recommencez.");
     w.document.open();

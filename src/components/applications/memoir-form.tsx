@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, Download, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { suggestMemoirData, writeFullMemoirPart } from "@/app/actions/application-assistant";
 import { MEMOIR_PARTS, assembleMemoir } from "@/lib/memoir-full";
-import { saveMemoirData } from "@/app/actions/applications";
+import { markDocumentMade, saveMemoirData } from "@/app/actions/applications";
 import { memoirDataMissing, memoirText, mergeSuggestion, type MemoirData } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
@@ -152,6 +152,7 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
       setStep(next);
     });
   const download = () => {
+    void markDocumentMade(id, "memoir").catch(() => undefined);
     const w = window.open("", "_blank");
     if (!w) return setError("Votre navigateur a bloqué la fenêtre : autorisez les fenêtres pour ce site, puis recommencez.");
     w.document.open();

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Check, Download, Loader2, X } from "lucide-react";
+import { markDocumentMade } from "@/app/actions/applications";
 import { saveLegalRep } from "@/app/actions/dc-info";
 import { delegationDocument, delegationMissing, type Delegation } from "@/lib/delegation";
 import { SignaturePad } from "@/components/applications/dc-form";
@@ -78,6 +79,7 @@ export function DelegationForm({ id, onClose }: { id: string; onClose: () => voi
       setStep(step + 1);
     });
   const pdf = () => {
+    void markDocumentMade(id, "delegation").catch(() => undefined);
     const w = window.open("", "_blank");
     if (!w) return setError("Votre navigateur a bloqué la fenêtre : autorisez les fenêtres pour ce site, puis recommencez.");
     w.document.open();
