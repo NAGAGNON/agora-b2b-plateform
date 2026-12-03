@@ -14,6 +14,7 @@ import { companyPhotoUrl } from "@/lib/storage-urls";
 import { InviteMemberForm, MemberControls } from "@/components/dashboard/profile-forms";
 import { COMPANY_ROLE_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
+import { CandidatureInfoForm } from "@/components/companies/candidature-info-form";
 
 export const metadata = { title: "Entreprise" };
 
@@ -30,6 +31,7 @@ export default async function CompanySettingsPage() {
     getDepartments(),
     supabase.from("company_photos").select("id, storage_path, caption").eq("company_id", cid).order("position").order("created_at"),
   ]);
+  const { data: dc } = await supabase.from("company_dc_info").select("*").eq("company_id", cid).maybeSingle();
   if (!company) return null;
   const profile = Array.isArray(company.profile) ? company.profile[0] : company.profile;
   return (
@@ -85,6 +87,44 @@ export default async function CompanySettingsPage() {
           )}
         </div>
       </Card>
+      {isAdmin && (
+        <Card id="candidatures" className="scroll-mt-28">
+          <CardHeader title="Informations pour vos candidatures" description="Facultatif : remplies une fois, elles pré-remplissent vos documents à chaque appel d'offres." />
+          <details className="group p-5">
+            <summary className="cursor-pointer text-sm font-semibold text-teal-700">{dc ? "Voir et modifier mes informations" : "Remplir maintenant"}</summary>
+            <div className="mt-4">
+              <CandidatureInfoForm
+                initial={{
+                  street: dc?.street ?? "",
+                  postal_code: dc?.postal_code ?? company.postal_code ?? "",
+                  city: dc?.city ?? company.city ?? "",
+                  head_office: dc?.head_office ?? "",
+                  siret: dc?.siret ?? "",
+                  legal_form: dc?.legal_form ?? "",
+                  is_sme: (dc?.is_sme as "oui" | "non" | null) ?? "",
+                  email: dc?.email ?? profile?.contact_email ?? "",
+                  phone: dc?.phone ?? profile?.contact_phone ?? "",
+                  registry: dc?.registry ?? "",
+                  proof_url: dc?.proof_url ?? "",
+                  last_fiscal_year: dc?.last_fiscal_year ?? "",
+                  fiscal_year_end: dc?.fiscal_year_end ?? "",
+                  revenue_1: dc?.revenue_1 ?? "",
+                  revenue_2: dc?.revenue_2 ?? "",
+                  revenue_3: dc?.revenue_3 ?? "",
+                  insurance: dc?.insurance ?? "",
+                  decennale: (dc?.decennale as "oui" | "non" | null) ?? "",
+                  employees: dc?.employees ?? profile?.employees_range ?? "",
+                  certifications: dc?.certifications ?? (profile?.certifications ?? []).join(", "),
+                  references_text: dc?.references_text ?? profile?.references_text ?? "",
+                  signatory_name: dc?.signatory_name ?? session.profile.full_name ?? "",
+                  signatory_role: dc?.signatory_role ?? "",
+                  is_legal_rep: (dc?.is_legal_rep as "oui" | "non" | null) ?? "",
+                }}
+              />
+            </div>
+          </details>
+        </Card>
+      )}
       <Card id="equipe" className="scroll-mt-28">
         <CardHeader title="Mon équipe" description="Travaillez à plusieurs : tous les membres voient les candidatures, le journal et l'assistant, et peuvent publier et répondre au nom de l'entreprise. Les administrateurs gèrent le profil et l'équipe." />
         <ul className="divide-y divide-slate-100">

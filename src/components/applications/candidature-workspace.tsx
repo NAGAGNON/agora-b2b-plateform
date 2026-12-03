@@ -70,7 +70,7 @@ import { DepositVideo } from "@/components/applications/deposit-video";
 import { MemoirForm } from "@/components/applications/memoir-form";
 import { RefsForm } from "@/components/applications/refs-form";
 import { DelegationForm } from "@/components/applications/delegation-form";
-import { readMemoir } from "@/lib/memoir-data";
+import { readMemoir, withDefaults } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
 export type WorkspaceData = {
@@ -98,6 +98,7 @@ export type WorkspaceData = {
   memoirData?: unknown;
   /** La personne qui signe est-elle le représentant légal ? (« non » : délégation de pouvoir à fournir) */
   legalRep?: string | null;
+  memoirDefaults?: unknown;
   brief: TenderBrief | null;
   briefAllowed: boolean;
   canLoadBrief: boolean;
@@ -643,7 +644,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           <MemoirForm
             id={data.id}
             meta={{ title: data.title, buyer: data.buyer, reference: data.reference, company: { ...data.company, logo: data.company.logo ?? null } }}
-            initial={readMemoir(data.memoirData, brief?.summary ?? null)}
+            initial={data.memoirData ? readMemoir(data.memoirData, brief?.summary ?? null) : withDefaults(readMemoir(null, brief?.summary ?? null), data.memoirDefaults)}
             fresh={!data.memoirData}
             scoring={brief ? notationLine(brief) : null}
             onClose={() => setMemoirOpen(false)}

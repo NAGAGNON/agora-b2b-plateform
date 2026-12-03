@@ -6,9 +6,10 @@ import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
+import { logServerError } from "@/lib/errors";
 import { APPLICATION_GUIDE } from "@/lib/application-guide";
 import { ChecksSchema, RESULT_LABEL, ResultSchema, SubmissionSchema, readJourney, type Journey, type Submission } from "@/lib/journey";
-import type { Database } from "@/lib/database.types";
+import type { Database, Json } from "@/lib/database.types";
 
 type Stage = Database["public"]["Enums"]["pipeline_stage"];
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -444,6 +445,13 @@ export async function saveMemoirData(opportunityId: string, data: unknown, text:
   const { error } = item
     ? await db.from("pipeline_items").update(row).eq("id", item.id)
     : await db.from("pipeline_items").insert({ company_id: cid, opportunity_id: opportunityId, stage: "RESPONSE_PREPARING", ...row });
-  if (!error) await markWorkStarted(db, cid, opportunityId);
+  if (!error) {
+    await markWorkStarted(db, cid, opportunityId);
+    // Ce qui sert d'un marché à l'autre est gardé pour pré-remplir le prochain mémoire (sans bloquer si la colonne manque)
+    const d = JSON.parse(json) as Record<string, Json> | null ?? {};
+    const defaults = { team: d.team, equipment: d.equipment, environment: d.environment, safety: d.safety, quality: d.quality };
+    const { error: e2 } = await db.from("company_dc_info").upsert({ company_id: cid, memoir_defaults: defaults, updated_by: session.userId, updated_at: new Date().toISOString() });
+    if (e2) logServerError("memoir defaults", e2);
+  }
   return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
 }

@@ -122,3 +122,10 @@ export function mergeSuggestion(d: MemoirData, s: Suggestion, me?: { name: strin
   }
   return out;
 }
+
+/** Nouveau mémoire : reprend l'équipe, le matériel et les textes du mémoire précédent de l'entreprise. */
+export function withDefaults(d: MemoirData, raw: unknown): MemoirData {
+  if (!raw || typeof raw !== "object") return d;
+  const r = readMemoir(raw, null);
+  return { ...d, team: r.team, equipment: r.equipment, environment: r.environment, safety: r.safety, quality: r.quality };
+}

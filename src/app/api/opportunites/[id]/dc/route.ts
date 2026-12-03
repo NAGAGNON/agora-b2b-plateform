@@ -41,7 +41,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     siret: dc?.siret ?? null,
     legal_form: dc?.legal_form ?? null,
     revenue: [dc?.revenue_1 ?? null, dc?.revenue_2 ?? null, dc?.revenue_3 ?? null],
-    signatory_name: dc?.signatory_name ?? null,
+    // Par défaut, la personne inscrite : elle n'a plus qu'à vérifier
+    signatory_name: dc?.signatory_name ?? (session.profile.full_name?.trim() || null),
     signatory_role: dc?.signatory_role ?? null,
     head_office: dc?.head_office ?? null,
     is_sme: dc?.is_sme ?? null,

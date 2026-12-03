@@ -12,7 +12,7 @@ import { saveDcInfo, type DcInfoInput } from "@/app/actions/dc-info";
  */
 type Field = { key: keyof DcInfoInput; label: string; hint?: string; long?: boolean; choice?: string[]; dc2?: boolean };
 /** Rubriques dans l'ordre des formulaires officiels (DC1 2019, DC2 2023). */
-const FIELDS: { title: string; fields: Field[]; dc2?: boolean }[] = [
+export const FIELDS: { title: string; fields: Field[]; dc2?: boolean }[] = [
   {
     title: "Votre entreprise",
     fields: [
