@@ -60,7 +60,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
             status: "VALIDATED",
             dry_run: settings.dry_run,
             min_score: 0,
-            subject_template: `${co!.name} souhaite se présenter à {entreprise}`,
+            subject_template: `${co!.name} souhaite travailler avec {entreprise}`,
             intro_template: JSON.stringify(presented),
             updated_at: new Date().toISOString(),
           })
@@ -82,7 +82,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         score: 100,
         reasons: ["Ciblage choisi par l'entreprise présentée"],
         status: "PENDING",
-        subject: `${co?.name ?? "Une entreprise"} souhaite se présenter à ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
+        subject: `${co?.name ?? "Une entreprise"} souhaite travailler avec ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
       }));
       const { error: insErr } = await db.from("outreach_recipients").upsert(rows, { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true });
       if (insErr) throw insErr;

@@ -46,7 +46,7 @@ describe("campagnes de visibilité", () => {
     });
     expect(mail.html).toContain("Maintenance de chaudières à Brest");
     expect(mail.html).toContain("Intervention sous 48 h");
-    expect(mail.text).toContain("- Intervention sous 48 h");
+    expect(mail.text).toContain("✓ Intervention sous 48 h");
   });
 });
 
