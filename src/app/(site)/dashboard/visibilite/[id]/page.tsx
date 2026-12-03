@@ -8,6 +8,7 @@ import { BOOST_STATUS_LABEL, totalPresentations, type Daily, type Duration } fro
 import { campaignReport, nothingReason } from "@/lib/visibility-report";
 import { PresentedByDay } from "@/components/visibility/presented-by-day";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
+import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { cn } from "@/lib/cn";
 
 export const metadata = { title: "Suivi de ma campagne" };
@@ -66,6 +67,8 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
         )}
         {waiting && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-sm">{waiting}</p>}
       </header>
+
+      {b.status === "ACTIVE" && <ProfileReadiness companyId={session.activeCompany.company.id} hasLogo={!!session.activeCompany.company.logo_path} context="campaign" />}
 
       <section className="grid grid-cols-3 gap-3" aria-label="Vos retours">
         {[

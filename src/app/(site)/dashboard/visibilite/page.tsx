@@ -3,6 +3,7 @@ import { CalendarDays, Crown, Eye, Mail, Megaphone, MessageSquare, Target, Users
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { Notice } from "@/components/ui/notice";
 import { BoostForm, type TargetingOptions } from "@/components/dashboard/boost-form";
+import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { HubNav } from "@/components/prospection/hub-nav";
 import { NewCampaign } from "@/components/dashboard/new-campaign";
 import { CancelBoostButton, EditAdForm } from "@/components/dashboard/boost-actions";
@@ -314,6 +315,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
 
       {isAdmin ? (
         <NewCampaign open={!boosts?.length}>
+        <ProfileReadiness companyId={session.activeCompany.company.id} hasLogo={!!session.activeCompany.company.logo_path} context="launch" />
         <BoostForm
           targets={targets}
           freeLaunch={free}
