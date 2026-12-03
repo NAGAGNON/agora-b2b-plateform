@@ -33,20 +33,16 @@ test.afterAll(async () => {
   await db.from("opportunities").delete().eq("id", id);
 });
 
-test("« Oui, je prépare ma candidature » : la page remonte au guide de dépôt, étape 1 ouverte", async ({ browser }) => {
+test("Candidature encore « à l'étude » : on arrive directement sur le guide de dépôt, étape 1 ouverte", async ({ browser }) => {
   test.setTimeout(90_000);
   await db.from("pipeline_items").update({ stage: "DETECTED", guide_done: [] }).eq("opportunity_id", id);
   const page = await newPage(browser, { width: 390, height: 844 });
   await login(page, "acheteur@demo.linkprob2b.test");
   await page.goto(`/dashboard/candidatures/${id}`);
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const yes = page.getByRole("button", { name: /Oui, je prépare ma candidature/ });
-  await yes.scrollIntoViewIfNeeded();
-  await yes.click();
   const panel = page.getByTestId("deposit-panel");
-  await page.waitForTimeout(900);
-  await expect(panel).toBeInViewport();
+  await expect(panel).toBeVisible();
   await expect(panel.getByTestId("deposit-step-1")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: /Oui, je prépare ma candidature/ })).toHaveCount(0);
 });
 
 test("Guide de dépôt en 3 étapes : encart en tête, vérification de l'éligibilité avant de déposer", async ({ browser }) => {
@@ -62,4 +58,30 @@ test("Guide de dépôt en 3 étapes : encart en tête, vérification de l'éligi
   await panel.getByTestId("deposit-next-1").click();
   await expect(panel.getByTestId("deposit-step-2")).toHaveAttribute("aria-expanded", "true");
   await expect(panel.getByTestId("download-dc1")).toHaveCount(0);
+  await expect(panel.getByTestId("deposit-signup")).toHaveCount(0);
+});
+
+test("DC1/DC2 remplis et signés sur le site, puis téléchargés", async ({ browser }) => {
+  test.setTimeout(120_000);
+  await db.from("pipeline_items").update({ stage: "RESPONSE_PREPARING", guide_done: [] }).eq("opportunity_id", id);
+  const page = await newPage(browser, { width: 390, height: 844 });
+  await login(page, "acheteur@demo.linkprob2b.test");
+  await page.goto(`/dashboard/candidatures/${id}`);
+  await page.getByTestId("download-dc1").click();
+  const form = page.getByTestId("dc-form");
+  await expect(form).toBeVisible();
+  await form.getByTestId("dc-field-street").fill("3 rue du Test");
+  await form.getByTestId("dc-field-siret").fill("123 456 789 00012");
+  await form.getByTestId("dc-next-info").click();
+  await form.getByTestId("dc-mode-initials").click();
+  await form.getByTestId("dc-initials").fill("J.T.");
+  await form.getByTestId("dc-next-sign").click();
+  await expect(form.getByTestId("dc-downloads")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), form.getByTestId("dc-word-dc1").click()]);
+  expect(dl.suggestedFilename()).toMatch(/^DC1-.*\.doc$/);
+  const { data: u } = await db.from("users").select("id").eq("email", "acheteur@demo.linkprob2b.test").single();
+  const { data: m } = await db.from("company_members").select("company_id").eq("user_id", u!.id).limit(1).single();
+  const { data: saved } = await db.from("company_dc_info").select("street, siret").eq("company_id", m!.company_id).single();
+  expect(saved).toEqual({ street: "3 rue du Test", siret: "12345678900012" });
+  await db.from("company_dc_info").delete().eq("company_id", m!.company_id);
 });

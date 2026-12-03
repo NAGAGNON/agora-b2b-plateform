@@ -44,6 +44,7 @@ import {
   Landmark,
   ListChecks,
   Layers,
+  X,
 } from "lucide-react";
 import { offersLabel } from "@/lib/award-format";
 import { cn } from "@/lib/cn";
@@ -63,6 +64,7 @@ import { StepsProgress } from "@/components/applications/steps-progress";
 import { ChecksList, ResultTracker, SubmissionForm } from "@/components/applications/journey-steps";
 import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
+import { DcForm } from "@/components/applications/dc-form";
 
 export type WorkspaceData = {
   id: string;
@@ -153,7 +155,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
   const sent = ["RESPONSE_SENT", "DISCUSSION", "NEGOTIATION", "WON", "LOST"].includes(stage);
   // Offre « à l'étude » : la personne découvre avant de décider de répondre
-  const discovery = ["DETECTED", "QUALIFIED", "INTERESTED"].includes(stage);
+  // Plus d'étape « à l'étude » : on arrive directement sur le dépôt (conditions + 3 étapes). Le stade enregistré ne change pas.
+  const discovery = false;
   // « Oui, je prépare » : la personne est emmenée à l'étape 1, ouverte, pour savoir tout de suite quoi faire
   const prepare = () =>
     start(async () => {
@@ -603,6 +606,19 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           )}
         </div>
       </section>
+      {!sent && brief && (brief.summary || visitHot) && (
+        <section className="plan-in rounded-2xl bg-white px-4 py-3 text-sm shadow-sm ring-1 ring-slate-200" data-testid="brief-mini">
+          {brief.summary && (
+            <p>
+              <span className="font-semibold text-navy">Ce que veut l&apos;acheteur : </span>
+              {brief.summary.length > 180 ? `${brief.summary.slice(0, 177).replace(/\s+\S*$/, "")}…` : brief.summary}
+            </p>
+          )}
+          {visitHot && (
+            <p className="mt-1 font-semibold text-rose-700">À ne pas manquer : la visite des lieux est obligatoire ({brief.site_visit}).</p>
+          )}
+        </section>
+      )}
       {!discovery && !sent && (
         <DepositPanel
           id={data.id}
@@ -612,6 +628,8 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           documents={depositDocuments(brief?.documents)}
           onDeposit={goToDeposit}
           onMemoir={() => scrollTo(4)}
+          brief={brief}
+          mine={data.mine}
         />
       )}
 
@@ -1095,6 +1113,71 @@ function Conditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; i
           {mine.length ? "Mettre à jour mes certifications" : "Ajouter mes certifications"}
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** Capture du site de l'acheteur, avec le bouton où cliquer entouré (agrandie au clic). */
+function GuideShot({ src, caption }: { src: string; caption: string }) {
+  return (
+    <figure className="mt-3" data-testid="guide-shot">
+      <a href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-slate-200">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={caption} width={960} height={540} loading="lazy" className="h-auto w-full" />
+      </a>
+      <figcaption className="mt-1.5 text-xs font-semibold text-slate-600">{caption}</figcaption>
+    </figure>
+  );
+}
+
+/** Les conditions pour répondre, en clair : chaque condition, et ce qu'il faut faire pour la remplir. */
+function SimpleConditions({ brief, mine, id }: { brief: TenderBrief; mine: string[]; id: string }) {
+  const certs = (brief.certifications ?? []).map((c) => ({ label: c, status: certStatus(c, mine) }));
+  const other = brief.capacity ?? [];
+  const missing = certs.some((c) => c.status === "missing");
+  if (!certs.length && !other.length)
+    return (
+      <p className="mt-4 flex items-center gap-2 rounded-2xl bg-teal-50 p-3 text-sm font-semibold text-teal-800 ring-1 ring-teal/30" data-testid="simple-conditions">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden /> Conditions pour répondre : aucune condition particulière dans l&apos;annonce.
+      </p>
+    );
+  return (
+    <div className={cn("mt-4 rounded-2xl p-4 text-sm ring-1", missing ? "bg-rose-50/60 ring-rose-200" : "bg-slate-50 ring-slate-200")} data-testid="simple-conditions">
+      <p className="font-semibold text-navy">Les conditions pour répondre</p>
+      <ul className="mt-2 space-y-2">
+        {certs.map((c) => (
+          <li key={c.label} className="flex items-start gap-2">
+            {c.status === "ok" ? <Check className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden /> : c.status === "missing" ? <X className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden /> : <CircleHelp className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />}
+            <span>
+              <span className="font-semibold text-navy">{c.label}</span>
+              {" : "}
+              {c.status === "ok" ? (
+                "vous l'avez."
+              ) : c.status === "missing" ? (
+                <>
+                  vous ne l&apos;avez pas sur votre fiche. Répondez avec une entreprise qui l&apos;a (
+                  <Link href={`/publier?partenaire=${id}`} className="font-semibold text-teal-700 underline">trouver un partenaire</Link>
+                  ), ou{" "}
+                  <Link href="/dashboard/entreprise" className="font-semibold text-teal-700 underline">ajoutez-la</Link> si vous l&apos;avez.
+                </>
+              ) : (
+                <>
+                  vérifiez que vous l&apos;avez, puis{" "}
+                  <Link href="/dashboard/entreprise" className="font-semibold text-teal-700 underline">ajoutez-la à votre fiche</Link>.
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+        {other.map((o) => (
+          <li key={o} className="flex items-start gap-2">
+            <CircleHelp className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />
+            <span>
+              {o} <span className="text-slate-500">: à montrer dans votre dossier (preuve ou explication).</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -1800,9 +1883,10 @@ function assistantSuggestions(brief: TenderBrief | null, mine: string[]): string
 
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void }) {
+function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir, brief, mine }: { id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[] }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
+  const [dcOpen, setDcOpen] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>(() => {
     try {
       return typeof window === "undefined" ? [] : (JSON.parse(window.localStorage.getItem(key) ?? "[]") as number[]);
@@ -1833,8 +1917,12 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
                   <p className="mt-1">{d.what}</p>
                 </details>
                 {d.action === "dc1" || d.action === "dc2" ? (
-                  <a href={`/api/opportunites/${id}/dc?form=${d.action}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
-                    <Download className="size-3.5" aria-hidden /> Télécharger mon {d.action.toUpperCase()} pré-rempli (Word)
+                  <button type="button" onClick={() => setDcOpen(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white" data-testid={`download-${d.action}`}>
+                    <PenLine className="size-3.5" aria-hidden /> {/dume/i.test(d.name) ? "Préparer mes informations ici" : `Remplir et signer mon ${d.action.toUpperCase()} ici`}
+                  </button>
+                ) : d.link ? (
+                  <a href={d.link.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-navy ring-1 ring-slate-300">
+                    <ExternalLink className="size-3.5" aria-hidden /> {d.link.label}
                   </a>
                 ) : d.action === "memoir" ? (
                   <button type="button" onClick={onMemoir} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">
@@ -1853,7 +1941,13 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
       body: (
         <>
           <p>{site.account}</p>
-          <p className="mt-2">{site.find}</p>
+          {site.signup && (
+            <a href={site.signup} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white" data-testid="deposit-signup">
+              <ExternalLink className="size-4" aria-hidden /> {site.key === "generic" ? "Ouvrir le site de l'acheteur" : `Créer mon compte sur ${site.name.split(" (")[0]}`}
+            </a>
+          )}
+          {site.shots?.account && <GuideShot {...site.shots.account} />}
+          <p className="mt-3">{site.find}</p>
           <p className="mt-2 text-slate-500">Astuce : faites-le dès aujourd&apos;hui. La validation du compte peut prendre un peu de temps.</p>
         </>
       ),
@@ -1863,6 +1957,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
       body: (
         <>
           <p>{site.deposit}</p>
+          {site.shots?.deposit && <GuideShot {...site.shots.deposit} />}
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Déposez au plus tard la veille : une offre arrivée une minute trop tard est refusée.</li>
             <li>Gardez l&apos;accusé de dépôt (e-mail ou PDF) : c&apos;est votre preuve.</li>
@@ -1874,6 +1969,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
   ];
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
+      {dcOpen && createPortal(<DcForm id={id} onClose={() => setDcOpen(false)} />, document.body)}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-heading text-xl font-bold text-navy">
@@ -1887,6 +1983,7 @@ function DepositPanel({ id, platform, url, days, documents, onDeposit, onMemoir 
           </span>
         )}
       </div>
+      {brief && <SimpleConditions brief={brief} mine={mine} id={id} />}
       <ol className="mt-4 space-y-2">
         {steps.map((st, i) => (
           <li key={st.title} className={cn("rounded-2xl ring-1", open === i ? "bg-teal-50/60 ring-teal/40" : "ring-slate-200")}>

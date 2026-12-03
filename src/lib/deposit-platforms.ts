@@ -3,7 +3,7 @@
  * on donne le chemin habituel et on le dit (« en général »), sans promettre un intitulé précis.
  * Fonctions pures (testées).
  */
-export type DepositPlatform = { key: string; name: string; account: string; find: string; deposit: string; tips: string[] };
+export type DepositPlatform = { key: string; name: string; account: string; find: string; deposit: string; tips: string[]; signup: string | null; shots?: { account?: { src: string; caption: string }; deposit?: { src: string; caption: string } } };
 
 const GENERIC: DepositPlatform = {
   key: "generic",
@@ -12,12 +12,32 @@ const GENERIC: DepositPlatform = {
   find: "Retrouvez la consultation : le lien LinkProB2B vous y amène directement. Sinon, cherchez-la avec sa référence ou son titre.",
   deposit: "Dans la consultation, cliquez sur le bouton de réponse (souvent « Déposer », « Répondre » ou « Remettre une offre »), ajoutez vos fichiers un par un, puis validez l'envoi.",
   tips: [],
+  signup: null,
 };
 
-const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips"> & { tips?: string[] } }[] = [
+/** Page d'inscription « entreprise » de chaque site (vérifiée sur les sites). Sinon, la page d'accueil du site de l'acheteur. */
+const ATEXO = "/index.php?page=Entreprise.EntrepriseHome&goto=%3Fpage%3DEntreprise.AccueilEntreprise";
+function signupUrl(key: string, u: URL): string {
+  switch (key) {
+    case "place":
+      return `https://www.marches-publics.gouv.fr${ATEXO}`;
+    case "localtrust":
+      return `${u.origin}${ATEXO}`;
+    case "dematis":
+      return `${u.origin}/pack/index/enregistremententreprise`;
+    case "maximilien":
+      return "https://marches.maximilien.fr/entreprise";
+    case "megalis":
+      return "https://marches.megalis.bretagne.bzh/entreprise";
+    default:
+      return u.origin;
+  }
+}
+
+const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips" | "signup"> & { tips?: string[] } }[] = [
   {
     match: /marches-publics\.gouv\.fr/,
-    p: { key: "place", name: "PLACE (marches-publics.gouv.fr)", account: "Cliquez sur « Entreprise » puis « S'inscrire » : un compte gratuit, avec votre SIRET. Validez-le avec le lien reçu par e-mail.", find: "Ouvrez la consultation (le lien vous y amène) ; vous pouvez aussi la chercher avec sa référence.", deposit: "Dans la consultation, utilisez « Déposer une réponse » (ou « Répondre »), joignez vos fichiers, puis validez : vous recevez un accusé de réception par e-mail." },
+    p: { key: "place", name: "PLACE (marches-publics.gouv.fr)", shots: { account: { src: "/guides/place-compte.webp", caption: "Sur PLACE : entrez votre SIREN et votre SIRET dans le cadre entouré, puis « OK »." } }, account: "Cliquez sur « Entreprise » puis « S'inscrire » : un compte gratuit, avec votre SIRET. Validez-le avec le lien reçu par e-mail.", find: "Ouvrez la consultation (le lien vous y amène) ; vous pouvez aussi la chercher avec sa référence.", deposit: "Dans la consultation, utilisez « Déposer une réponse » (ou « Répondre »), joignez vos fichiers, puis validez : vous recevez un accusé de réception par e-mail." },
   },
   {
     match: /marches-publics\.info|aws-france|achatpublic\.com/,
@@ -25,7 +45,7 @@ const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips"> & { tips?: st
   },
   {
     match: /e-marchespublics\.com|dematis/,
-    p: { key: "dematis", name: "e-marchespublics (Dematis)", account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET et une adresse e-mail que vous consultez.", find: "Le lien ouvre la consultation. Téléchargez d'abord le dossier (DCE) : il faut souvent être connecté.", deposit: "Dans la consultation, cliquez sur le bouton de réponse électronique (« Déposer » / « Remettre une offre »), ajoutez vos fichiers, puis validez. Un accusé de réception vous est envoyé." },
+    p: { key: "dematis", name: "e-marchespublics (Dematis)", shots: { account: { src: "/guides/dematis-compte.webp", caption: "Sur e-marchespublics : cliquez sur « Créer un compte », dans la colonne de gauche." }, deposit: { src: "/guides/dematis-depot.webp", caption: "Dans la consultation, ouvrez l'onglet « depot » pour envoyer vos fichiers." } }, account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET et une adresse e-mail que vous consultez.", find: "Le lien ouvre la consultation. Téléchargez d'abord le dossier (DCE) : il faut souvent être connecté.", deposit: "Dans la consultation, cliquez sur le bouton de réponse électronique (« Déposer » / « Remettre une offre »), ajoutez vos fichiers, puis validez. Un accusé de réception vous est envoyé." },
   },
   {
     match: /maximilien\.fr/,
@@ -37,32 +57,35 @@ const PLATFORMS: { match: RegExp; p: Omit<DepositPlatform, "tips"> & { tips?: st
   },
   {
     match: /local-trust\.com/,
-    p: { key: "localtrust", name: "Local Trust", account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET.", find: "Ouvrez la consultation par le lien.", deposit: "Cliquez sur « Répondre », ajoutez vos fichiers puis validez l'envoi. Gardez l'accusé de dépôt." },
+    p: { key: "localtrust", name: "Local Trust", shots: { account: { src: "/guides/localtrust-compte.webp", caption: "Sur Local Trust : entrez votre SIREN et votre SIRET dans le cadre entouré, puis « OK »." } }, account: "Créez un compte entreprise gratuit (« Inscription »), avec votre SIRET.", find: "Ouvrez la consultation par le lien.", deposit: "Cliquez sur « Répondre », ajoutez vos fichiers puis validez l'envoi. Gardez l'accusé de dépôt." },
   },
 ];
 
 export function depositPlatform(url: string | null | undefined): DepositPlatform {
   if (!url) return GENERIC;
-  let host = "";
+  let u: URL;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    u = new URL(url);
   } catch {
     return GENERIC;
   }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return GENERIC;
+  const host = u.hostname.toLowerCase();
   const hit = PLATFORMS.find((x) => x.match.test(host));
-  return hit ? { ...GENERIC, ...hit.p, tips: hit.p.tips ?? [] } : GENERIC;
+  const p = hit ? { ...GENERIC, ...hit.p, tips: hit.p.tips ?? [] } : GENERIC;
+  return { ...p, signup: signupUrl(p.key, u) };
 }
 
-export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" };
+export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir"; link?: { href: string; label: string } };
 
 /** Explication simple de chaque pièce courante (reconnue par mots-clés). */
-const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"] }[] = [
+const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"]; link?: DepositDoc["link"] }[] = [
   { match: /\bdc ?1\b|lettre de candidature/i, what: "La lettre qui dit « je candidate ». Nous la pré-remplissons avec votre fiche entreprise : il reste à signer.", action: "dc1" },
   { match: /\bdc ?2\b|déclaration du candidat/i, what: "Votre carte d'identité d'entreprise : chiffre d'affaires, effectifs, références. Pré-remplie par nous, à compléter.", action: "dc2" },
-  { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne. Souvent proposée directement sur le site de dépôt." },
-  { match: /kbis|extrait/i, what: "Preuve que votre entreprise existe. À télécharger sur infogreffe.fr (ou monidenum.fr), moins de 3 mois." },
-  { match: /urssaf|vigilance|social/i, what: "Attestation que vous êtes à jour de vos cotisations. À télécharger dans votre espace URSSAF." },
-  { match: /fiscal|impôt|impot/i, what: "Attestation que vous êtes à jour de vos impôts. À télécharger dans votre espace professionnel impots.gouv.fr." },
+  { match: /dume/i, what: "La version européenne du DC1 + DC2, à remplir en ligne sur le site de dépôt. Vos informations sont les mêmes : remplissez-les ici une fois, puis recopiez-les.", action: "dc1" },
+  { match: /kbis|extrait/i, what: "Preuve que votre entreprise existe. À télécharger sur infogreffe.fr (ou monidenum.fr), moins de 3 mois.", link: { href: "https://www.infogreffe.fr", label: "Obtenir mon Kbis" } },
+  { match: /urssaf|vigilance|social/i, what: "Attestation que vous êtes à jour de vos cotisations. À télécharger dans votre espace URSSAF.", link: { href: "https://www.urssaf.fr", label: "Aller sur urssaf.fr" } },
+  { match: /fiscal|impôt|impot/i, what: "Attestation que vous êtes à jour de vos impôts. À télécharger dans votre espace professionnel impots.gouv.fr.", link: { href: "https://www.impots.gouv.fr/professionnel", label: "Aller sur impots.gouv.fr" } },
   { match: /assurance|rc pro|décennale|decennale/i, what: "Attestation de votre assureur pour l'année en cours. Demandez-la par e-mail à votre assureur." },
   { match: /mémoire|memoire|technique/i, what: "Votre réponse détaillée : comment vous ferez le travail. Nous vous aidons à le rédiger, partie par partie.", action: "memoir" },
   { match: /acte d.engagement|\bae\b|atti/i, what: "Le contrat que vous signez avec votre prix. Le modèle est dans le dossier de l'acheteur (DCE)." },
@@ -73,7 +96,7 @@ const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"] }[] 
 
 export function explainDoc(name: string): DepositDoc {
   const hit = EXPLAIN.find((e) => e.match.test(name));
-  return { name, what: hit?.what ?? "Demandé par l'acheteur : le détail est dans son règlement de la consultation (dans le DCE).", action: hit?.action };
+  return { name, what: hit?.what ?? "Demandé par l'acheteur : le détail est dans son règlement de la consultation (dans le DCE).", action: hit?.action, link: hit?.link };
 }
 
 /** Les pièces à préparer avant d'aller sur le site (pièces citées par l'annonce, sinon la liste habituelle), expliquées. */
@@ -81,10 +104,11 @@ export function depositDocuments(fromBrief: string[] | null | undefined): Deposi
   const list = (fromBrief ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 10);
   const names = list.length
     ? list
-    : ["DC1 — lettre de candidature", "DC2 — déclaration du candidat", "Extrait Kbis", "Attestation d'assurance", "Mémoire technique", "Votre prix (bordereau ou devis de l'acheteur)", "Acte d'engagement"];
+    : ["Lettre de candidature (DC1)", "Présentation de votre entreprise (DC2)", "Extrait Kbis", "Attestation d'assurance", "Mémoire technique", "Votre prix (bordereau ou devis de l'acheteur)", "Acte d'engagement"];
   const docs = names.map(explainDoc);
-  // DC1 / DC2 toujours proposés (souvent demandés sans être cités dans l'avis)
-  for (const [n, a] of [["DC1 — lettre de candidature", "dc1"], ["DC2 — déclaration du candidat", "dc2"]] as const)
+  // DC1 / DC2 proposés (souvent demandés sans être cités dans l'avis), sauf si l'acheteur demande le DUME qui les remplace.
+  if (!docs.some((d) => /dume/i.test(d.name)))
+    for (const [n, a] of [["Lettre de candidature (DC1)", "dc1"], ["Présentation de votre entreprise (DC2)", "dc2"]] as const)
     if (!docs.some((d) => d.action === a)) docs.unshift(explainDoc(n));
   return docs;
 }

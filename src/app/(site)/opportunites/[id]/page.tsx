@@ -474,6 +474,37 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 </p>
               )}
 
+              {compatInput ? (
+                <CompatibilityCard
+                  {...compatInput}
+                  opportunityId={o.id}
+                  locked={compatLocked}
+                  canEdit={session?.activeCompany?.role === "COMPANY_ADMIN"}
+                  actions={
+                    <>
+                {guided ? (
+                  <>
+                    <OfferChoices
+                      opportunityId={o.id}
+                      signedIn={Boolean(session)}
+                      hasCompany={Boolean(session?.activeCompany)}
+                      started={Boolean(pipeline?.data)}
+                      saved={Boolean(fav?.data)}
+                      declined={prompt?.data?.answer === "NOT_FOR_ME"}
+                    />
+                  </>
+                ) : source?.original_url ? (
+                  <>
+                    <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className={buttonClasses({ full: true, size: "lg" })}>
+                      Consulter l&apos;opportunité originale <ExternalLink className="size-4" aria-hidden />
+                    </a>
+                    <p className="mt-2 text-center text-xs text-slate-500">Ouvre le site source dans un nouvel onglet.</p>
+                  </>
+                ) : null}
+                                  </>
+                  }
+                  middle={
+                    <>
               {what && (
                 <div className="mt-5 rounded-2xl bg-gradient-to-br from-sky to-white p-4 ring-1 ring-slate-200 sm:mt-6 sm:p-5" data-testid="offer-what">
                   <p className="text-xs font-bold tracking-wide text-teal-700 uppercase">Ce que cherche l&apos;acheteur</p>
@@ -504,13 +535,43 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 )}
               </ul>
 
-              {compatInput ? (
-                <CompatibilityCard {...compatInput} opportunityId={o.id} locked={compatLocked} canEdit={session?.activeCompany?.role === "COMPANY_ADMIN"} />
+                    </>
+                  }
+                />
               ) : (
-                guided && <CompatibilityTeaser signedIn={Boolean(session)} />
+                <>
+              {what && (
+                <div className="mt-5 rounded-2xl bg-gradient-to-br from-sky to-white p-4 ring-1 ring-slate-200 sm:mt-6 sm:p-5" data-testid="offer-what">
+                  <p className="text-xs font-bold tracking-wide text-teal-700 uppercase">Ce que cherche l&apos;acheteur</p>
+                  <p className="mt-1.5 leading-relaxed text-navy sm:text-[17px]">{what}</p>
+                </div>
               )}
 
-              <div className="mt-6">
+              <ul className="mt-4 flex flex-wrap gap-2 text-sm">
+                <li className={`inline-flex max-w-full items-start gap-1.5 rounded-2xl px-3 py-1.5 ring-1 ${days !== null && days >= 0 && days <= 5 ? "bg-rose-50 text-rose-800 ring-rose-200" : "bg-white text-slate-700 ring-slate-200"}`}>
+                  <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="opacity-70">Date limite : </span>
+                    <strong className="font-semibold">{o.response_deadline ? formatDate(o.response_deadline) : "voir l'annonce"}</strong>
+                    {deadline && <span className="font-semibold opacity-80"> · {deadline.toLowerCase()}</span>}
+                  </span>
+                </li>
+                {where && (
+                  <li className="inline-flex max-w-full items-center gap-1.5 rounded-2xl bg-white px-3 py-1.5 text-slate-700 ring-1 ring-slate-200">
+                    <MapPin className="size-4 shrink-0" aria-hidden />
+                    <span className="font-semibold">{where}</span>
+                  </li>
+                )}
+                {trade && (
+                  <li className="inline-flex max-w-full items-center gap-1.5 rounded-2xl bg-white px-3 py-1.5 text-slate-700 ring-1 ring-slate-200">
+                    <Tag className="size-4 shrink-0" aria-hidden />
+                    <span className="font-semibold">{trade}</span>
+                  </li>
+                )}
+              </ul>
+
+                  {guided && <CompatibilityTeaser signedIn={Boolean(session)} />}
+                  <div className="mt-6">
                 {guided ? (
                   <>
                     <OfferChoices
@@ -530,7 +591,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                     <p className="mt-2 text-center text-xs text-slate-500">Ouvre le site source dans un nouvel onglet.</p>
                   </>
                 ) : null}
-              </div>
+                                </div>
+                </>
+              )}
             </article>
 
             {official.length > 0 && (

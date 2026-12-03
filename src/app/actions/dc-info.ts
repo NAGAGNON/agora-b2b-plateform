@@ -1,0 +1,46 @@
+"use server";
+
+import { z } from "zod";
+import { getSession } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+/** Enregistre les informations DC1/DC2 de l'entreprise (réutilisées à chaque candidature). La signature n'est jamais envoyée ici. */
+const text = (max: number) => z.string().trim().max(max).optional();
+const DcInfo = z.object({
+  street: text(200),
+  postal_code: text(10),
+  city: text(120),
+  siret: z.union([z.literal(""), z.string().trim().transform((s) => s.replace(/\s+/g, "")).pipe(z.string().regex(/^\d{14}$/, "Le SIRET compte 14 chiffres."))]).optional(),
+  legal_form: text(60),
+  email: z.union([z.literal(""), z.email("E-mail invalide.")]).optional(),
+  phone: text(40),
+  employees: text(40),
+  revenue_1: text(40),
+  revenue_2: text(40),
+  revenue_3: text(40),
+  certifications: text(1000),
+  references_text: text(4000),
+  signatory_name: text(120),
+  signatory_role: text(120),
+});
+export type DcInfoInput = z.input<typeof DcInfo>;
+
+export async function saveDcInfo(input: DcInfoInput): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await getSession();
+  if (!session?.activeCompany) return { ok: false, error: "Connectez-vous avec votre entreprise." };
+  const p = DcInfo.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Informations invalides." };
+  const n = (s?: string) => (s && s.trim() ? s.trim() : null);
+  const d = p.data;
+  const db = await createClient();
+  const { error } = await db.from("company_dc_info").upsert({
+    company_id: session.activeCompany.company.id,
+    street: n(d.street), postal_code: n(d.postal_code), city: n(d.city), siret: n(d.siret), legal_form: n(d.legal_form),
+    email: n(d.email)?.toLowerCase() ?? null, phone: n(d.phone), employees: n(d.employees),
+    revenue_1: n(d.revenue_1), revenue_2: n(d.revenue_2), revenue_3: n(d.revenue_3),
+    certifications: n(d.certifications), references_text: n(d.references_text),
+    signatory_name: n(d.signatory_name), signatory_role: n(d.signatory_role),
+    updated_by: session.userId, updated_at: new Date().toISOString(),
+  });
+  return error ? { ok: false, error: "Enregistrement impossible. Réessayez." } : { ok: true };
+}
