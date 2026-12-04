@@ -9,7 +9,7 @@ const recap: WeeklyRecap = {
   markets: [{ id: "a", title: "Nettoyage de l'ENS Rennes", deadline: "13 janvier", isNew: true }],
   alerts: { total: 3, added: ["Contrats nettoyage 35"] },
   campaigns: ["La présentation de RC Services a été lue par 41 entreprises."],
-  reco: { title: "Ajoutez « X » à vos candidatures", text: "Vous avez consulté le marché « X ».", url: "/dashboard/candidatures/b", label: "b" },
+  reco: { title: "Ajoutez « X » à vos candidatures", text: "Vous avez consulté le marché « X ».", url: "/dashboard/candidatures/b", label: "b", cta: "Ajouter à mes candidatures" },
   unsubscribeUrl: "https://www.linkprob2b.com/api/point-semaine/desabonnement?jeton=t",
 };
 
@@ -22,12 +22,12 @@ describe("point de la semaine", () => {
   it("semaine identifiée par son lundi", () => {
     expect(weekStart(new Date("2026-12-04T18:00:00Z"))).toBe("2026-11-30");
   });
-  it("rendu : logo, sections, bouton Continuer, désinscription, aucun chiffre d'envoi", () => {
+  it("rendu : logo, sections, bouton d'action, désinscription, aucun chiffre d'envoi", () => {
     const { html, text } = renderWeeklyRecap(recap, "https://www.linkprob2b.com");
     expect(html).toContain("Le point de la semaine");
     expect(html).toContain("api/logos/x.png");
     expect(html).toContain("Notre recommandation");
-    expect(html).toContain("Continuer");
+    expect(html).toContain("Ajouter à mes candidatures");
     expect(html).toContain("vous rappellerons la date limite");
     expect(html).toContain("desabonnement");
     expect(text).not.toMatch(/en bref|conseil de la semaine/i);
