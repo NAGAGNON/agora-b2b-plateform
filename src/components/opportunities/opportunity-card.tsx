@@ -44,7 +44,10 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
   const sector = o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null;
   const urgent = Boolean(deadline && !closed && (deadline === "Dernier jour" || /^Encore [1-7] jours?$/.test(deadline)));
   // Résumé des sources externes souvent préfixé par l'acheteur (« OPCO SANTE — Marché de services ») : pas de doublon
-  const summary = o.summary && by && o.summary.startsWith(by) ? o.summary.slice(by.length).replace(/^\s*[—–-]\s*/, "") || null : o.summary;
+  // Projet d'achat public à venir (APProch) : consultation pas encore ouverte, signalé clairement
+  const upcoming = (o.summary ?? "").startsWith("Projet à venir");
+  const rawSummary = upcoming ? (o.summary ?? "").replace(/^Projet à venir(\s*·\s*)?/, "") || null : o.summary;
+  const summary = rawSummary && by && rawSummary.startsWith(by) ? rawSummary.slice(by.length).replace(/^\s*[—–-]\s*/, "") || null : rawSummary;
   const typeLabel = o.type !== "EXTERNAL_OPPORTUNITY" ? OPPORTUNITY_TYPE_LABELS[o.type] : null;
   // « Pourquoi cette offre vous concerne » : membre connecté avec une entreprise, offre ouverte
   const fitProfile = closed ? null : await getFitProfile();
@@ -59,7 +62,7 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
             {o.origin === "EXTERNAL" ? (
               <>
                 {o.type === "PUBLIC_TENDER" ? <Landmark className="size-3.5" aria-hidden /> : <ExternalLink className="size-3.5" aria-hidden />}
-                <span>{typeLabel ?? "Opportunité externe"}</span>
+                <span>{upcoming ? "Projet d'achat à venir" : (typeLabel ?? "Opportunité externe")}</span>
                 <span aria-hidden>·</span>
                 <span className="sr-only">Opportunité externe référencée, source :</span>
                 <span>{o.source_name ?? "Source externe"}</span>
@@ -76,7 +79,8 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
                 )}
               </>
             )}
-            {isNew && <span className="ml-1 rounded-full bg-teal-50 px-1.5 py-px text-[10px] font-bold tracking-normal text-teal-700 normal-case ring-1 ring-teal/30">Nouveau</span>}
+            {upcoming && <span className="ml-1 rounded-full bg-violet-50 px-1.5 py-px text-[10px] font-bold tracking-normal text-violet-800 normal-case ring-1 ring-violet-300">Pas encore ouvert</span>}
+            {isNew && !upcoming && <span className="ml-1 rounded-full bg-teal-50 px-1.5 py-px text-[10px] font-bold tracking-normal text-teal-700 normal-case ring-1 ring-teal/30">Nouveau</span>}
           </p>
           {(closed || o.is_demo) && (
             <div className="mt-1 flex flex-wrap gap-1.5">
