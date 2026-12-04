@@ -174,8 +174,6 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
     try {
       const { data: last } = await db.from("audit_logs").select("created_at").eq("action", "visibility.recap_sent").eq("entity_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (last && now.getTime() - new Date(last.created_at).getTime() < RECAP_MIN_GAP_MS) continue;
-      // Bilan du soir seulement s'il y a des entreprises à relancer ; sinon le « bilan du vendredi soir » suffit
-      if (!(await campaignOpenings(db, b.id))) continue;
       const since = last?.created_at ?? b.starts_at!;
       const days = Math.max(1, Math.round((now.getTime() - new Date(since).getTime()) / 86_400_000));
       const [{ data: co }, { data: members }, report] = await Promise.all([
@@ -186,6 +184,11 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
       const to = (members ?? [])
         .map((m) => (Array.isArray(m.users) ? m.users[0] : m.users) as { email: string; notify_email: boolean; notify_prefs: Record<string, unknown> | null; status: string; is_internal: boolean } | null)
         .filter((u): u is NonNullable<typeof u> => Boolean(u && u.email && u.notify_email && u.status === "ACTIVE" && (u.notify_prefs ?? {})["visibilite"] !== false));
+      // Bilan du soir seulement si au moins une entreprise a ouvert la fiche depuis le dernier bilan (dans la journée) :
+      // sinon rien à dire, le « bilan du vendredi soir » suffit. On ne liste que ces nouvelles ouvertures.
+      const dayStart = new Date(Math.max(new Date(since).getTime(), now.getTime() - 24 * 3_600_000)).toISOString();
+      report.followUps = report.followUps.filter((f) => f.viewedAt >= dayStart);
+      if (!report.followUps.length) continue;
       // Rien d'envoyé alors que des présentations attendent d'être envoyées : le retard vient de chez nous,
       // pas du ciblage. Pas de bilan « 0 » trompeur : il partira une fois les présentations envoyées.
       if (!report.presented.length) {
