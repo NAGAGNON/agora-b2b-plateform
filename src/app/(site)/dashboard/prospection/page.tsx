@@ -8,6 +8,7 @@ import { DAILY_PRESENTATION_CAP, PLAN_LABEL, type PlanCode } from "@/lib/billing
 import { getSectors } from "@/lib/queries/platform";
 import { COMPANY_KIND_LABELS, COMPANY_SIZE_LABELS } from "@/lib/constants";
 import { loadHub, parisDay, type Contacted } from "@/lib/prospection-hub";
+import { ProspectionTips } from "@/components/prospection/tips";
 import { HubNav } from "@/components/prospection/hub-nav";
 import { ActivityChart, Funnel, KpiCard, delta } from "@/components/prospection/charts";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
@@ -71,6 +72,7 @@ export default async function ProspectionHubPage() {
     <div className="flex min-w-0 flex-col gap-6">
       <LiveRefresh />
       <HubNav active="vue" />
+      <ProspectionTips />
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>

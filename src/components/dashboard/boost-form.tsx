@@ -449,6 +449,10 @@ export function BoostForm({
                 </a>
               </div>
             )}
+            <p className="mb-3 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-900 ring-1 ring-teal-100">
+              Nous vous proposons une annonce écrite pour obtenir des réponses, à partir de votre fiche. Modifiez-la comme vous le souhaitez :
+              ajoutez si c&apos;est vrai pour vous une offre concrète (devis gratuit, délai d&apos;intervention, disponibilité).
+            </p>
             <div className="grid gap-5 xl:grid-cols-2">
               <div className="space-y-3">
                 <label className="block">
