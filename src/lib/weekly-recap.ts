@@ -134,6 +134,8 @@ export function alertSentence(a: { total: number; added: string[] }): string {
     : "Nous continuons de surveiller pour vous chaque matin les nouveaux marchés de votre alerte.";
 }
 
+export const FIRST_WEEK = "2026-12-07";
+
 type Db = ReturnType<typeof createAdminClient>;
 type Mentioned = { markets?: string[]; reco?: string[] };
 
@@ -143,6 +145,8 @@ export async function queueWeeklyRecaps(opts: { force?: boolean; onlyUserIds?: s
   const db = createAdminClient();
   const base = siteUrl();
   const week = weekStart();
+  // Premier envoi le vendredi 11 décembre 2026 (demande du fondateur : pas le 4)
+  if (!opts.force && week < FIRST_WEEK) return { queued: 0, skipped: "premier envoi le 11/12" };
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
 
   // Membres ayant fait au moins une action dans la semaine
