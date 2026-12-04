@@ -271,23 +271,28 @@ export function mapGenericRecord(r: Record<string, unknown>, config: SourceConfi
   const cpv = asArray(get("cpv")).map((c) => c.replace(/\D/g, "")).filter((c) => c.length >= 2);
   const desc = cleanString(get("description"), 1500);
   const { sector } = classifySector(cpv, `${title} ${desc ?? ""}`);
+  // Projet d'achat à venir (APProch) : la consultation n'est pas encore ouverte, on l'annonce clairement
+  const upcoming = config.upcoming === true;
+  const planned = upcoming ? toDate(get("published")) : null;
+  const plannedLabel = planned ? new Date(planned).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "Europe/Paris" }) : null;
+  const upcomingLine = upcoming ? `Projet d'achat à venir : la consultation n'est pas encore ouverte${plannedLabel ? ` (publication prévue en ${plannedLabel})` : ""}. Préparez-vous dès maintenant.` : null;
   return {
     ok: true,
     item: {
       externalId: id,
       type: config.type === "PUBLIC_TENDER" ? "PUBLIC_TENDER" : "EXTERNAL_OPPORTUNITY",
       title,
-      summary: buyer,
-      description: [buyer ? `Publié par ${buyer}.` : null, `Objet : ${title}.`, desc, "Informations complètes sur la source originale."].filter(Boolean).join("\n"),
+      summary: upcoming ? ["Projet à venir", buyer].filter(Boolean).join(" · ") : buyer,
+      description: [upcomingLine, buyer ? `Publié par ${buyer}.` : null, `Objet : ${title}.`, desc, "Informations complètes sur la source originale."].filter(Boolean).join("\n"),
       buyer,
       originalUrl: url,
-      publishedAt: toDate(get("published")),
+      publishedAt: upcoming ? null : toDate(get("published")),
       deadline: toIsoDeadline(get("deadline")),
       departmentCode: normalizeDepartment(asArray(get("department"))[0]),
       region: null,
       city: cleanString(get("city"), 120),
       cpv,
-      keywords: [],
+      keywords: upcoming ? ["projet à venir"] : [],
       sectorSlug: sector,
       status: "ACTIVE",
     },
@@ -300,7 +305,11 @@ export async function collectGeneric(ctx: ConnectorContext): Promise<ConnectorBa
   if (!/^https:\/\/[a-z0-9.-]+$/i.test(base) || !/^[a-z0-9_-]+$/i.test(dataset)) throw new Error("Configuration invalide : baseUrl (https) et dataset requis");
   const max = num(ctx.config.maxRecords, 300, 5000);
   const params: Record<string, string> = { limit: "100" };
-  if (typeof ctx.config.where === "string") params.where = ctx.config.where;
+  const wheres: string[] = [];
+  if (typeof ctx.config.where === "string") wheres.push(`(${ctx.config.where})`);
+  // Champ date « à partir d'aujourd'hui » (ex. projets dont la publication est encore à venir)
+  if (typeof ctx.config.fromTodayField === "string" && /^[a-z0-9_]+$/i.test(ctx.config.fromTodayField)) wheres.push(`${ctx.config.fromTodayField} >= date'${ymd(new Date())}'`);
+  if (wheres.length) params.where = wheres.join(" and ");
   if (typeof ctx.config.orderBy === "string") params.order_by = ctx.config.orderBy;
   const records: unknown[] = [];
   for (let offset = 0; offset < max; offset += 100) {

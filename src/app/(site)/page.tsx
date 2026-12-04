@@ -59,6 +59,8 @@ const FAMILY_ICONS: Record<string, typeof Factory> = {
   "services-generaux": Building,
 };
 
+const dayAgo = () => new Date(Date.now() - 86_400_000).toISOString();
+
 export default async function HomePage(props: PageProps<"/">) {
   const sp = await props.searchParams;
   const supabase = await createClient();
@@ -87,6 +89,11 @@ export default async function HomePage(props: PageProps<"/">) {
   const clientNeeds = needsRows.filter((o) => !o.is_demo).slice(0, 3);
   const featuredRegions = homeRegions(growth?.value ?? null);
   const openCount = Number(latest.total);
+  // Nouvelles opportunités publiées ces dernières 24 h (chiffre réel)
+  const { count: newToday } = await safe(
+    supabase.from("opportunities").select("id", { count: "exact", head: true }).eq("status", "PUBLISHED").gte("created_at", dayAgo()),
+    { count: null },
+  );
   const preview = latest.rows.filter((o) => !o.is_demo || latest.rows.every((x) => x.is_demo));
   const families = groupSectors(sectors);
   const nf = (n: number) => n.toLocaleString("fr-FR");
@@ -114,7 +121,9 @@ export default async function HomePage(props: PageProps<"/">) {
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-teal opacity-75" />
                   <span className="relative inline-flex size-2 rounded-full bg-teal" />
                 </span>{" "}
-                {openCount ? `${nf(openCount)} opportunité${openCount > 1 ? "s" : ""} disponible${openCount > 1 ? "s" : ""} aujourd'hui partout en France` : "Opportunités B2B partout en France"}
+                {openCount
+                  ? `${nf(openCount)} opportunité${openCount > 1 ? "s" : ""} ouverte${openCount > 1 ? "s" : ""} en France${newToday ? ` · ${nf(newToday)} nouvelle${newToday > 1 ? "s" : ""} aujourd'hui` : ""}`
+                  : "Opportunités B2B partout en France"}
               </p>
               <h1 className="mt-5 text-3xl leading-[1.1] font-extrabold text-navy [animation-delay:120ms] sm:text-4xl xl:text-5xl">
                 <span className="word-in">
