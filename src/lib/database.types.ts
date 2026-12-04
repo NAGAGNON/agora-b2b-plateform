@@ -1754,6 +1754,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"weekly_recap_sends": {
+                  Row: {
+                    "created_at": string,"mentioned": Json,"user_id": string,"week_start": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"mentioned"?: Json,"user_id": string,"week_start": string
+                  }
+                  Update: {
+                    "created_at"?: string,"mentioned"?: Json,"user_id"?: string,"week_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"veille_suppressions": {
                   Row: {
                     "created_at": string,"email": string,"reason": string
