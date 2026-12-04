@@ -99,6 +99,15 @@ export function cleanPool(pool: VeilleOpportunity[], now = new Date()): VeilleOp
   return out;
 }
 
+/** Projet d'achat public à venir (APProch) : consultation pas encore ouverte. */
+export const isUpcoming = (o: Pick<VeilleOpportunity, "summary">) => (o.summary ?? "").startsWith("Projet à venir");
+/** Au plus 2 projets à venir par veille : les offres ouvertes restent majoritaires. */
+const MAX_UPCOMING = 2;
+function capUpcomingFilter() {
+  let n = 0;
+  return (o: VeilleOpportunity) => !isUpcoming(o) || ++n <= MAX_UPCOMING;
+}
+
 const recent = (a: VeilleOpportunity, b: VeilleOpportunity) => (b.published_at ?? "").localeCompare(a.published_at ?? "");
 
 export function selectOpportunities(pool: VeilleOpportunity[], c: VeilleCriteria, basis: CriteriaBasis, exclude: Set<string>, max = MAX_ITEMS): VeilleOpportunity[] {
@@ -108,8 +117,9 @@ export function selectOpportunities(pool: VeilleOpportunity[], c: VeilleCriteria
       .map((o) => ({ o, s: matchScore(o, c) }))
       .filter((x): x is { o: VeilleOpportunity; s: number } => x.s !== null)
       .sort((a, b) => b.s - a.s || recent(a.o, b.o))
-      .slice(0, max)
-      .map((x) => x.o);
+      .map((x) => x.o)
+      .filter(capUpcomingFilter())
+      .slice(0, max);
   }
   // Sélection générale : besoins d'entreprises inscrites d'abord, puis récentes avec résumé et date limite, 2 au plus par secteur
   const ranked = [...available].sort(
@@ -117,7 +127,9 @@ export function selectOpportunities(pool: VeilleOpportunity[], c: VeilleCriteria
   );
   const perSector = new Map<string, number>();
   const out: VeilleOpportunity[] = [];
+  const keep = capUpcomingFilter();
   for (const o of ranked) {
+    if (!keep(o)) continue;
     const k = o.sector_slug ?? "autre";
     if ((perSector.get(k) ?? 0) >= 2) continue;
     perSector.set(k, (perSector.get(k) ?? 0) + 1);
