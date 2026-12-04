@@ -48,7 +48,7 @@ function Chart() {
           <rect key={i} x={i * step - step / 2} y="0" width={step} height={H} fill="transparent" onMouseEnter={() => setHover(i)} onTouchStart={() => setHover(i)} />
         ))}
       </svg>
-      <div className="mt-2 flex justify-between text-[10px] font-semibold text-slate-400">
+      <div className="mt-2 flex justify-between text-[10px] font-semibold text-slate-600">
         {DAYS.map((d, i) => <span key={i} className={cn(hover === i && "text-navy")}>{d}</span>)}
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-600">
@@ -99,7 +99,7 @@ function Replies() {
           <p className="mt-1 text-sm text-slate-700">{m.txt}</p>
         </li>
       ))}
-      <li className="text-xs text-slate-400">Exemples de messages, pour illustration.</li>
+      <li className="text-xs text-slate-600">Exemples de messages, pour illustration.</li>
     </ul>
   );
 }
