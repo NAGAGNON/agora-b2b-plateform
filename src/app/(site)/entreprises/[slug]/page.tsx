@@ -392,14 +392,29 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
                     <Lock className="size-4 shrink-0" aria-hidden />
                     <span>
                       Coordonnées réservées aux membres.{" "}
+                      <Link href={`/inscription?suite=/entreprises/${c.slug}`} className="font-semibold text-teal-700 underline">
+                        Créer un compte gratuit
+                      </Link>{" "}
+                      ou{" "}
                       <Link href={`/connexion?suite=/entreprises/${c.slug}`} className="font-semibold text-teal-700 underline">
-                        Se connecter
+                        se connecter
                       </Link>
                     </span>
                   </li>
                 )}
               </ul>
             </div>
+            {!session && !guest && (
+              <div className="rounded-2xl border border-teal/40 bg-teal-50 p-4" data-testid="company-signup-cta">
+                <p className="text-sm font-bold text-slate-900">Votre entreprise aussi peut être trouvée ici</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  Inscription gratuite : fiche entreprise visible, coordonnées des membres et appels d&apos;offres de votre métier.
+                </p>
+                <Link href={`/inscription?suite=/entreprises/${c.slug}`} className="mt-3 block rounded-xl bg-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-800">
+                  Créer mon compte gratuit
+                </Link>
+              </div>
+            )}
             {!isMember && (
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <FavoriteButton target="company" id={c.id} initial={Boolean(fav?.data)} signedIn={Boolean(session)} />
