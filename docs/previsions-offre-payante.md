@@ -28,3 +28,9 @@ Levier principal : le nombre d'inscrits (doubler les inscriptions double à peu 
 
 ## À suivre après le lancement
 Comparer chaque semaine les vrais chiffres à ces prévisions (abonnés, essais démarrés, arrêts) et ajuster.
+
+## Idées à étudier plus tard (pas validées)
+
+- **Prix trop bas pour du B2B ?** Un client trouvait 14 € « si peu cher » et a demandé si c'était par dossier. Piste : après 2–3 mois, Pro 39 € et Business 79–99 € pour les nouveaux clients ; les fondateurs gardent leur prix.
+- **Paiement par dossier de candidature** (ouverture d'une fiche) : 29–49 € l'unité, mélangé aux abonnements (Pro ≈ 3 dossiers/mois inclus, Business illimité). À tester d'abord avec quelques clients.
+- Rappel : ARR = MRR × 12 (500 €/mois = 6 000 €/an).
