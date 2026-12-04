@@ -136,7 +136,7 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
     kicker: "Campagne de visibilité",
     title: n ? "Le point sur votre campagne" : "Votre campagne : le point",
     body,
-    notes: note(escapeHtml("Vous recevez ce bilan chaque soir, du lundi au vendredi, pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
+    notes: note(escapeHtml("Vous recevez ce bilan les soirs où des entreprises ont ouvert votre fiche (du lundi au vendredi), pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
   });
   const text = [
     n ? `Ces ${i.days} derniers jours, nous avons présenté ${i.company} à ${n} entreprise(s).` : `Ces ${i.days} derniers jours, aucune présentation n'est partie. ${i.nothing ?? ""}`,
@@ -227,7 +227,7 @@ const TEAM_COMPANY_ID = "8357f5c1-d2a5-4f55-b419-f8fd88b6a305";
 const TEAM_USER_ID = "800d1cd0-198b-47a5-8bae-29218e3e2124";
 
 export const FOLLOW_UP_ANNOUNCE = (company: string, n: number) =>
-  `Bonjour,\n\nBonne nouvelle pour ${company} : ${n > 1 ? `${n} entreprises ont` : "une entreprise a"} ouvert votre fiche depuis la présentation que nous leur avons envoyée.\n\nNous avons mis en place une nouvelle fonctionnalité pour que vous puissiez les relancer : ce sont des entreprises qui pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.\n\nVous les trouvez dans votre espace, rubrique Visibilité, en ouvrant votre campagne : encadré « À relancer », avec l'adresse e-mail de chaque entreprise et un bouton pour lui écrire. À partir de maintenant, vous recevrez aussi chaque soir, du lundi au vendredi, le bilan de votre campagne avec les entreprises à relancer.\n\nBonne journée,\nL'équipe LinkProB2B`;
+  `Bonjour,\n\nBonne nouvelle pour ${company} : ${n > 1 ? `${n} entreprises ont` : "une entreprise a"} ouvert votre fiche depuis la présentation que nous leur avons envoyée.\n\nNous avons mis en place une nouvelle fonctionnalité pour que vous puissiez les relancer : ce sont des entreprises qui pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.\n\nVous les trouvez dans votre espace, rubrique Visibilité, en ouvrant votre campagne : encadré « À relancer », avec l'adresse e-mail de chaque entreprise et un bouton pour lui écrire. À partir de maintenant, chaque soir où des entreprises ouvrent votre fiche (du lundi au vendredi), vous recevrez aussi le bilan de votre campagne avec les entreprises à relancer.\n\nBonne soirée,\nL'équipe LinkProB2B`;
 
 /** Nombre d'entreprises qui ont ouvert la fiche du client depuis une campagne (clic dans l'e-mail). */
 async function campaignOpenings(db: Db, boostId: string): Promise<number> {
