@@ -185,6 +185,9 @@ export async function sendPasswordReset(email: string): Promise<void> {
 /** E-mail de bienvenue : offres du domaine de la personne et alerte créée pour elle, quand on les connaît. */
 export async function sendWelcome(email: string, userId: string, extras: WelcomeExtras = {}): Promise<void> {
   if (!appSendsAuthEmails()) return;
+  // Jamais deux e-mails de bienvenue (double clic sur le lien de confirmation, double appel)
+  const { count } = await createAdminClient().from("email_outbox").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("template", "welcome");
+  if (count) return;
   await deliver(email, userId, "welcome", AUTH_SUBJECTS.welcome, welcomeLayout(extras));
 }
 
