@@ -4,11 +4,11 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 import { isRecapDay, nothingReason, renderVisibilityRecap } from "@/lib/visibility-report";
 
-describe("bilan de campagne par e-mail (lundi et vendredi)", () => {
-  it("part le lundi et le vendredi seulement (heure de Paris)", () => {
+describe("bilan de campagne par e-mail (chaque soir en semaine)", () => {
+  it("part du lundi au vendredi (heure de Paris)", () => {
     expect(isRecapDay(new Date("2026-11-23T11:00:00Z"))).toBe(true); // lundi
     expect(isRecapDay(new Date("2026-11-27T11:00:00Z"))).toBe(true); // vendredi
-    expect(isRecapDay(new Date("2026-11-25T11:00:00Z"))).toBe(false); // mercredi
+    expect(isRecapDay(new Date("2026-11-25T11:00:00Z"))).toBe(true); // mercredi
     expect(isRecapDay(new Date("2026-11-22T11:00:00Z"))).toBe(false); // dimanche
   });
 

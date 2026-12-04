@@ -92,7 +92,7 @@ export function nothingReason(b: { ad_status: string | null; ad_title: string | 
   return "Aucune entreprise correspondant à votre ciblage n'était disponible sur ces jours. Élargir le ciblage (région, métier) aide à présenter votre entreprise plus souvent.";
 }
 
-/** E-mail de bilan (le lundi et le vendredi) : ce qui a été fait, les retours, et le lien vers le suivi. */
+/** E-mail de bilan (chaque soir du lundi au vendredi) : ce qui a été fait, les retours, et le lien vers le suivi. */
 export function renderVisibilityRecap(i: { company: string; days: number; report: CampaignReport; nothing: string | null; daysLeft: number | null; url: string }) {
   const base = siteUrl();
   const n = i.report.presented.length;
@@ -121,7 +121,7 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
     tilesHtml,
     names.length ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">Parmi elles</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${names.map(escapeHtml).join("<br>")}${n > names.length ? `<br>et ${n - names.length} autre${n - names.length > 1 ? "s" : ""}` : ""}</p>` : "",
     i.report.followUps.length
-      ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">À relancer : ${i.report.followUps.length} entreprise${i.report.followUps.length > 1 ? "s ont" : " a"} ouvert votre fiche</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:${C.slate}">Elles se sont intéressées à vous : écrivez-leur pendant que c'est frais.</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${i.report.followUps
+      ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">À relancer : ${i.report.followUps.length} entreprise${i.report.followUps.length > 1 ? "s ont" : " a"} ouvert votre fiche</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:${C.slate}">Ces entreprises ont vu votre fiche : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${i.report.followUps
           .slice(0, 10)
           .map((f) => `${escapeHtml(f.name)}${f.city ? ` (${escapeHtml(f.city)})` : ""} — <a href="mailto:${escapeHtml(f.email)}" style="color:${C.navy}">${escapeHtml(f.email)}</a>${f.phone ? ` — ${escapeHtml(f.phone)}` : ""}`)
           .join("<br>")}${i.report.followUps.length > 10 ? `<br>et ${i.report.followUps.length - 10} autre(s) dans votre espace` : ""}</p>`
@@ -136,7 +136,7 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
     kicker: "Campagne de visibilité",
     title: n ? "Le point sur votre campagne" : "Votre campagne : le point",
     body,
-    notes: note(escapeHtml("Vous recevez ce bilan chaque lundi et chaque vendredi pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
+    notes: note(escapeHtml("Vous recevez ce bilan chaque soir, du lundi au vendredi, pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
   });
   const text = [
     n ? `Ces ${i.days} derniers jours, nous avons présenté ${i.company} à ${n} entreprise(s).` : `Ces ${i.days} derniers jours, aucune présentation n'est partie. ${i.nothing ?? ""}`,
@@ -148,26 +148,26 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
   return { subject, html, text };
 }
 
-const RECAP_MIN_GAP_MS = 36 * 3_600_000;
+const RECAP_MIN_GAP_MS = 20 * 3_600_000;
 
-/** Jours d'envoi du bilan : lundi et vendredi (heure de Paris). */
+/** Jours d'envoi du bilan : du lundi au vendredi (heure de Paris). */
 export function isRecapDay(now = new Date()): boolean {
   const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now);
-  return day === "Mon" || day === "Fri";
+  return day !== "Sat" && day !== "Sun";
 }
 
 /**
- * Bilan le lundi et le vendredi (choix du fondateur le 21/11) : pour chaque campagne en cours depuis au
+ * Bilan chaque soir du lundi au vendredi (choix du fondateur le 04/12) : pour chaque campagne en cours depuis au
  * moins 36 h, e-mail aux membres de l'entreprise qui acceptent les e-mails. Jamais le week-end.
  */
 export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = new Date()) {
   if (isWeekendPause(now)) return { sent: 0, skipped: "week-end" };
-  if (!isRecapDay(now)) return { sent: 0, skipped: "bilan le lundi et le vendredi" };
+  if (!isRecapDay(now)) return { sent: 0, skipped: "bilan du lundi au vendredi" };
   const { data: boosts } = await db
     .from("visibility_boosts")
     .select("id, company_id, starts_at, ends_at, ad_status, ad_title")
     .eq("status", "ACTIVE")
-    .lte("starts_at", new Date(now.getTime() - 36 * 3_600_000).toISOString())
+    .lte("starts_at", new Date(now.getTime() - 6 * 3_600_000).toISOString())
     .limit(100);
   let sent = 0;
   for (const b of boosts ?? []) {

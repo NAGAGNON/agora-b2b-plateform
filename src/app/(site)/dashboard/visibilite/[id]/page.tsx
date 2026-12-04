@@ -99,7 +99,7 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
             À relancer : {report.followUps.length} entreprise{report.followUps.length > 1 ? "s" : ""}
           </h2>
           <p className="mt-1 text-sm text-slate-700">
-            Ces entreprises ont ouvert votre fiche depuis notre e-mail : elles se sont intéressées à vous. Écrivez-leur rapidement pour proposer vos services.
+            Ces entreprises ont vu votre fiche depuis notre e-mail : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.
           </p>
           <ul className="mt-3 divide-y divide-rose-200">
             {report.followUps.map((f) => (
@@ -139,7 +139,7 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
         />
       </section>
 
-      <p className="text-center text-sm text-slate-500">Chaque lundi et chaque vendredi, vous recevez par e-mail le point sur votre campagne.</p>
+      <p className="text-center text-sm text-slate-500">Chaque soir, du lundi au vendredi, vous recevez par e-mail le bilan de votre campagne et les entreprises à relancer.</p>
     </div>
   );
 }
