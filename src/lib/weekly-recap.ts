@@ -27,6 +27,7 @@ export type WeeklyRecap = {
 };
 
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+const sentenceCase = (t: string) => (t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t);
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
@@ -63,7 +64,7 @@ export function renderWeeklyRecap(r: WeeklyRecap, base = siteUrl()): { html: str
 <td width="62" valign="top" style="padding:12px 0 12px 12px"><img src="${escapeHtml(thumb)}" width="50" height="50" alt="" style="display:block;border:0;width:50px;height:50px;border-radius:10px"></td>
 <td valign="top" style="padding:12px 14px">
 <a href="${escapeHtml(`${base}/dashboard/candidatures/${m.id}`)}" style="font-size:15px;line-height:21px;font-weight:700;color:${C.navy};text-decoration:none">${escapeHtml(cut(m.title, 140))}</a>
-<p style="margin:6px 0 0;font-size:13px;line-height:18px;color:${C.muted}">${m.deadline ? `Réponse avant le <strong style="color:${C.navy}">${escapeHtml(m.deadline)}</strong>` : "Date limite à confirmer"}${m.isNew ? ` &nbsp;·&nbsp; <span style="color:${C.tealDark};font-weight:700">Ajouté cette semaine</span>` : ""}</p>
+<p style="margin:6px 0 0;font-size:13px;line-height:18px;color:${C.muted}">${m.deadline ? `Réponse avant le <strong style="color:${C.navy}">${escapeHtml(m.deadline)}</strong>` : "Date limite pas encore publiée par l'acheteur"}${m.isNew ? ` &nbsp;·&nbsp; <span style="color:${C.tealDark};font-weight:700">Ajouté cette semaine</span>` : ""}</p>
 </td></tr></table></td></tr>`;
 
   const parts: string[] = [];
@@ -78,7 +79,7 @@ ${r.company.logo ? `<td valign="middle" style="padding-right:12px"><img src="${e
     parts.push(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${r.markets.map(market).join("")}</table>`);
     parts.push(paragraph(`Nous ${plural(r.markets.length, "suivons ce marché", "suivons ces marchés")} pour vous et vous rappellerons ${plural(r.markets.length, "la date limite", "chaque date limite")} à temps.`));
   }
-  if (r.alerts) {
+  if (r.alerts?.added.length) {
     parts.push(h2(r.alerts.total > 1 ? "Vos alertes" : "Votre alerte"));
     parts.push(paragraph(alertSentence(r.alerts)));
   }
@@ -110,7 +111,7 @@ ${r.company.logo ? `<td valign="middle" style="padding-right:12px"><img src="${e
     "",
     `Bonjour${r.firstName ? ` ${r.firstName}` : ""},`,
     ...(r.markets.length ? ["", "Vos marchés suivis :", ...r.markets.map((m) => `- ${m.title}${m.deadline ? ` : réponse avant le ${m.deadline}` : ""}`)] : []),
-    ...(r.alerts ? ["", alertSentence(r.alerts)] : []),
+    ...(r.alerts?.added.length ? ["", alertSentence(r.alerts)] : []),
     ...(r.campaigns.length ? ["", ...r.campaigns] : []),
     ...(r.reco ? ["", `Notre recommandation : ${r.reco.text}`] : []),
     "",
@@ -265,8 +266,8 @@ async function buildRecap(db: Db, userId: string, since: string, base: string): 
     const o = open[0];
     if (o)
       reco = {
-        title: `Ajoutez « ${cut(o.title, 80)} » à vos candidatures`,
-        text: `Vous avez consulté le marché « ${cut(o.title, 120)} », ouvert jusqu'au ${dayFmt.format(new Date(o.response_deadline!))}. Ajoutez-le à vos candidatures : nous vous guidons étape par étape jusqu'au dépôt.`,
+        title: "Un marché que vous avez regardé est encore ouvert",
+        text: `« ${cut(sentenceCase(o.title), 140)} » — réponses jusqu'au ${dayFmt.format(new Date(o.response_deadline!))}. Ajoutez-le à vos candidatures : nous vous guidons étape par étape jusqu'au dépôt.`,
         url: `/dashboard/candidatures/${o.id}`,
         label: o.id,
       };
