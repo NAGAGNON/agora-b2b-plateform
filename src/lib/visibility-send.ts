@@ -79,9 +79,15 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         if (error) throw error;
         campaign = created;
       }
-      const { data: picks, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: settings.min_days_between_contacts });
-      if (error) throw error;
-      if (!picks?.length) continue;
+      // Zone du client d'abord ; si elle ne suffit pas, on élargit à la région puis à toute la France
+      const picks: { id: string; email: string }[] = [];
+      for (let widen = 0; widen <= 2 && picks.length < room; widen++) {
+        const { data, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: settings.min_days_between_contacts, p_widen: widen });
+        if (error) throw error;
+        const seen = new Set(picks.map((p) => p.id));
+        for (const p of data ?? []) if (picks.length < room && !seen.has(p.id)) picks.push(p);
+      }
+      if (!picks.length) continue;
       const { data: co } = await db.from("companies").select("name").eq("id", b.company_id).single();
       const { data: names } = await db.from("outreach_prospects").select("id, name").in("id", picks.map((p) => p.id));
       const nameOf = new Map((names ?? []).map((n) => [n.id, n.name]));
