@@ -23,7 +23,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   let queued = 0;
   // Budget commun à toutes les campagnes (forfait Resend : 50 000 e-mails par mois, autres e-mails du site compris).
   // Les campagnes qui ont le moins reçu aujourd'hui passent en premier, pour un partage équitable.
-  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 1500);
+  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 4000);
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
   const { data: recent } = await db.from("boost_presentations").select("boost_id, created_at").gte("created_at", since).limit(20_000);
   const todayBy = new Map<string, number>();
