@@ -56,7 +56,9 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     const c = r.presented_to ? co.get(r.presented_to) : undefined;
     return { at: r.created_at, name: c?.name ?? "Entreprise inscrite", city: c?.city ?? null, channel: "MEMBER", state: "presented" };
   });
-  const memberIds = (members ?? []).map((m) => m.user_id).filter(Boolean);
+  // Les messages de l'équipe LinkPro B2B (comptes internes) ne sont pas des entreprises qui écrivent au client.
+  const { data: internalUsers } = await db.from("users").select("id").eq("is_internal", true);
+  const memberIds = [...(members ?? []).map((m) => m.user_id), ...(internalUsers ?? []).map((u) => u.id)].filter(Boolean);
   const { count: messages } = await db
     .from("conversations")
     .select("id", { count: "exact", head: true })
