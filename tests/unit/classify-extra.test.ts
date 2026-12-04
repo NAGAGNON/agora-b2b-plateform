@@ -13,7 +13,7 @@ describe("classement des métiers : offres auparavant sans métier", () => {
     expect(c("Analyses de polluants")).toBe("ingenierie-etudes");
     expect(c("service de déneigement")).toBe("espaces-verts");
     expect(c("Prestations de transports sanitaires terrestres")).toBe("transport-logistique");
-    expect(c("Prestations de collecte et de recyclage de vêtements professionnels usagés")).toBe("nettoyage-proprete");
+    expect(c("Prestations de collecte et de recyclage de vêtements professionnels usagés")).toBe("dechets-environnement");
     expect(c("Direction artistique du festival")).toBe("communication-evenementiel");
   });
   it("ne change pas les classements existants", () => {

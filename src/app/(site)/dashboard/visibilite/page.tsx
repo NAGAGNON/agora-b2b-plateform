@@ -329,6 +329,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           adDefaults={adDefaults}
           rates={rates}
           profileChecks={profileChecks}
+          ownSector={firstSector ?? null}
         />
         </NewCampaign>
       ) : (

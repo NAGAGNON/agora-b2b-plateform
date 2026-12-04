@@ -11,7 +11,7 @@ export const SECTOR_FAMILIES: SectorFamily[] = [
   { slug: "energie-environnement", label: "Énergie et environnement", sectors: ["energie", "espaces-verts"] },
   { slug: "numerique", label: "Numérique et télécoms", sectors: ["informatique", "cybersecurite", "telecoms"] },
   { slug: "conseil-services", label: "Conseil, formation et finance", sectors: ["conseil", "formation", "assurances-finance", "services-aux-entreprises", "communication-evenementiel"] },
-  { slug: "services-generaux", label: "Services généraux et logistique", sectors: ["transport-logistique", "nettoyage-proprete", "securite-surete", "restauration-alimentation"] },
+  { slug: "services-generaux", label: "Services généraux et logistique", sectors: ["transport-logistique", "nettoyage-proprete", "dechets-environnement", "securite-surete", "restauration-alimentation"] },
 ];
 
 /** Secteurs rangés par famille, dans l'ordre des familles ; les secteurs inconnus vont dans « Autres secteurs ». */
