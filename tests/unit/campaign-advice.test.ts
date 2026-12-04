@@ -12,3 +12,11 @@ describe("conseils de campagne", () => {
     expect(ad.points[0]).toBe("Intervention à Rennes et alentours");
   });
 });
+
+import { whyLine } from "@/lib/email/outbox";
+describe("veille : pourquoi ce marché est pour vous", () => {
+  it("cite le métier et la zone qui correspondent vraiment", () => {
+    expect(whyLine({ terms: ["vitrerie", "nettoyage des locaux"], department: "35", region: "Bretagne" }, "Nettoyage des locaux, vitreries", "35", "Bretagne")).toBe("Pour vous : votre métier « vitrerie » · votre département");
+    expect(whyLine({ terms: ["vitrerie"], department: "35", region: null }, "Travaux de voirie", "56", "Bretagne")).toBeNull();
+  });
+});
