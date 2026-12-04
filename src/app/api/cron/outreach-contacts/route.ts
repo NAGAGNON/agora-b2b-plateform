@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { logServerError } from "@/lib/errors";
 import { enrichNeedCampaigns } from "@/lib/needs";
-import { generalProspectingPaused, runManualCampaign, runOutreachFollowUp, runSendPass } from "@/lib/outreach/pipeline";
+import { discoverBroad, generalProspectingPaused, runManualCampaign, runOutreachFollowUp, runSendPass } from "@/lib/outreach/pipeline";
 import { loadSettings } from "@/lib/outreach/data";
 import { cronCpuBudgetReached } from "@/lib/cron-usage";
 import { parisToday } from "@/lib/daily-report";
@@ -52,13 +52,18 @@ async function run(req: Request) {
     const rge = await importRgeContacts(db, { deadline: Date.now() + 60_000 }).catch((e) => (logServerError("rge import", e), { error: e instanceof Error ? e.message : String(e) }));
     // Entreprises RGE (bâtiment, chauffage, énergies renouvelables, études) : nouvelles entreprises joignables
     const rgeCompanies = await importRgeCompanies(db, { deadline: Date.now() + 30_000 }).catch((e) => (logServerError("rge companies import", e), { error: e instanceof Error ? e.message : String(e) }));
+    // Collecte large de la base de prospection (annuaire public des entreprises), si la découverte est activée
+    const settingsNow = await loadSettings(db);
+    const broad = settingsNow.discovery_enabled
+      ? await discoverBroad(db, Date.now() + 60_000, 200).catch((e) => (logServerError("broad discovery", e), { error: e instanceof Error ? e.message : String(e) }))
+      : null;
     // Besoins publiés d'abord : recherche d'adresses et envoi (quota séparé), puis la prospection habituelle
     const needs = await enrichNeedCampaigns(db, { deadline: Date.now() + 90_000 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     // Prospection générale en pause : pas de campagne complémentaire (les besoins publiés sont traités ci-dessus)
-    const paused = generalProspectingPaused(await loadSettings(db));
+    const paused = generalProspectingPaused(settingsNow);
     const report =
       complement && !paused ? { mode: "complement" as const, ...(await runManualCampaign(db, { userId: null, budgetMs: 180_000 })) } : await runOutreachFollowUp(db, { budgetMs: 180_000 });
-    return NextResponse.json({ ok: true, rge, rgeCompanies, needs, ...report });
+    return NextResponse.json({ ok: true, rge, rgeCompanies, broad, needs, ...report });
   } catch (e) {
     logServerError("cron outreach-contacts", e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

@@ -166,7 +166,7 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
   const now = Date.now();
   const { data: alerts } = await admin
     .from("alerts")
-    .select("id, name, frequency, last_sent_at, created_at, unsubscribe_token, user_id, users!inner(email, status, notify_email)")
+    .select("id, name, frequency, last_sent_at, created_at, unsubscribe_token, user_id, match_terms, skills, department_code, region, widen_region, users!inner(email, status, notify_email)")
     .eq("is_active", true)
     .in("frequency", ["DAILY", "WEEKLY"]);
   let emails = 0;
@@ -200,7 +200,11 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
       payload: {
         title: `Votre alerte « ${a.name} »`,
         body: `${matches.length} opportunité(s) correspondent à vos critères depuis le dernier envoi.`,
-        items: await digestItems(admin, shown.map((m) => m.id)),
+        items: await digestItems(admin, shown.map((m) => m.id), {
+          terms: [...(a.match_terms ?? []), ...(a.skills ?? [])],
+          department: a.department_code,
+          region: a.region ?? a.widen_region,
+        }),
         ...(hidden > 0
           ? {
               paragraphs: [
@@ -228,7 +232,22 @@ export const isReferenceTitle = (t: string) => !/\s/.test(t.trim()) || /^[A-Z0-9
  * Cartes des offres d'un e-mail d'alerte : de quoi il s'agit (résumé), qui achète, où, date limite,
  * secteur. Un intitulé réduit à une référence est remplacé par le début du descriptif (référence gardée).
  */
-export async function digestItems(admin: ReturnType<typeof createAdminClient>, ids: string[]): Promise<DigestItem[]> {
+/** Critères d'une alerte, pour dire en une ligne pourquoi l'offre correspond au client. */
+export type DigestWhy = { terms: string[]; department: string | null; region: string | null };
+
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** « Pour vous : votre métier « vitrerie » · votre département » — uniquement ce qui correspond vraiment. */
+export function whyLine(why: DigestWhy | undefined, text: string, dept: string | null, region: string | null): string | null {
+  if (!why) return null;
+  const t = fold(text);
+  const term = why.terms.find((x) => x.trim().length > 2 && t.includes(fold(x.trim())));
+  const zone = why.department && dept === why.department ? "votre département" : why.region && region === why.region ? "votre région" : null;
+  const parts = [term ? `votre métier « ${term.trim()} »` : null, zone].filter(Boolean);
+  return parts.length ? `Pour vous : ${parts.join(" · ")}` : null;
+}
+
+export async function digestItems(admin: ReturnType<typeof createAdminClient>, ids: string[], why?: DigestWhy): Promise<DigestItem[]> {
   if (!ids.length) return [];
   const [{ data: rows }, { data: sectors }] = await Promise.all([
     admin
@@ -258,7 +277,7 @@ export async function digestItems(admin: ReturnType<typeof createAdminClient>, i
         subtitle: buyer,
         // Intitulé remplacé par le descriptif : pas de répétition en dessous
         summary: !ref && desc ? cut(desc, 200) : null,
-        meta: [place, r.origin === "EXTERNAL" && source ? `Source : ${source}` : r.origin === "INTERNAL" ? "Publiée sur LinkProB2B" : null].filter((x): x is string => Boolean(x)),
+        meta: [whyLine(why, `${r.title} ${desc}`, r.department_code, r.region), place, r.origin === "EXTERNAL" && source ? `Source : ${source}` : r.origin === "INTERNAL" ? "Publiée sur LinkProB2B" : null].filter((x): x is string => Boolean(x)),
         deadline: r.response_deadline ? dayFmt.format(new Date(r.response_deadline)) : null,
         image: `/email/vignette-${familyOf(r.sector_slug)}.jpg`,
       };

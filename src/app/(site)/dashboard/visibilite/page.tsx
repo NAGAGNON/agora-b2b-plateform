@@ -1,3 +1,4 @@
+import { suggestedAd } from "@/lib/campaign-advice";
 import Link from "next/link";
 import { CalendarDays, Crown, Eye, Mail, Megaphone, MessageSquare, Target, Users } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
@@ -56,18 +57,24 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
   const reach = reachRaw as { total?: number; reachable?: number } | null;
   // Annonce pré-remplie depuis la fiche ; taux réels des derniers envois pour une estimation honnête
   const [{ data: prof }, { data: co }, rates] = await Promise.all([
-    supabase.from("company_profiles").select("tagline, description, sectors").eq("company_id", company.id).maybeSingle(),
+    supabase.from("company_profiles").select("tagline, description, sectors, skills, certifications, founded_year, contact_phone").eq("company_id", company.id).maybeSingle(),
     supabase.from("companies").select("name, city, logo_path").eq("id", company.id).single(),
     recentEmailRates(admin),
   ]);
   const firstSector = prof?.sectors?.[0];
-  const adDefaults = {
+  // Annonce proposée, écrite pour donner envie de répondre (fiche uniquement, modifiable par le client)
+  const suggestion = suggestedAd({
     company: co?.name ?? company.name,
     city: co?.city ?? null,
-    title: (prof?.tagline || (firstSector ? `${sectors.find((x) => x.slug === firstSector)?.label ?? ""}${co?.city ? ` à ${co.city}` : ""}` : "")).slice(0, 90),
-    text: (prof?.description ?? "").replace(/\s+/g, " ").trim().slice(0, 800),
-    points: [] as string[],
-  };
+    sectorLabel: firstSector ? (sectors.find((x) => x.slug === firstSector)?.label ?? null) : null,
+    tagline: prof?.tagline ?? null,
+    description: prof?.description ?? null,
+    skills: prof?.skills ?? null,
+    certifications: prof?.certifications ?? null,
+    foundedYear: prof?.founded_year ?? null,
+    phone: prof?.contact_phone ?? null,
+  });
+  const adDefaults = { company: co?.name ?? company.name, city: co?.city ?? null, ...suggestion };
   // Fiche prête ? Les entreprises présentées cliquent vers elle : une fiche complète donne de meilleurs résultats
   const profileChecks = [
     { label: "Logo", ok: Boolean(co?.logo_path) },
@@ -329,6 +336,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           adDefaults={adDefaults}
           rates={rates}
           profileChecks={profileChecks}
+          ownSector={firstSector ?? null}
         />
         </NewCampaign>
       ) : (

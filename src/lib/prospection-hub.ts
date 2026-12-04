@@ -11,6 +11,8 @@ export type Contacted = {
   name: string;
   city: string | null;
   activity: string | null;
+  /** Site officiel (entreprises de la base), pour les recontacter */
+  website?: string | null;
   state: ContactedState;
   readAt: string | null;
   campaignId: string;
@@ -63,7 +65,7 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
   const companyIds = [...new Set(rows.map((r) => r.presented_to).filter((x): x is string => Boolean(x)))];
   const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
   const prospects = (
-    await Promise.all(chunk(prospectIds, 300).map((c) => db.from("outreach_prospects").select("id, name, city, naf_label").in("id", c)))
+    await Promise.all(chunk(prospectIds, 300).map((c) => db.from("outreach_prospects").select("id, name, city, naf_label, website").in("id", c)))
   ).flatMap((r) => r.data ?? []);
   const recips = (
     await Promise.all(
@@ -91,6 +93,7 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
         name: p?.name ?? "Entreprise",
         city: p?.city ?? null,
         activity: p?.naf_label ?? null,
+        website: p?.website ?? null,
         state: x?.clicked_at ? "clicked" : x?.opened_at ? "read" : "sent",
         readAt: x?.opened_at ?? x?.clicked_at ?? null,
         campaignId: r.boost_id,

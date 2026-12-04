@@ -38,6 +38,7 @@ export const SECTORS = [
   { slug: "ingenierie-etudes", label: "Ingénierie et bureaux d'études" },
   { slug: "telecoms", label: "Télécoms et réseaux" },
   { slug: "nettoyage-proprete", label: "Nettoyage et propreté" },
+  { slug: "dechets-environnement", label: "Déchets et environnement" },
   { slug: "securite-surete", label: "Sécurité et sûreté" },
   { slug: "formation", label: "Formation professionnelle" },
   { slug: "conseil", label: "Conseil aux entreprises" },

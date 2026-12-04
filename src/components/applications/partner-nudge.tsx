@@ -12,20 +12,21 @@ import { SubmitButton } from "@/components/ui/submit-button";
 
 /**
  * Encart d'un partenaire d'accompagnement sur la fiche de candidature.
- * Apparaît discrètement en bas de l'écran ; ne revient plus de la journée après 2 fermetures.
+ * Apparaît discrètement en bas de l'écran ; après une fermeture, ne revient plus tout seul (30 j, ou 7 j pour « Plus tard »).
  * Chaque étape est suivie (affichage, ouverture, service choisi, message envoyé).
  */
-const DAY_KEY = (k: string) => `lp-partner-${k}-${new Date().toISOString().slice(0, 10)}`;
-const readCount = (k: string) => {
+const PAUSE_KEY = (k: string) => `lp-partner-${k}-pause-until`;
+/** Après une fermeture, l'encart ne revient plus tout seul : 30 jours (Fermer) ou 7 jours (Plus tard). */
+const isPaused = (k: string) => {
   try {
-    return Number(localStorage.getItem(DAY_KEY(k)) ?? 0) || 0;
+    return Number(localStorage.getItem(PAUSE_KEY(k)) ?? 0) > Date.now();
   } catch {
-    return 0;
+    return false;
   }
 };
-const bump = (k: string) => {
+const pause = (k: string, days: number) => {
   try {
-    localStorage.setItem(DAY_KEY(k), String(readCount(k) + 1));
+    localStorage.setItem(PAUSE_KEY(k), String(Date.now() + days * 86_400_000));
   } catch {}
 };
 
@@ -48,7 +49,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
       const id = setTimeout(() => setOpen(true), 0);
       return () => clearTimeout(id);
     }
-    if (readCount(partner.key) >= 2) return;
+    if (isPaused(partner.key)) return;
     const id = setTimeout(() => {
       shown.current = true;
       setToast(true);
@@ -58,7 +59,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
   }, [mounted, paused, partner.key, opportunityId, stage, forceOpen]);
 
   const close = (kind: "dismissed" | "later") => {
-    bump(partner.key);
+    pause(partner.key, kind === "later" ? 7 : 30);
     setToast(false);
     void trackPartner(partner.key, kind, opportunityId, stage);
   };

@@ -89,10 +89,31 @@ export function AudienceTracker() {
       } catch {}
       void send();
     };
+    // Première page d'une visite : comptée seulement après un geste humain (souris, défilement, toucher,
+    // clavier). Les messageries qui ouvrent toutes seules les liens de nos e-mails pour les vérifier
+    // (Outlook, antivirus…) affichent la page sans jamais bouger : elles ne gonflent plus les visites.
+    const HUMAN = ["pointermove", "pointerdown", "scroll", "wheel", "keydown", "touchstart"] as const;
+    let human = (() => {
+      try {
+        return sessionStorage.getItem("lp-visite-humain") === "1";
+      } catch {
+        return false;
+      }
+    })();
     const arm = () => {
-      if (timer || document.visibilityState !== "visible") return;
+      if (timer || !human || document.visibilityState !== "visible") return;
       timer = setTimeout(record, 2000);
     };
+    const onHuman = () => {
+      if (human) return;
+      human = true;
+      try {
+        sessionStorage.setItem("lp-visite-humain", "1");
+      } catch {}
+      HUMAN.forEach((e) => window.removeEventListener(e, onHuman));
+      arm();
+    };
+    if (!human) HUMAN.forEach((e) => window.addEventListener(e, onHuman, { passive: true }));
     arm();
     const onShow = () => arm();
 
@@ -102,6 +123,7 @@ export function AudienceTracker() {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      HUMAN.forEach((e) => window.removeEventListener(e, onHuman));
       document.removeEventListener("visibilitychange", onShow);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flush);

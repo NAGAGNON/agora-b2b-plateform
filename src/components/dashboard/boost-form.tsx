@@ -1,5 +1,6 @@
 "use client";
 
+import { TYPICAL_REPLY, buyerAdvice } from "@/lib/campaign-advice";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { Building2, CalendarDays, Check, Crown, Eye, Gift, Mail, Megaphone, MousePointerClick, PenLine, Rocket, Sparkles, Target as TargetIcon, Users, X, Zap } from "lucide-react";
 import { boostAudience, improveCampaignAd, requestBoost } from "@/app/actions/visibility";
@@ -98,6 +99,7 @@ export function BoostForm({
   adDefaults,
   rates,
   profileChecks = [],
+  ownSector = null,
 }: {
   targets: Target[];
   freeLaunch: boolean;
@@ -115,6 +117,8 @@ export function BoostForm({
   rates: { open: number; click: number } | null;
   /** Éléments de la fiche entreprise utiles à la campagne (logo, présentation, métier, ville) */
   profileChecks?: { label: string; ok: boolean }[];
+  /** Métier de l'entreprise : sert à conseiller les entreprises qui achètent ce service */
+  ownSector?: string | null;
 }) {
   const [state, action] = useActionState(requestBoost, null);
   // Assistant : une étape à la fois (objectif, cible, formule, annonce, récapitulatif)
@@ -235,6 +239,7 @@ export function BoostForm({
 
         {!need ? (
           <Step n={2} show={step === 2} icon={TargetIcon} title="À qui voulez-vous être présenté ?" hint="Sans choix : toutes les entreprises. Chaque critère affine la cible." delay={80}>
+            <CampaignAdvice ownSector={ownSector} sectors={sectors} onApply={setSectors} />
             <div className="space-y-4">
               <div>
                 <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">Régions</p>
@@ -444,6 +449,10 @@ export function BoostForm({
                 </a>
               </div>
             )}
+            <p className="mb-3 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-900 ring-1 ring-teal-100">
+              Nous vous proposons une annonce écrite pour obtenir des réponses, à partir de votre fiche. Modifiez-la comme vous le souhaitez :
+              ajoutez si c&apos;est vrai pour vous une offre concrète (devis gratuit, délai d&apos;intervention, disponibilité).
+            </p>
             <div className="grid gap-5 xl:grid-cols-2">
               <div className="space-y-3">
                 <label className="block">
@@ -628,5 +637,37 @@ export function BoostForm({
         </div>
       </aside>
     </form>
+  );
+}
+
+/** Conseils honnêtes avant de cibler : acheteurs plutôt que concurrents, offre concrète, taux habituels. */
+function CampaignAdvice({ ownSector, sectors, onApply }: { ownSector: string | null; sectors: string[]; onApply: (v: string[]) => void }) {
+  const advice = buyerAdvice(ownSector);
+  const applied = !!advice && advice.sectors.every((s) => sectors.includes(s));
+  return (
+    <div className="mb-5 rounded-2xl bg-sky-50 p-4 text-sm text-navy ring-1 ring-sky-200" data-testid="campaign-advice">
+      <p className="font-heading font-extrabold">Nos conseils pour obtenir des retours</p>
+      <ul className="mt-2 space-y-2 text-slate-700">
+        <li>
+          <span className="font-semibold text-navy">Ciblez ceux qui achètent votre service, pas vos concurrents.</span>{" "}
+          {advice ? <>Pour votre métier : {advice.who}.</> : <>Choisissez les métiers de vos clients habituels.</>}
+          {advice && (
+            <button type="button" disabled={applied} onClick={() => onApply([...new Set([...sectors, ...advice.sectors])])} className="ml-1 font-semibold text-teal-700 underline disabled:text-slate-400 disabled:no-underline">
+              {applied ? "Ciblage appliqué" : "Appliquer ce ciblage"}
+            </button>
+          )}
+        </li>
+        <li>
+          <span className="font-semibold text-navy">Mettez une offre concrète dans votre annonce :</span> ce que vous faites, où, en combien de temps
+          (ex. « devis sous 48 h », « intervention dès la semaine prochaine »), avec une preuve réelle (références, années d&apos;expérience).
+        </li>
+        <li>
+          <span className="font-semibold text-navy">Soyez réaliste :</span> en prospection par e-mail entre entreprises, une campagne bien ciblée obtient en général{" "}
+          {TYPICAL_REPLY.targeted} de réponses ; mal ciblée, {TYPICAL_REPLY.untargeted}. Pour 1 000 entreprises présentées, comptez donc plutôt 10 à 30 contacts
+          dans le meilleur des cas.
+          {" "}Ce sont des moyennes observées, pas une garantie.
+        </li>
+      </ul>
+    </div>
   );
 }

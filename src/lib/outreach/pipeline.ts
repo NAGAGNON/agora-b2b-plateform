@@ -4,6 +4,7 @@ import { isWeekendPause } from "@/lib/weekend";
 import { logServerError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { analyzeOpportunity, contentFingerprint, groupByProspect, NEIGHBOR_REGIONS, scoreMatch, type OpportunityAnalysis, type ProspectInput } from "@/lib/outreach/matching";
+import { SECTOR_PROFILES } from "@/lib/outreach/profiles";
 import { DISCOVERY_SOURCE, companyAltNames, discoverCompanies } from "@/lib/outreach/discovery";
 import { buildEmail, loadRecipientBundles, loadReferentials, loadSettings, loadSuppressions, realSendBlockers, selectAll, type Db, type OutreachSettings } from "@/lib/outreach/data";
 import { sendOutreachEmail } from "@/lib/outreach/send";
@@ -114,8 +115,27 @@ export async function discoverProspects(db: Db, analyses: OpportunityAnalysis[],
       if (!pairs.some(([n, d]) => n === naf && d === a.department)) pairs.push([naf, a.department]);
     }
   }
+  return runDiscoveryPairs(db, pairs, deadline, maxCalls, 30);
+}
+
+/**
+ * Collecte large (base de prospection) : toutes les activités des profils connus × tous les départements,
+ * une page de l'annuaire public par couple, chaque couple repris au plus tous les 90 jours.
+ * Les adresses e-mail sont ensuite cherchées par l'enrichissement habituel (site officiel uniquement).
+ */
+export async function discoverBroad(db: Db, deadline: number, maxCalls = 60) {
+  const { data: depts } = await db.from("departments").select("code").order("code");
+  const nafs = [...new Set(Object.values(SECTOR_PROFILES).flatMap((p) => p.naf))];
+  const pairs: [string, string][] = [];
+  for (const d of depts ?? []) for (const n of nafs) pairs.push([n, d.code]);
+  // Ordre varié d'un passage à l'autre, pour couvrir tous les métiers et toutes les régions
+  const offset = Math.floor(Date.now() / 3_600_000) % Math.max(1, pairs.length);
+  return runDiscoveryPairs(db, [...pairs.slice(offset), ...pairs.slice(0, offset)], deadline, maxCalls, 90);
+}
+
+async function runDiscoveryPairs(db: Db, pairs: [string, string][], deadline: number, maxCalls: number, freshDays: number) {
   if (pairs.length === 0) return { calls: 0, added: 0, errors: 0 };
-  const since = new Date(Date.now() - 30 * DAY).toISOString();
+  const since = new Date(Date.now() - freshDays * DAY).toISOString();
   const runs = await selectAll((from, to) =>
     db.from("outreach_discovery_runs").select("naf_code, department_code, ran_at, error").gte("ran_at", since).order("naf_code").order("department_code").range(from, to),
   );

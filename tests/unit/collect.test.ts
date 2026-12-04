@@ -114,7 +114,7 @@ describe("formats réels observés (API BOAMP et TED, octobre 2026)", () => {
   });
 
   it("filtre TED côté serveur par lieu d'exécution", () => {
-    expect(tedQuery({ nuts: ["FRH01", "FRH02"] }, new Date("2026-09-15T00:00:00Z"))).toBe("place-of-performance IN (FRH01 FRH02) AND PD>=20260915 SORT BY publication-date DESC");
+    expect(tedQuery({ nuts: ["FRH01", "FRH02"] }, new Date("2026-09-15T00:00:00Z"))).toBe("place-of-performance IN (FRH01 FRH02) AND form-type IN (competition) AND PD>=20260915 SORT BY publication-date DESC");
     expect(tedQuery({ country: "FRA" }, new Date("2026-09-15T00:00:00Z"))).toContain("buyer-country=FRA");
   });
 
@@ -124,7 +124,7 @@ describe("formats réels observés (API BOAMP et TED, octobre 2026)", () => {
     ["Marché de services Assurances Assurance", "assurances-finance"],
     ["Prestations d'entretien des espaces verts Espaces verts", "espaces-verts"],
     ["Réalisation de reportages photographiques Publicité Communication", "communication-evenementiel"],
-    ["Traitement des Ordures Ménagères Résiduelles", "nettoyage-proprete"],
+    ["Traitement des Ordures Ménagères Résiduelles", "dechets-environnement"],
     ["Voyages scolaires 2026-2027 Voyage", "transport-logistique"],
     ["TRAVAUX DE REMPLACEMENT DE 6 ASI TRIPHASEES Electricité (travaux)", "electricite-automatisme"],
     ["Travaux de restauration de la tour Vauban Maçonnerie", "travaux-btp"],
