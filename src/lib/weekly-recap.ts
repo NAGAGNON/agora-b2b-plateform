@@ -83,7 +83,7 @@ export function renderWeeklyRecap(r: WeeklyRecap, base = siteUrl()): { html: str
 <td width="62" valign="top" style="padding:12px 0 12px 12px"><img src="${escapeHtml(thumb)}" width="50" height="50" alt="" style="display:block;border:0;width:50px;height:50px;border-radius:10px"></td>
 <td valign="top" style="padding:12px 14px">
 <a href="${escapeHtml(`${base}${link(m)}`)}" style="font-size:15px;line-height:21px;font-weight:700;color:${C.navy};text-decoration:none">${escapeHtml(cut(sentenceCase(m.title), 140))}</a>
-${m.buyer || m.place ? `<p style="margin:4px 0 0;font-size:13px;line-height:18px;color:${C.navy}">${escapeHtml([m.buyer, m.place].filter(Boolean).join(" · "))}</p>` : ""}
+${m.buyer || m.place ? `<p style="margin:4px 0 0;font-size:13px;line-height:18px;color:${C.navy}">${escapeHtml([m.buyer && sentenceCase(m.buyer), m.place].filter(Boolean).join(" · "))}</p>` : ""}
 <p style="margin:6px 0 0;font-size:13px;line-height:18px;color:${C.muted}">${deadlineText(m)}${m.isNew ? ` &nbsp;·&nbsp; <span style="color:${C.tealDark};font-weight:700">Ajouté cette semaine</span>` : ""}</p>
 </td></tr></table></td></tr>`;
 
@@ -95,7 +95,7 @@ ${r.company.logo ? `<td valign="middle" style="padding-right:12px"><img src="${e
   }
   parts.push(paragraph(`Bonjour${r.firstName ? ` ${escapeHtml(r.firstName)}` : ""},`));
   const sum = summary(r);
-  if (sum) parts.push(paragraph(`<strong>${escapeHtml(sum)}</strong>`));
+  if (sum) parts.push(paragraph(sum));
   if (r.markets.length) {
     parts.push(h2(r.markets.length > 1 ? "Les marchés que vous suivez" : "Le marché que vous suivez"));
     parts.push(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${r.markets.map(market).join("")}</table>`);
@@ -304,8 +304,8 @@ async function buildRecap(db: Db, userId: string, since: string, base: string): 
     if (typeof id === "string" && !followedIds.has(id) && !seenReco.has(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   if (counts.size) {
-    const { data: opps } = await db.from("opportunities").select("id, title, response_deadline, status, sector_slug, external_buyer_name").in("id", [...counts.keys()].slice(0, 200));
-    const open = (opps ?? []).filter((o) => o.status === "PUBLISHED" && o.response_deadline && o.response_deadline > new Date(Date.now() + 2 * 864e5).toISOString());
+    const { data: opps } = await db.from("opportunities").select("id, title, response_deadline, status, sector_slug, external_buyer_name, department_code").in("id", [...counts.keys()].slice(0, 200));
+    const open = (opps ?? []).filter((o) => o.status === "PUBLISHED" && o.response_deadline && o.response_deadline > new Date(Date.now() + 2 * 864e5).toISOString() && (!fDeps.length || !o.department_code || fDeps.includes(o.department_code)));
     // Priorité au métier de l'entreprise, puis aux plus consultés
     open.sort((a, b) => Number(b.sector_slug === sector) - Number(a.sector_slug === sector) || (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
     const o = open[0];
