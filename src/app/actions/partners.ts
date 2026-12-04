@@ -19,7 +19,11 @@ export async function trackPartner(partnerKey: string, event: (typeof EVENTS)[nu
   if (!p || !EVENTS.includes(event)) return;
   const session = await getSession();
   if (!session) return;
-  await createAdminClient().from("partner_events").insert({
+  const db = createAdminClient();
+  // Les comptes internes (fondateur, équipe) ne sont pas comptés.
+  const { data: me } = await db.from("users").select("is_internal").eq("id", session.userId).maybeSingle();
+  if (me?.is_internal) return;
+  await db.from("partner_events").insert({
     partner_company_id: p.companyId,
     company_id: session.activeCompany?.company.id ?? null,
     user_id: session.userId,

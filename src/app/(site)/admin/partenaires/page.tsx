@@ -33,7 +33,9 @@ export default async function PartnersAdminPage() {
     db.from("partner_events").select("event, company_id, user_id, opportunity_id, service, stage, created_at").eq("partner_company_id", p.companyId).gte("created_at", since).order("created_at", { ascending: false }).limit(2000),
     db.from("partner_leads").select("*").eq("partner_company_id", p.companyId).order("updated_at", { ascending: false }),
   ]);
-  const ev = events ?? [];
+  const { data: internalUsers } = await db.from("users").select("id").eq("is_internal", true);
+  const internalIds = new Set((internalUsers ?? []).map((u) => u.id));
+  const ev = (events ?? []).filter((e) => !(e.user_id && internalIds.has(e.user_id)));
   const ls = leads ?? [];
   const companyIds = [...new Set([...ev.map((e) => e.company_id), ...ls.map((l) => l.company_id)].filter((x): x is string => Boolean(x)))];
   const oppIds = [...new Set([...ev.map((e) => e.opportunity_id), ...ls.map((l) => l.opportunity_id)].filter((x): x is string => Boolean(x)))];
