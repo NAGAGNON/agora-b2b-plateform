@@ -114,7 +114,7 @@ export function VisibilityShowcase({ free, href }: { free: boolean; href: string
       <div className="relative grid min-w-0 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="min-w-0">
           <p className="text-sm font-bold tracking-wide text-teal-200 uppercase">Visibilité</p>
-          <h2 id="visibilite-accueil" className="mt-3 font-heading text-3xl font-extrabold sm:text-4xl">
+          <h2 id="visibilite-accueil" className="mt-3 font-heading text-3xl font-extrabold text-white sm:text-4xl">
             Faites connaître votre entreprise à vos futurs clients
           </h2>
           <p className="mt-3 max-w-md text-slate-300">Chaque jour, nous la présentons aux entreprises que vous avez choisies. Vous suivez tout, simplement.</p>

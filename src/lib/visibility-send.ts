@@ -23,7 +23,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   let queued = 0;
   // Budget commun à toutes les campagnes (forfait Resend : 50 000 e-mails par mois, autres e-mails du site compris).
   // Les campagnes qui ont le moins reçu aujourd'hui passent en premier, pour un partage équitable.
-  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 1500);
+  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 4000);
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
   const { data: recent } = await db.from("boost_presentations").select("boost_id, created_at").gte("created_at", since).limit(20_000);
   const todayBy = new Map<string, number>();
@@ -79,9 +79,15 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         if (error) throw error;
         campaign = created;
       }
-      const { data: picks, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: settings.min_days_between_contacts });
-      if (error) throw error;
-      if (!picks?.length) continue;
+      // Zone du client d'abord ; si elle ne suffit pas, on élargit à la région puis à toute la France
+      const picks: { id: string; email: string }[] = [];
+      for (let widen = 0; widen <= 2 && picks.length < room; widen++) {
+        const { data, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: settings.min_days_between_contacts, p_widen: widen });
+        if (error) throw error;
+        const seen = new Set(picks.map((p) => p.id));
+        for (const p of data ?? []) if (picks.length < room && !seen.has(p.id)) picks.push(p);
+      }
+      if (!picks.length) continue;
       const { data: co } = await db.from("companies").select("name").eq("id", b.company_id).single();
       const { data: names } = await db.from("outreach_prospects").select("id, name").in("id", picks.map((p) => p.id));
       const nameOf = new Map((names ?? []).map((n) => [n.id, n.name]));

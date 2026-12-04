@@ -120,6 +120,34 @@
     {
       "path": "/api/cron/outreach-contacts?passe=8",
       "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=20",
+      "schedule": "30 11 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=21",
+      "schedule": "30 14 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=22",
+      "schedule": "30 15 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=23",
+      "schedule": "30 16 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=24",
+      "schedule": "30 17 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=25",
+      "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/cron/envoi?passe=26",
+      "schedule": "30 19 * * *"
     }
   ]
 }
