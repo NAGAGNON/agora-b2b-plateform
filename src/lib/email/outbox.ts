@@ -7,6 +7,7 @@ import { renderEmail } from "@/lib/email/templates";
 import { familyOf, type Hero } from "@/lib/email/design";
 import { sendEmail } from "@/lib/email/send";
 import { WEEKEND_HELD, isWeekendPause } from "@/lib/weekend";
+import { renderWeeklyRecap, type WeeklyRecap } from "@/lib/weekly-recap";
 
 const CTA_LABELS: Record<string, string> = {
   visibility_announce: "Faire connaître mon entreprise",
@@ -92,7 +93,7 @@ export type NotificationPayload = { type?: string; title?: string; body?: string
 
 /** Gabarit des e-mails de notification (un par type d'événement, via le titre, le texte et l'action). */
 /** E-mails envoyés en nombre : par le SMTP d'abord (voir `bulk` dans sendEmail). */
-const BULK_TEMPLATES = new Set(["alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce"]);
+const BULK_TEMPLATES = new Set(["weekly_recap", "alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce"]);
 
 export function notificationLayout(template: string, payload: NotificationPayload, subject: string): Parameters<typeof renderEmail>[0] {
   const look = LOOK[payload.type ?? template];
@@ -138,9 +139,11 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       .eq("attempts", row.attempts)
       .select("id");
     if (!claimed?.length) continue;
-    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail };
+    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap };
     // Offre de lancement : gabarit dédié, court et visuel (prix en grand, trois avantages, un bouton)
-    const { html, text } = payload.offer
+    const { html, text } = payload.recap
+      ? renderWeeklyRecap(payload.recap, env.siteUrl)
+      : payload.offer
       ? renderOfferEmail(payload.offer, env.siteUrl, env.siteUrl + (payload.link ?? "/offre-fondateur"))
       : renderEmail(notificationLayout(row.template, payload, row.subject));
     const result = await sendEmail({ to: row.to_email, subject: row.subject, html, text, idempotencyKey: `outbox-${row.id}`, bulk: BULK_TEMPLATES.has(row.template) });
