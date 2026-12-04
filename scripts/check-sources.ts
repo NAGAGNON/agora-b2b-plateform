@@ -61,7 +61,7 @@ async function exploreCandidates() {
     console.log(`\n[candidat data.economie.gouv.fr] « ${q} » HTTP ${status}\n  ${rows.join("\n  ")}`);
   }
   for (const id of ["projets-dachats-publics"]) {
-    const { status, body } = await get(`${ods}/${id}/records?limit=2&order_by=${encodeURIComponent("date_de_publication desc")}`);
+    const { status, body } = await get(`${ods}/${id}/records?limit=2&order_by=${encodeURIComponent("date_previsionnelle_de_publication desc")}`);
     console.log(`\n[échantillon ${id}] HTTP ${status}`);
     console.log(JSON.stringify(body?.results ?? body, null, 1)?.slice(0, 3000));
     const any = await get(`${ods}/${id}/records?limit=2`);

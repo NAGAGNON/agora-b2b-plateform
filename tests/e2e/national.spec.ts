@@ -42,6 +42,6 @@ test("accueil : le nombre d'opportunités disponibles est celui de la page Oppor
   await page.goto("/opportunites");
   const listed = (await page.locator('p[aria-live="polite"] strong').first().textContent())!.replace(/\s/g, "");
   await page.goto("/");
-  const pill = await page.getByText(/disponibles? aujourd'hui partout en France/).textContent();
+  const pill = await page.getByText(/ouvertes? en France/).textContent();
   expect(pill!.replace(/\s/g, "")).toContain(listed);
 });

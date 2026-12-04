@@ -12,7 +12,17 @@ const cases: [string, string][] = [
 ];
 async function main() {
   // Structure brute d'un résultat (sans les dirigeants) : aide au diagnostic si l'API évolue.
-  const raw = (await (await fetch("https://recherche-entreprises.api.gouv.fr/search?activite_principale=43.21A&departement=29&etat_administratif=A&per_page=1")).json()) as { results?: Record<string, unknown>[] };
+  // Limitation de débit de l'API (HTTP 429, réponse texte) : nouvelle tentative après une pause, sans faire échouer le diagnostic
+  let raw: { results?: Record<string, unknown>[] } = {};
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await fetch("https://recherche-entreprises.api.gouv.fr/search?activite_principale=43.21A&departement=29&etat_administratif=A&per_page=1");
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
+      continue;
+    }
+    raw = (await res.json().catch(() => ({}))) as typeof raw;
+    break;
+  }
   const first = raw.results?.[0] ?? {};
   console.log("Champs :", Object.keys(first).join(", "));
   console.log("Établissement correspondant :", JSON.stringify((first.matching_etablissements as unknown[] | undefined)?.[0] ?? null));

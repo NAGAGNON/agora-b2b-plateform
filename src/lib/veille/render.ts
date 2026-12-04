@@ -1,3 +1,4 @@
+import { isUpcoming } from "@/lib/veille/select";
 import { escapeHtml } from "@/lib/email/escape";
 import { button, callout, cards as cardList, heroUrl, note, noteLink, paragraph, sectorBannerUrl, sectorThumbUrl, shell } from "@/lib/email/design";
 import type { VeilleOpportunity, CriteriaBasis } from "@/lib/veille/select";
@@ -73,7 +74,7 @@ export function renderCards(items: VeilleOpportunity[], link: (id: string) => st
     items.map((o) => {
       const desc = o.summary ?? o.description;
       return {
-        kicker: i.typeLabel(o.type),
+        kicker: isUpcoming(o) ? "Projet à venir" : i.typeLabel(o.type),
         title: clip(o.title, 140),
         url: link(o.id),
         subtitle: o.origin === "EXTERNAL" ? o.external_buyer_name : null,
