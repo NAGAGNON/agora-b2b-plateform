@@ -46,3 +46,9 @@ Même texte, en remplaçant la première phrase par :
 - La date limite (fin des 3 jours).
 - Le texte de l'e-mail d'annonce des 3 jours (à rédiger et valider).
 - Le parcours de paiement Whop (revue complète avec captures d'écran).
+
+## Consigne du fondateur (4/12/2026) : ajouter de la valeur avant de faire payer
+Ne pas seulement dire « vous allez payer pour ce que vous avez déjà ». Il faut annoncer ce que les abonnés
+**gagnent en plus** de l'existant au moment du passage au payant (nouveautés réservées aux abonnés).
+À définir ensemble avant le lancement, avec uniquement des fonctions réellement disponibles (rien d'inventé).
+Le message personnel et l'e-mail d'annonce devront intégrer ce « en plus, vous aurez… ».
