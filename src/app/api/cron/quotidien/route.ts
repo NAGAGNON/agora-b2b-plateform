@@ -3,7 +3,7 @@ import { queueWeeklyRecaps } from "@/lib/weekly-recap";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
 import { queueBoostPresentations } from "@/lib/visibility-send";
-import { sendVisibilityRecaps } from "@/lib/visibility-report";
+import { announceFollowUps, sendVisibilityRecaps } from "@/lib/visibility-report";
 import { cronPausedResponse } from "@/lib/cron-usage";
 import { NextResponse } from "next/server";
 import { startCronMeter } from "@/lib/cron-usage";
@@ -13,7 +13,7 @@ import { env } from "@/lib/env";
 import { processAlertDigests, processEmailOutbox } from "@/lib/email/outbox";
 import { processFounderCampaign } from "@/lib/billing/founder-emails";
 import { appSendsAuthEmails, remindUnconfirmedSignups } from "@/lib/email/auth-emails";
-import { processLeadDigests } from "@/lib/alert-leads";
+import { processLeadDigests, processLeadNudges } from "@/lib/alert-leads";
 import { processMissingLogos } from "@/lib/company-logos";
 import { processNeedCampaigns } from "@/lib/needs";
 import { runDueSources } from "@/lib/collect/run";
@@ -108,6 +108,7 @@ async function run(req: Request) {
   // Offre membre fondateur : rien tant qu'elle n'est pas lancée (réglage « founder_offer »)
   await step("offre-fondateur", () => processFounderCampaign());
   await step("alertes-email", () => processLeadDigests());
+  await step("alertes-relance", () => processLeadNudges());
   // Mise en relation des besoins publiés (filet de sécurité de la publication, relances) avant l'envoi des e-mails
   await step("validation-besoins", async () => (elapsed() < 170_000 ? processPendingNeeds(createAdminClient(), { limit: 5 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   await step("verification-entreprises", async () => (elapsed() < 180_000 ? processUnverifiedCompanies(createAdminClient(), { limit: 15 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
@@ -143,8 +144,9 @@ async function run(req: Request) {
     // Puis présentations par e-mail aux entreprises de la base (file d'envoi de l'Outreach)
     return { ...(data as object), prolongees_garantie: prolongees ?? 0, ...(await queueBoostPresentations()) };
   });
-  // Bilan des campagnes par e-mail le lundi et le vendredi (choix du fondateur le 21/11), au passage de midi
-  if (new URL(req.url).searchParams.get("passe") === "midi") await step("visibilite-bilan", async () => sendVisibilityRecaps());
+  // Bilan des campagnes par e-mail chaque soir du lundi au vendredi (choix du fondateur le 04/12)
+  if (new URL(req.url).searchParams.get("passe") === "soir") await step("visibilite-bilan", async () => sendVisibilityRecaps());
+  await step("visibilite-relance-annonce", async () => announceFollowUps());
   // Rappel dans le site (notification, pas d'e-mail) : fiche prête ou aucun contact depuis 14 jours
   await step("visibilite-rappel", async () => {
     const { data, error } = await createAdminClient().rpc("process_visibility_nudges", { p_limit: 100 });

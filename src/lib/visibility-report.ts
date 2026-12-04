@@ -19,8 +19,13 @@ export type Presented = {
   state: "presented" | "sent" | "read" | "clicked";
 };
 
+/** Entreprise qui a ouvert la fiche du client depuis notre e-mail : à relancer par le client. */
+export type FollowUp = { name: string; city: string | null; email: string; phone: string | null; viewedAt: string };
+
 export type CampaignReport = {
   presented: Presented[];
+  /** Ont ouvert la fiche (clic depuis l'e-mail), la plus récente d'abord */
+  followUps: FollowUp[];
   read: number;
   clicked: number;
   messages: number;
@@ -39,7 +44,7 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
   const prospectIds = [...new Set(rows.map((r) => r.prospect_id).filter((x): x is string => Boolean(x)))];
   const [{ data: cos }, { data: pros }, { data: recips }] = await Promise.all([
     companyIds.length ? db.from("companies").select("id, name, city").in("id", companyIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null }[] }),
-    prospectIds.length ? db.from("outreach_prospects").select("id, name, city").in("id", prospectIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null }[] }),
+    prospectIds.length ? db.from("outreach_prospects").select("id, name, city, email").in("id", prospectIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null; email: string | null }[] }),
     camp && prospectIds.length
       ? db.from("outreach_recipients").select("prospect_id, opened_at, clicked_at").eq("campaign_id", camp.id).in("prospect_id", prospectIds)
       : Promise.resolve({ data: [] as { prospect_id: string; opened_at: string | null; clicked_at: string | null }[] }),
@@ -65,8 +70,15 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     .or(`buyer_company_id.eq.${b.company_id},supplier_company_id.eq.${b.company_id}`)
     .gte("created_at", from)
     .not("created_by", "in", `(${memberIds.join(",") || "00000000-0000-0000-0000-000000000000"})`);
+  const followUps: FollowUp[] = [];
+  for (const r of recips ?? []) {
+    const p = pr.get(r.prospect_id);
+    if (r.clicked_at && p?.email) followUps.push({ name: p.name ?? "Entreprise", city: p.city ?? null, email: p.email.toLowerCase(), phone: null, viewedAt: r.clicked_at });
+  }
+  followUps.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
   return {
     presented,
+    followUps,
     read: presented.filter((p) => p.state === "read" || p.state === "clicked").length,
     clicked: presented.filter((p) => p.state === "clicked").length,
     messages: messages ?? 0,
@@ -80,7 +92,7 @@ export function nothingReason(b: { ad_status: string | null; ad_title: string | 
   return "Aucune entreprise correspondant à votre ciblage n'était disponible sur ces jours. Élargir le ciblage (région, métier) aide à présenter votre entreprise plus souvent.";
 }
 
-/** E-mail de bilan (le lundi et le vendredi) : ce qui a été fait, les retours, et le lien vers le suivi. */
+/** E-mail de bilan (chaque soir du lundi au vendredi) : ce qui a été fait, les retours, et le lien vers le suivi. */
 export function renderVisibilityRecap(i: { company: string; days: number; report: CampaignReport; nothing: string | null; daysLeft: number | null; url: string }) {
   const base = siteUrl();
   const n = i.report.presented.length;
@@ -108,6 +120,12 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
     ),
     tilesHtml,
     names.length ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">Parmi elles</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${names.map(escapeHtml).join("<br>")}${n > names.length ? `<br>et ${n - names.length} autre${n - names.length > 1 ? "s" : ""}` : ""}</p>` : "",
+    i.report.followUps.length
+      ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">À relancer : ${i.report.followUps.length} entreprise${i.report.followUps.length > 1 ? "s ont" : " a"} ouvert votre fiche</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:${C.slate}">Ces entreprises ont vu votre fiche : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${i.report.followUps
+          .slice(0, 10)
+          .map((f) => `${escapeHtml(f.name)}${f.city ? ` (${escapeHtml(f.city)})` : ""} — <a href="mailto:${escapeHtml(f.email)}" style="color:${C.navy}">${escapeHtml(f.email)}</a>${f.phone ? ` — ${escapeHtml(f.phone)}` : ""}`)
+          .join("<br>")}${i.report.followUps.length > 10 ? `<br>et ${i.report.followUps.length - 10} autre(s) dans votre espace` : ""}</p>`
+      : "",
     i.daysLeft !== null && i.daysLeft > 0 ? paragraph(`Votre campagne continue encore ${plural(i.daysLeft, "jour", "jours")}.`) : "",
     button("Voir le détail de ma campagne", i.url),
   ].join("");
@@ -118,7 +136,7 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
     kicker: "Campagne de visibilité",
     title: n ? "Le point sur votre campagne" : "Votre campagne : le point",
     body,
-    notes: note(escapeHtml("Vous recevez ce bilan chaque lundi et chaque vendredi pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
+    notes: note(escapeHtml("Vous recevez ce bilan chaque soir, du lundi au vendredi, pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
   });
   const text = [
     n ? `Ces ${i.days} derniers jours, nous avons présenté ${i.company} à ${n} entreprise(s).` : `Ces ${i.days} derniers jours, aucune présentation n'est partie. ${i.nothing ?? ""}`,
@@ -130,26 +148,26 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
   return { subject, html, text };
 }
 
-const RECAP_MIN_GAP_MS = 36 * 3_600_000;
+const RECAP_MIN_GAP_MS = 20 * 3_600_000;
 
-/** Jours d'envoi du bilan : lundi et vendredi (heure de Paris). */
+/** Jours d'envoi du bilan : du lundi au vendredi (heure de Paris). */
 export function isRecapDay(now = new Date()): boolean {
   const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now);
-  return day === "Mon" || day === "Fri";
+  return day !== "Sat" && day !== "Sun";
 }
 
 /**
- * Bilan le lundi et le vendredi (choix du fondateur le 21/11) : pour chaque campagne en cours depuis au
+ * Bilan chaque soir du lundi au vendredi (choix du fondateur le 04/12) : pour chaque campagne en cours depuis au
  * moins 36 h, e-mail aux membres de l'entreprise qui acceptent les e-mails. Jamais le week-end.
  */
 export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = new Date()) {
   if (isWeekendPause(now)) return { sent: 0, skipped: "week-end" };
-  if (!isRecapDay(now)) return { sent: 0, skipped: "bilan le lundi et le vendredi" };
+  if (!isRecapDay(now)) return { sent: 0, skipped: "bilan du lundi au vendredi" };
   const { data: boosts } = await db
     .from("visibility_boosts")
     .select("id, company_id, starts_at, ends_at, ad_status, ad_title")
     .eq("status", "ACTIVE")
-    .lte("starts_at", new Date(now.getTime() - 36 * 3_600_000).toISOString())
+    .lte("starts_at", new Date(now.getTime() - 6 * 3_600_000).toISOString())
     .limit(100);
   let sent = 0;
   for (const b of boosts ?? []) {
@@ -166,6 +184,11 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
       const to = (members ?? [])
         .map((m) => (Array.isArray(m.users) ? m.users[0] : m.users) as { email: string; notify_email: boolean; notify_prefs: Record<string, unknown> | null; status: string; is_internal: boolean } | null)
         .filter((u): u is NonNullable<typeof u> => Boolean(u && u.email && u.notify_email && u.status === "ACTIVE" && (u.notify_prefs ?? {})["visibilite"] !== false));
+      // Bilan du soir seulement si au moins une entreprise a ouvert la fiche depuis le dernier bilan (dans la journée) :
+      // sinon rien à dire, le « bilan du vendredi soir » suffit. On ne liste que ces nouvelles ouvertures.
+      const dayStart = new Date(Math.max(new Date(since).getTime(), now.getTime() - 24 * 3_600_000)).toISOString();
+      report.followUps = report.followUps.filter((f) => f.viewedAt >= dayStart);
+      if (!report.followUps.length) continue;
       // Rien d'envoyé alors que des présentations attendent d'être envoyées : le retard vient de chez nous,
       // pas du ciblage. Pas de bilan « 0 » trompeur : il partira une fois les présentations envoyées.
       if (!report.presented.length) {
@@ -194,6 +217,67 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
       }
     } catch (e) {
       logServerError("visibility recap", e);
+    }
+  }
+  return { sent };
+}
+
+/** Compte LinkProB2B (messagerie du fondateur) qui annonce la fonction « À relancer ». */
+const TEAM_COMPANY_ID = "8357f5c1-d2a5-4f55-b419-f8fd88b6a305";
+const TEAM_USER_ID = "800d1cd0-198b-47a5-8bae-29218e3e2124";
+
+export const FOLLOW_UP_ANNOUNCE = (company: string, n: number) =>
+  `Bonjour,\n\nBonne nouvelle pour ${company} : ${n > 1 ? `${n} entreprises ont` : "une entreprise a"} ouvert votre fiche depuis la présentation que nous leur avons envoyée.\n\nNous avons mis en place une nouvelle fonctionnalité pour que vous puissiez les relancer : ce sont des entreprises qui pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.\n\nVous les trouvez dans votre espace, rubrique Visibilité, en ouvrant votre campagne : encadré « À relancer », avec l'adresse e-mail de chaque entreprise et un bouton pour lui écrire. À partir de maintenant, vous recevrez aussi chaque soir, du lundi au vendredi, le bilan de votre campagne avec les entreprises à relancer.\n\nBonne journée,\nL'équipe LinkProB2B`;
+
+/** Nombre d'entreprises qui ont ouvert la fiche du client depuis une campagne (clic dans l'e-mail). */
+async function campaignOpenings(db: Db, boostId: string): Promise<number> {
+  const { data: camp } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", boostId).maybeSingle();
+  if (!camp) return 0;
+  const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).not("clicked_at", "is", null);
+  return count ?? 0;
+}
+
+/**
+ * Dès qu'une entreprise ouvre la fiche d'un client depuis sa campagne : message personnel (une seule
+ * fois par client) depuis la messagerie LinkProB2B, qui présente la liste « À relancer ».
+ */
+export async function announceFollowUps(db: Db = createAdminClient(), now = new Date()) {
+  const { data: boosts } = await db.from("visibility_boosts").select("id, company_id").eq("status", "ACTIVE").neq("company_id", TEAM_COMPANY_ID).limit(200);
+  let sent = 0;
+  const done = new Set<string>();
+  for (const b of boosts ?? []) {
+    if (done.has(b.company_id)) continue;
+    try {
+      const n = await campaignOpenings(db, b.id);
+      if (!n) continue;
+      done.add(b.company_id);
+      const { data: already } = await db.from("audit_logs").select("id").eq("action", "visibility.followup_announced").eq("entity_id", b.company_id).limit(1).maybeSingle();
+      if (already) continue;
+      const { data: co } = await db.from("companies").select("name").eq("id", b.company_id).single();
+      let { data: conv } = await db
+        .from("conversations")
+        .select("id")
+        .eq("direct", true)
+        .or(`and(buyer_company_id.eq.${TEAM_COMPANY_ID},supplier_company_id.eq.${b.company_id}),and(buyer_company_id.eq.${b.company_id},supplier_company_id.eq.${TEAM_COMPANY_ID})`)
+        .limit(1)
+        .maybeSingle();
+      if (!conv) {
+        const r = await db
+          .from("conversations")
+          .insert({ buyer_company_id: TEAM_COMPANY_ID, supplier_company_id: b.company_id, subject: "Vos entreprises à relancer", created_by: TEAM_USER_ID, direct: true })
+          .select("id")
+          .single();
+        if (r.error) throw r.error;
+        conv = r.data;
+      }
+      // Enregistré avant l'envoi : jamais deux annonces au même client
+      await db.from("audit_logs").insert({ action: "visibility.followup_announced", entity_type: "company", entity_id: b.company_id, metadata: { boost_id: b.id, openings: n } });
+      const { error } = await db.from("messages").insert({ conversation_id: conv.id, sender_user_id: TEAM_USER_ID, sender_company_id: TEAM_COMPANY_ID, body: FOLLOW_UP_ANNOUNCE(co?.name ?? "votre entreprise", n) });
+      if (error) throw error;
+      await db.from("conversations").update({ last_message_at: now.toISOString() }).eq("id", conv.id);
+      sent++;
+    } catch (e) {
+      logServerError("visibility follow-up announce", e);
     }
   }
   return { sent };

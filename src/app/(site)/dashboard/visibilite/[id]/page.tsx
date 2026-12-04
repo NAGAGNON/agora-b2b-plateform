@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Eye, MessageSquare, Users } from "lucide-react";
+import { ArrowLeft, Mail, Eye, MessageSquare, Users } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -89,6 +89,42 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
         </Link>
       )}
 
+      {report.followUps.length > 0 && (
+        <section className="rounded-3xl border-2 border-rose-300 bg-rose-50 p-5" aria-labelledby="relancer" data-testid="campaign-follow-ups">
+          <h2 id="relancer" className="flex items-center gap-2 font-heading text-lg font-extrabold text-navy">
+            <span className="relative flex size-3">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex size-3 rounded-full bg-rose-500" />
+            </span>
+            À relancer : {report.followUps.length} entreprise{report.followUps.length > 1 ? "s" : ""}
+          </h2>
+          <p className="mt-1 text-sm text-slate-700">
+            Ces entreprises ont vu votre fiche depuis notre e-mail : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N&apos;hésitez pas à les contacter directement par e-mail pour leur proposer vos services.
+          </p>
+          <ul className="mt-3 divide-y divide-rose-200">
+            {report.followUps.map((f) => (
+              <li key={f.email} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <p className="font-semibold text-navy">
+                    {f.name}
+                    {f.city ? <span className="font-normal text-slate-500"> · {f.city}</span> : null}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    A vu votre fiche le {new Date(f.viewedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" })} · <span className="break-all">{f.email}</span>
+                  </p>
+                </div>
+                <a
+                  href={`mailto:${f.email}?subject=${encodeURIComponent(`${session.activeCompany.company.name} : suite à la présentation sur LinkProB2B`)}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900"
+                >
+                  <Mail className="size-4" aria-hidden /> Relancer par e-mail
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200" aria-labelledby="jour">
         <h2 id="jour" className="font-heading text-lg font-extrabold text-navy">
           À qui nous vous avons présenté
@@ -103,7 +139,7 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
         />
       </section>
 
-      <p className="text-center text-sm text-slate-500">Chaque lundi et chaque vendredi, vous recevez par e-mail le point sur votre campagne.</p>
+      <p className="text-center text-sm text-slate-500">Chaque soir, du lundi au vendredi, vous recevez par e-mail le bilan de votre campagne et les entreprises à relancer.</p>
     </div>
   );
 }
