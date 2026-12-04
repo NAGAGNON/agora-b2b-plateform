@@ -163,6 +163,8 @@ export function isRecapDay(now = new Date()): boolean {
 export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = new Date()) {
   if (isWeekendPause(now)) return { sent: 0, skipped: "week-end" };
   if (!isRecapDay(now)) return { sent: 0, skipped: "bilan du lundi au vendredi" };
+  const parisDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now);
+  const mondayOrFriday = parisDay === "Mon" || parisDay === "Fri";
   const { data: boosts } = await db
     .from("visibility_boosts")
     .select("id, company_id, starts_at, ends_at, ad_status, ad_title")
@@ -174,6 +176,8 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
     try {
       const { data: last } = await db.from("audit_logs").select("created_at").eq("action", "visibility.recap_sent").eq("entity_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (last && now.getTime() - new Date(last.created_at).getTime() < RECAP_MIN_GAP_MS) continue;
+      // Bilan chaque soir dès qu'au moins une entreprise a ouvert la fiche ; sinon lundi et vendredi
+      if (!mondayOrFriday && !(await campaignOpenings(db, b.id))) continue;
       const since = last?.created_at ?? b.starts_at!;
       const days = Math.max(1, Math.round((now.getTime() - new Date(since).getTime()) / 86_400_000));
       const [{ data: co }, { data: members }, report] = await Promise.all([
@@ -212,6 +216,67 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
       }
     } catch (e) {
       logServerError("visibility recap", e);
+    }
+  }
+  return { sent };
+}
+
+/** Compte LinkProB2B (messagerie du fondateur) qui annonce la fonction « À relancer ». */
+const TEAM_COMPANY_ID = "8357f5c1-d2a5-4f55-b419-f8fd88b6a305";
+const TEAM_USER_ID = "800d1cd0-198b-47a5-8bae-29218e3e2124";
+
+export const FOLLOW_UP_ANNOUNCE = (company: string, n: number) =>
+  `Bonjour,\n\nBonne nouvelle pour ${company} : ${n > 1 ? `${n} entreprises ont` : "une entreprise a"} ouvert votre fiche depuis la présentation que nous leur avons envoyée.\n\nNous avons mis en place une nouvelle fonctionnalité pour que vous puissiez les relancer : ce sont des entreprises qui pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.\n\nVous les trouvez dans votre espace, rubrique Visibilité, en ouvrant votre campagne : encadré « À relancer », avec l'adresse e-mail de chaque entreprise et un bouton pour lui écrire. À partir de maintenant, vous recevrez aussi chaque soir, du lundi au vendredi, le bilan de votre campagne avec les entreprises à relancer.\n\nBonne journée,\nL'équipe LinkProB2B`;
+
+/** Nombre d'entreprises qui ont ouvert la fiche du client depuis une campagne (clic dans l'e-mail). */
+async function campaignOpenings(db: Db, boostId: string): Promise<number> {
+  const { data: camp } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", boostId).maybeSingle();
+  if (!camp) return 0;
+  const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).not("clicked_at", "is", null);
+  return count ?? 0;
+}
+
+/**
+ * Dès qu'une entreprise ouvre la fiche d'un client depuis sa campagne : message personnel (une seule
+ * fois par client) depuis la messagerie LinkProB2B, qui présente la liste « À relancer ».
+ */
+export async function announceFollowUps(db: Db = createAdminClient(), now = new Date()) {
+  const { data: boosts } = await db.from("visibility_boosts").select("id, company_id").eq("status", "ACTIVE").neq("company_id", TEAM_COMPANY_ID).limit(200);
+  let sent = 0;
+  const done = new Set<string>();
+  for (const b of boosts ?? []) {
+    if (done.has(b.company_id)) continue;
+    try {
+      const n = await campaignOpenings(db, b.id);
+      if (!n) continue;
+      done.add(b.company_id);
+      const { data: already } = await db.from("audit_logs").select("id").eq("action", "visibility.followup_announced").eq("entity_id", b.company_id).limit(1).maybeSingle();
+      if (already) continue;
+      const { data: co } = await db.from("companies").select("name").eq("id", b.company_id).single();
+      let { data: conv } = await db
+        .from("conversations")
+        .select("id")
+        .eq("direct", true)
+        .or(`and(buyer_company_id.eq.${TEAM_COMPANY_ID},supplier_company_id.eq.${b.company_id}),and(buyer_company_id.eq.${b.company_id},supplier_company_id.eq.${TEAM_COMPANY_ID})`)
+        .limit(1)
+        .maybeSingle();
+      if (!conv) {
+        const r = await db
+          .from("conversations")
+          .insert({ buyer_company_id: TEAM_COMPANY_ID, supplier_company_id: b.company_id, subject: "Vos entreprises à relancer", created_by: TEAM_USER_ID, direct: true })
+          .select("id")
+          .single();
+        if (r.error) throw r.error;
+        conv = r.data;
+      }
+      // Enregistré avant l'envoi : jamais deux annonces au même client
+      await db.from("audit_logs").insert({ action: "visibility.followup_announced", entity_type: "company", entity_id: b.company_id, metadata: { boost_id: b.id, openings: n } });
+      const { error } = await db.from("messages").insert({ conversation_id: conv.id, sender_user_id: TEAM_USER_ID, sender_company_id: TEAM_COMPANY_ID, body: FOLLOW_UP_ANNOUNCE(co?.name ?? "votre entreprise", n) });
+      if (error) throw error;
+      await db.from("conversations").update({ last_message_at: now.toISOString() }).eq("id", conv.id);
+      sent++;
+    } catch (e) {
+      logServerError("visibility follow-up announce", e);
     }
   }
   return { sent };

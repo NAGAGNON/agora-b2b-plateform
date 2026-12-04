@@ -3,7 +3,7 @@ import { queueWeeklyRecaps } from "@/lib/weekly-recap";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
 import { queueBoostPresentations } from "@/lib/visibility-send";
-import { sendVisibilityRecaps } from "@/lib/visibility-report";
+import { announceFollowUps, sendVisibilityRecaps } from "@/lib/visibility-report";
 import { cronPausedResponse } from "@/lib/cron-usage";
 import { NextResponse } from "next/server";
 import { startCronMeter } from "@/lib/cron-usage";
@@ -146,6 +146,7 @@ async function run(req: Request) {
   });
   // Bilan des campagnes par e-mail chaque soir du lundi au vendredi (choix du fondateur le 04/12)
   if (new URL(req.url).searchParams.get("passe") === "soir") await step("visibilite-bilan", async () => sendVisibilityRecaps());
+  await step("visibilite-relance-annonce", async () => announceFollowUps());
   // Rappel dans le site (notification, pas d'e-mail) : fiche prête ou aucun contact depuis 14 jours
   await step("visibilite-rappel", async () => {
     const { data, error } = await createAdminClient().rpc("process_visibility_nudges", { p_limit: 100 });
