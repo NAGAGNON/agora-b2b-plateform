@@ -163,8 +163,6 @@ export function isRecapDay(now = new Date()): boolean {
 export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = new Date()) {
   if (isWeekendPause(now)) return { sent: 0, skipped: "week-end" };
   if (!isRecapDay(now)) return { sent: 0, skipped: "bilan du lundi au vendredi" };
-  const parisDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now);
-  const mondayOrFriday = parisDay === "Mon" || parisDay === "Fri";
   const { data: boosts } = await db
     .from("visibility_boosts")
     .select("id, company_id, starts_at, ends_at, ad_status, ad_title")
@@ -176,8 +174,8 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
     try {
       const { data: last } = await db.from("audit_logs").select("created_at").eq("action", "visibility.recap_sent").eq("entity_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (last && now.getTime() - new Date(last.created_at).getTime() < RECAP_MIN_GAP_MS) continue;
-      // Bilan chaque soir dès qu'au moins une entreprise a ouvert la fiche ; sinon lundi et vendredi
-      if (!mondayOrFriday && !(await campaignOpenings(db, b.id))) continue;
+      // Bilan du soir seulement s'il y a des entreprises à relancer ; sinon le « bilan du vendredi soir » suffit
+      if (!(await campaignOpenings(db, b.id))) continue;
       const since = last?.created_at ?? b.starts_at!;
       const days = Math.max(1, Math.round((now.getTime() - new Date(since).getTime()) / 86_400_000));
       const [{ data: co }, { data: members }, report] = await Promise.all([
