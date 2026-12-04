@@ -70,6 +70,8 @@ export default async function ConversionPage() {
       }),
     ),
   ]);
+  const { data: ls } = await db.rpc("alert_leads_stats");
+  const leads = ls?.[0];
   const ctas = Object.keys(CTA_LABELS);
   const delta = (a: number, b: number) => (b === 0 ? (a > 0 ? "nouveau" : "—") : `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 100)} %`);
   const cell = "px-3 py-2 text-right tabular-nums";
@@ -82,6 +84,27 @@ export default async function ConversionPage() {
           personnelle. Les clics sur les boutons sont mesurés depuis la mise en ligne de la nouvelle page d&apos;accueil.
         </p>
       </div>
+      {leads && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4" data-testid="alert-leads-stats">
+          <h2 className="font-semibold text-navy">Abonnés aux alertes sans compte → inscrits</h2>
+          <p className="mt-1 text-sm text-slate-600">Depuis le début. Adresses uniques. Relance automatique tous les 3 jours tant qu&apos;elles ne sont ni inscrites ni désinscrites.</p>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-6">
+            {[
+              ["Adresses", leads.total],
+              ["Confirmées", leads.confirmed],
+              ["Non confirmées", leads.pending],
+              ["Désinscrites", leads.unsubscribed],
+              ["Devenues inscrites", `${leads.converted}${leads.total ? ` (${Math.round((leads.converted / leads.total) * 100)} %)` : ""}`],
+              ["Relances envoyées", leads.nudges],
+            ].map(([k, v]) => (
+              <div key={k as string} className="rounded-xl bg-canvas p-3">
+                <dt className="text-slate-600">{k}</dt>
+                <dd className="text-lg font-bold tabular-nums text-navy">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-sm">
           <caption className="sr-only">Parcours de conversion</caption>

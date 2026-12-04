@@ -140,7 +140,7 @@ export async function processLeadDigests({ now = Date.now(), limit = 300 } = {})
         payload: {
           type: "lead_digest",
           title: `Les nouveaux marchés de ${name}`,
-          body: `${opps.length} appel(s) d'offres publié(s) par ${name} depuis votre dernier e-mail. Créez votre compte gratuit pour recevoir chaque nouveau marché dès sa publication et suivre vos réponses.`,
+          body: `${opps.length} appel(s) d'offres publié(s) par ${name} depuis votre dernier e-mail. Ici, l'aperçu. Le détail complet, les documents et le lien officiel sont réservés aux comptes gratuits : créez le vôtre pour y accéder et recevoir chaque marché dès sa publication.`,
           items: await digestItems(db, opps.map((o) => o.id)),
           link: `/inscription?email=${encodeURIComponent(l.email)}&suite=${encodeURIComponent(`/acheteurs/${l.buyer_slug}`)}`,
           unsubscribe: `/alertes/arreter?jeton=${l.token}`,
@@ -178,13 +178,74 @@ export async function processLeadDigests({ now = Date.now(), limit = 300 } = {})
       payload: {
         type: "lead_digest",
         title: `Vos nouveaux marchés : ${label}`,
-        body: `${opps.length} opportunité(s) publiée(s) depuis votre dernier e-mail. Créez votre compte gratuit pour suivre vos affaires, recevoir des alertes sur mesure et contacter les entreprises.`,
+        body: `${opps.length} opportunité(s) publiée(s) depuis votre dernier e-mail. Ici, l'aperçu : titre, lieu et date. Le détail complet, les documents et le lien officiel de chaque offre sont réservés aux comptes gratuits : créez le vôtre pour y accéder et contacter les entreprises.`,
         items: await digestItems(db, opps.map((o) => o.id)),
         link: `/inscription?email=${encodeURIComponent(l.email)}`,
         unsubscribe: `/alertes/arreter?jeton=${l.token}`,
       },
     });
     await db.from("alert_leads").update({ last_sent_at: sentAt, emails_sent: (l.emails_sent ?? 0) + 1 }).eq("id", l.id);
+    emails++;
+  }
+  return { leads: leads?.length ?? 0, emails };
+}
+
+/** Les 3 messages de relance, envoyés à tour de rôle. */
+const NUDGES = [
+  {
+    subject: "Votre compte gratuit LinkProB2B vous attend",
+    title: "Accédez au détail complet de vos marchés",
+    body: "Vous recevez nos alertes {label}. Avec un compte gratuit, vous ouvrez le détail complet de chaque offre (documents, lien officiel, date limite), vous gardez celles qui vous intéressent et vous êtes prévenu dès leur publication. Inscription en 1 minute, votre adresse est déjà remplie.",
+  },
+  {
+    subject: "Faites connaître votre entreprise sur LinkProB2B",
+    title: "Votre entreprise aussi peut être trouvée",
+    body: "Les entreprises inscrites ont une fiche visible dans notre annuaire : les acheteurs et les autres entreprises de votre métier peuvent les trouver et leur écrire directement. Créez votre compte gratuit et votre fiche en 2 minutes, et continuez à recevoir vos alertes {label}.",
+  },
+  {
+    subject: "Trouvez un partenaire pour répondre à plus de marchés",
+    title: "Répondez à plus de marchés, à plusieurs",
+    body: "Un marché trop gros ou un lot hors de votre métier ? Sur LinkProB2B, vous trouvez des entreprises de votre région pour répondre ensemble ou en sous-traitance, et vous suivez vos candidatures pas à pas. C'est gratuit : créez votre compte en 1 minute.",
+  },
+];
+
+/**
+ * Relance des alertes sans compte : 3 jours après la confirmation, puis tous les 3 jours, tant que
+ * la personne n'a ni créé de compte ni arrêté l'alerte (lien de désinscription dans chaque e-mail).
+ */
+export async function processLeadNudges({ now = Date.now(), limit = 300 } = {}) {
+  if (isWeekendPause(new Date(now))) return { skipped: "pause du week-end : reprise lundi" };
+  const db = createAdminClient();
+  const { data: leads, error } = await db.rpc("alert_leads_due_nudge", { p_limit: limit });
+  if (error) throw error;
+  const { data: deps } = await db.from("departments").select("code, name");
+  const depName = new Map((deps ?? []).map((d) => [d.code, d.name]));
+  const { data: sectors } = await db.from("sectors").select("slug, label");
+  const labels = Object.fromEntries((sectors ?? []).map((s) => [s.slug, s.label]));
+  const done = new Set<string>();
+  let emails = 0;
+  for (const l of leads ?? []) {
+    if (done.has(l.email)) continue; // une seule relance par adresse et par passage
+    done.add(l.email);
+    const label = leadCriteriaLabel(
+      { sector: l.sector_slug, department: l.department_code, region: l.region, buyer: l.buyer_slug ? { slug: l.buyer_slug, name: l.buyer_name ?? "cet acheteur" } : null },
+      l.department_code ? depName.get(l.department_code) : null,
+      labels,
+    );
+    const m = NUDGES[(l.nudges_sent ?? 0) % NUDGES.length];
+    await db.from("email_outbox").insert({
+      to_email: l.email,
+      template: "lead_nudge",
+      subject: m.subject,
+      payload: {
+        type: "lead_nudge",
+        title: m.title,
+        body: m.body.replace("{label}", `« ${label} »`),
+        link: `/inscription?email=${encodeURIComponent(l.email)}`,
+        unsubscribe: `/alertes/arreter?jeton=${l.token}`,
+      },
+    });
+    await db.from("alert_leads").update({ last_nudge_at: new Date(now).toISOString(), nudges_sent: (l.nudges_sent ?? 0) + 1 }).eq("id", l.id);
     emails++;
   }
   return { leads: leads?.length ?? 0, emails };

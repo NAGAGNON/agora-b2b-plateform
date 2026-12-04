@@ -41,6 +41,7 @@ const CTA_LABELS: Record<string, string> = {
   alert_digest: "Voir les opportunités",
   lead_confirm: "Confirmer mon alerte",
   lead_digest: "Créer mon compte gratuit",
+  lead_nudge: "Créer mon compte gratuit",
   invitation: "Rejoindre l'entreprise",
   moderation_pending: "Ouvrir la modération",
 };
@@ -73,6 +74,7 @@ const LOOK: Record<string, { kicker: string; hero: Hero }> = {
   alert_digest: { kicker: "Alerte opportunités", hero: "tableau-de-bord" },
   lead_confirm: { kicker: "Alerte opportunités", hero: "tableau-de-bord" },
   lead_digest: { kicker: "Vos nouveaux marchés", hero: "tableau-de-bord" },
+  lead_nudge: { kicker: "Votre compte gratuit", hero: "equipe" },
   invitation: { kicker: "Invitation", hero: "equipe" },
   moderation_pending: { kicker: "Modération", hero: "bureau" },
   subscription_activated: { kicker: "Abonnement", hero: "bureau" },

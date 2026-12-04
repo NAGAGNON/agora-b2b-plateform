@@ -19,8 +19,13 @@ export type Presented = {
   state: "presented" | "sent" | "read" | "clicked";
 };
 
+/** Entreprise qui a ouvert la fiche du client depuis notre e-mail : à relancer par le client. */
+export type FollowUp = { name: string; city: string | null; email: string; phone: string | null; viewedAt: string };
+
 export type CampaignReport = {
   presented: Presented[];
+  /** Ont ouvert la fiche (clic depuis l'e-mail), la plus récente d'abord */
+  followUps: FollowUp[];
   read: number;
   clicked: number;
   messages: number;
@@ -39,7 +44,7 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
   const prospectIds = [...new Set(rows.map((r) => r.prospect_id).filter((x): x is string => Boolean(x)))];
   const [{ data: cos }, { data: pros }, { data: recips }] = await Promise.all([
     companyIds.length ? db.from("companies").select("id, name, city").in("id", companyIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null }[] }),
-    prospectIds.length ? db.from("outreach_prospects").select("id, name, city").in("id", prospectIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null }[] }),
+    prospectIds.length ? db.from("outreach_prospects").select("id, name, city, email").in("id", prospectIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null; email: string | null }[] }),
     camp && prospectIds.length
       ? db.from("outreach_recipients").select("prospect_id, opened_at, clicked_at").eq("campaign_id", camp.id).in("prospect_id", prospectIds)
       : Promise.resolve({ data: [] as { prospect_id: string; opened_at: string | null; clicked_at: string | null }[] }),
@@ -65,8 +70,15 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     .or(`buyer_company_id.eq.${b.company_id},supplier_company_id.eq.${b.company_id}`)
     .gte("created_at", from)
     .not("created_by", "in", `(${memberIds.join(",") || "00000000-0000-0000-0000-000000000000"})`);
+  const followUps: FollowUp[] = [];
+  for (const r of recips ?? []) {
+    const p = pr.get(r.prospect_id);
+    if (r.clicked_at && p?.email) followUps.push({ name: p.name ?? "Entreprise", city: p.city ?? null, email: p.email.toLowerCase(), phone: null, viewedAt: r.clicked_at });
+  }
+  followUps.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
   return {
     presented,
+    followUps,
     read: presented.filter((p) => p.state === "read" || p.state === "clicked").length,
     clicked: presented.filter((p) => p.state === "clicked").length,
     messages: messages ?? 0,
@@ -108,6 +120,12 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
     ),
     tilesHtml,
     names.length ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">Parmi elles</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${names.map(escapeHtml).join("<br>")}${n > names.length ? `<br>et ${n - names.length} autre${n - names.length > 1 ? "s" : ""}` : ""}</p>` : "",
+    i.report.followUps.length
+      ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">À relancer : ${i.report.followUps.length} entreprise${i.report.followUps.length > 1 ? "s ont" : " a"} ouvert votre fiche</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:${C.slate}">Elles se sont intéressées à vous : écrivez-leur pendant que c'est frais.</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${i.report.followUps
+          .slice(0, 10)
+          .map((f) => `${escapeHtml(f.name)}${f.city ? ` (${escapeHtml(f.city)})` : ""} — <a href="mailto:${escapeHtml(f.email)}" style="color:${C.navy}">${escapeHtml(f.email)}</a>${f.phone ? ` — ${escapeHtml(f.phone)}` : ""}`)
+          .join("<br>")}${i.report.followUps.length > 10 ? `<br>et ${i.report.followUps.length - 10} autre(s) dans votre espace` : ""}</p>`
+      : "",
     i.daysLeft !== null && i.daysLeft > 0 ? paragraph(`Votre campagne continue encore ${plural(i.daysLeft, "jour", "jours")}.`) : "",
     button("Voir le détail de ma campagne", i.url),
   ].join("");

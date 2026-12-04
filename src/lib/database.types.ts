@@ -73,13 +73,13 @@ export type Database = {
                 },
             "alert_leads": {
                   Row: {
-                    "buyer_name": string | null,"buyer_slug": string | null,"confirmation_sent_at": string | null,"confirmed_at": string | null,"consent_text": string,"created_at": string,"department_code": string | null,"email": string,"emails_sent": number,"id": string,"last_sent_at": string | null,"region": string | null,"sector_slug": string | null,"source_opportunity_id": string | null,"source_path": string | null,"status": string,"token": string,"unsubscribed_at": string | null
+                    "buyer_name": string | null,"buyer_slug": string | null,"confirmation_sent_at": string | null,"confirmed_at": string | null,"consent_text": string,"created_at": string,"department_code": string | null,"email": string,"emails_sent": number,"id": string,"last_sent_at": string | null,"last_nudge_at": string | null,"nudges_sent": number,"region": string | null,"sector_slug": string | null,"source_opportunity_id": string | null,"source_path": string | null,"status": string,"token": string,"unsubscribed_at": string | null
                   }
                   Insert: {
-                    "buyer_name"?: string | null,"buyer_slug"?: string | null,"confirmation_sent_at"?: string | null,"confirmed_at"?: string | null,"consent_text": string,"created_at"?: string,"department_code"?: string | null,"email": string,"emails_sent"?: number,"id"?: string,"last_sent_at"?: string | null,"region"?: string | null,"sector_slug"?: string | null,"source_opportunity_id"?: string | null,"source_path"?: string | null,"status"?: string,"token"?: string,"unsubscribed_at"?: string | null
+                    "buyer_name"?: string | null,"buyer_slug"?: string | null,"confirmation_sent_at"?: string | null,"confirmed_at"?: string | null,"consent_text": string,"created_at"?: string,"department_code"?: string | null,"email": string,"emails_sent"?: number,"id"?: string,"last_sent_at"?: string | null,"last_nudge_at"?: string | null,"nudges_sent"?: number,"region"?: string | null,"sector_slug"?: string | null,"source_opportunity_id"?: string | null,"source_path"?: string | null,"status"?: string,"token"?: string,"unsubscribed_at"?: string | null
                   }
                   Update: {
-                    "buyer_name"?: string | null,"buyer_slug"?: string | null,"confirmation_sent_at"?: string | null,"confirmed_at"?: string | null,"consent_text"?: string,"created_at"?: string,"department_code"?: string | null,"email"?: string,"emails_sent"?: number,"id"?: string,"last_sent_at"?: string | null,"region"?: string | null,"sector_slug"?: string | null,"source_opportunity_id"?: string | null,"source_path"?: string | null,"status"?: string,"token"?: string,"unsubscribed_at"?: string | null
+                    "buyer_name"?: string | null,"buyer_slug"?: string | null,"confirmation_sent_at"?: string | null,"confirmed_at"?: string | null,"consent_text"?: string,"created_at"?: string,"department_code"?: string | null,"email"?: string,"emails_sent"?: number,"id"?: string,"last_sent_at"?: string | null,"last_nudge_at"?: string | null,"nudges_sent"?: number,"region"?: string | null,"sector_slug"?: string | null,"source_opportunity_id"?: string | null,"source_path"?: string | null,"status"?: string,"token"?: string,"unsubscribed_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -2156,6 +2156,10 @@ isOneToOne: false
 "boost_target_sample":
 { Args: { "p_company_id": string; "p_targeting"?: Json; "p_limit"?: number }; Returns: { "name": string; "city": string | null; "activity": string | null; "region": string | null }[]
                            },
+"alert_leads_stats":
+{ Args: never; Returns: { "total": number,"confirmed": number,"pending": number,"unsubscribed": number,"converted": number,"nudges": number }[] },
+"alert_leads_due_nudge":
+{ Args: { "p_limit"?: number }; Returns: { "id": string,"email": string,"token": string,"nudges_sent": number,"sector_slug": string | null,"department_code": string | null,"region": string | null,"buyer_slug": string | null,"buyer_name": string | null }[] },
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number; "p_widen"?: number }; Returns: { "id": string,"email": string }[]
                            },

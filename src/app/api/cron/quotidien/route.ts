@@ -13,7 +13,7 @@ import { env } from "@/lib/env";
 import { processAlertDigests, processEmailOutbox } from "@/lib/email/outbox";
 import { processFounderCampaign } from "@/lib/billing/founder-emails";
 import { appSendsAuthEmails, remindUnconfirmedSignups } from "@/lib/email/auth-emails";
-import { processLeadDigests } from "@/lib/alert-leads";
+import { processLeadDigests, processLeadNudges } from "@/lib/alert-leads";
 import { processMissingLogos } from "@/lib/company-logos";
 import { processNeedCampaigns } from "@/lib/needs";
 import { runDueSources } from "@/lib/collect/run";
@@ -108,6 +108,7 @@ async function run(req: Request) {
   // Offre membre fondateur : rien tant qu'elle n'est pas lancée (réglage « founder_offer »)
   await step("offre-fondateur", () => processFounderCampaign());
   await step("alertes-email", () => processLeadDigests());
+  await step("alertes-relance", () => processLeadNudges());
   // Mise en relation des besoins publiés (filet de sécurité de la publication, relances) avant l'envoi des e-mails
   await step("validation-besoins", async () => (elapsed() < 170_000 ? processPendingNeeds(createAdminClient(), { limit: 5 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   await step("verification-entreprises", async () => (elapsed() < 180_000 ? processUnverifiedCompanies(createAdminClient(), { limit: 15 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
