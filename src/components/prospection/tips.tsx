@@ -1,4 +1,5 @@
-import { Lightbulb } from "lucide-react";
+import { ExternalLink, Lightbulb, MousePointerClick } from "lucide-react";
+import type { Contacted } from "@/lib/prospection-hub";
 
 /** Petite rubrique « Conseils » repliée : des gestes concrets qui augmentent les retours, sans promesse. */
 const TIPS = [
@@ -27,5 +28,48 @@ export function ProspectionTips() {
         ))}
       </ul>
     </details>
+  );
+}
+
+/**
+ * Entreprises qui ont ouvert la fiche du client depuis sa présentation : les plus intéressées, à
+ * recontacter en priorité (nom, ville, activité, site officiel quand il est connu).
+ */
+export function InterestedCompanies({ list }: { list: Contacted[] }) {
+  const seen = new Set<string>();
+  const items = list
+    .filter((c) => (seen.has(`${c.name}|${c.city}`) ? false : (seen.add(`${c.name}|${c.city}`), true)))
+    .sort((a, b) => String(b.readAt ?? b.at).localeCompare(String(a.readAt ?? a.at)))
+    .slice(0, 30);
+  if (!items.length) return null;
+  const site = (w: string) => (/^https?:\/\//i.test(w) ? w : `https://${w}`);
+  return (
+    <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-violet-200" data-testid="interested-companies">
+      <h2 className="flex items-center gap-2 font-heading text-lg font-extrabold text-navy">
+        <MousePointerClick className="size-5 text-violet-600" aria-hidden /> Entreprises intéressées : à recontacter
+      </h2>
+      <p className="mt-1 text-sm text-slate-600">
+        Elles ont ouvert votre fiche après votre présentation. Contactez-les rapidement (par téléphone si leur site l&apos;indique) : c&apos;est là que vos chances sont les meilleures.
+      </p>
+      <ul className="mt-3 divide-y divide-slate-100">
+        {items.map((c) => (
+          <li key={`${c.name}|${c.city}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="font-semibold text-navy">{c.name}</span>
+              <span className="text-slate-500">{[c.city, c.activity].filter(Boolean).map((x) => ` · ${x}`).join("")}</span>
+            </span>
+            {c.website ? (
+              <a href={site(c.website)} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 font-semibold text-teal-700 underline">
+                Site de l&apos;entreprise <ExternalLink className="size-3.5" aria-hidden />
+              </a>
+            ) : (
+              <a href={`https://annuaire-entreprises.data.gouv.fr/rechercher?terme=${encodeURIComponent(`${c.name} ${c.city ?? ""}`.trim())}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 font-semibold text-teal-700 underline">
+                Fiche officielle <ExternalLink className="size-3.5" aria-hidden />
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
