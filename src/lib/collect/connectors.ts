@@ -162,12 +162,17 @@ export function tedQuery(config: SourceConfig, since: Date): string {
   const nuts = asArray(config.nuts).map((x) => x.toUpperCase()).filter((x) => /^[A-Z]{2}[A-Z0-9]{0,3}$/.test(x));
   // Filtrage géographique côté serveur (lieu d'exécution NUTS) : vérifié sur l'API réelle.
   const zone = nuts.length ? `place-of-performance IN (${nuts.join(" ")})` : `buyer-country=${country}`;
-  return `${zone} AND PD>=${ymd(since).replace(/-/g, "")} SORT BY publication-date DESC`;
+  // Uniquement les avis de mise en concurrence (encore ouverts aux candidatures) : jamais les attributions ni les préinformations.
+  return `${zone} AND form-type IN (competition) AND PD>=${ymd(since).replace(/-/g, "")} SORT BY publication-date DESC`;
 }
 
 export function mapTedNotice(n: Record<string, unknown>, nutsFilter: string[]): MapResult {
   const pub = cleanString(n["publication-number"], 40);
   if (!pub) return { ok: false, reason: "numéro de publication manquant" };
+  const noticeType = String(asArray(n["notice-type"])[0] ?? "").toLowerCase();
+  if (/^(can|pin|veat|corr)/.test(noticeType) || /^(result|planning)/.test(String(asArray(n["form-type"])[0] ?? "").toLowerCase())) {
+    return { ok: false, reason: `avis d'attribution ou d'information, pas une mise en concurrence (${pub})` };
+  }
   const nuts = asArray(n["place-of-performance"]).map((x) => x.toUpperCase());
   if (nutsFilter.length && !nuts.some((code) => nutsFilter.some((f) => code.startsWith(f)))) {
     return { ok: false, reason: `hors zone (${pub})` };
@@ -229,7 +234,7 @@ export async function collectTed(ctx: ConnectorContext): Promise<ConnectorBatch>
   const max = num(ctx.config.maxRecords, 300, 5000);
   const fields = asArray(ctx.config.fields).length
     ? asArray(ctx.config.fields)
-    : ["publication-number", "notice-title", "buyer-name", "publication-date", "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "place-of-performance", "classification-cpv", "contract-nature", "organisation-post-code-buyer"];
+    : ["publication-number", "notice-title", "buyer-name", "publication-date", "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "place-of-performance", "classification-cpv", "contract-nature", "organisation-post-code-buyer", "notice-type", "form-type"];
   const nuts = asArray(ctx.config.nuts).map((x) => x.toUpperCase());
   const records: unknown[] = [];
   for (let page = 1; records.length < max; page++) {
