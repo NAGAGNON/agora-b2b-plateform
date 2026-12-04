@@ -36,6 +36,8 @@ const today = () => parisToday();
 const startOfParisDay = () => parisDayStart(parisToday()).toISOString();
 /** Marge avant la fin du budget (la tâche dispose d'environ 30 s de plus) : un envoi SMTP peut durer jusqu'à une minute. */
 const SEND_SAFETY_MS = 40_000;
+/** Nombre d'e-mails « Visibilité » envoyés par campagne avant de passer à la suivante (tour par tour). */
+const BOOST_TURN = 5;
 
 const OPP_FIELDS = "id, title, summary, description, sector_slug, skills, keywords, city, department_code, region, response_deadline, status, visibility, is_demo, published_at";
 
@@ -674,8 +676,16 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
     (await selectAll((from, to) => db.from("companies").select("siren").not("siren", "is", null).order("id").range(from, to))).map((c) => c.siren!),
   );
   const gap = settings.send_interval_seconds * 1000;
-
-  campaignsLoop: for (const c of campaigns) {
+  // Présentations « Visibilité » : tour par tour (BOOST_TURN e-mails par campagne et par tour), pour que
+  // chaque entreprise reçoive sa part à chaque passage au lieu que les campagnes les plus anciennes
+  // prennent tout le temps d'envoi et laissent les plus récentes à 0.
+  const finished = new Set<string>();
+  let progressed = true;
+  roundsLoop: while (progressed && Date.now() < deadline) {
+  progressed = false;
+  for (const c of campaigns) {
+    if (finished.has(c.id)) continue;
+    let turn = 0;
     // Simulation : campagne validée en simulation. Une campagne réelle n'est jamais « simulée » faute
     // d'envoi possible (mode simulation activé, envoi coupé…) : elle reste en file jusqu'à ce que l'envoi reprenne.
     const simulate = c.dry_run;
@@ -708,11 +718,17 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
         if (!simulate && !need && totalRemaining <= 0) result.stopped = "limite quotidienne";
         break;
       }
-      const { data: batch } = await db.from("outreach_recipients").select("id").eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED"]).order("priority", { ascending: false }).order("score", { ascending: false }).limit(room);
-      if (!batch?.length) break;
+      if (boost && turn >= BOOST_TURN) break;
+      const { data: batch } = await db.from("outreach_recipients").select("id").eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED"]).order("priority", { ascending: false }).order("score", { ascending: false }).limit(boost ? Math.min(room, BOOST_TURN - turn) : room);
+      if (!batch?.length) {
+        finished.add(c.id);
+        break;
+      }
+      turn += batch.length;
+      progressed = true;
       const bundles = await loadRecipientBundles(db, batch.map((b) => b.id));
       for (const b of bundles) {
-        if (Date.now() >= deadline) break campaignsLoop;
+        if (Date.now() >= deadline) break roundsLoop;
         const now = new Date().toISOString();
         const rid = b.recipient.id;
         const skip = async (status: "EXCLUDED" | "SUPPRESSED" | "FAILED" | "FREQUENCY", error: string) => {
@@ -770,7 +786,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           continue;
         }
         // Pas d'envoi commencé juste avant l'arrêt de la tâche : il pourrait être coupé en cours de route
-        if (deadline - Date.now() < sendMargin) break campaignsLoop;
+        if (deadline - Date.now() < sendMargin) break roundsLoop;
         // ---- Réservation (évite un double envoi si deux workers tournent en même temps)
         const { data: claimed } = await db
           .from("outreach_recipients")
@@ -810,7 +826,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           // Envoi coupé ou non configuré : rien n'est parti, l'e-mail reste dans la file
           await db.from("outreach_recipients").update({ status: "QUEUED", attempts: b.recipient.attempts, error: r.error ?? null, ...trace }).eq("id", rid);
           result.stopped = r.error ?? "envoi non configuré";
-          break campaignsLoop;
+          break roundsLoop;
         } else {
           // Identifiants SMTP refusés : problème de configuration, la tentative n'est pas décomptée
           const configError = /authentification/i.test(r.error ?? "");
@@ -829,7 +845,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           } else {
             // Erreur temporaire ou de configuration du serveur : on s'arrête, nouvelle tentative au passage suivant
             result.stopped = r.error ?? "erreur du serveur d'envoi";
-            break campaignsLoop;
+            break roundsLoop;
           }
         }
         // Envoi progressif : intervalle entre deux e-mails (jamais d'envoi simultané)
@@ -837,7 +853,12 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
       }
     }
     const { count: left } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED", "SENDING"]);
-    if (!left) await db.from("outreach_campaigns").update({ status: simulate ? "SIMULATED" : "SENT", sent_at: new Date().toISOString() }).eq("id", c.id);
+    if (!left) {
+      finished.add(c.id);
+      await db.from("outreach_campaigns").update({ status: simulate ? "SIMULATED" : "SENT", sent_at: new Date().toISOString() }).eq("id", c.id);
+    }
+    if (!boost) finished.add(c.id);
+  }
   }
   result.remaining_cap = Math.min(totalRemaining, hourRemaining) + Math.min(needRemaining, needHourRemaining);
   return result;
