@@ -99,7 +99,7 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
             À relancer : {report.followUps.length} entreprise{report.followUps.length > 1 ? "s" : ""}
           </h2>
           <p className="mt-1 text-sm text-slate-700">
-            Ces entreprises ont vu votre fiche depuis notre e-mail : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.
+            Ces entreprises ont vu votre fiche depuis notre e-mail : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N&apos;hésitez pas à les contacter directement par e-mail pour leur proposer vos services.
           </p>
           <ul className="mt-3 divide-y divide-rose-200">
             {report.followUps.map((f) => (
