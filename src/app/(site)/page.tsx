@@ -40,7 +40,7 @@ import { groupSectors } from "@/lib/sector-families";
 import { SectorVisual } from "@/components/opportunities/sector-visual";
 import { HeroVideo } from "@/components/home/hero-video";
 import { DirectoryShowcase } from "@/components/home/directory-showcase";
-import { ProspectionShowcase } from "@/components/prospection/prospection-showcase";
+import { VisibilityShowcase } from "@/components/home/visibility-showcase";
 import { freeLaunch } from "@/lib/billing/entitlements";
 
 export const metadata = pageMetadata({
@@ -191,31 +191,6 @@ export default async function HomePage(props: PageProps<"/">) {
       {/* Compteurs en direct (chiffres réels) et entreprises membres de l'annuaire */}
       {live ? <MemberProof initial={live} companies={memberCompanies} /> : <PlatformProof stats={stats} activity={activity} />}
 
-      {/* Offre « Prospection & visibilité » : présentation de l'entreprise à sa cible, suivi au quotidien */}
-      <div className="container-page py-10 sm:py-14">
-        <ProspectionShowcase variant="home" free={free} href="/inscription?suite=/dashboard/prospection" cta="Lancer ma prospection" />
-      </div>
-
-      {/* Avis réels de membres (affichés à partir de 2 avis publiés, relus, avec accord) */}
-      <Testimonials />
-
-      {/* Lancement payant ouvert : les offres apparaissent sur l'accueil */}
-      {trial.enabled && (
-        <section aria-labelledby="offres" className="cv-auto container-page py-12 sm:py-16" data-testid="home-pricing">
-          <p className="text-sm font-semibold tracking-wide text-teal-700 uppercase">Nos offres</p>
-          <h2 id="offres" className="mt-1 text-2xl font-extrabold text-navy sm:text-3xl">
-            {trial.days} jours pour l&apos;essayer, sans engagement
-          </h2>
-          <p className="mt-2 max-w-2xl text-slate-600">Rien n&apos;est débité avant la fin de l&apos;essai. Résiliable à tout moment depuis votre espace.</p>
-          <PricingPlans launch={false} paidOpen trialDays={trial.days} className="mt-8" />
-          <p className="mt-6 text-center text-sm">
-            <Link href="/tarifs" className="font-semibold text-teal-700 hover:underline">
-              Comparer les offres en détail
-            </Link>
-          </p>
-        </section>
-      )}
-
       {/* Besoins publiés directement par des entreprises inscrites : mis en avant */}
       {clientNeeds.length > 0 && (
         <section className="cv-auto container-page pt-12 sm:pt-16" aria-labelledby="besoins-clients" data-testid="home-client-needs">
@@ -361,8 +336,6 @@ export default async function HomePage(props: PageProps<"/">) {
         </div>
       </section>
 
-      <DirectoryShowcase />
-
       {/* Familles de métiers : chaque famille mène aux secteurs, puis aux opportunités */}
       <section className="cv-auto bg-canvas py-12 sm:py-16" aria-labelledby="familles">
         <div className="container-page">
@@ -426,6 +399,33 @@ export default async function HomePage(props: PageProps<"/">) {
 
 
 
+
+      <DirectoryShowcase />
+
+      {/* Réseau et visibilité : après les marchés */}
+      <div className="container-page py-10 sm:py-14">
+        <VisibilityShowcase free={free} href="/inscription?suite=/dashboard/prospection" />
+      </div>
+
+      {/* Avis réels de membres (affichés à partir de 2 avis publiés, relus, avec accord) */}
+      <Testimonials />
+
+      {/* Lancement payant ouvert : les offres apparaissent sur l'accueil */}
+      {trial.enabled && (
+        <section aria-labelledby="offres" className="cv-auto container-page py-12 sm:py-16" data-testid="home-pricing">
+          <p className="text-sm font-semibold tracking-wide text-teal-700 uppercase">Nos offres</p>
+          <h2 id="offres" className="mt-1 text-2xl font-extrabold text-navy sm:text-3xl">
+            {trial.days} jours pour l&apos;essayer, sans engagement
+          </h2>
+          <p className="mt-2 max-w-2xl text-slate-600">Rien n&apos;est débité avant la fin de l&apos;essai. Résiliable à tout moment depuis votre espace.</p>
+          <PricingPlans launch={false} paidOpen trialDays={trial.days} className="mt-8" />
+          <p className="mt-6 text-center text-sm">
+            <Link href="/tarifs" className="font-semibold text-teal-700 hover:underline">
+              Comparer les offres en détail
+            </Link>
+          </p>
+        </section>
+      )}
 
       {/* Appel à l'inscription */}
       <section className="cv-auto container-page py-14 sm:py-20">
