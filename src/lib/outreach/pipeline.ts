@@ -805,7 +805,12 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           // Offre « Visibilité » : présentation comptée dans le suivi de l'entreprise
           if (boost && c.boost_id)
             await db.from("boost_presentations").upsert({ boost_id: c.boost_id, prospect_id: b.prospect.id, channel: "PROSPECT" }, { onConflict: "boost_id,prospect_id", ignoreDuplicates: true });
-          if (boost && clientEmail)
+          // Une seule copie par campagne (la toute première présentation), pour montrer au client le message
+          // envoyé en son nom : ensuite, le bilan du soir suffit (une copie par envoi = des dizaines d'e-mails).
+          const firstCopy = boost && clientEmail && c.boost_id
+            ? (await db.from("boost_presentations").select("prospect_id", { count: "exact", head: true }).eq("boost_id", c.boost_id).eq("channel", "PROSPECT")).count === 1
+            : false;
+          if (firstCopy && clientEmail)
             await sendClientCopy({
               to: clientEmail,
               recipientId: rid,
