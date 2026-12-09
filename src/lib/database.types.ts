@@ -1596,6 +1596,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"search_interpretations": {
+                  Row: {
+                    "created_at": string,"query_norm": string,"terms": (string)[],"understood": string | null
+                  }
+                  Insert: {
+                    "created_at"?: string,"query_norm": string,"terms"?: (string)[],"understood"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"query_norm"?: string,"terms"?: (string)[],"understood"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"sectors": {
                   Row: {
                     "description": string | null,"is_active": boolean,"is_pilot_priority": boolean,"label": string,"slug": string,"sort_order": number
