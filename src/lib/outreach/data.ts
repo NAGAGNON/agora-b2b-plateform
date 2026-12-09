@@ -295,7 +295,7 @@ function buildPresentationEmail(b: RecipientBundle) {
   const activity = b.prospect.naf_label ?? (b.prospect.naf_code ? `code NAF ${b.prospect.naf_code}` : "votre activité");
   // Métier le plus précis d'abord (« Nettoyage » plutôt que « Services aux entreprises »)
   const generic = /^services aux entreprises$/i;
-  p = { ...p, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
+  p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
   // Objet court (3 à 5 mots) et concret : le métier et la ville de l'entreprise présentée
   const what = p.activities[0] ?? null;
   // Test de deux versions d'objet (méthode lemlist) : A = métier et ville, B = « Destinataire x Entreprise »
