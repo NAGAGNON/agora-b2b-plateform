@@ -17,7 +17,7 @@ import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { professionalDomain } from "@/lib/signup-lookup";
-import { fetchText, freeWebsiteSearch, hostOf, isPublicHost, robotsAllows, USER_AGENT } from "@/lib/outreach/enrich";
+import { domainCandidates, fetchText, freeWebsiteSearch, hostOf, isPublicHost, robotsAllows, USER_AGENT } from "@/lib/outreach/enrich";
 
 type DB = SupabaseClient<Database>;
 
@@ -25,7 +25,7 @@ const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"').trim();
 
 /** Version de la méthode de repérage : les logos trouvés par une version antérieure sont recherchés à nouveau. */
-export const LOGO_METHOD_VERSION = 3;
+export const LOGO_METHOD_VERSION = 4;
 
 // Visuels de campagne, d'événement ou de contenu : jamais retenus comme logo de l'entreprise
 const CAMPAIGN = /(campagne|campaign|promo|banni[eè]re|banner|slider|carousel|hero|octobre[-_ ]?rose|movember|no[eë]l|christmas|xmas|black[-_ ]?friday|soldes|[ée]v[ée]nement|event|anniversaire|jubil|webinar|salon|affiche|poster|edition[-_ ]?20\d\d|20\d\d[-_ ]?edition)/i;
@@ -203,6 +203,22 @@ export async function normalizeLogo(input: Buffer): Promise<Buffer | null> {
 
 export type LogoResult = { status: "FOUND" | "NO_SITE" | "BLOCKED" | "NOT_FOUND" | "ERROR"; site: string | null; source?: string; png?: Buffer; note: string };
 
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Domaine probable tiré du nom, vérifié par le titre de la page d'accueil (aucun site inventé). */
+async function guessSiteFromName(name: string, city: string | null, fetchImpl: typeof fetch): Promise<string | null> {
+  const words = fold(name).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(sas|sasu|sarl|eurl|ets|ste|societe|groupe|france|francaise|the|les|des)$/.test(w));
+  if (!words.length) return null;
+  const candidates = domainCandidates(name, city).slice(0, 16);
+  const exists = await Promise.all(candidates.map((d) => isPublicHost(d).catch(() => false)));
+  for (const d of candidates.filter((_, i) => exists[i]).slice(0, 3)) {
+    const home = await fetchText(`https://${d}`, fetchImpl, 800_000).catch(() => null);
+    const title = fold(/<title[^>]*>([^<]*)/i.exec(home?.text ?? "")?.[1] ?? "");
+    if (title && words.every((w) => title.includes(w))) return `https://${d}`;
+  }
+  return null;
+}
+
 /** Cherche le logo d'une entreprise sur son site officiel. */
 export async function findCompanyLogo(c: { name: string; website: string | null; siren: string | null; city: string | null; emailDomains?: string[] }, fetchImpl: typeof fetch = fetch): Promise<LogoResult> {
   let site = c.website?.trim() || null;
@@ -210,6 +226,9 @@ export async function findCompanyLogo(c: { name: string; website: string | null;
   if (!site && c.emailDomains?.length) site = c.emailDomains[0];
   if (site && !/^https?:\/\//i.test(site)) site = `https://${site}`;
   if (!site && c.siren && /^\d{9}$/.test(c.siren)) site = (await freeWebsiteSearch(fetchImpl)({ name: c.name, city: c.city, siren: c.siren }).catch(() => null))?.website ?? null;
+  // Dernier recours : un domaine tiré du nom (ex. « Croix Rouge Française » → croix-rouge.fr), retenu
+  // seulement si le titre de sa page d'accueil contient bien le nom de l'entreprise.
+  if (!site) site = await guessSiteFromName(c.name, c.city, fetchImpl).catch(() => null);
   if (!site) return { status: "NO_SITE", site: null, note: "Aucun site connu" };
   try {
     // Adresse telle que donnée, puis avec ou sans « www. » (redirection fréquente d'un nom vers l'autre)
@@ -230,6 +249,12 @@ export async function findCompanyLogo(c: { name: string; website: string | null;
         const raw = await fetchImage(url, fetchImpl).catch(() => null);
         const png = raw && (await normalizeLogo(raw));
         if (png) return { status: "FOUND", site, source: url.startsWith("data:") ? `${page} (logo de l'en-tête)` : url, png, note: "Logo trouvé sur le site" };
+      }
+      // Pas de logo dans la page : l'icône haute définition publiée par le site (apple-touch-icon)
+      for (const icon of [`${new URL(page).origin}/apple-touch-icon.png`, `${new URL(page).origin}/apple-touch-icon-precomposed.png`]) {
+        const raw = await fetchImage(icon, fetchImpl).catch(() => null);
+        const png = raw && (await normalizeLogo(raw));
+        if (png) return { status: "FOUND", site, source: icon, png, note: "Icône officielle du site" };
       }
       return { status: "NOT_FOUND", site, note: "Aucun logo exploitable sur la page d'accueil" };
     }
