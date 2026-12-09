@@ -5,6 +5,8 @@ import { cn } from "@/lib/cn";
 export type AudienceStats = {
   days: number;
   visits: number;
+  /** Visites sans passage par l'espace membre (personnes pas encore inscrites) */
+  new_visits?: number;
   page_views: number;
   avg_duration_s: number;
   pages_per_visit: number;
@@ -91,6 +93,8 @@ function DailyChart({ data }: { data: AudienceStats["daily"] }) {
 }
 
 export function AudiencePanel({ stats: a, period }: { stats: AudienceStats; period: number }) {
+  // Conversion rapportée aux nouvelles visites (sans passage par l'espace membre) ; ancien calcul si absent
+  const newVisits = a.new_visits ?? a.visits;
   const deviceTotal = (a.devices.mobile ?? 0) + (a.devices.tablet ?? 0) + (a.devices.desktop ?? 0);
   return (
     <section aria-labelledby="audience-titre" className="space-y-3">
@@ -132,20 +136,20 @@ export function AudiencePanel({ stats: a, period }: { stats: AudienceStats; peri
       </Card>
 
       <Card>
-        <CardHeader title="Conversion" description="Part des visites qui aboutissent à chaque action, sur la période." />
+        <CardHeader title="Conversion" description="Part des nouvelles visites (personnes pas encore inscrites) qui aboutissent à chaque action, sur la période." />
         <dl className="grid gap-px bg-slate-100 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ["Visite → inscription", a.signups, a.visits],
-            ["Visite → clic vers la source d'un marché", a.outbound, a.visits],
-            ["Visite → alerte créée", a.alerts, a.visits],
-            ["Visite → intérêt manifesté", a.interests, a.visits],
-            ["Visite → réponse envoyée", a.proposals, a.visits],
-            ["Visite → besoin publié", a.published, a.visits],
+            ["Nouvelle visite → inscription", a.signups, newVisits],
+            ["Nouvelle visite → clic vers la source d'un marché", a.outbound, newVisits],
+            ["Nouvelle visite → alerte créée", a.alerts, newVisits],
+            ["Nouvelle visite → intérêt manifesté", a.interests, newVisits],
+            ["Nouvelle visite → réponse envoyée", a.proposals, newVisits],
+            ["Nouvelle visite → besoin publié", a.published, newVisits],
           ].map(([label, n, d]) => (
             <div key={label as string} className="bg-white p-4">
               <dt className="text-sm text-slate-600">{label}</dt>
               <dd className="mt-1 font-heading text-2xl font-bold text-navy tabular-nums">{pct(n as number, d as number)}</dd>
-              <dd className="text-xs text-slate-500">{nf.format(n as number)} sur {nf.format(d as number)} visites</dd>
+              <dd className="text-xs text-slate-500">{nf.format(n as number)} sur {nf.format(d as number)} nouvelles visites</dd>
             </div>
           ))}
         </dl>
