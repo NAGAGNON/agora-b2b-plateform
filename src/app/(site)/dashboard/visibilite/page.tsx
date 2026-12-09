@@ -110,9 +110,12 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
             admin.from("page_views_human").select("id", { count: "exact", head: true }).eq("path", path).gte("created_at", b.starts_at!),
             admin.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", b.id).maybeSingle(),
           ]);
-          // E-mails lus (ouverture ou clic) et clics vers la fiche, par entreprise destinataire
-          const { data: ev } = camp ? await admin.from("outreach_events").select("recipient_id, type").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK"]).limit(20_000) : { data: [] };
-          const read = new Set((ev ?? []).map((e) => e.recipient_id)).size;
+          // Fiche ouverte depuis l'e-mail, réponses directes et demandes de mise en relation (plus de pixel : une ouverture d'e-mail n'est jamais comptée)
+          const [{ data: ev }, { count: replies }, { count: intros }] = await Promise.all([
+            camp ? admin.from("outreach_events").select("recipient_id, type").eq("campaign_id", camp.id).eq("type", "CLICK").limit(20_000) : Promise.resolve({ data: [] as { recipient_id: string; type: string }[] }),
+            camp ? admin.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).not("replied_at", "is", null) : Promise.resolve({ count: 0 }),
+            admin.from("company_contacts").select("id", { count: "exact", head: true }).eq("company_id", company.id).not("outreach_recipient_id", "is", null).gte("created_at", b.starts_at!),
+          ]);
           // Messages reçus depuis le début : conversations ouvertes par d'autres entreprises
           const { count: messages } = await admin
             .from("conversations")
@@ -125,7 +128,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
             const d = new Date(now - (13 - i) * DAY).toISOString().slice(0, 10);
             return { d, n: (pres ?? []).filter((p) => p.created_at.slice(0, 10) === d).length };
           });
-          return [b.id, { members: (pres ?? []).filter((p) => !p.prospect_id).length, emails: (pres ?? []).filter((p) => p.prospect_id).length, views: views ?? 0, read, clicks, messages: messages ?? 0, days }] as const;
+          return [b.id, { members: (pres ?? []).filter((p) => !p.prospect_id).length, emails: (pres ?? []).filter((p) => p.prospect_id).length, views: views ?? 0, clicks, intros: intros ?? 0, messages: (messages ?? 0) + (replies ?? 0), days }] as const;
         }),
     ),
   );
@@ -134,8 +137,9 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
   const liveDaily = (boosts ?? []).filter((b) => b.status === "ACTIVE" || b.status === "PENDING").reduce((t, b) => t + b.daily_presentations, 0);
   const targets = [{ value: "COMPANY", label: `Mon entreprise : ${company.name}` }, ...(needs ?? []).map((n) => ({ value: n.id, label: `Mon besoin : ${n.title}` }))];
   const chips = (t: unknown) => {
-    const g = (t ?? {}) as { sectors?: string[]; regions?: string[]; sizes?: string[]; kinds?: string[] };
+    const g = (t ?? {}) as { sectors?: string[]; regions?: string[]; departments?: string[]; sizes?: string[]; kinds?: string[] };
     return [
+      ...(g.departments?.length ? [`Département${g.departments.length > 1 ? "s" : ""} ${g.departments.join(", ")}`] : []),
       ...(g.regions ?? []),
       ...(g.sizes ?? []).map((s) => COMPANY_SIZE_LABELS[s as keyof typeof COMPANY_SIZE_LABELS]?.replace(/ \(.*\)$/, "") ?? s),
       ...(g.kinds ?? []).map((k) => COMPANY_KIND_LABELS[k as keyof typeof COMPANY_KIND_LABELS] ?? k),
@@ -232,10 +236,11 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
                     {b.status === "PENDING" && <p className="text-sm text-slate-600">En attente de démarrage. Le suivi apparaîtra ici dès le démarrage.</p>}
                     {s && (
                       <>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                           {[
                             { l: "Entreprises présentées", v: (s.members ?? 0) + (s.emails ?? 0) },
-                            { l: "Ont lu", v: s.read },
+                            { l: "Ont ouvert votre fiche", v: s.clicks },
+                            { l: "Demandent une mise en relation", v: s.intros },
                             { l: "Vous ont écrit", v: s.messages },
                           ].map(({ l, v }) => (
                             <div key={l} className="rounded-2xl bg-slate-50 p-4 text-center ring-1 ring-slate-200">
@@ -259,10 +264,9 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
                           {[
                             { icon: Users, l: "Entreprises inscrites", v: s.members },
                             { icon: Mail, l: "Entreprises par e-mail", v: s.emails },
-                            { icon: Eye, l: "E-mails lus", v: s.read },
                             { icon: Eye, l: "Clics vers votre fiche", v: s.clicks },
                             { icon: Eye, l: b.opportunity_id ? "Vues du besoin" : "Vues de votre fiche", v: s.views },
-                            { icon: MessageSquare, l: "Messages reçus", v: s.messages },
+                            { icon: MessageSquare, l: "Messages et réponses reçus", v: s.messages },
                             { icon: CalendarDays, l: "Jours écoulés", v: `${elapsed} / ${b.duration_days}` },
                           ].map(({ icon: Icon, l, v }) => (
                             <div key={l} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">

@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
 import { escapeHtml } from "@/lib/email/escape";
-import { C, button, note, paragraph, shell } from "@/lib/email/design";
+import { C, button, note, shell } from "@/lib/email/design";
 import { siteUrl } from "@/lib/seo";
 import { logServerError } from "@/lib/errors";
 import { isWeekendPause } from "@/lib/weekend";
@@ -33,6 +33,8 @@ export type CampaignReport = {
   introductions: number;
   /** « Cela pourrait m'intéresser plus tard » (rien n'est transmis) */
   later: number;
+  /** Ont répondu à l'e-mail de la campagne (hors réponses automatiques), la plus récente d'abord */
+  replies?: FollowUp[];
 };
 
 /** Tout ce que la campagne a fait, depuis son démarrage (ou depuis une date), à partir des données réelles. */
@@ -80,6 +82,12 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     if (r.clicked_at && p?.email) followUps.push({ name: p.name ?? "Entreprise", city: p.city ?? null, email: p.email.toLowerCase(), phone: null, viewedAt: r.clicked_at });
   }
   followUps.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
+  const replies: FollowUp[] = [];
+  for (const r of recips ?? []) {
+    const p = pr.get(r.prospect_id);
+    if (r.replied_at && r.replied_at >= from && p?.email) replies.push({ name: p.name ?? "Entreprise", city: p.city ?? null, email: p.email.toLowerCase(), phone: null, viewedAt: r.replied_at });
+  }
+  replies.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
   const [{ count: introductions }, { data: laterEv }] = await Promise.all([
     db.from("company_contacts").select("id", { count: "exact", head: true }).eq("company_id", b.company_id).not("outreach_recipient_id", "is", null).gte("created_at", from),
     camp ? db.from("outreach_events").select("recipient_id, meta").eq("campaign_id", camp.id).eq("type", "CONVERSION").gte("created_at", from).limit(2000) : Promise.resolve({ data: [] as { recipient_id: string; meta: unknown }[] }),
@@ -95,6 +103,7 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     messages: (messages ?? 0) + (recips ?? []).filter((r) => r.replied_at).length,
     introductions: introductions ?? 0,
     later,
+    replies,
   };
 }
 
@@ -105,60 +114,120 @@ export function nothingReason(b: { ad_status: string | null; ad_title: string | 
   return "Aucune entreprise correspondant à votre ciblage n'était disponible sur ces jours. Élargir le ciblage (région, métier) aide à présenter votre entreprise plus souvent.";
 }
 
-/** E-mail de bilan (chaque soir du lundi au vendredi) : ce qui a été fait, les retours, et le lien vers le suivi. */
+/** Présentations par jour sur les 7 derniers jours (barres HTML : lisibles dans toutes les messageries, sans image). */
+export function dailySeries(presented: { at: string }[], today = new Date()): { label: string; value: number }[] {
+  const out: { label: string; value: number }[] = [];
+  for (let d = 6; d >= 0; d--) {
+    const day = new Date(today.getTime() - d * 86_400_000);
+    const key = day.toISOString().slice(0, 10);
+    out.push({ label: day.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "Europe/Paris" }), value: presented.filter((p) => p.at.slice(0, 10) === key).length });
+  }
+  return out;
+}
+
+/** Lecture des chiffres : uniquement des constats vrais et utiles, jamais de comparaison inventée. */
+export function interpret(r: CampaignReport): string[] {
+  const n = r.presented.length;
+  const replies = (r.replies ?? []).length;
+  const out: string[] = [];
+  if (replies) out.push(`${replies > 1 ? `${replies} entreprises vous ont répondu` : "Une entreprise vous a répondu"} : ce sont vos meilleures pistes. Une réponse dans la journée fait souvent la différence.`);
+  if (r.introductions) out.push(`${r.introductions > 1 ? `${r.introductions} entreprises demandent` : "Une entreprise demande"} explicitement à être mise en relation avec vous.`);
+  if (n && r.clicked) out.push(`${Math.round((r.clicked / n) * 1000) / 10} % des entreprises présentées ont ouvert votre fiche (${r.clicked} sur ${n}).`);
+  if (r.followUps.length) out.push("Les entreprises qui ont ouvert votre fiche sans écrire s'y intéressent : c'est le bon moment pour un court e-mail de votre part.");
+  return out;
+}
+
+/**
+ * E-mail de bilan (soirs de semaine) : court et précis. Les chiffres qui comptent, puis les entreprises à traiter
+ * (réponses, fiches ouvertes) avec leur adresse, puis le lien vers le suivi. Pas d'ouverture d'e-mail comptée.
+ */
 export function renderVisibilityRecap(i: { company: string; days: number; report: CampaignReport; nothing: string | null; daysLeft: number | null; url: string }) {
   const base = siteUrl();
-  const n = i.report.presented.length;
-  const plural = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`;
-  const subject = n
-    ? `Votre campagne : ${plural(n, "entreprise a découvert", "entreprises ont découvert")} ${i.company}`
-    : `Votre campagne de visibilité : le point des ${i.days} derniers jours`;
-  const names = i.report.presented.slice(0, 5).map((p) => `${p.name}${p.city ? ` (${p.city})` : ""}`);
+  const r = i.report;
+  const n = r.presented.length;
+  const replies = r.replies ?? [];
+  const k = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
+  const subject = replies.length
+    ? `${i.company} : ${k(replies.length, "entreprise vous a répondu", "entreprises vous ont répondu")}`
+    : r.introductions
+      ? `${i.company} : ${k(r.introductions, "demande", "demandes")} de mise en relation`
+      : r.clicked
+        ? `${i.company} : ${k(r.clicked, "entreprise a ouvert", "entreprises ont ouvert")} votre fiche`
+        : n
+          ? `${i.company} : ${k(n, "entreprise présentée", "entreprises présentées")}`
+          : `${i.company} : le point sur votre campagne`;
   const tiles: [string, number][] = [
-    ["Entreprises présentées", n],
-    ["Ont ouvert votre fiche", i.report.clicked],
-    ["Demandent une mise en relation", i.report.introductions],
-    ["Vous ont écrit", i.report.messages],
+    ["Présentées", n],
+    ["Ont ouvert votre fiche", r.clicked],
+    ["Mises en relation", r.introductions],
+    ["Vous ont écrit", r.messages],
   ];
-  const tilesHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr>${tiles
-    .map(
-      ([l, v]) =>
-        `<td width="33%" align="center" style="padding:14px 6px;background:${C.sky};border:4px solid #ffffff;border-radius:12px"><p style="margin:0;font-size:26px;line-height:30px;font-weight:800;color:${C.navy}">${v}</p><p style="margin:4px 0 0;font-size:12px;line-height:16px;color:${C.slate}">${escapeHtml(l)}</p></td>`,
-    )
-    .join("")}</tr></table>`;
+  const tile = ([l, v]: [string, number]) =>
+    `<td width="50%" align="center" style="padding:14px 6px;background:${C.sky};border:4px solid #ffffff;border-radius:12px"><p style="margin:0;font-size:26px;line-height:30px;font-weight:800;color:${C.navy}">${v}</p><p style="margin:4px 0 0;font-size:12px;line-height:16px;color:${C.slate}">${escapeHtml(l)}</p></td>`;
+  const tilesHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr>${tiles.slice(0, 2).map(tile).join("")}</tr><tr>${tiles.slice(2).map(tile).join("")}</tr></table>`;
+  const h = (t: string) => `<p style="margin:0 0 6px;font-size:15px;line-height:20px;font-weight:800;color:${C.navy}">${escapeHtml(t)}</p>`;
+  const small = (t: string) => `<p style="margin:0 0 8px;font-size:13px;line-height:19px;color:${C.slate}">${escapeHtml(t)}</p>`;
+  const rows = (list: FollowUp[], max: number) =>
+    `<p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${list
+      .slice(0, max)
+      .map((f) => `<strong style="color:${C.navy}">${escapeHtml(f.name)}</strong>${f.city ? ` · ${escapeHtml(f.city)}` : ""} · <a href="mailto:${escapeHtml(f.email)}" style="color:${C.navy}">${escapeHtml(f.email)}</a>`)
+      .join("<br>")}${list.length > max ? `<br>+ ${list.length - max} dans votre espace` : ""}</p>`;
+  const series = dailySeries(r.presented);
+  const max = Math.max(1, ...series.map((x) => x.value));
+  const chart = n
+    ? h("Présentations des 7 derniers jours") +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px">${series
+        .map(
+          (x) =>
+            `<tr><td width="62" style="padding:3px 8px 3px 0;font-size:12px;color:${C.muted};white-space:nowrap">${escapeHtml(x.label)}</td><td style="padding:3px 0"><table role="presentation" cellpadding="0" cellspacing="0" width="${Math.max(2, Math.round((x.value / max) * 100))}%"><tr><td height="14" style="background:${x.value ? C.teal : C.border};border-radius:0 4px 4px 0;font-size:0;line-height:0">&nbsp;</td></tr></table></td><td width="34" align="right" style="padding:3px 0 3px 8px;font-size:12px;font-weight:700;color:${C.navy}">${x.value}</td></tr>`,
+        )
+        .join("")}</table>`
+    : "";
+  const reading = interpret(r);
+  const readingHtml = reading.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td style="padding:12px 14px;background:${C.soft};border-left:3px solid ${C.teal};border-radius:8px">${h("Ce qu'il faut retenir")}${reading.map((t) => `<p style="margin:0 0 6px;font-size:14px;line-height:21px;color:${C.slate}">${escapeHtml(t)}</p>`).join("")}</td></tr></table>`
+    : "";
+  const period = `${i.days > 1 ? `${i.days} derniers jours` : "Aujourd'hui"}`;
+  const left = i.daysLeft !== null && i.daysLeft > 0 ? ` · encore ${k(i.daysLeft, "jour", "jours")} de campagne` : "";
   const body = [
-    paragraph(
-      n
-        ? `Ces ${i.days} derniers jours, nous avons présenté ${i.company} à ${plural(n, "entreprise", "entreprises")} correspondant à votre ciblage.`
-        : `Ces ${i.days} derniers jours, aucune présentation n'est partie. ${i.nothing ?? ""}`,
-    ),
+    small(`${period}${left}`),
     tilesHtml,
-    names.length ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">Parmi elles</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${names.map(escapeHtml).join("<br>")}${n > names.length ? `<br>et ${n - names.length} autre${n - names.length > 1 ? "s" : ""}` : ""}</p>` : "",
-    i.report.followUps.length
-      ? `<p style="margin:0 0 6px;font-size:14px;line-height:20px;font-weight:700;color:${C.navy}">À relancer : ${i.report.followUps.length} entreprise${i.report.followUps.length > 1 ? "s ont" : " a"} ouvert votre fiche</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:${C.slate}">Ces entreprises ont vu votre fiche : elles pourraient être intéressées par votre entreprise (partenariat, sous-traitance, prestation). N'hésitez pas à les contacter directement par e-mail pour leur proposer vos services.</p><p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${i.report.followUps
-          .slice(0, 10)
-          .map((f) => `${escapeHtml(f.name)}${f.city ? ` (${escapeHtml(f.city)})` : ""} — <a href="mailto:${escapeHtml(f.email)}" style="color:${C.navy}">${escapeHtml(f.email)}</a>${f.phone ? ` — ${escapeHtml(f.phone)}` : ""}`)
-          .join("<br>")}${i.report.followUps.length > 10 ? `<br>et ${i.report.followUps.length - 10} autre(s) dans votre espace` : ""}</p>`
+    readingHtml,
+    replies.length ? h(`Vous ont répondu (${replies.length})`) + small("Leur réponse est dans votre boîte e-mail. Répondez-leur rapidement.") + rows(replies, 10) : "",
+    r.introductions ? h(`Demandent une mise en relation (${r.introductions})`) + small("Leurs coordonnées sont dans votre messagerie LinkProB2B.") : "",
+    r.followUps.length ? h(`À relancer : ont ouvert votre fiche (${r.followUps.length})`) + small("Un e-mail court de votre part suffit.") + rows(r.followUps, 10) : "",
+    chart,
+    n
+      ? h("Entreprises présentées") +
+        `<p style="margin:0 0 18px;font-size:14px;line-height:22px;color:${C.slate}">${r.presented
+          .slice(0, 5)
+          .map((p) => `${escapeHtml(p.name)}${p.city ? ` · ${escapeHtml(p.city)}` : ""}`)
+          .join("<br>")}${n > 5 ? `<br>+ ${n - 5} autres` : ""}</p>`
       : "",
-    i.daysLeft !== null && i.daysLeft > 0 ? paragraph(`Votre campagne continue encore ${plural(i.daysLeft, "jour", "jours")}.`) : "",
-    button("Voir le détail de ma campagne", i.url),
+    button("Voir ma campagne", i.url),
   ].join("");
   const html = shell({
     base,
     subject,
-    preheader: n ? `${n} présentation(s), ${i.report.read} lecture(s), ${i.report.messages} message(s).` : "Le point sur votre campagne et ce qui peut l'aider.",
+    preheader: `${n} présentées · ${r.clicked} fiches ouvertes · ${r.introductions} mises en relation · ${r.messages} messages`,
     kicker: "Campagne de visibilité",
-    title: n ? "Le point sur votre campagne" : "Votre campagne : le point",
+    title: `Bilan de ${i.company}`,
     body,
-    notes: note(escapeHtml("Vous recevez ce bilan les soirs où des entreprises ont ouvert votre fiche (du lundi au vendredi), pendant votre campagne de visibilité. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
+    notes: note(escapeHtml("Bilan envoyé les soirs de semaine où il y a du nouveau. Gérez vos e-mails dans votre espace, rubrique Paramètres.")),
   });
+  const list = (t: string, l: FollowUp[]) => (l.length ? ["", `${t} :`, ...l.slice(0, 10).map((f) => `${f.name}${f.city ? ` (${f.city})` : ""} : ${f.email}`)] : []);
   const text = [
-    n ? `Ces ${i.days} derniers jours, nous avons présenté ${i.company} à ${n} entreprise(s).` : `Ces ${i.days} derniers jours, aucune présentation n'est partie. ${i.nothing ?? ""}`,
-    `Entreprises présentées : ${n} · Ont ouvert votre fiche : ${i.report.clicked} · Mises en relation : ${i.report.introductions} · Vous ont écrit : ${i.report.messages}`,
-    ...(names.length ? ["", "Parmi elles :", ...names] : []),
+    `Bilan de ${i.company} (${period}${left})`,
+    `Présentées : ${n} · Ont ouvert votre fiche : ${r.clicked} · Mises en relation : ${r.introductions} · Vous ont écrit : ${r.messages}`,
+    ...(reading.length ? ["", "Ce qu'il faut retenir :", ...reading] : []),
+    ...list("Vous ont répondu", replies),
+    ...list("À relancer (ont ouvert votre fiche)", r.followUps),
+    ...(n ? ["", "Présentées :", ...r.presented.slice(0, 5).map((p) => `${p.name}${p.city ? ` (${p.city})` : ""}`)] : []),
     "",
-    `Voir le détail : ${i.url}`,
-  ].join("\n");
+    `Voir ma campagne : ${i.url}`,
+  ]
+    .filter((x, idx, a) => x !== "" || a[idx - 1] !== "")
+    .join("\n");
   return { subject, html, text };
 }
 
@@ -202,7 +271,8 @@ export async function sendVisibilityRecaps(db: Db = createAdminClient(), now = n
       // sinon rien à dire, le « bilan du vendredi soir » suffit. On ne liste que ces nouvelles ouvertures.
       const dayStart = new Date(Math.max(new Date(since).getTime(), now.getTime() - 24 * 3_600_000)).toISOString();
       report.followUps = report.followUps.filter((f) => f.viewedAt >= dayStart);
-      if (!report.followUps.length) continue;
+      // Du nouveau depuis le dernier bilan : fiche ouverte aujourd'hui, réponse ou demande de mise en relation
+      if (!report.followUps.length && !(report.replies ?? []).length && !report.introductions) continue;
       // Rien d'envoyé alors que des présentations attendent d'être envoyées : le retard vient de chez nous,
       // pas du ciblage. Pas de bilan « 0 » trompeur : il partira une fois les présentations envoyées.
       if (!report.presented.length) {
