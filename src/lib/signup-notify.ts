@@ -64,13 +64,37 @@ export async function notifyAdminsOfSignup(userId: string, alertName: string | n
     const ctx = await signupContext(userId);
     if (!ctx) return;
     const msg = renderSignupNotice({ ...ctx.info, alertName });
+    let sent = false;
     for (const address of ctx.to) {
       const r = await sendEmail({ to: address, ...msg, idempotencyKey: `signup-notice-${userId}-${address}` });
       if (r.status === "FAILED") logServerError("signup notice", new Error(r.error ?? "échec d'envoi"));
+      else sent = true;
     }
+    if (sent) await createAdminClient().from("audit_logs").insert({ action: "signup.admin_notified", entity_type: "user", entity_id: userId, metadata: {} });
   } catch (e) {
     logServerError("signup notice", e);
   }
+}
+
+/**
+ * Filet de sécurité : inscrits des 3 derniers jours pour lesquels l'e-mail « nouvel inscrit » n'est
+ * jamais parti (parcours d'inscription interrompu, erreur passagère). Jamais bloquant.
+ */
+export async function sweepMissedSignupNotices(): Promise<number> {
+  const db = createAdminClient();
+  const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const recent = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data: users } = await db.from("users").select("id").gte("created_at", since).lte("created_at", recent).eq("is_demo", false).limit(200);
+  if (!users?.length) return 0;
+  const ids = users.map((u) => u.id);
+  const { data: done } = await db.from("audit_logs").select("entity_id").eq("action", "signup.admin_notified").in("entity_id", ids);
+  const notified = new Set((done ?? []).map((d) => d.entity_id));
+  let n = 0;
+  for (const id of ids.filter((x) => !notified.has(x))) {
+    await notifyAdminsOfSignup(id, null);
+    n++;
+  }
+  return n;
 }
 
 async function signupContext(userId: string) {

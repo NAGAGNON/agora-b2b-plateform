@@ -52,6 +52,9 @@ import { ShareLinks } from "@/components/share-links";
 import { cookies, headers } from "next/headers";
 import { OfferAccessGate } from "@/components/opportunities/offer-access-gate";
 import { OfferChoices } from "@/components/opportunities/offer-choices";
+import { PartnerNudge } from "@/components/applications/partner-nudge";
+import { CERESIO } from "@/lib/partners";
+import { logoUrl } from "@/lib/storage-urls";
 import { boampId, ensureBrief, isCurrentBrief, storedBrief, tedId } from "@/lib/tender-brief";
 import { offerWhat } from "@/lib/offer-what";
 import { after } from "next/server";
@@ -399,6 +402,11 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
         }
       : null;
     const compatLocked = compatInput ? await proLockedForMe() : false;
+    // Partenaire Céresio (Régine Moullet) : proposé sur la fiche, avant « Je postule » (une fois, puis petit bouton)
+    const partnerCo =
+      guided && session?.activeCompany && session.activeCompany.id !== CERESIO.companyId
+        ? (await createAdminClient().from("companies").select("logo_path, status").eq("id", CERESIO.companyId).maybeSingle()).data
+        : null;
     const official = [
       o.description && { title: "Résumé", text: o.description },
       o.services && { title: "Prestations attendues", text: o.services },
@@ -408,6 +416,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     return (
       <div className="bg-slate-50/60">
         <div className="container-page py-6 sm:py-10">
+          {partnerCo?.status === "ACTIVE" && !pipeline?.data && (
+            <PartnerNudge partner={CERESIO} logo={logoUrl(partnerCo.logo_path)} opportunityId={o.id} offerTitle={o.title} stage="OFFER" paused={false} />
+          )}
           <JsonLd data={breadcrumbLd([...crumbs, { name: o.title, path: `/opportunites/${o.id}` }])} />
           <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-slate-500">
             {crumbs.map((c, i) => (
@@ -525,6 +536,13 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       declined={prompt?.data?.answer === "NOT_FOR_ME"}
                       part="main"
                     />
+                    {source?.original_url && (
+                      <p className="mt-3 text-center text-sm">
+                        <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-slate-500 underline hover:text-navy" data-testid="official-link">
+                          Voir l&apos;annonce officielle <ExternalLink className="size-3.5" aria-hidden />
+                        </a>
+                      </p>
+                    )}
                   </>
                 ) : source?.original_url ? (
                   <>
@@ -630,6 +648,13 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       saved={Boolean(fav?.data)}
                       declined={prompt?.data?.answer === "NOT_FOR_ME"}
                     />
+                    {source?.original_url && (
+                      <p className="mt-3 text-center text-sm">
+                        <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-slate-500 underline hover:text-navy" data-testid="official-link">
+                          Voir l&apos;annonce officielle <ExternalLink className="size-3.5" aria-hidden />
+                        </a>
+                      </p>
+                    )}
                   </>
                 ) : source?.original_url ? (
                   <>

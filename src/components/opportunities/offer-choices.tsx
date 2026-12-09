@@ -47,7 +47,7 @@ export function OfferChoices({
     : !hasCompany
       ? "/onboarding/entreprise"
       : `/dashboard/candidatures/${opportunityId}`;
-  const label = started ? "Reprendre où j'en étais" : "En savoir plus";
+  const label = started ? "Reprendre où j'en étais" : "Je postule à cette offre";
   const [fav, setFav] = useState(saved);
   const [no, setNo] = useState(declined);
   const [note, setNote] = useState<string | null>(null);
@@ -99,8 +99,8 @@ export function OfferChoices({
         <Sparkles className="size-5" aria-hidden /> {label}
       </Link>
       <p className="mt-2 text-center text-sm text-balance text-slate-600">
-        Puis-je répondre ? Quelles pièces fournir ? Où déposer ? On vous
-        explique tout, étape par étape.{" "}
+        On vous guide question par question, jusqu&apos;au dépôt de votre
+        dossier.{" "}
         <strong className="text-navy">Gratuit.</strong>
       </p>
         </>

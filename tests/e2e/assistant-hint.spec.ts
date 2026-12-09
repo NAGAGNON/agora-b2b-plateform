@@ -4,6 +4,14 @@ import { createClient } from "@supabase/supabase-js";
 import { login } from "./helpers";
 
 config({ path: ".env.local" });
+// Le questionnaire guidé s'ouvre par-dessus la candidature : coupé ici (testé dans guided-flow.spec.ts)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem("lp-guided-disabled", "1");
+    } catch {}
+  });
+});
 const db = createClient(process.env.SUPABASE_URL!, (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY)!, { auth: { persistSession: false } });
 
 // Fiche de candidature : petit bouton discret, aucune fenêtre qui s'ouvre toute seule

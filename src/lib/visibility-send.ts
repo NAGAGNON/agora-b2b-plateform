@@ -32,6 +32,9 @@ export async function bounceRate(db: Db, campaignId: string): Promise<number> {
   return (sent ?? 0) < 100 ? 0 : bounced / (sent ?? 1);
 }
 
+/** Méthode lemlist : peu d'e-mails, mais ciblés. Par client et par jour : 50 nouvelles entreprises au plus. */
+export const BOOST_NEW_PER_DAY = 50;
+
 export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const settings = await loadSettings(db);
   const today = parisDay();
@@ -62,12 +65,12 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         : { count: 0 };
       // Relances d'abord (elles ne comptent pas comme de nouvelles entreprises présentées)
       if (campaign && left > 0) {
-        const f = await queueFollowUps(db, campaign.id, Math.min(left, b.daily_presentations));
+        const f = await queueFollowUps(db, campaign.id, Math.min(left, BOOST_NEW_PER_DAY));
         if (f) await reopen(db, campaign.id);
         queued += f;
         left -= f;
       }
-      const room = Math.min(b.daily_presentations - doneToday - (waiting ?? 0), left);
+      const room = Math.min(Math.min(b.daily_presentations, BOOST_NEW_PER_DAY) - doneToday - (waiting ?? 0), left);
       if (room <= 0) continue;
       // Garde-fou délivrabilité : plus de 2 % d'adresses en erreur sur les 7 derniers jours → pas de nouvelles entreprises
       if (campaign && (await bounceRate(db, campaign.id)) > MAX_BOUNCE) continue;
@@ -184,10 +187,20 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
       .order("sent_at")
       .limit(max - n);
     if (!due?.length) continue;
+    // Contact indisponible (réponse automatique d'absence dans les 7 derniers jours) : pas de relance pour l'instant
+    const { data: away } = await db
+      .from("outreach_events")
+      .select("recipient_id")
+      .eq("type", "AUTO_REPLY")
+      .gt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+      .in("recipient_id", due.map((d) => d.id));
+    const awaySet = new Set((away ?? []).map((a) => a.recipient_id));
+    const ready = due.filter((d) => !awaySet.has(d.id));
+    if (!ready.length) continue;
     const { data, error } = await db
       .from("outreach_recipients")
       .update({ status: "PENDING", sequence_step: step + 1, priority: 1, attempts: 0, updated_at: new Date().toISOString() })
-      .in("id", due.map((d) => d.id))
+      .in("id", ready.map((d) => d.id))
       .eq("status", "SENT")
       .select("id");
     if (error) logServerError(`visibility follow-ups ${campaignId}`, error);

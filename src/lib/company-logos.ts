@@ -16,7 +16,8 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { fetchText, freeWebsiteSearch, hostOf, isPublicHost, robotsAllows, USER_AGENT } from "@/lib/outreach/enrich";
+import { professionalDomain } from "@/lib/signup-lookup";
+import { domainCandidates, fetchText, freeWebsiteSearch, hostOf, isPublicHost, robotsAllows, USER_AGENT } from "@/lib/outreach/enrich";
 
 type DB = SupabaseClient<Database>;
 
@@ -24,7 +25,9 @@ const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"').trim();
 
 /** Version de la méthode de repérage : les logos trouvés par une version antérieure sont recherchés à nouveau. */
-export const LOGO_METHOD_VERSION = 2;
+export const LOGO_METHOD_VERSION = 4;
+/** Échecs qu'une méthode plus récente peut réessayer ; un logo trouvé puis retiré par l'entreprise n'est jamais remis. */
+const RETRYABLE = ["Aucun site connu", "Aucun logo exploitable sur la page d'accueil", "Site injoignable"];
 
 // Visuels de campagne, d'événement ou de contenu : jamais retenus comme logo de l'entreprise
 const CAMPAIGN = /(campagne|campaign|promo|banni[eè]re|banner|slider|carousel|hero|octobre[-_ ]?rose|movember|no[eë]l|christmas|xmas|black[-_ ]?friday|soldes|[ée]v[ée]nement|event|anniversaire|jubil|webinar|salon|affiche|poster|edition[-_ ]?20\d\d|20\d\d[-_ ]?edition)/i;
@@ -202,11 +205,32 @@ export async function normalizeLogo(input: Buffer): Promise<Buffer | null> {
 
 export type LogoResult = { status: "FOUND" | "NO_SITE" | "BLOCKED" | "NOT_FOUND" | "ERROR"; site: string | null; source?: string; png?: Buffer; note: string };
 
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Domaine probable tiré du nom, vérifié par le titre de la page d'accueil (aucun site inventé). */
+async function guessSiteFromName(name: string, city: string | null, fetchImpl: typeof fetch): Promise<string | null> {
+  const words = fold(name).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(sas|sasu|sarl|eurl|ets|ste|societe|groupe|france|francaise|the|les|des)$/.test(w));
+  if (!words.length) return null;
+  const candidates = domainCandidates(name, city).slice(0, 16);
+  const exists = await Promise.all(candidates.map((d) => isPublicHost(d).catch(() => false)));
+  for (const d of candidates.filter((_, i) => exists[i]).slice(0, 3)) {
+    const home = await fetchText(`https://${d}`, fetchImpl, 800_000).catch(() => null);
+    const title = fold(/<title[^>]*>([^<]*)/i.exec(home?.text ?? "")?.[1] ?? "");
+    if (title && words.every((w) => title.includes(w))) return `https://${d}`;
+  }
+  return null;
+}
+
 /** Cherche le logo d'une entreprise sur son site officiel. */
-export async function findCompanyLogo(c: { name: string; website: string | null; siren: string | null; city: string | null }, fetchImpl: typeof fetch = fetch): Promise<LogoResult> {
+export async function findCompanyLogo(c: { name: string; website: string | null; siren: string | null; city: string | null; emailDomains?: string[] }, fetchImpl: typeof fetch = fetch): Promise<LogoResult> {
   let site = c.website?.trim() || null;
+  // Pas de site renseigné : le domaine de l'adresse e-mail professionnelle d'un membre (ex. contact@eradyc.fr → eradyc.fr)
+  if (!site && c.emailDomains?.length) site = c.emailDomains[0];
   if (site && !/^https?:\/\//i.test(site)) site = `https://${site}`;
   if (!site && c.siren && /^\d{9}$/.test(c.siren)) site = (await freeWebsiteSearch(fetchImpl)({ name: c.name, city: c.city, siren: c.siren }).catch(() => null))?.website ?? null;
+  // Dernier recours : un domaine tiré du nom (ex. « Croix Rouge Française » → croix-rouge.fr), retenu
+  // seulement si le titre de sa page d'accueil contient bien le nom de l'entreprise.
+  if (!site) site = await guessSiteFromName(c.name, c.city, fetchImpl).catch(() => null);
   if (!site) return { status: "NO_SITE", site: null, note: "Aucun site connu" };
   try {
     // Adresse telle que donnée, puis avec ou sans « www. » (redirection fréquente d'un nom vers l'autre)
@@ -228,6 +252,12 @@ export async function findCompanyLogo(c: { name: string; website: string | null;
         const png = raw && (await normalizeLogo(raw));
         if (png) return { status: "FOUND", site, source: url.startsWith("data:") ? `${page} (logo de l'en-tête)` : url, png, note: "Logo trouvé sur le site" };
       }
+      // Pas de logo dans la page : l'icône haute définition publiée par le site (apple-touch-icon)
+      for (const icon of [`${new URL(page).origin}/apple-touch-icon.png`, `${new URL(page).origin}/apple-touch-icon-precomposed.png`]) {
+        const raw = await fetchImage(icon, fetchImpl).catch(() => null);
+        const png = raw && (await normalizeLogo(raw));
+        if (png) return { status: "FOUND", site, source: icon, png, note: "Icône officielle du site" };
+      }
       return { status: "NOT_FOUND", site, note: "Aucun logo exploitable sur la page d'accueil" };
     }
     return { status: "BLOCKED", site, note: blocked };
@@ -241,13 +271,15 @@ export async function findCompanyLogo(c: { name: string; website: string | null;
  * l'entreprise ; un logo automatique trouvé par une méthode antérieure est recherché à nouveau.
  */
 export async function autoLogoFor(db: DB, companyId: string, fetchImpl: typeof fetch = fetch): Promise<LogoResult | null> {
-  const { data: c } = await db.from("companies").select("id, name, website, siren, city, logo_path, logo_source, logo_auto_checked_at, logo_auto_site, logo_auto_version, is_demo").eq("id", companyId).maybeSingle();
+  const { data: c } = await db.from("companies").select("id, name, website, siren, city, logo_path, logo_source, logo_auto_checked_at, logo_auto_site, logo_auto_version, logo_auto_note, is_demo").eq("id", companyId).maybeSingle();
+  const { data: members } = await db.from("company_members").select("users(email)").eq("company_id", companyId);
+  const emailDomains = [...new Set((members ?? []).map((m) => professionalDomain((m.users as { email: string } | null)?.email ?? "")).filter((d): d is string => Boolean(d)))];
   if (!c || c.is_demo) return null;
   const refresh = Boolean(c.logo_path) && c.logo_source === "AUTO" && c.logo_auto_version < LOGO_METHOD_VERSION;
   if (c.logo_path && !refresh) return null;
   // Déjà cherché pour ce site avec la méthode actuelle (ou logo retiré par l'entreprise) : pas de nouvel essai
-  if (!refresh && c.logo_auto_checked_at && (c.logo_auto_site ?? "") === (c.website ?? "")) return null;
-  const r = await findCompanyLogo(c, fetchImpl);
+  if (!refresh && c.logo_auto_checked_at && (c.logo_auto_site ?? "") === (c.website ?? "") && (c.logo_auto_version >= LOGO_METHOD_VERSION || !RETRYABLE.includes(c.logo_auto_note ?? ""))) return null;
+  const r = await findCompanyLogo({ ...c, emailDomains }, fetchImpl);
   const checked = { logo_auto_checked_at: new Date().toISOString(), logo_auto_site: c.website ?? "", logo_auto_version: LOGO_METHOD_VERSION, logo_auto_note: r.source ? `${r.note} : ${r.source}`.slice(0, 500) : r.note };
   if (r.status !== "FOUND" || !r.png) {
     // Nouvelle recherche sans résultat : l'ancien logo automatique est conservé
@@ -274,11 +306,14 @@ export async function autoLogoFor(db: DB, companyId: string, fetchImpl: typeof f
  */
 export async function processMissingLogos(db: DB, { limit = 25, deadline = Date.now() + 60_000, fetchImpl = fetch }: { limit?: number; deadline?: number; fetchImpl?: typeof fetch } = {}) {
   const base = () => db.from("companies").select("id").eq("is_demo", false).neq("status", "SUSPENDED");
-  const { data: missing } = await base().is("logo_path", null).is("logo_auto_checked_at", null).order("created_at", { ascending: false }).limit(limit);
-  const left = limit - (missing?.length ?? 0);
+  // Jamais cherchées, puis déjà cherchées sans succès avec une méthode plus ancienne (nouvelle chance)
+  const { data: never } = await base().is("logo_path", null).is("logo_auto_checked_at", null).order("created_at", { ascending: false }).limit(limit);
+  const { data: retry } = (never?.length ?? 0) < limit ? await base().is("logo_path", null).lt("logo_auto_version", LOGO_METHOD_VERSION).in("logo_auto_note", RETRYABLE).order("created_at", { ascending: false }).limit(limit - (never?.length ?? 0)) : { data: [] };
+  const missing = [...(never ?? []), ...(retry ?? [])];
+  const left = limit - missing.length;
   const { data: outdated } = left > 0 ? await base().eq("logo_source", "AUTO").lt("logo_auto_version", LOGO_METHOD_VERSION).order("created_at", { ascending: false }).limit(left) : { data: [] };
   const stats = { checked: 0, found: 0, noSite: 0, notFound: 0, blocked: 0, errors: 0, refreshed: 0 };
-  for (const { id } of [...(missing ?? []), ...(outdated ?? [])]) {
+  for (const { id } of [...missing, ...(outdated ?? [])]) {
     if (Date.now() > deadline) break;
     const r = await autoLogoFor(db, id, fetchImpl);
     if (!r) continue;
@@ -291,7 +326,7 @@ export async function processMissingLogos(db: DB, { limit = 25, deadline = Date.
     if (r.status === "FOUND" && (outdated ?? []).some((o) => o.id === id)) stats.refreshed++;
   }
   const [{ count: m }, { count: o }] = await Promise.all([
-    db.from("companies").select("id", { count: "exact", head: true }).is("logo_path", null).is("logo_auto_checked_at", null).eq("is_demo", false).neq("status", "SUSPENDED"),
+    db.from("companies").select("id", { count: "exact", head: true }).is("logo_path", null).or(`logo_auto_checked_at.is.null,and(logo_auto_version.lt.${LOGO_METHOD_VERSION},logo_auto_note.in.(${RETRYABLE.map((n) => `"${n}"`).join(",")}))`).eq("is_demo", false).neq("status", "SUSPENDED"),
     db.from("companies").select("id", { count: "exact", head: true }).eq("logo_source", "AUTO").lt("logo_auto_version", LOGO_METHOD_VERSION).eq("is_demo", false).neq("status", "SUSPENDED"),
   ]);
   return { ...stats, remaining: (m ?? 0) + (o ?? 0) };
