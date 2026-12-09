@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -70,6 +70,7 @@ export function GuidedFlow({
   onForm,
   onWithdraw,
   onClose,
+  notes,
 }: {
   id: string;
   title: string;
@@ -88,6 +89,8 @@ export function GuidedFlow({
   onForm: (f: Form) => void;
   onWithdraw: () => void;
   onClose: () => void;
+  /** « + Note » sous chaque question : les mêmes notes que sur la page complète. */
+  notes?: (q: GuidedQuestion) => ReactNode;
 }) {
   const questions: GuidedQuestion[] = [
     ...documents.map((doc, index) => ({ kind: "doc" as const, index, doc })),
@@ -417,6 +420,7 @@ export function GuidedFlow({
                 </>
               )}
 
+              {notes && <div className="mt-3 text-sm" data-testid="guided-notes">{notes(q)}</div>}
               {q.kind !== "deposit" && !no && (
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   <button

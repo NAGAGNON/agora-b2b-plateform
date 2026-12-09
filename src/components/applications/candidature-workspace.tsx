@@ -2383,6 +2383,10 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             }}
             onWithdraw={onWithdraw}
             onClose={closeGuided}
+            notes={(q) => {
+              const st = q.kind === "doc" ? 100 + q.index : q.kind === "account" ? 198 : 199;
+              return <DocNotes id={id} step={st} notes={notes.filter((n) => n.step === st)} onNote={onNote} />;
+            }}
           />,
           document.body,
         )}
