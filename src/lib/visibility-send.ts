@@ -187,10 +187,20 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
       .order("sent_at")
       .limit(max - n);
     if (!due?.length) continue;
+    // Contact indisponible (réponse automatique d'absence dans les 7 derniers jours) : pas de relance pour l'instant
+    const { data: away } = await db
+      .from("outreach_events")
+      .select("recipient_id")
+      .eq("type", "AUTO_REPLY")
+      .gt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+      .in("recipient_id", due.map((d) => d.id));
+    const awaySet = new Set((away ?? []).map((a) => a.recipient_id));
+    const ready = due.filter((d) => !awaySet.has(d.id));
+    if (!ready.length) continue;
     const { data, error } = await db
       .from("outreach_recipients")
       .update({ status: "PENDING", sequence_step: step + 1, priority: 1, attempts: 0, updated_at: new Date().toISOString() })
-      .in("id", due.map((d) => d.id))
+      .in("id", ready.map((d) => d.id))
       .eq("status", "SENT")
       .select("id");
     if (error) logServerError(`visibility follow-ups ${campaignId}`, error);

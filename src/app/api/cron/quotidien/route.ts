@@ -26,6 +26,7 @@ import { processUnverifiedCompanies } from "@/lib/company-verify";
 import { runDailyArticles } from "@/lib/articles";
 import { submitChangedUrls } from "@/lib/indexnow";
 import type { Json } from "@/lib/database.types";
+import { sweepMissedSignupNotices } from "@/lib/signup-notify";
 
 // La collecte de plusieurs sources peut prendre du temps.
 export const maxDuration = 300;
@@ -76,6 +77,8 @@ async function run(req: Request) {
     // Une source en échec est signalée (supervision, bilan du jour) ; les autres ont bien été collectées
     return failed.length ? { results, error: `Collecte en échec : ${failed.join(", ")}` } : results;
   });
+  // Inscrits dont l'e-mail « nouvel inscrit » n'est pas parti : rattrapage
+  await step("inscrits", async () => ({ rattrapes: await sweepMissedSignupNotices() }));
   // Annonce republiée (date corrigée) ou parue deux fois : une seule version visible, la plus récente
   await step("doublons", async () => {
     const { data, error } = await createAdminClient().rpc("archive_republished_duplicates");

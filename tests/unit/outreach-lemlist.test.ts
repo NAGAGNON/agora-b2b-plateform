@@ -34,3 +34,22 @@ describe("méthode lemlist", () => {
     expect(replyExcerpt("Oui volontiers\n\nLe lun. 7 déc. 2026, RC Services a écrit :\n> Bonjour")).toBe("Oui volontiers");
   });
 });
+
+describe("classifyReply : réponse adaptée au type de réponse", () => {
+  it("intérêt explicite → page de mise en relation", async () => {
+    const { classifyReply } = await import("@/lib/outreach/replies");
+    expect(classifyReply("Oui, ça nous intéresse, appelez-moi demain.")).toBe("POSITIVE");
+    expect(classifyReply("Volontiers, envoyez-moi un devis")).toBe("POSITIVE");
+  });
+  it("question ou réponse ambiguë → pas de réponse automatique", async () => {
+    const { classifyReply } = await import("@/lib/outreach/replies");
+    expect(classifyReply("Quels sont vos tarifs ?")).toBe("QUESTION");
+    expect(classifyReply("Intéressant, vous intervenez aussi à Vitré ?")).toBe("QUESTION");
+    expect(classifyReply("Bien reçu, je transmets au responsable.")).toBe("QUESTION");
+  });
+  it("refus → arrêt définitif", async () => {
+    const { classifyReply } = await import("@/lib/outreach/replies");
+    expect(classifyReply("Non merci, pas intéressé.")).toBe("NEGATIVE");
+    expect(classifyReply("Merci de ne plus nous contacter")).toBe("NEGATIVE");
+  });
+});
