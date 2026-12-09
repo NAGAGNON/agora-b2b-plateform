@@ -2362,6 +2362,21 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             accountDone={doneSteps.includes(1)}
             site={site}
             depositHref={url ?? `/go/${id}`}
+            findInfo={
+              <>
+                <CopyRef reference={reference ?? null} title={title ?? ""} />
+                {(brief?.contact_emails ?? []).length > 0 && (
+                  <p className="mt-2 text-sm text-slate-700">
+                    Une question ? Contact indiqué dans l&apos;annonce :{" "}
+                    {(brief?.contact_emails ?? []).map((e) => (
+                      <a key={e} href={`mailto:${e}?subject=${encodeURIComponent(reference ? `Consultation ${reference}` : (title ?? ""))}`} className="font-semibold break-all text-teal-700 underline">
+                        {e}{" "}
+                      </a>
+                    ))}
+                  </p>
+                )}
+              </>
+            }
             onDone={onDone}
             onAccountDone={() => markDone(1)}
             onAccountLeave={leftForAccount}

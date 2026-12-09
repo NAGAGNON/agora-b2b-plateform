@@ -71,6 +71,7 @@ export function GuidedFlow({
   onWithdraw,
   onClose,
   notes,
+  findInfo,
 }: {
   id: string;
   title: string;
@@ -91,6 +92,8 @@ export function GuidedFlow({
   onClose: () => void;
   /** « + Note » sous chaque question : les mêmes notes que sur la page complète. */
   notes?: (q: GuidedQuestion) => ReactNode;
+  /** Numéro de l'annonce et contact de l'acheteur, pour la retrouver sur son site. */
+  findInfo?: ReactNode;
 }) {
   const questions: GuidedQuestion[] = [
     ...documents.map((doc, index) => ({ kind: "doc" as const, index, doc })),
@@ -391,6 +394,18 @@ export function GuidedFlow({
                     Dernière étape : déposez votre dossier
                   </h2>
                   <p className="mt-2 text-slate-600">{site.deposit}</p>
+                  {findInfo && (
+                    <div
+                      className="mt-4 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200"
+                      data-testid="guided-find-info"
+                    >
+                      <p className="text-sm font-semibold text-navy">
+                        Pour retrouver l&apos;annonce sur le site de
+                        l&apos;acheteur, copiez son numéro :
+                      </p>
+                      {findInfo}
+                    </div>
+                  )}
                   <a
                     href={depositHref}
                     target="_blank"
@@ -421,7 +436,11 @@ export function GuidedFlow({
                 </>
               )}
 
-              {notes && <div className="mt-3 text-sm" data-testid="guided-notes">{notes(q)}</div>}
+              {notes && (
+                <div className="mt-3 text-sm" data-testid="guided-notes">
+                  {notes(q)}
+                </div>
+              )}
               {q.kind !== "deposit" && !no && (
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   <button
