@@ -41,6 +41,8 @@ const startOfParisDay = () => parisDayStart(parisToday()).toISOString();
 const SEND_SAFETY_MS = 40_000;
 /** Nombre d'e-mails « Visibilité » envoyés par campagne avant de passer à la suivante (tour par tour). */
 const BOOST_TURN = 5;
+/** Méthode lemlist : par client et par jour, 50 nouvelles entreprises au plus (premier e-mail). Les relances et l'e-mail envoyé après une réponse ne sont pas comptés : ils partent toujours. */
+const BOOST_SENT_PER_DAY = 50;
 /** Heures d'envoi des campagnes de visibilité : du lundi au vendredi, de 8 h 30 à 17 h 30 (heure de Paris). */
 export function boostSendingHours(d = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
@@ -719,6 +721,11 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
       const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "SENT").gte("sent_at", startOfDay);
       needRemaining = Math.max(0, settings.need_daily_send_cap - (count ?? 0));
     }
+    let boostRemaining = Infinity;
+    if (boost && !simulate) {
+      const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "SENT").eq("sequence_step", 1).gte("sent_at", startOfDay);
+      boostRemaining = Math.max(0, BOOST_SENT_PER_DAY - (count ?? 0));
+    }
     await db.from("outreach_campaigns").update({ status: "SENDING" }).eq("id", c.id);
     while (Date.now() < deadline) {
       // Présentations « Visibilité » : service promis à une entreprise, déjà limité à son nombre quotidien
@@ -737,7 +744,10 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
       if (boost && turn >= BOOST_TURN) break;
       // Méthode lemlist : les e-mails partent en semaine aux heures de bureau, étalés sur la journée
       if (boost && !simulate && !boostSendingHours()) break;
-      const { data: batch } = await db.from("outreach_recipients").select("id").eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED"]).order("priority", { ascending: false }).order("score", { ascending: false }).limit(boost ? Math.min(room, BOOST_TURN - turn) : room);
+      let pick = db.from("outreach_recipients").select("id").eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED"]);
+      // Quota de nouvelles entreprises atteint : seules les relances et les réponses partent encore
+      if (boost && boostRemaining <= 0) pick = pick.gt("sequence_step", 1);
+      const { data: batch } = await pick.order("priority", { ascending: false }).order("score", { ascending: false }).limit(boost ? Math.min(room, BOOST_TURN - turn) : room);
       if (!batch?.length) {
         finished.add(c.id);
         break;
@@ -840,6 +850,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
             await db.from("boost_presentations").upsert({ boost_id: c.boost_id, prospect_id: b.prospect.id, channel: "PROSPECT" }, { onConflict: "boost_id,prospect_id", ignoreDuplicates: true });
           // Aucune copie de l'e-mail au client (demande du fondateur, 09/12) : son tableau de bord et ses bilans suffisent
           result.sent++;
+          if (boost && b.recipient.sequence_step === 1) boostRemaining--;
           if (need && !boost) {
             needRemaining--;
             needHourRemaining--;

@@ -32,6 +32,9 @@ export async function bounceRate(db: Db, campaignId: string): Promise<number> {
   return (sent ?? 0) < 100 ? 0 : bounced / (sent ?? 1);
 }
 
+/** Méthode lemlist : peu d'e-mails, mais ciblés. Par client et par jour : 50 nouvelles entreprises au plus. */
+export const BOOST_NEW_PER_DAY = 50;
+
 export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const settings = await loadSettings(db);
   const today = parisDay();
@@ -62,12 +65,12 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         : { count: 0 };
       // Relances d'abord (elles ne comptent pas comme de nouvelles entreprises présentées)
       if (campaign && left > 0) {
-        const f = await queueFollowUps(db, campaign.id, Math.min(left, b.daily_presentations));
+        const f = await queueFollowUps(db, campaign.id, Math.min(left, BOOST_NEW_PER_DAY));
         if (f) await reopen(db, campaign.id);
         queued += f;
         left -= f;
       }
-      const room = Math.min(b.daily_presentations - doneToday - (waiting ?? 0), left);
+      const room = Math.min(Math.min(b.daily_presentations, BOOST_NEW_PER_DAY) - doneToday - (waiting ?? 0), left);
       if (room <= 0) continue;
       // Garde-fou délivrabilité : plus de 2 % d'adresses en erreur sur les 7 derniers jours → pas de nouvelles entreprises
       if (campaign && (await bounceRate(db, campaign.id)) > MAX_BOUNCE) continue;
