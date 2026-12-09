@@ -1,4 +1,4 @@
-import { processApplicationReminders } from "@/lib/application-reminders";
+import { processApplicationReminders, processProgressNudges } from "@/lib/application-reminders";
 import { queueWeeklyRecaps } from "@/lib/weekly-recap";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
@@ -155,6 +155,7 @@ async function run(req: Request) {
   });
   // Annonce du service « Visibilité » (inactive tant que le propriétaire ne l'a pas validée ; le mardi)
   await step("candidatures-resultat", async () => processApplicationReminders());
+  await step("candidatures-relance", async () => processProgressNudges());
   await step("annonce-visibilite", async () => {
     const { data, error } = await createAdminClient().rpc("process_visibility_announce", { p_limit: 30 });
     if (error) throw error;

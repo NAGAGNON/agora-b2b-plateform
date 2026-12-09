@@ -10,6 +10,13 @@ export async function newPage(browser: Browser, viewport = { width: 1280, height
   const ctx = await browser.newContext({ viewport, extraHTTPHeaders: { "x-forwarded-for": ip }, locale: "fr-FR" });
   // Visiteur simulé comme une personne : la mesure d'audience ignore les navigateurs pilotés (navigator.webdriver)
   await ctx.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+  // Le questionnaire guidé s'ouvre à chaque visite d'une candidature : coupé ici, testé à part (guided-flow.spec.ts)
+  await ctx.addInitScript(() => {
+    try {
+      if (!location.search.includes("guide=1")) window.localStorage.setItem("lp-guided-disabled", "1");
+      else window.localStorage.removeItem("lp-guided-disabled");
+    } catch {}
+  });
   return ctx.newPage();
 }
 

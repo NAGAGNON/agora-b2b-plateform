@@ -76,6 +76,7 @@ import { MemoirForm } from "@/components/applications/memoir-form";
 import { RefsForm } from "@/components/applications/refs-form";
 import { PriceForm } from "@/components/applications/price-form";
 import { DelegationForm } from "@/components/applications/delegation-form";
+import { GuidedFlow } from "@/components/applications/guided-flow";
 import { readMemoir, withDefaults } from "@/lib/memoir-data";
 import { memoirMissing, memoirPdfHtml, type MemoirMeta } from "@/lib/memoir-pdf";
 
@@ -704,6 +705,11 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           days={days}
           documents={depositDocuments(brief?.documents, data.legalRep === "non")}
           onDeposit={goToDeposit}
+          onDeposited={() => {
+            act(() => markApplicationSent(data.id), "RESPONSE_SENT");
+            setTimeout(() => document.querySelector('[data-testid="result"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+          }}
+          onWithdraw={() => withdraw(true)}
           onMemoir={() => setMemoirOpen(true)}
           brief={brief}
           mine={data.mine}
@@ -2127,7 +2133,7 @@ function CopyRef({ reference, title }: { reference: string | null; title: string
 }
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
@@ -2143,6 +2149,28 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
     }
   });
   const [open, setOpen] = useState<number>(() => [0, 1, 2].find((n) => !doneSteps.includes(n)) ?? 2);
+  // Parcours guidé « une question à la fois » : s'ouvre à chaque visite (on reprend où la personne s'était arrêtée),
+  // sauf si elle a choisi « Voir toute ma candidature » pendant cette visite
+  const offKey = `lp-guided-off-${id}`;
+  const [guided, setGuided] = useState(false);
+  useEffect(() => {
+    if (loading) return;
+    try {
+      if (sessionStorage.getItem(offKey) || localStorage.getItem("lp-guided-disabled")) return;
+    } catch {
+      // stockage indisponible : on ouvre quand même
+    }
+    const t = setTimeout(() => setGuided(true), 0);
+    return () => clearTimeout(t);
+  }, [loading, offKey]);
+  const closeGuided = () => {
+    setGuided(false);
+    try {
+      sessionStorage.setItem(offKey, "1");
+    } catch {
+      // stockage indisponible
+    }
+  };
   // Étape 2 : la personne part créer son compte ; à son retour, on lui demande si c'est fait (progression gardée)
   const accountKey = `lp-left-account-${id}`;
   const [askAccount, setAskAccount] = useState(false);
@@ -2325,6 +2353,41 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
   ];
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
+      {guided && !dcOpen && !refsOpen && !priceOpen && !delegOpen && !declOpen &&
+        createPortal(
+          <GuidedFlow
+            id={id}
+            title={title ?? ""}
+            days={days}
+            documents={documents}
+            done={done}
+            accountDone={doneSteps.includes(1)}
+            site={site}
+            depositHref={url ?? `/go/${id}`}
+            onDone={onDone}
+            onAccountDone={() => markDone(1)}
+            onAccountLeave={leftForAccount}
+            onDeposit={onDeposit}
+            onDeposited={() => {
+              closeGuided();
+              onDeposited();
+            }}
+            onMemoir={() => {
+              setGuided(false);
+              onMemoir();
+            }}
+            onForm={(f) => {
+              if (f === "dc1" || f === "dc2") setDcOpen(f);
+              else if (f === "refs") setRefsOpen(true);
+              else if (f === "delegation") setDelegOpen(true);
+              else if (f === "ae" || f === "quote") setPriceOpen(f);
+              else setDeclOpen(f);
+            }}
+            onWithdraw={onWithdraw}
+            onClose={closeGuided}
+          />,
+          document.body,
+        )}
       {dcOpen && createPortal(<DcForm id={id} form={dcOpen} onClose={() => setDcOpen(false)} />, document.body)}
       {refsOpen && createPortal(<RefsForm id={id} onClose={() => setRefsOpen(false)} />, document.body)}
       {priceOpen && createPortal(<PriceForm id={id} kind={priceOpen} onClose={() => setPriceOpen(false)} />, document.body)}
@@ -2336,6 +2399,11 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             <Send className="size-5 text-teal-700" aria-hidden /> Comment déposer votre candidature
           </p>
           <p className="mt-1 text-sm text-slate-600">3 étapes. Le dépôt se fait sur {site.name}, pas sur LinkProB2B : on vous guide jusqu&apos;au bout.</p>
+          {!guided && (
+            <button type="button" onClick={() => setGuided(true)} className="btn-shine mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-2.5 text-sm font-bold text-navy shadow-md shadow-teal/20" data-testid="guided-resume">
+              <Sparkles className="size-4" aria-hidden /> Reprendre le questionnaire guidé
+            </button>
+          )}
         </div>
         {days !== null && (
           <span className={cn("rounded-xl px-3 py-2 text-center text-xs font-semibold", days <= 7 ? "bg-rose-50 text-rose-700" : "bg-sky text-navy")}>
