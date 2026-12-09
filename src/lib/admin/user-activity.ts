@@ -101,7 +101,7 @@ export async function getUserActivity(db: Db, userIds: string[], since: string, 
     let extra: Partial<ActivityItem> = offer(str(p.opportunity_id));
     if (e.event_name.startsWith("search_")) {
       const parts = [
-        p.has_query ? "avec mots-clés" : null,
+        str(p.query) ? `« ${p.query} »` : p.has_query ? "avec mots-clés" : null,
         str(p.sector) ? (sectorLabels[p.sector as string] ?? (p.sector as string)) : null,
         str(p.region) ? (regionBySlug(p.region as string)?.name ?? (p.region as string)) : null,
         str(p.department) ? `dép. ${p.department}` : null,

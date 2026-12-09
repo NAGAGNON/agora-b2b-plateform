@@ -61,6 +61,10 @@ export async function OpportunityResults({ filters, rawParams, basePath, trackSe
     const where = sectorName ? `${sectorName}, ` : "";
     // Mots cherchés + métier + zone choisis : les offres du métier dans SA zone passent avant les mêmes mots ailleurs
     // en France (un nettoyeur de Chamonix veut les offres de Haute-Savoie, pas « ménage » à Lille)
+    // Les mots cherchés dans la zone choisie, tous métiers confondus : un « électricien » ou un « nettoyage »
+    // classé par l'acheteur dans un autre secteur que celui coché reste trouvé près de chez soi
+    if (filters.q && filters.sector && hasPlace)
+      tries.push({ f: { ...filters, sector: undefined, page: 1 }, label: `« ${corrected ?? filters.q} » dans votre zone, tous secteurs confondus` });
     if (filters.q && filters.sector && hasPlace)
       tries.push({ f: { ...filters, q: undefined, page: 1 }, label: `aucune offre ne contient « ${filters.q} » : toutes les offres ${sectorName ? `de ${sectorName.toLowerCase()} ` : ""}${deptRow ? `en ${deptRow.name} (${deptRow.code})` : regionName ? `en ${regionName}` : "dans votre zone"}` });
     // Sans mot-clé : on retire d'abord les filtres secondaires, puis on élargit la zone
@@ -140,6 +144,8 @@ export async function OpportunityResults({ filters, rawParams, basePath, trackSe
       department: filters.department ?? null,
       results: first.total,
       ...(corrected ? { corrected: true } : {}),
+      // Mots cherchés notés seulement quand rien n'est trouvé, pour corriger ces recherches
+      ...(first.total === 0 && filters.q ? { query: filters.q.slice(0, 80) } : {}),
       ...(filters.city ? { city: filters.city } : {}),
       ...(filters.place ? { place: filters.place, radius: filters.radius ?? null } : {}),
       ...(filters.origin ? { origin: filters.origin } : {}),
