@@ -316,7 +316,7 @@ function buildPresentationEmail(b: RecipientBundle) {
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
+    reason: `Vous recevez ce message car l'activité de l'entreprise ${cityCase(b.prospect.name.replace(/^entreprise\s+/i, ""))} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });

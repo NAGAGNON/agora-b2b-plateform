@@ -36,8 +36,8 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const settings = await loadSettings(db);
   const today = parisDay();
   const { data: all } = await db.from("visibility_boosts").select("*").eq("status", "ACTIVE").eq("target", "COMPANY").gt("daily_presentations", 0).limit(50);
-  // Annonce personnalisée : aucun e-mail tant qu'elle n'est pas validée par l'équipe (ou si elle est à corriger)
-  const boosts = (all ?? []).filter((b) => !b.ad_status || b.ad_status === "APPROVED");
+  // Envoi automatique, sans validation manuelle : l'annonce est contrôlée à la saisie ; une annonce refusée par l'équipe n'est pas utilisée
+  const boosts = all ?? [];
   let queued = 0;
   // Budget commun à toutes les campagnes (forfait Resend : 50 000 e-mails par mois, autres e-mails du site compris).
   // Les campagnes qui ont le moins reçu aujourd'hui passent en premier, pour un partage équitable.
@@ -88,9 +88,9 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
           activities: (prof?.sectors ?? []).map((s) => label.get(s) ?? s).slice(0, 3),
           sectorSlug: prof?.sectors?.[0] ?? null,
           person: senderPerson(b.ad_signer, co!.name) ?? senderPerson(requester?.full_name, co!.name),
-          proof: b.ad_status === "APPROVED" ? b.ad_proof : null,
-          freebie: b.ad_status === "APPROVED" ? b.ad_offer : null,
-          ...(b.ad_status === "APPROVED" && b.ad_title
+          proof: b.ad_status !== "REJECTED" ? b.ad_proof : null,
+          freebie: b.ad_status !== "REJECTED" ? b.ad_offer : null,
+          ...(b.ad_status !== "REJECTED" && b.ad_title
             ? { headline: b.ad_title, points: b.ad_points ?? [], description: b.ad_text ?? prof?.description ?? null }
             : {}),
         };
