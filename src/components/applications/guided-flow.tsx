@@ -156,7 +156,7 @@ export function GuidedFlow({
 
       <div className="flex flex-1 items-start justify-center overflow-y-auto px-4 py-6 sm:items-center sm:py-10">
         {leaving ? (
-          <div className="animate-rise w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-9" data-testid="guided-leave">
+          <div className="animate-rise w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl sm:p-12" data-testid="guided-leave">
             <p className="font-heading text-2xl font-bold text-navy">Ne vous inquiétez pas, on garde tout pour vous.</p>
             <p className="mt-2 text-slate-600">
               Vos réponses sont enregistrées. Revenez quand vous voulez : vous reprendrez à la question {pos + 1}, depuis cette offre ou depuis « Mes candidatures ».
@@ -180,8 +180,8 @@ export function GuidedFlow({
             </div>
           </div>
         ) : (
-          <div className="flex w-full max-w-5xl flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
-            <div key={pos} className="animate-rise w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl sm:p-10" data-testid={`guided-q-${q.kind}`}>
+          <div className="flex w-full max-w-7xl flex-col items-center gap-6 lg:flex-row lg:items-stretch lg:justify-center">
+            <div key={pos} className="animate-rise flex w-full max-w-4xl flex-1 flex-col justify-center rounded-3xl bg-white p-6 shadow-2xl sm:p-12 lg:min-h-[62vh] lg:p-14 lg:text-lg" data-testid={`guided-q-${q.kind}`}>
               {welcome && pos === firstOpen && (
                 <p className="mb-4 rounded-xl bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800">Bon retour ! Vous reprenez là où vous vous étiez arrêté.</p>
               )}
@@ -191,19 +191,19 @@ export function GuidedFlow({
 
               {q.kind === "doc" && (
                 <>
-                  <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-3xl">Avez-vous ce document ?</h2>
-                  <p className="mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-lg font-semibold text-navy ring-1 ring-slate-200">{q.doc.name}</p>
+                  <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-4xl">Avez-vous ce document ?</h2>
+                  <p className="mt-3 rounded-2xl bg-slate-50 px-5 py-4 text-xl font-semibold text-navy ring-1 ring-slate-200 lg:text-2xl">{q.doc.name}</p>
                 </>
               )}
               {q.kind === "account" && (
                 <>
-                  <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-3xl">Avez-vous un compte sur {site.name.split(" (")[0]} ?</h2>
+                  <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-4xl">Avez-vous un compte sur {site.name.split(" (")[0]} ?</h2>
                   <p className="mt-2 text-slate-600">C&apos;est le site où l&apos;acheteur reçoit les dossiers.</p>
                 </>
               )}
               {q.kind === "deposit" && (
                 <>
-                  <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-3xl">Dernière étape : déposez votre dossier</h2>
+                  <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-4xl">Dernière étape : déposez votre dossier</h2>
                   <p className="mt-2 text-slate-600">{site.deposit}</p>
                   <a href={depositHref} target="_blank" rel="noopener noreferrer nofollow" onClick={() => { onDeposit(); trackCta("guided_deposit_open", path).catch(() => null); }} className="btn-shine mt-5 flex items-center justify-center gap-2 rounded-2xl bg-navy px-5 py-4 text-lg font-bold text-white" data-testid="guided-deposit-link">
                     <ExternalLink className="size-5" aria-hidden /> Ouvrir l&apos;annonce officielle et déposer
@@ -216,10 +216,10 @@ export function GuidedFlow({
 
               {q.kind !== "deposit" && !no && (
                 <div className="mt-6 grid grid-cols-2 gap-3">
-                  <button type="button" onClick={yes} className={cn("rounded-2xl px-4 py-5 text-lg font-bold ring-2 transition", isDone(q) ? "bg-teal-50 text-teal-800 ring-teal-500" : "bg-white text-navy ring-slate-300 hover:ring-teal-500")} data-testid="guided-yes">
+                  <button type="button" onClick={yes} className={cn("rounded-2xl px-4 py-6 text-xl font-bold ring-2 transition", isDone(q) ? "bg-teal-50 text-teal-800 ring-teal-500" : "bg-white text-navy ring-slate-300 hover:ring-teal-500")} data-testid="guided-yes">
                     {q.kind === "doc" ? "Oui, je l'ai" : "Oui, c'est fait"}
                   </button>
-                  <button type="button" onClick={answerNo} className="rounded-2xl bg-white px-4 py-5 text-lg font-bold text-navy ring-2 ring-slate-300 transition hover:ring-rose-400" data-testid="guided-no">
+                  <button type="button" onClick={answerNo} className="rounded-2xl bg-white px-4 py-6 text-xl font-bold text-navy ring-2 ring-slate-300 transition hover:ring-rose-400" data-testid="guided-no">
                     Non
                   </button>
                 </div>
@@ -262,7 +262,7 @@ export function GuidedFlow({
             </div>
 
             {!tipHidden && (
-              <aside className="animate-rise relative w-full max-w-2xl rounded-2xl bg-navy p-5 text-sm leading-relaxed text-white shadow-2xl lg:mt-10 lg:w-80 lg:max-w-none" data-testid="guided-tip">
+              <aside className="animate-rise relative w-full max-w-4xl self-start rounded-2xl bg-navy p-6 text-base leading-relaxed text-white shadow-2xl lg:mt-14 lg:w-[380px] lg:max-w-none" data-testid="guided-tip">
                 <span aria-hidden className="absolute top-8 -left-2 hidden border-8 border-transparent border-r-navy border-l-0 lg:block" />
                 <p className="flex items-center gap-2 font-bold">
                   <Lightbulb className="size-4 text-teal" aria-hidden /> {tip.title}
