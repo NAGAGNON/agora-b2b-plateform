@@ -11,13 +11,15 @@ const FAQ = [
   { q: "Qui reçoit ma présentation ?", a: "Les entreprises que vous ciblez : par région, métier, taille et type d'entreprise. Le nombre d'entreprises correspondantes s'affiche pendant que vous choisissez." },
   { q: "Comment les entreprises me contactent-elles ?", a: "Par la messagerie de LinkProB2B : votre annonce ne contient ni téléphone ni e-mail, et chaque message arrive dans votre espace." },
   { q: "Que se passe-t-il si ma campagne n'atteint pas le nombre d'entreprises prévu ?", a: "Elle est prolongée une fois, automatiquement, pour compléter les présentations manquantes." },
-  { q: "Puis-je suivre les résultats ?", a: "Oui : votre espace indique combien d'entreprises ont reçu votre présentation, l'ont lue, ont cliqué sur votre fiche et vous ont écrit." },
+  { q: "Puis-je suivre les résultats ?", a: "Oui : votre espace indique combien d'entreprises ont reçu votre présentation, ont ouvert votre fiche, demandent une mise en relation et vous ont écrit. Nous ne comptons jamais une simple ouverture d'e-mail comme un contact." },
+  { q: "Une entreprise peut-elle être contactée plusieurs fois ?", a: "Non : chaque entreprise reçoit au plus 3 messages courts (une présentation, une relance 3 jours plus tard, un dernier message 4 jours après), puis plus rien. La séquence s'arrête dès qu'elle ouvre votre fiche, demande une mise en relation ou se désinscrit." },
+  { q: "Les e-mails sont-ils envoyés en masse ?", a: "Non : ils partent en semaine, aux heures de bureau, étalés sur la journée, sous forme de messages courts et personnels, uniquement dans la zone que vous avez choisie." },
 ];
 
 export const metadata = pageMetadata({
   title: "On fait votre prospection pour vous",
   description:
-    "Présentez votre entreprise chaque jour à des entreprises ciblées (métier, région, taille), suivez qui a lu et cliqué, et recevez les demandes dans votre messagerie.",
+    "Des entreprises de votre zone découvrent la vôtre et demandent à être mises en relation en un clic. Ciblage strict par métier et département, messages courts et personnels, suivi des demandes.",
   path: "/prospection",
 });
 
@@ -27,8 +29,8 @@ export default async function ProspectionPage() {
     <ContentPage
       eyebrow="Campagnes de visibilité"
       image="/images/illustrations/poignee-de-main.webp"
-      title="On fait votre prospection pour vous"
-      intro="Vous écrivez une courte annonce, vous choisissez les entreprises à toucher : nous la leur présentons chaque jour, et vous suivez les résultats."
+      title="Des entreprises de votre zone demandent à vous rencontrer"
+      intro="Vous choisissez qui toucher (métier, département). Nous leur présentons votre entreprise par un message court et personnel ; celles que ça intéresse demandent la mise en relation en un clic, depuis votre fiche."
     >
       <h2>Comment ça marche</h2>
       <ol>
@@ -44,16 +46,16 @@ export default async function ProspectionPage() {
           rien inventer. Notre équipe la relit avant le premier envoi.
         </li>
         <li>
-          <strong>Les présentations</strong> : chaque jour, des entreprises ciblées reçoivent votre présentation par e-mail. Pendant la campagne, votre
+          <strong>Les présentations</strong> : chaque jour ouvré, des entreprises ciblées reçoivent un message court qui présente votre entreprise et renvoie vers votre fiche. Sans réponse, une relance part 3 jours plus tard, puis un dernier message ; jamais plus de 3. Pendant la campagne, votre
           entreprise apparaît aussi sur les pages d&apos;opportunités et sur la page des entreprises disponibles.
         </li>
         <li>
-          <strong>Les contacts</strong> : les entreprises intéressées vous écrivent par la messagerie du site.
+          <strong>Les mises en relation</strong> : depuis votre fiche, l&apos;entreprise intéressée clique sur « Je souhaite être mis en relation » (ou vous écrit). Vous recevez ses coordonnées, avec son accord, par e-mail et dans votre espace.
         </li>
       </ol>
 
       <h2>Vous suivez tout</h2>
-      <p>Dans votre espace, vous voyez combien d&apos;entreprises ont reçu votre présentation, l&apos;ont lue, ont cliqué sur votre fiche et vous ont écrit.</p>
+      <p>Dans votre espace, vous voyez les entreprises présentées, celles qui ont ouvert votre fiche, les demandes de mise en relation et les messages reçus. Une simple ouverture d&apos;e-mail n&apos;est jamais comptée comme un contact.</p>
 
       <h2>Les formules</h2>
       <ul>
@@ -95,6 +97,7 @@ export default async function ProspectionPage() {
           Voir les tarifs
         </ButtonLink>
       </div>
+      <p className="mt-3 text-sm text-slate-500 not-prose">Annonce relue par notre équipe · Zone strictement respectée · Au plus 3 messages par entreprise</p>
       <JsonLd
         data={[
           breadcrumbLd([
@@ -109,7 +112,7 @@ export default async function ProspectionPage() {
             areaServed: { "@type": "Country", name: "France" },
             provider: { "@type": "Organization", name: "LinkProB2B", url: siteUrl() },
             url: `${siteUrl()}/prospection`,
-            description: "Présentation quotidienne de votre entreprise à des entreprises ciblées (métier, région, taille), avec suivi des lectures, clics et messages.",
+            description: "Présentation de votre entreprise à des entreprises ciblées (métier, département, taille), avec mise en relation en un clic et suivi des demandes.",
           },
           {
             "@context": "https://schema.org",

@@ -12,6 +12,7 @@ import { OpportunityCard } from "@/components/opportunities/opportunity-card";
 import { FavoriteButton } from "@/components/opportunities/favorite-button";
 import { FollowButton } from "@/components/companies/follow-button";
 import { MessageCompanyButton } from "@/components/companies/message-company-button";
+import { GuestInterest } from "@/components/companies/guest-interest";
 import { GuestContactCompany } from "@/components/companies/guest-contact-company";
 import { cookies } from "next/headers";
 import { OUTREACH_COOKIE, outreachVisitor } from "@/lib/outreach/tracking";
@@ -195,6 +196,7 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
                 </div>
                 {!isMember && profile?.is_public && (
                   <div className="mt-4 flex flex-wrap items-center gap-3">
+                    {guest && <GuestInterest companyId={c.id} companyName={c.name} />}
                     {guest && <GuestContactCompany companyId={c.id} companyName={c.name} autoOpen={sp.message === "1"} />}
                     {canMessage && !guest && (
                       <MessageCompanyButton

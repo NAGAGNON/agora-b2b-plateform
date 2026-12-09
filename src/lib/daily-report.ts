@@ -118,6 +118,23 @@ async function launchFacts(db: ReturnType<typeof createAdminClient>) {
 }
 
 /** Faits de la journée (heure de Paris), jusqu'à l'instant présent. */
+/** Retours des campagnes de visibilité depuis `since`, par client (seuls les clients avec au moins un retour). */
+async function clientReturns(db: ReturnType<typeof createAdminClient>, since: string) {
+  const { data: boosts } = await db.from("visibility_boosts").select("id, company_id, companies(name)").eq("target", "COMPANY").eq("status", "ACTIVE");
+  const out: { client: string; reponses: number; mises_en_relation: number; fiches_ouvertes: number }[] = [];
+  for (const b of boosts ?? []) {
+    const { data: camp } = await db.from("outreach_campaigns").select("id").eq("boost_id", b.id).maybeSingle();
+    if (!camp) continue;
+    const [{ count: rep }, { count: intro }, { count: clicks }] = await Promise.all([
+      db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).gte("replied_at", since),
+      db.from("company_contacts").select("id", { count: "exact", head: true }).eq("company_id", b.company_id).not("outreach_recipient_id", "is", null).gte("created_at", since),
+      db.from("outreach_events").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).eq("type", "CLICK").gte("created_at", since),
+    ]);
+    if (rep || intro || clicks) out.push({ client: (b.companies as { name?: string } | null)?.name ?? "Client", reponses: rep ?? 0, mises_en_relation: intro ?? 0, fiches_ouvertes: clicks ?? 0 });
+  }
+  return out;
+}
+
 export async function buildDailyFacts(now = new Date()) {
   const db = createAdminClient();
   const day = ymd(now);
@@ -193,10 +210,17 @@ export async function buildDailyFacts(now = new Date()) {
     return [];
   });
 
+  // Campagnes de visibilité : retours obtenus par chaque client (réponses, mises en relation, fiches ouvertes) sur 24 h
+  const retoursClients = await clientReturns(db, yStart.toISOString()).catch((e) => {
+    logServerError("daily report client returns", e);
+    return [];
+  });
+
   return {
     date: day,
     heure_du_bilan: hm(now),
     besoins_publies: besoins,
+    retours_campagnes_clients: retoursClients,
     fidelite: rr
       ? {
           inscrits_revenus_sous_7_jours: rr.returned7,

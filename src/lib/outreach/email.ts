@@ -192,8 +192,12 @@ ${facts(pairs)}
 
 export type CompanyPresentationInput = {
   companyName: string;
+  /** Activité et ville du destinataire (première phrase personnalisée). */
+  recipient?: { activity: string | null; city: string | null };
+  /** Étape de la séquence : 1 = premier contact, 2 = relance (J+3), 3 = dernier message (J+7) */
+  step?: 1 | 2 | 3 | 4;
   subject: string;
-  presented: { name: string; tagline: string | null; city: string | null; activities: string[]; description: string | null; url: string; sectorSlug: string | null; headline?: string | null; points?: string[] };
+  presented: { name: string; tagline: string | null; city: string | null; activities: string[]; description: string | null; url: string; sectorSlug: string | null; headline?: string | null; points?: string[]; person?: string | null; proof?: string | null };
   /** Lien suivi vers le formulaire de message de l'entreprise présentée. */
   messageUrl?: string;
   /** Une réponse à cet e-mail parvient à l'entreprise présentée (adresse en réponse). */
@@ -213,67 +217,81 @@ export type CompanyPresentationInput = {
  * l'équipe) à une entreprise ciblée. Court, factuel, une seule action : « Découvrir l'entreprise ».
  */
 export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { subject: string; html: string; text: string } {
+  // Méthode lemlist : e-mail court, écrit comme un message personnel (pas de logo, d'image ni de bouton,
+  // aucun pixel de suivi), première phrase sur le destinataire, un seul appel à l'action, séquence en
+  // 3 temps (premier contact, relance à J+3, dernier message à J+7) arrêtée dès que la personne agit.
+  // Rien n'est inventé : seules la fiche de l'entreprise et l'annonce validée par l'équipe sont utilisées.
   const p = i.presented;
-  const intro = `${p.name}${p.city ? `, basée à ${p.city},` : ""} souhaite travailler avec des entreprises comme ${i.companyName}. Voici en quelques lignes ce qu'elle peut vous apporter.`;
-  const pairs = [p.activities.length ? ["Activité", p.activities.join(", ")] : null, p.city ? ["Localisation", p.city] : null].filter((x): x is [string, string] => Boolean(x));
-  const initial = escapeHtml((p.name.trim()[0] ?? "L").toUpperCase());
-  const lead = p.headline ?? p.tagline;
-  const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 20px;border:1px solid ${C.border};border-radius:16px;background:#ffffff"><tr><td style="padding:20px 22px">
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 12px"><tr>
-<td valign="middle" width="56"><div style="width:44px;height:44px;border-radius:12px;background:${C.navy};color:#5EEAD4;font-size:20px;line-height:44px;font-weight:800;text-align:center">${initial}</div></td>
-<td valign="middle"><p style="margin:0;font-size:19px;line-height:24px;font-weight:800;color:${C.navy}">${escapeHtml(p.name)}</p>${p.activities.length || p.city ? `<p style="margin:2px 0 0;font-size:13px;line-height:18px;color:${C.muted}">${escapeHtml([p.activities.slice(0, 2).join(", "), p.city].filter(Boolean).join(" · "))}</p>` : ""}</td>
-</tr></table>
-${lead ? `<p style="margin:0 0 12px;font-size:16px;line-height:23px;font-weight:700;color:${C.navy}">${escapeHtml(lead)}</p>` : ""}
-${p.points?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px">${p.points.map((x) => `<tr><td width="26" valign="top" style="padding:0 0 8px;color:${C.tealDark};font-size:15px;line-height:22px;font-weight:800">✓</td><td valign="top" style="padding:0 0 8px;font-size:15px;line-height:22px;color:${C.slate}">${escapeHtml(x)}</td></tr>`).join("")}</table>` : ""}
-${p.description ? `<p style="margin:0;font-size:14px;line-height:22px;color:${C.slate}">${escapeHtml(p.description)}</p>` : ""}
-${p.points?.length || p.description ? "" : facts(pairs)}
-</td></tr></table>`;
-  const second = i.messageUrl
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:-8px 0 18px"><tr><td style="border-radius:10px;border:2px solid ${C.tealDark}"><a href="${escapeHtml(i.messageUrl)}" style="display:inline-block;padding:11px 22px;font-size:14px;line-height:20px;font-weight:700;color:${C.tealDark};text-decoration:none">Lui envoyer un message</a></td></tr></table>`
-    : "";
-  const reply = i.replyReaches ? `<p style="margin:0 0 18px;font-size:14px;line-height:21px;color:${C.slate}">Plus simple encore : <strong style="color:${C.navy}">répondez directement à cet e-mail</strong>, votre réponse est transmise à ${escapeHtml(p.name)}.</p>` : "";
-  const html = shell({
-    base: i.siteUrl,
-    subject: i.subject,
-    preheader: lead ? `${p.name} : ${lead}` : `${p.name} souhaite travailler avec vous`,
-    kicker: "Une entreprise souhaite vous rencontrer",
-    title: `${p.name} souhaite travailler avec vous`,
-    heroImage: sectorBannerUrl(i.siteUrl, p.sectorSlug),
-    body:
-      paragraph(`Bonjour l'équipe ${i.companyName},`) +
-      paragraph(intro) +
-      card +
-      button(`Découvrir ${p.name}`, p.url) +
-      (i.displayUrl ? `<p style="margin:-10px 0 18px;font-size:12px;line-height:17px;color:${C.muted}">Lien vers : <span style="color:${C.slate}">${escapeHtml(i.displayUrl)}</span></p>` : "") +
-      second +
-      reply +
-      `<p style="margin:0 0 18px;clear:both;font-size:13px;line-height:19px;color:${C.muted}">Sa fiche présente ses services, ses réalisations et ses coordonnées. Aucune inscription n'est nécessaire pour la consulter.</p>` +
-      `<p style="margin:0 0 18px;padding:10px 14px;border-radius:10px;background:#F1F5F9;font-size:12px;line-height:18px;color:${C.slate}">🔒 LinkProB2B ne vous demandera jamais de mot de passe, de coordonnées bancaires ni de paiement par e-mail.</p>`,
-    notes: footerNotes(i, "Ne plus recevoir de messages de LinkProB2B"),
-    pixelUrl: i.pixelUrl,
-  });
+  const step = i.step ?? 1;
+  const what = (p.activities[0] ?? "").toLowerCase();
+  const where = i.recipient?.city ? ` à ${i.recipient.city}` : "";
+  const cap = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, l: string) => a + l.toUpperCase()) : n);
+  const esc = p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pitch = (p.headline ?? p.tagline ?? "").replace(new RegExp(`^${esc}\\s*[–:,-]\\s*`, "i"), "").replace(/\.$/, "").trim() || null;
+  const points = (p.points ?? []).slice(0, 3);
+  // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
+  const sig = [`Bonne journée,`, ...(p.person ? [p.person] : []), `${p.name}${p.city ? `, ${p.city}` : ""}`];
+  const via = `Message envoyé par LinkProB2B pour le compte de ${p.name}.`;
+  const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  const them = cap(i.companyName);
+  const me = p.person ? `Je m'appelle ${p.person}, je travaille chez ${p.name}${p.city ? ` à ${p.city}` : ""}.` : `Je vous écris de la part de ${p.name}${p.city ? `, à ${p.city}` : ""}.`;
+  const offer = [
+    pitch ? `Notre activité : ${lc(pitch)}.` : what ? `Notre activité : ${what}.` : null,
+    points.length ? `En quelques mots : ${points.map(lc).join(", ")}.` : null,
+  ].filter(Boolean).join(" ");
+  let lines: (string | { link: string })[];
+  if (step === 1) {
+    // Premier e-mail SANS lien (meilleure délivrabilité) : on demande une réponse, le lien vient ensuite
+    lines = [
+      "Bonjour,",
+      `${me} Je me permets de vous contacter car ${them}${where} fait partie des entreprises avec lesquelles nous aimerions travailler.`,
+      ...(offer ? [offer] : []),
+      ...(!offer && p.description ? [p.description] : []),
+      ...(p.proof ? [`Une de nos dernières réalisations : ${lc(p.proof)}.`] : []),
+      `Est-ce que ça pourrait vous être utile ? Si oui, répondez-moi simplement, même en un mot, et je vous envoie de quoi échanger.`,
+    ];
+  } else if (step === 2) {
+    lines = [
+      "Bonjour,",
+      `Je reviens vers vous, au cas où mon précédent message serait passé inaperçu.`,
+      `Si vous voulez voir ce que fait ${p.name} avant d'en parler, tout est sur notre page. Vous pouvez y demander à être recontacté en un clic, sans créer de compte :`,
+      { link: p.url },
+      `Et bien sûr, vous pouvez aussi me répondre directement.`,
+    ];
+  } else if (step === 3) {
+    lines = [
+      "Bonjour,",
+      `Je ne veux pas encombrer votre boîte, c'est donc mon dernier message.`,
+      `Si ${what || "ce sujet"} devient d'actualité pour ${them} plus tard, vous pourrez toujours nous retrouver ici :`,
+      { link: p.url },
+    ];
+  } else {
+    // Réponse à une entreprise qui a répondu : on lui donne le moyen d'être mise en relation
+    lines = [
+      "Bonjour,",
+      `Merci pour votre réponse !`,
+      `Voici notre page, avec nos prestations. Un clic sur « Je souhaite être mis en relation » et ${p.person ? "je reçois" : "nous recevons"} vos coordonnées pour vous recontacter rapidement :`,
+      { link: p.url },
+      `Vous pouvez aussi tout simplement continuer à me répondre ici.`,
+    ];
+  }
+  const subject = step === 1 ? i.subject : `Re: ${i.subject}`;
+  const P = (t: string) => `<p style="margin:0 0 14px">${escapeHtml(t).replace(/\n/g, "<br>")}</p>`;
+  const body =
+    lines.map((l) => (typeof l === "string" ? P(l) : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayUrl ?? l.link.replace(/^https?:\/\//, "").split("?")[0])}</a></p>`)).join("") +
+    `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
+  const foot = [via, i.reason, i.dataSource, ...i.sender].map(escapeHtml).join("<br>");
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 0;font-size:11px;line-height:16px;color:#9ca3af">${foot}<br><a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#9ca3af">Ne plus recevoir de messages</a></p></div></body></html>`;
   const text = [
-    `Bonjour l'équipe ${i.companyName},`,
+    ...lines.map((l) => (typeof l === "string" ? l : l.link)).flatMap((l) => [l, ""]),
+    ...sig,
     "",
-    intro,
-    "",
-    `• ${p.name}`,
-    ...(lead ? [`  ${lead}`] : []),
-    ...(p.points ?? []).map((x) => `  ✓ ${x}`),
-    ...(p.description ? [`  ${p.description}`] : []),
-    ...pairs.map(([k, v]) => `  ${k} : ${v}`),
-    "",
-    `Découvrir ${p.name} : ${p.url}`,
-    ...(i.displayUrl ? [`(lien vers ${i.displayUrl})`] : []),
-    ...(i.messageUrl ? [`Lui envoyer un message : ${i.messageUrl}`] : []),
-    ...(i.replyReaches ? ["", `Vous pouvez aussi répondre directement à cet e-mail : votre réponse est transmise à ${p.name}.`] : []),
-    "",
-    "L'équipe LinkProB2B",
-    "",
+    "--",
+    via,
     i.reason,
     i.dataSource,
     ...i.sender,
-    `Ne plus recevoir de messages de LinkProB2B : ${i.unsubscribeUrl}`,
+    `Ne plus recevoir de messages : ${i.unsubscribeUrl}`,
   ].join("\n");
-  return { subject: i.subject, html, text };
+  return { subject, html, text };
 }

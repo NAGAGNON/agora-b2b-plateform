@@ -44,9 +44,9 @@ describe("campagnes de visibilité", () => {
       dataSource: "d",
       sender: [],
     });
-    expect(mail.html).toContain("Maintenance de chaudières à Brest");
-    expect(mail.html).toContain("Intervention sous 48 h");
-    expect(mail.text).toContain("✓ Intervention sous 48 h");
+    expect(mail.html).toContain("maintenance de chaudières à Brest");
+    expect(mail.html).toContain("intervention sous 48 h");
+    expect(mail.text).toContain("En quelques mots : intervention sous 48 h.");
   });
 });
 
@@ -71,5 +71,34 @@ describe("présentation coupée", () => {
     expect(adIssues({ title: "Nettoyage à Rennes", points: [], text: cut }).join(" ")).toContain("coupée");
     expect(adIssues({ title: "Nettoyage à Rennes", points: [], text: "Nettoyage de bureaux et de copropriétés à Rennes." })).toEqual([]);
     expect(AD_LIMITS.text).toBe(800);
+  });
+
+  it("séquence lemlist : relance puis dernier message, sans pixel ni image", () => {
+    const base = {
+      companyName: "Acheteur SAS",
+      subject: "Chauffage à Brest",
+      presented: { name: "Chauffage Breizh", tagline: null, city: "Brest", activities: ["Chauffage"], description: null, url: "https://www.linkprob2b.com/api/outreach/c/t?p=1", sectorSlug: null, points: ["Intervention sous 48 h"] },
+      displayUrl: "www.linkprob2b.com/entreprises/x",
+      unsubscribeUrl: "https://www.linkprob2b.com/u",
+      pixelUrl: "https://www.linkprob2b.com/pixel",
+      siteUrl: "https://www.linkprob2b.com",
+      reason: "r",
+      dataSource: "d",
+      sender: [],
+    };
+    const first = renderCompanyPresentationEmail(base);
+    expect(first.subject).toBe("Chauffage à Brest");
+    expect(first.html).not.toContain("<img");
+    expect(first.html).not.toContain("<a href=\"https://www.linkprob2b.com/api");
+    expect(first.text).toContain("répondez-moi simplement");
+    const second = renderCompanyPresentationEmail({ ...base, step: 2 });
+    expect(second.subject).toBe("Re: Chauffage à Brest");
+    expect(second.text).toContain("reviens vers vous");
+    expect(second.html).toContain("www.linkprob2b.com/entreprises/x");
+    const answer = renderCompanyPresentationEmail({ ...base, step: 4 });
+    expect(answer.text).toContain("Merci pour votre réponse");
+    expect(answer.html).toContain("www.linkprob2b.com/entreprises/x");
+    const third = renderCompanyPresentationEmail({ ...base, step: 3 });
+    expect(third.text).toContain("mon dernier message");
   });
 });
