@@ -1,5 +1,6 @@
 "use server";
 
+import { buyerAdvice } from "@/lib/campaign-advice";
 import { DAILY_PRESENTATION_CAP, type PlanCode } from "@/lib/billing/plans";
 import { freeLaunch } from "@/lib/billing/entitlements";
 import { revalidatePath } from "next/cache";
@@ -32,16 +33,18 @@ function readTargeting(fd: FormData) {
     // Codes NAF de ces métiers : la plupart des entreprises de la base ont un code NAF, pas de métier enregistré
     nafs: [...new Set(sectors.flatMap((s) => SECTOR_PROFILES[s]?.naf ?? []))],
     regions: list("t_region", /^[\p{L} '-]{2,60}$/u),
+    // Départements (outre-mer sur 3 chiffres : 971, 972…)
+    departments: list("t_department", /^(\d{2}|2A|2B|97\d)$/, 30),
     sizes: list("t_size", /^(INDEPENDANT|TPE|PME|ETI|GE)$/),
     kinds: list("t_kind", /^(SUPPLIER|BUYER|BOTH)$/),
   };
 }
 
 /** Aperçu : nombre d'entreprises inscrites correspondant au ciblage (aucune donnée nominative). */
-export async function boostAudience(targeting: { sectors?: string[]; regions?: string[]; sizes?: string[]; kinds?: string[] }): Promise<{ members: number; prospects: number }> {
+export async function boostAudience(targeting: { sectors?: string[]; regions?: string[]; departments?: string[]; sizes?: string[]; kinds?: string[] }): Promise<{ members: number; prospects: number }> {
   const session = await requireCompany("/dashboard/visibilite");
   const fd = new FormData();
-  for (const [k, vals] of Object.entries({ t_sector: targeting.sectors, t_region: targeting.regions, t_size: targeting.sizes, t_kind: targeting.kinds }))
+  for (const [k, vals] of Object.entries({ t_sector: targeting.sectors, t_region: targeting.regions, t_department: targeting.departments, t_size: targeting.sizes, t_kind: targeting.kinds }))
     for (const v of vals ?? []) fd.append(k, v);
   const { data } = await (await createClient()).rpc("boost_audience", { p_company_id: session.activeCompany.company.id, p_targeting: readTargeting(fd) });
   const d = (data ?? {}) as { members?: number; prospects?: number };
@@ -74,8 +77,18 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
   }
   const need = target !== "COMPANY";
   const supabase = await createClient();
-  const targeting = need ? {} : readTargeting(fd);
   const companyId = session.activeCompany.company.id;
+  const read = need ? null : readTargeting(fd);
+  // Aucun métier choisi : on vise ceux qui achètent le service de l'entreprise (jamais « toutes les entreprises »)
+  if (read && read.sectors.length === 0) {
+    const { data: own } = await supabase.from("company_profiles").select("sectors").eq("company_id", companyId).maybeSingle();
+    const advice = buyerAdvice(own?.sectors?.[0]);
+    if (advice) {
+      read.sectors = advice.sectors;
+      read.nafs = [...new Set(advice.sectors.flatMap((s) => SECTOR_PROFILES[s]?.naf ?? []))];
+    }
+  }
+  const targeting = read ?? {};
   // Présentations incluses dans l'abonnement (Pro / Business) : déduites du prix
   const credit = await includedPresentationsLeft(companyId);
   // Limite par jour, toutes campagnes en cours confondues (pendant le lancement : formule Business offerte)

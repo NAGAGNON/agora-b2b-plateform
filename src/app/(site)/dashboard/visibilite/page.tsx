@@ -58,10 +58,13 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
   // Annonce pré-remplie depuis la fiche ; taux réels des derniers envois pour une estimation honnête
   const [{ data: prof }, { data: co }, rates] = await Promise.all([
     supabase.from("company_profiles").select("tagline, description, sectors, skills, certifications, founded_year, contact_phone").eq("company_id", company.id).maybeSingle(),
-    supabase.from("companies").select("name, city, logo_path").eq("id", company.id).single(),
+    supabase.from("companies").select("name, city, logo_path, postal_code").eq("id", company.id).single(),
     recentEmailRates(admin),
   ]);
   const firstSector = prof?.sectors?.[0];
+  // Département de l'entreprise (outre-mer sur 3 chiffres) : zone proposée par défaut aux nouvelles campagnes
+  const pc = (co?.postal_code ?? "").trim();
+  const ownDepartment = /^\d{5}$/.test(pc) ? (pc.startsWith("97") ? pc.slice(0, 3) : pc.slice(0, 2)) : null;
   // Annonce proposée, écrite pour donner envie de répondre (fiche uniquement, modifiable par le client)
   const suggestion = suggestedAd({
     company: co?.name ?? company.name,
@@ -337,6 +340,7 @@ export default async function VisibilityPage(props: PageProps<"/dashboard/visibi
           rates={rates}
           profileChecks={profileChecks}
           ownSector={firstSector ?? null}
+          ownDepartment={ownDepartment}
         />
         </NewCampaign>
       ) : (

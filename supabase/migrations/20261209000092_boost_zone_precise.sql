@@ -47,3 +47,33 @@ as $function$
 $function$;
 revoke all on function public.boost_pick_prospects(uuid, integer, integer, integer) from public, anon, authenticated;
 grant execute on function public.boost_pick_prospects(uuid, integer, integer, integer) to service_role;
+
+-- Compteur du formulaire : mêmes règles que l'envoi (départements, zone par défaut = département du client,
+-- entreprises jamais contactées), pour afficher au client le nombre réel d'entreprises joignables.
+create or replace function public.boost_audience(p_company_id uuid, p_targeting jsonb default '{}'::jsonb)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_members int; v_prospects int; t jsonb := coalesce(p_targeting, '{}'::jsonb); v_dep text;
+  v_zoned boolean := jsonb_array_length(coalesce(p_targeting -> 'departments', '[]')) + jsonb_array_length(coalesce(p_targeting -> 'regions', '[]')) > 0;
+begin
+  if not public.is_company_member(p_company_id) then return jsonb_build_object('members', 0, 'prospects', 0); end if;
+  select public.dep_code(c.postal_code) into v_dep from public.companies c where c.id = p_company_id;
+  select count(*)::int into v_members from public.companies c
+   where c.status = 'ACTIVE' and not c.is_demo and c.id <> p_company_id and public.boost_target_matches(t, c.id);
+  select count(*)::int into v_prospects from public.outreach_prospects p
+   where p.status = 'ACTIVE' and coalesce(p.email, '') <> '' and p.linkprob2b_company_id is null and p.last_contacted_at is null
+     and (jsonb_array_length(coalesce(t -> 'sectors', '[]')) = 0
+          or p.sectors && array(select jsonb_array_elements_text(t -> 'sectors'))
+          or p.naf_code = any(array(select jsonb_array_elements_text(coalesce(t -> 'nafs', '[]')))))
+     and (case when v_zoned then
+                 public.dep_code(p.postal_code) = any(array(select jsonb_array_elements_text(coalesce(t -> 'departments', '[]'))))
+                 or p.region = any(array(select jsonb_array_elements_text(coalesce(t -> 'regions', '[]'))))
+               else coalesce(v_dep, '') <> '' and public.dep_code(p.postal_code) = v_dep end)
+     and (jsonb_array_length(coalesce(t -> 'sizes', '[]')) = 0
+          or public.prospect_size(p.size_range, p.is_individual_entrepreneur) is null
+          or public.prospect_size(p.size_range, p.is_individual_entrepreneur) = any(array(select jsonb_array_elements_text(t -> 'sizes'))))
+     and not exists (select 1 from public.outreach_suppressions s where (s.kind = 'EMAIL' and s.value = lower(p.email)) or (s.kind = 'SIREN' and s.value = p.siren));
+  return jsonb_build_object('members', v_members, 'prospects', v_prospects);
+end;
+$$;
+revoke all on function public.boost_audience(uuid, jsonb) from public, anon;
+grant execute on function public.boost_audience(uuid, jsonb) to authenticated;

@@ -100,6 +100,7 @@ export function BoostForm({
   rates,
   profileChecks = [],
   ownSector = null,
+  ownDepartment = null,
 }: {
   targets: Target[];
   freeLaunch: boolean;
@@ -119,6 +120,8 @@ export function BoostForm({
   profileChecks?: { label: string; ok: boolean }[];
   /** Métier de l'entreprise : sert à conseiller les entreprises qui achètent ce service */
   ownSector?: string | null;
+  /** Département de l'entreprise : zone proposée par défaut */
+  ownDepartment?: string | null;
 }) {
   const [state, action] = useActionState(requestBoost, null);
   // Assistant : une étape à la fois (objectif, cible, formule, annonce, récapitulatif)
@@ -127,8 +130,12 @@ export function BoostForm({
   const [daily, setDaily] = useState<Daily>(300);
   const [featured, setFeatured] = useState<Featured>(7);
   const [duration, setDuration] = useState<Duration>(14);
-  const [sectors, setSectors] = useState<string[]>([]);
+  // Ciblage proposé d'emblée (méthode lemlist : une cible précise) : les métiers qui achètent ce service, dans son département
+  const [sectors, setSectors] = useState<string[]>(() => buyerAdvice(ownSector)?.sectors ?? []);
   const [regions, setRegions] = useState<string[]>([]);
+  const [depText, setDepText] = useState(ownDepartment ?? "");
+  const departments = [...new Set(depText.toUpperCase().split(/[\s,;]+/).filter((d) => /^(\d{2}|2A|2B|97\d)$/.test(d)))].slice(0, 30);
+  const depKey = departments.join(",");
   const [sizes, setSizes] = useState<string[]>([]);
   const [kinds, setKinds] = useState<string[]>([]);
   const [audience, setAudience] = useState<Audience>(initialAudience);
@@ -152,7 +159,7 @@ export function BoostForm({
   const [counting, startCount] = useTransition();
   const need = target !== "COMPANY";
   const STEPS = need ? ["Objectif", "Cible", "Formule", "Récapitulatif"] : ["Objectif", "Cible", "Formule", "Annonce", "Récapitulatif"];
-  const filtered = sectors.length + regions.length + sizes.length + kinds.length > 0;
+  const filtered = sectors.length + regions.length + departments.length + sizes.length + kinds.length > 0;
   const shown = filtered ? audience : initialAudience;
   const reach = shown.members + shown.prospects;
   const total = totalPresentations(daily, duration);
@@ -165,9 +172,9 @@ export function BoostForm({
   // Audience réelle recalculée à chaque changement de ciblage
   useEffect(() => {
     if (need || !filtered) return;
-    const t = setTimeout(() => startCount(async () => setAudience(await boostAudience({ sectors, regions, sizes, kinds }))), 250);
+    const t = setTimeout(() => startCount(async () => setAudience(await boostAudience({ sectors, regions, departments: depKey ? depKey.split(",") : [], sizes, kinds }))), 250);
     return () => clearTimeout(t);
-  }, [need, filtered, sectors, regions, sizes, kinds]);
+  }, [need, filtered, sectors, regions, depKey, sizes, kinds]);
 
   if (state?.ok)
     return (
@@ -238,9 +245,26 @@ export function BoostForm({
         </Step>
 
         {!need ? (
-          <Step n={2} show={step === 2} icon={TargetIcon} title="À qui voulez-vous être présenté ?" hint="Sans choix : toutes les entreprises. Chaque critère affine la cible." delay={80}>
+          <Step n={2} show={step === 2} icon={TargetIcon} title="À qui voulez-vous être présenté ?" hint="Proposé : votre département et les métiers qui achètent votre service. Sans zone : votre département, puis votre région, jamais toute la France." delay={80}>
             <CampaignAdvice ownSector={ownSector} sectors={sectors} onApply={setSectors} />
             <div className="space-y-4">
+              <div>
+                <label htmlFor="t_departments" className="mb-2 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                  Départements
+                </label>
+                <input
+                  id="t_departments"
+                  value={depText}
+                  onChange={(e) => setDepText(e.target.value)}
+                  inputMode="text"
+                  placeholder="Ex. 35, 22, 56"
+                  className="w-full rounded-xl bg-white px-3 py-2 text-sm text-navy ring-1 ring-slate-200 focus:ring-2 focus:ring-teal focus:outline-none"
+                />
+                {departments.map((d) => (
+                  <input key={d} type="hidden" name="t_department" value={d} />
+                ))}
+                <p className="mt-1 text-xs text-slate-500">Numéros séparés par une virgule. Seules les entreprises de ces départements seront contactées.</p>
+              </div>
               <div>
                 <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">Régions</p>
                 <Chips name="t_region" label="Régions" options={options.regions.map((r) => ({ value: r, label: r }))} value={regions} onChange={setRegions} />
