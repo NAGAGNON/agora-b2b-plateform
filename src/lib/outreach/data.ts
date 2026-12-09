@@ -297,7 +297,13 @@ function buildPresentationEmail(b: RecipientBundle) {
   p = { ...p, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
   // Objet court (3 à 5 mots) et concret : le métier et la ville de l'entreprise présentée
   const what = p.activities[0] ?? null;
-  const shortSubject = what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${p.name}, à découvrir`;
+  // Test de deux versions d'objet (méthode lemlist) : A = métier et ville, B = « Destinataire x Entreprise »
+  const shortSubject =
+    b.recipient.variant === 2
+      ? `${cityCase(b.prospect.name).slice(0, 40)} x ${p.name}`
+      : what
+        ? `${what}${p.city ? ` à ${p.city}` : ""}`
+        : `${p.name}, à découvrir`;
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
     recipient: { activity: b.prospect.naf_label ?? null, city: b.prospect.city ? cityCase(b.prospect.city) : null },

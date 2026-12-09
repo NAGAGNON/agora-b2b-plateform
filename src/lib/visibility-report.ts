@@ -50,8 +50,8 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     companyIds.length ? db.from("companies").select("id, name, city").in("id", companyIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null }[] }),
     prospectIds.length ? db.from("outreach_prospects").select("id, name, city, email").in("id", prospectIds) : Promise.resolve({ data: [] as { id: string; name: string; city: string | null; email: string | null }[] }),
     camp && prospectIds.length
-      ? db.from("outreach_recipients").select("prospect_id, opened_at, clicked_at").eq("campaign_id", camp.id).in("prospect_id", prospectIds)
-      : Promise.resolve({ data: [] as { prospect_id: string; opened_at: string | null; clicked_at: string | null }[] }),
+      ? db.from("outreach_recipients").select("prospect_id, opened_at, clicked_at, replied_at").eq("campaign_id", camp.id).in("prospect_id", prospectIds)
+      : Promise.resolve({ data: [] as { prospect_id: string; opened_at: string | null; clicked_at: string | null; replied_at: string | null }[] }),
   ]);
   const co = new Map((cos ?? []).map((c) => [c.id, c]));
   const pr = new Map((pros ?? []).map((p) => [p.id, p]));
@@ -91,7 +91,8 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     // Plus de pixel de suivi : une ouverture d'e-mail n'est jamais comptée, seule la fiche ouverte compte
     read: presented.filter((p) => p.state === "clicked").length,
     clicked: presented.filter((p) => p.state === "clicked").length,
-    messages: messages ?? 0,
+    // Messages sur LinkProB2B + réponses directes aux e-mails de la campagne
+    messages: (messages ?? 0) + (recips ?? []).filter((r) => r.replied_at).length,
     introductions: introductions ?? 0,
     later,
   };

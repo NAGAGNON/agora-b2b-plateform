@@ -35,6 +35,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const todayBy = new Map<string, number>();
   for (const r of recent ?? []) if (parisDay(new Date(r.created_at)) === today) todayBy.set(r.boost_id, (todayBy.get(r.boost_id) ?? 0) + 1);
   let left = budget - [...todayBy.values()].reduce((t, n) => t + n, 0);
+  const pickVariant = await variantPicker(db);
   boosts.sort((a, b) => (todayBy.get(a.id) ?? 0) / a.daily_presentations - (todayBy.get(b.id) ?? 0) / b.daily_presentations);
   for (const b of boosts) {
     if (left <= 0) break;
@@ -116,6 +117,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         score: 100,
         reasons: ["Ciblage choisi par l'entreprise présentée"],
         status: "PENDING",
+        variant: pickVariant(),
         subject: `${co?.name ?? "Une entreprise"} pour ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
       }));
       const { error: insErr } = await db.from("outreach_recipients").upsert(rows, { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true });
@@ -153,6 +155,7 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
       .is("clicked_at", null)
       .is("converted_at", null)
       .is("unsubscribed_at", null)
+      .is("replied_at", null)
       .order("sent_at")
       .limit(max - n);
     if (!due?.length) continue;
@@ -166,4 +169,38 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
     n += data?.length ?? 0;
   }
   return n;
+}
+
+/**
+ * Test de deux versions d'objet (méthode lemlist). Moitié A, moitié B ; dès que chaque version a été envoyée
+ * au moins 150 fois sur les 30 derniers jours et que l'une obtient nettement plus de retours (fiche ouverte,
+ * réponse, mise en relation), toutes les nouvelles entreprises reçoivent la gagnante.
+ */
+async function variantPicker(db: Db): Promise<() => 1 | 2> {
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data } = await db
+    .from("outreach_recipients")
+    .select("variant, clicked_at, replied_at, converted_at")
+    .not("variant", "is", null)
+    .eq("sequence_step", 1)
+    .gte("sent_at", since)
+    .limit(20_000);
+  const stat = { 1: { n: 0, ok: 0 }, 2: { n: 0, ok: 0 } } as Record<1 | 2, { n: number; ok: number }>;
+  for (const r of data ?? []) {
+    const v = r.variant === 2 ? 2 : 1;
+    stat[v].n++;
+    if (r.clicked_at || r.replied_at || r.converted_at) stat[v].ok++;
+  }
+  const winner = abWinner(stat);
+  let i = 0;
+  return () => winner ?? ((i++ % 2) + 1 as 1 | 2);
+}
+
+export function abWinner(stat: Record<1 | 2, { n: number; ok: number }>): 1 | 2 | null {
+  if (stat[1].n < 150 || stat[2].n < 150) return null;
+  const r1 = stat[1].ok / stat[1].n;
+  const r2 = stat[2].ok / stat[2].n;
+  if (r1 >= r2 * 1.3 && stat[1].ok >= 5) return 1;
+  if (r2 >= r1 * 1.3 && stat[2].ok >= 5) return 2;
+  return null;
 }

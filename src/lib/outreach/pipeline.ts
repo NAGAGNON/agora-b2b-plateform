@@ -1,6 +1,8 @@
 import { env } from "@/lib/env";
 import "server-only";
 import { isWeekendPause } from "@/lib/weekend";
+import { detectReplies } from "@/lib/outreach/replies";
+import { emailLooksDeliverable } from "@/lib/outreach/email-check";
 import { logServerError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { analyzeOpportunity, contentFingerprint, groupByProspect, NEIGHBOR_REGIONS, scoreMatch, type OpportunityAnalysis, type ProspectInput } from "@/lib/outreach/matching";
@@ -616,6 +618,8 @@ async function insertRecipients(
 export const isSendPauseDay = isWeekendPause;
 
 export async function processSendQueue(db: Db, { deadline = Date.now() + 60_000, sleep = wait }: { deadline?: number; sleep?: (ms: number) => Promise<void> } = {}) {
+  // Réponses des entreprises : leur séquence s'arrête avant toute relance (méthode lemlist)
+  await detectReplies(db).catch((e) => logServerError("outreach replies", e));
   if (isSendPauseDay()) return { sent: 0, simulated: 0, failed: 0, skipped: 0, remaining_cap: 0, stopped: "pause du week-end : les e-mails partent à partir de lundi" as string | null };
   // Un seul envoi à la fois (tâches planifiées qui se chevauchent, lancement manuel) : limites et
   // intervalle entre deux e-mails respectés globalement. Verrou libéré à la fin, ou expiré si la
@@ -782,12 +786,23 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           .or(`status.eq.SENDING,and(status.eq.SENT,sent_at.gte.${iso(Date.now() - settings.min_days_between_contacts * DAY)})`);
         // Relance de la séquence (même campagne, même entreprise) : ce n'est pas un nouveau contact
         const followUp = boost && (b.recipient.sequence_step ?? 1) > 1;
+        if (followUp && (b.recipient.replied_at || b.recipient.converted_at || b.recipient.unsubscribed_at)) {
+          await db.from("outreach_recipients").update({ status: "SENT", updated_at: now }).eq("id", rid);
+          result.skipped++;
+          continue;
+        }
         if (!followUp && (recent || inFlight || sameMailbox)) {
           await skip("FREQUENCY", "Entreprise ou adresse déjà contactée récemment (autre campagne)");
           continue;
         }
         if (b.recipient.attempts >= settings.max_send_attempts) {
           await skip("FAILED", `Nombre maximal de tentatives atteint (${settings.max_send_attempts})`);
+          continue;
+        }
+        // Vérification de l'adresse avant l'envoi (domaine qui reçoit des e-mails), comme les outils de prospection
+        const check = await emailLooksDeliverable(email);
+        if (!check.ok) {
+          await skip("EXCLUDED", check.reason ?? "Adresse e-mail non valide");
           continue;
         }
         const message = buildEmail({ ...b, opportunities: opps }, ref);
