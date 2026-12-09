@@ -511,7 +511,7 @@ export function BoostForm({
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-slate-600">Une réalisation récente (facultatif)</span>
                   <input name="ad_proof" maxLength={140} placeholder="ex. nettoyage des bureaux d'une agence immobilière à Rennes depuis 2023" className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm text-navy focus:border-teal focus:ring-2 focus:ring-teal/30 focus:outline-none" />
-                  <span className="mt-1 block text-xs text-slate-500">Un client ou un chantier réel, sans nom si vous préférez. Citée dans l&apos;e-mail, relue par notre équipe.</span>
+                  <span className="mt-1 block text-xs text-slate-500">Un client ou un chantier réel, sans nom si vous préférez. Citée dans l&apos;e-mail.</span>
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-slate-600">Ce que vous offrez gratuitement (facultatif)</span>
