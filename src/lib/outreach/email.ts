@@ -267,6 +267,8 @@ export type CompanyPresentationInput = {
     points?: string[];
     person?: string | null;
     proof?: string | null;
+    /** Ce que le client offre gratuitement (devis, visite…) : l'appel à l'action du premier e-mail. */
+    freebie?: string | null;
   };
   /** Lien suivi vers le formulaire de message de l'entreprise présentée. */
   messageUrl?: string;
@@ -359,7 +361,9 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
       ...(p.proof
         ? [`Une de nos dernières réalisations : ${lc(p.proof)}.`]
         : []),
-      `Est-ce que ça pourrait vous être utile ? Si oui, répondez-moi simplement, même en un mot, et je vous envoie de quoi échanger.`,
+      p.freebie
+        ? `Je peux vous proposer ${lc(p.freebie)}, gratuitement et sans engagement. Ça vous intéresse ? Répondez-moi simplement, même en un mot.`
+        : `Est-ce que ça pourrait vous être utile ? Si oui, répondez-moi simplement, même en un mot, et je vous envoie de quoi échanger.`,
     ];
   } else if (step === 2) {
     lines = [

@@ -19,6 +19,19 @@ const parisDay = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "
  * (désinscription, liste d'opposition, délai entre deux contacts, limites d'envoi, pause du week-end) ;
  * rien ne part pour une offre qui n'est pas en cours (arrêtée ou terminée).
  */
+const MAX_BOUNCE = 0.02;
+
+/** Part d'adresses en erreur définitive sur les 7 derniers jours (0 tant que moins de 100 envois). */
+export async function bounceRate(db: Db, campaignId: string): Promise<number> {
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const [{ count: sent }, { data: failed }] = await Promise.all([
+    db.from("outreach_events").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("type", "SENT").gte("created_at", since),
+    db.from("outreach_events").select("meta").eq("campaign_id", campaignId).eq("type", "FAILED").gte("created_at", since).limit(5000),
+  ]);
+  const bounced = (failed ?? []).filter((f) => (f.meta as { permanent?: boolean } | null)?.permanent).length;
+  return (sent ?? 0) < 100 ? 0 : bounced / (sent ?? 1);
+}
+
 export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const settings = await loadSettings(db);
   const today = parisDay();
@@ -55,6 +68,8 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       }
       const room = Math.min(b.daily_presentations - doneToday - (waiting ?? 0), left);
       if (room <= 0) continue;
+      // Garde-fou délivrabilité : plus de 2 % d'adresses en erreur sur les 7 derniers jours → pas de nouvelles entreprises
+      if (campaign && (await bounceRate(db, campaign.id)) > MAX_BOUNCE) continue;
       if (!campaign) {
         const [{ data: co }, { data: prof }, { data: sectors }] = await Promise.all([
           db.from("companies").select("name, slug, city").eq("id", b.company_id).single(),
@@ -73,6 +88,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
           sectorSlug: prof?.sectors?.[0] ?? null,
           person: senderPerson(b.ad_signer, co!.name) ?? senderPerson(requester?.full_name, co!.name),
           proof: b.ad_status === "APPROVED" ? b.ad_proof : null,
+          freebie: b.ad_status === "APPROVED" ? b.ad_offer : null,
           ...(b.ad_status === "APPROVED" && b.ad_title
             ? { headline: b.ad_title, points: b.ad_points ?? [], description: b.ad_text ?? prof?.description ?? null }
             : {}),
