@@ -63,6 +63,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       // Relances d'abord (elles ne comptent pas comme de nouvelles entreprises présentées)
       if (campaign && left > 0) {
         const f = await queueFollowUps(db, campaign.id, Math.min(left, b.daily_presentations));
+        if (f) await reopen(db, campaign.id);
         queued += f;
         left -= f;
       }
@@ -138,7 +139,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       }));
       const { error: insErr } = await db.from("outreach_recipients").upsert(rows, { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true });
       if (insErr) throw insErr;
-      await db.from("outreach_campaigns").update({ status: "VALIDATED", updated_at: new Date().toISOString() }).eq("id", campaign!.id).in("status", ["SENT", "SIMULATED"]);
+      await reopen(db, campaign!.id);
       queued += rows.length;
       left -= rows.length;
     } catch (e) {
@@ -153,6 +154,14 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
  * plus tard. Arrêt dès que l'entreprise a agi (fiche ouverte, demande de mise en relation, message) ou s'est
  * désinscrite ; la liste d'opposition est revérifiée au moment de l'envoi.
  */
+/**
+ * La campagne d'une offre active repasse « à envoyer » dès qu'on lui ajoute des e-mails : terminée (SENT)
+ * ou annulée lors d'une pause de l'offre (CANCELLED), sinon les e-mails resteraient en attente sans partir.
+ */
+async function reopen(db: Db, campaignId: string) {
+  await db.from("outreach_campaigns").update({ status: "VALIDATED", updated_at: new Date().toISOString() }).eq("id", campaignId).in("status", ["SENT", "SIMULATED", "CANCELLED"]);
+}
+
 async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<number> {
   let n = 0;
   // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
