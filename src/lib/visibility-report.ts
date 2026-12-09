@@ -130,9 +130,9 @@ export function interpret(r: CampaignReport): string[] {
   const n = r.presented.length;
   const replies = (r.replies ?? []).length;
   const out: string[] = [];
-  if (replies) out.push(`${replies > 1 ? `${replies} entreprises vous ont répondu` : "Une entreprise vous a répondu"} : ce sont vos meilleures pistes. Une réponse dans la journée fait souvent la différence.`);
+  if (replies) out.push(`${replies > 1 ? `${replies} entreprises vous ont répondu` : "Une entreprise vous a répondu"} : ce sont vos meilleures pistes, répondez-leur dans la journée.`);
   if (r.introductions) out.push(`${r.introductions > 1 ? `${r.introductions} entreprises demandent` : "Une entreprise demande"} explicitement à être mise en relation avec vous.`);
-  if (n && r.clicked) out.push(`${Math.round((r.clicked / n) * 1000) / 10} % des entreprises présentées ont ouvert votre fiche (${r.clicked} sur ${n}).`);
+  if (n && r.clicked) out.push(`${(Math.round((r.clicked / n) * 1000) / 10).toLocaleString("fr-FR")} % des entreprises présentées ont ouvert votre fiche (${r.clicked} sur ${n}).`);
   if (r.followUps.length) out.push("Les entreprises qui ont ouvert votre fiche sans écrire s'y intéressent : c'est le bon moment pour un court e-mail de votre part.");
   return out;
 }
