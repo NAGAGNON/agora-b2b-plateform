@@ -273,6 +273,10 @@ export type PresentedCompany = {
   /** Annonce de la campagne, relue et validée par l'équipe (sinon : fiche de l'entreprise) */
   headline?: string | null;
   points?: string[];
+  /** Personne qui signe (nom saisi par le client), sinon absent */
+  person?: string | null;
+  /** Réalisation concrète donnée par le client (relue par l'équipe) */
+  proof?: string | null;
 };
 
 /** « CHATEAUBOURG » → « Chateaubourg », « SAINT-MALO » → « Saint-Malo » */
@@ -309,7 +313,7 @@ function buildPresentationEmail(b: RecipientBundle) {
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
-  return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? `${p.name.replace(/[<>"]/g, "").slice(0, 50)} via LinkProB2B` : undefined };
+  return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? (p.person ? `${p.person} | ${p.name}` : p.name).replace(/[<>"]/g, "").slice(0, 60) : undefined };
 }
 
 /** E-mail d'une campagne dédiée à un besoin (une seule annonce, action « Envoyer un message »). */

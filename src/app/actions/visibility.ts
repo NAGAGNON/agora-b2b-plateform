@@ -64,9 +64,12 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
     points: fd.getAll("ad_point").map((v) => clean(v, AD_LIMITS.point)).filter(Boolean).slice(0, 3),
     text: clean(fd.get("ad_text"), AD_LIMITS.text),
   };
+  // Signature et réalisation concrète (méthode lemlist), relues par l'équipe avec l'annonce
+  const signer = clean(fd.get("ad_signer"), 60);
+  const proof = clean(fd.get("ad_proof"), 140).replace(/\.$/, "");
   const withAd = target === "COMPANY" && ad.title.length >= 5;
   if (withAd) {
-    const issues = adIssues(ad);
+    const issues = adIssues({ ...ad, points: [...ad.points, ...(proof ? [proof] : []), ...(signer ? [signer] : [])] });
     if (issues.length) return { ok: false, error: issues[0] };
   }
   const need = target !== "COMPANY";
@@ -103,7 +106,7 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
       .from("visibility_boosts")
       .update({
         objective,
-        ...(withAd ? { ad_title: ad.title, ad_points: ad.points, ad_text: ad.text || null, ad_status: "PENDING_REVIEW" } : {}),
+        ...(withAd ? { ad_title: ad.title, ad_points: ad.points, ad_text: ad.text || null, ad_status: "PENDING_REVIEW", ad_signer: signer || null, ad_proof: proof || null } : {}),
       })
       .eq("id", boostId)
       .eq("company_id", companyId);

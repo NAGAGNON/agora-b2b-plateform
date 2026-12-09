@@ -479,6 +479,16 @@ export function BoostForm({
                   <span className={`mb-1 block text-xs font-semibold ${adText.length >= AD_LIMITS.text ? "text-rose-700" : "text-slate-600"}`}>Présentation ({adText.length}/{AD_LIMITS.text}){adText.length >= AD_LIMITS.text ? " · limite atteinte : vérifiez que la dernière phrase est complète" : ""}</span>
                   <textarea name="ad_text" rows={6} value={adText} onChange={(e) => setAdText(e.target.value.slice(0, AD_LIMITS.text))} className="w-full rounded-xl border border-slate-300 p-3 text-sm text-navy focus:border-teal focus:ring-2 focus:ring-teal/30 focus:outline-none" />
                 </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">Qui signe les e-mails ? (prénom et nom)</span>
+                  <input name="ad_signer" maxLength={60} placeholder="ex. Ricardo Charlotin" className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm text-navy focus:border-teal focus:ring-2 focus:ring-teal/30 focus:outline-none" />
+                  <span className="mt-1 block text-xs text-slate-500">Un e-mail signé par une personne obtient plus de réponses qu&apos;un e-mail signé par une entreprise.</span>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">Une réalisation récente (facultatif)</span>
+                  <input name="ad_proof" maxLength={140} placeholder="ex. nettoyage des bureaux d'une agence immobilière à Rennes depuis 2023" className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm text-navy focus:border-teal focus:ring-2 focus:ring-teal/30 focus:outline-none" />
+                  <span className="mt-1 block text-xs text-slate-500">Un client ou un chantier réel, sans nom si vous préférez. Citée dans l&apos;e-mail, relue par notre équipe.</span>
+                </label>
                 <button
                   type="button"
                   onClick={improve}

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSettings } from "@/lib/outreach/data";
 import type { PresentedCompany } from "@/lib/outreach/data";
 import { logServerError } from "@/lib/errors";
+import { senderPerson } from "@/lib/outreach/sender-person";
 
 type Db = ReturnType<typeof createAdminClient>;
 /** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne (seules les relances de la séquence). */
@@ -59,6 +60,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
           db.from("company_profiles").select("tagline, description, sectors").eq("company_id", b.company_id).maybeSingle(),
           db.from("sectors").select("slug, label"),
         ]);
+        const { data: requester } = b.requested_by ? await db.from("users").select("full_name").eq("id", b.requested_by).maybeSingle() : { data: null };
         const label = new Map((sectors ?? []).map((s) => [s.slug, s.label]));
         const presented: PresentedCompany = {
           name: co!.name,
@@ -68,6 +70,8 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
           description: prof?.description ?? null,
           activities: (prof?.sectors ?? []).map((s) => label.get(s) ?? s).slice(0, 3),
           sectorSlug: prof?.sectors?.[0] ?? null,
+          person: senderPerson(b.ad_signer, co!.name) ?? senderPerson(requester?.full_name, co!.name),
+          proof: b.ad_status === "APPROVED" ? b.ad_proof : null,
           ...(b.ad_status === "APPROVED" && b.ad_title
             ? { headline: b.ad_title, points: b.ad_points ?? [], description: b.ad_text ?? prof?.description ?? null }
             : {}),

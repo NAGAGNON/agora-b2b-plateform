@@ -197,7 +197,7 @@ export type CompanyPresentationInput = {
   /** Étape de la séquence : 1 = premier contact, 2 = relance (J+3), 3 = dernier message (J+7) */
   step?: 1 | 2 | 3;
   subject: string;
-  presented: { name: string; tagline: string | null; city: string | null; activities: string[]; description: string | null; url: string; sectorSlug: string | null; headline?: string | null; points?: string[] };
+  presented: { name: string; tagline: string | null; city: string | null; activities: string[]; description: string | null; url: string; sectorSlug: string | null; headline?: string | null; points?: string[]; person?: string | null; proof?: string | null };
   /** Lien suivi vers le formulaire de message de l'entreprise présentée. */
   messageUrl?: string;
   /** Une réponse à cet e-mail parvient à l'entreprise présentée (adresse en réponse). */
@@ -228,13 +228,17 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { s
   const esc = p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pitch = (p.headline ?? p.tagline ?? "").replace(new RegExp(`^${esc}\\s*[–:,-]\\s*`, "i"), "").replace(/\.$/, "").trim() || null;
   const points = (p.points ?? []).slice(0, 3);
-  const sig = [`Bonne journée,`, `${p.name}${p.city ? `, ${p.city}` : ""}`, `(message transmis par LinkProB2B)`];
+  // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
+  const sig = [`Bonne journée,`, ...(p.person ? [p.person] : []), `${p.name}${p.city ? `, ${p.city}` : ""}`];
+  const via = `Message envoyé par LinkProB2B pour le compte de ${p.name}.`;
   let lines: (string | { link: string })[];
   if (step === 1) {
     lines = [
       "Bonjour,",
       `Je vous contacte car ${i.companyName}${where} fait partie des entreprises avec lesquelles ${p.name} aimerait travailler.`,
       `${p.name}${p.city ? ` (${p.city})` : ""} : ${pitch ? pitch.charAt(0).toLowerCase() + pitch.slice(1) : what || "à découvrir"}.`,
+      // Preuve concrète (lemlist) : une réalisation réelle donnée par le client
+      ...(p.proof ? [`Une réalisation récente : ${p.proof.charAt(0).toLowerCase() + p.proof.slice(1)}.`] : []),
       ...(points.length ? [points.map((x) => `– ${x}`).join("\n")] : []),
       ...(!points.length && p.description ? [p.description] : []),
       `Si c'est utile pour vous, vous trouverez ses prestations ici et pouvez demander à être mis en relation en un clic, sans créer de compte :`,
@@ -261,13 +265,14 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { s
   const body =
     lines.map((l) => (typeof l === "string" ? P(l) : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayUrl ?? l.link.replace(/^https?:\/\//, "").split("?")[0])}</a></p>`)).join("") +
     `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
-  const foot = [i.reason, i.dataSource, ...i.sender].map(escapeHtml).join("<br>");
+  const foot = [via, i.reason, i.dataSource, ...i.sender].map(escapeHtml).join("<br>");
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 0;font-size:11px;line-height:16px;color:#9ca3af">${foot}<br><a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#9ca3af">Ne plus recevoir de messages</a></p></div></body></html>`;
   const text = [
     ...lines.map((l) => (typeof l === "string" ? l : l.link)).flatMap((l) => [l, ""]),
     ...sig,
     "",
     "--",
+    via,
     i.reason,
     i.dataSource,
     ...i.sender,
