@@ -86,3 +86,83 @@ export async function contactCompanyAsGuest(_prev: ActionResult | null, fd: Form
   flushEmailsAfterResponse();
   return { ok: true, message: SENT };
 }
+
+/**
+ * Intérêt en un clic depuis la fiche d'une entreprise (visiteur arrivé par l'e-mail de présentation de CETTE
+ * entreprise) : « Je souhaite être mis en relation » (coordonnées transmises, avec accord explicite) ou
+ * « Cela pourrait m'intéresser plus tard » (rien n'est transmis, simplement noté pour le suivi de la campagne).
+ * Réutilise le carnet des contacts reçus (company_contacts), la file d'e-mails et le suivi des campagnes.
+ */
+export async function expressInterestAsGuest(companyId: string, kind: "now" | "later", consent: boolean): Promise<ActionResult> {
+  const visitor = await outreachVisitor((await cookies()).get(OUTREACH_COOKIE)?.value);
+  if (!visitor || !(await guestCanContact(visitor, companyId))) return { ok: false, error: "Ce lien n'est plus valable. Créez un compte gratuit pour contacter cette entreprise." };
+  if (!(await rateLimit("company-interest", 10, 3600))) return { ok: false, error: "Trop de demandes. Réessayez dans une heure." };
+  const db = createAdminClient();
+  const [{ data: c }, { data: prospect }] = await Promise.all([
+    db.from("companies").select("id, name, status").eq("id", companyId).maybeSingle(),
+    db.from("outreach_prospects").select("name").eq("id", visitor.prospect_id).maybeSingle(),
+  ]);
+  if (!c || c.status !== "ACTIVE") return { ok: false, error: "Cette entreprise ne peut pas être contactée pour le moment." };
+  const who = prospect?.name ?? "Une entreprise";
+
+  if (kind === "later") {
+    await track(visitor, "CONVERSION", { meta: { kind: "interest_later", company: c.id } });
+    return { ok: true, message: `C'est noté. ${c.name} ne recevra pas vos coordonnées : vous pourrez revenir sur cette fiche quand vous le souhaitez.` };
+  }
+  // Mise en relation : l'accord du visiteur est obligatoire avant toute transmission de ses coordonnées
+  if (!consent) return { ok: false, error: `Cochez la case pour accepter que vos coordonnées soient transmises à ${c.name}.` };
+  const email = visitor.email?.trim().toLowerCase();
+  if (!email) return { ok: false, error: "Ce lien n'est plus valable. Créez un compte gratuit pour contacter cette entreprise." };
+  const DONE = `Votre demande est transmise à ${c.name}, qui vous contactera à l'adresse ${email}.`;
+  const { count: already } = await db
+    .from("company_contacts")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", c.id)
+    .eq("email", email)
+    .gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString());
+  if (already) return { ok: true, message: DONE };
+
+  const { data: members } = await db.from("company_members").select("user_id").eq("company_id", c.id);
+  const ids = (members ?? []).map((m) => m.user_id);
+  const { data: users } = ids.length ? await db.from("users").select("id, email").in("id", ids) : { data: [] };
+  const to = (users ?? []).filter((u) => u.email);
+  if (!to.length) return { ok: false, error: "La demande n'a pas pu être transmise. Réessayez plus tard." };
+
+  const { error } = await db.from("company_contacts").insert({
+    company_id: c.id,
+    name: who,
+    company: who,
+    email,
+    phone: null,
+    message: "Demande de mise en relation (bouton « Je souhaite être mis en relation » de votre fiche).",
+    outreach_recipient_id: visitor.id,
+  });
+  if (error) {
+    logServerError("company interest", error);
+    return { ok: false, error: "La demande n'a pas pu être transmise. Réessayez plus tard." };
+  }
+  await db.from("email_outbox").insert(
+    to.map((u) => ({
+      user_id: u.id,
+      to_email: u.email!,
+      template: "need_contact",
+      subject: `${who.slice(0, 80)} souhaite être mis en relation avec ${c.name}`,
+      payload: {
+        type: "need_contact",
+        title: "Une entreprise demande à être mise en relation avec vous",
+        paragraphs: [
+          `${who} a découvert ${c.name} grâce à votre campagne de visibilité et demande à être mise en relation.`,
+          `Contactez-la à l'adresse ${email} : elle a accepté que ses coordonnées vous soient transmises.`,
+        ],
+        link: "/dashboard/prospection",
+      },
+    })),
+  );
+  // Notification dans l'espace du client (en plus de l'e-mail)
+  await db.from("notifications").insert(
+    to.map((u) => ({ user_id: u.id, type: "company_introduction", title: `${who.slice(0, 80)} demande une mise en relation`, body: `Contact : ${email}`, link: "/dashboard/prospection" })),
+  );
+  await track(visitor, "CONVERSION", { meta: { kind: "introduction", company: c.id } });
+  flushEmailsAfterResponse();
+  return { ok: true, message: DONE };
+}

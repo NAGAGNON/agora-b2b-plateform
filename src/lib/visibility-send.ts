@@ -5,6 +5,10 @@ import type { PresentedCompany } from "@/lib/outreach/data";
 import { logServerError } from "@/lib/errors";
 
 type Db = ReturnType<typeof createAdminClient>;
+/** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne (seules les relances de la séquence). */
+const NEVER_AGAIN_DAYS = 36500;
+/** Séquence lemlist : relance 3 jours après le premier e-mail, dernier message 4 jours après la relance. */
+const FOLLOW_UP_AFTER_DAYS: Record<number, number> = { 1: 3, 2: 4 };
 const parisDay = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 
 /**
@@ -23,7 +27,8 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   let queued = 0;
   // Budget commun à toutes les campagnes (forfait Resend : 50 000 e-mails par mois, autres e-mails du site compris).
   // Les campagnes qui ont le moins reçu aujourd'hui passent en premier, pour un partage équitable.
-  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 4000);
+  // Méthode lemlist : un volume maîtrisé, étalé aux heures de bureau, plutôt qu'une rafale (réputation de l'adresse d'envoi)
+  const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 1000);
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
   const { data: recent } = await db.from("boost_presentations").select("boost_id, created_at").gte("created_at", since).limit(20_000);
   const todayBy = new Map<string, number>();
@@ -38,8 +43,14 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       // Campagne de l'offre (une seule), avec la fiche de l'entreprise présentée
       let { data: campaign } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", b.id).maybeSingle();
       const { count: waiting } = campaign
-        ? await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).in("status", ["PENDING", "QUEUED", "SENDING"])
+        ? await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).eq("sequence_step", 1).in("status", ["PENDING", "QUEUED", "SENDING"])
         : { count: 0 };
+      // Relances d'abord (elles ne comptent pas comme de nouvelles entreprises présentées)
+      if (campaign && left > 0) {
+        const f = await queueFollowUps(db, campaign.id, Math.min(left, b.daily_presentations));
+        queued += f;
+        left -= f;
+      }
       const room = Math.min(b.daily_presentations - doneToday - (waiting ?? 0), left);
       if (room <= 0) continue;
       if (!campaign) {
@@ -85,7 +96,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       const maxWiden = (t.departments?.length ?? 0) + (t.regions?.length ?? 0) > 0 ? 0 : 2;
       const picks: { id: string; email: string }[] = [];
       for (let widen = 0; widen <= maxWiden && picks.length < room; widen++) {
-        const { data, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: settings.min_days_between_contacts, p_widen: widen });
+        const { data, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: NEVER_AGAIN_DAYS, p_widen: widen });
         if (error) throw error;
         const seen = new Set(picks.map((p) => p.id));
         for (const p of data ?? []) if (picks.length < room && !seen.has(p.id)) picks.push(p);
@@ -101,7 +112,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         score: 100,
         reasons: ["Ciblage choisi par l'entreprise présentée"],
         status: "PENDING",
-        subject: `${co?.name ?? "Une entreprise"} souhaite travailler avec ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
+        subject: `${co?.name ?? "Une entreprise"} pour ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
       }));
       const { error: insErr } = await db.from("outreach_recipients").upsert(rows, { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true });
       if (insErr) throw insErr;
@@ -113,4 +124,42 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
     }
   }
   return { emails_en_file: queued };
+}
+
+/**
+ * Relances de la séquence (méthode lemlist) : étape 2 trois jours après le premier e-mail, étape 3 quatre jours
+ * plus tard. Arrêt dès que l'entreprise a agi (fiche ouverte, demande de mise en relation, message) ou s'est
+ * désinscrite ; la liste d'opposition est revérifiée au moment de l'envoi.
+ */
+async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<number> {
+  let n = 0;
+  // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
+  const notOlder = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  for (const step of [2, 1]) {
+    if (n >= max) break;
+    const before = new Date(Date.now() - FOLLOW_UP_AFTER_DAYS[step] * 86_400_000).toISOString();
+    const { data: due } = await db
+      .from("outreach_recipients")
+      .select("id")
+      .eq("campaign_id", campaignId)
+      .eq("status", "SENT")
+      .eq("sequence_step", step)
+      .lt("sent_at", before)
+      .gt("sent_at", notOlder)
+      .is("clicked_at", null)
+      .is("converted_at", null)
+      .is("unsubscribed_at", null)
+      .order("sent_at")
+      .limit(max - n);
+    if (!due?.length) continue;
+    const { data, error } = await db
+      .from("outreach_recipients")
+      .update({ status: "PENDING", sequence_step: step + 1, priority: 1, attempts: 0, updated_at: new Date().toISOString() })
+      .in("id", due.map((d) => d.id))
+      .eq("status", "SENT")
+      .select("id");
+    if (error) logServerError(`visibility follow-ups ${campaignId}`, error);
+    n += data?.length ?? 0;
+  }
+  return n;
 }

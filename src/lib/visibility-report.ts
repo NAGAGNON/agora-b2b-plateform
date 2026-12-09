@@ -29,6 +29,10 @@ export type CampaignReport = {
   read: number;
   clicked: number;
   messages: number;
+  /** Demandes de mise en relation (bouton de la fiche, coordonnées transmises avec accord) */
+  introductions: number;
+  /** « Cela pourrait m'intéresser plus tard » (rien n'est transmis) */
+  later: number;
 };
 
 /** Tout ce que la campagne a fait, depuis son démarrage (ou depuis une date), à partir des données réelles. */
@@ -76,12 +80,20 @@ export async function campaignReport(db: Db, b: { id: string; company_id: string
     if (r.clicked_at && p?.email) followUps.push({ name: p.name ?? "Entreprise", city: p.city ?? null, email: p.email.toLowerCase(), phone: null, viewedAt: r.clicked_at });
   }
   followUps.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
+  const [{ count: introductions }, { data: laterEv }] = await Promise.all([
+    db.from("company_contacts").select("id", { count: "exact", head: true }).eq("company_id", b.company_id).not("outreach_recipient_id", "is", null).gte("created_at", from),
+    camp ? db.from("outreach_events").select("recipient_id, meta").eq("campaign_id", camp.id).eq("type", "CONVERSION").gte("created_at", from).limit(2000) : Promise.resolve({ data: [] as { recipient_id: string; meta: unknown }[] }),
+  ]);
+  const later = new Set((laterEv ?? []).filter((e) => (e.meta as { kind?: string } | null)?.kind === "interest_later").map((e) => e.recipient_id)).size;
   return {
     presented,
     followUps,
-    read: presented.filter((p) => p.state === "read" || p.state === "clicked").length,
+    // Plus de pixel de suivi : une ouverture d'e-mail n'est jamais comptée, seule la fiche ouverte compte
+    read: presented.filter((p) => p.state === "clicked").length,
     clicked: presented.filter((p) => p.state === "clicked").length,
     messages: messages ?? 0,
+    introductions: introductions ?? 0,
+    later,
   };
 }
 
@@ -103,7 +115,8 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
   const names = i.report.presented.slice(0, 5).map((p) => `${p.name}${p.city ? ` (${p.city})` : ""}`);
   const tiles: [string, number][] = [
     ["Entreprises présentées", n],
-    ["Ont lu votre présentation", i.report.read],
+    ["Ont ouvert votre fiche", i.report.clicked],
+    ["Demandent une mise en relation", i.report.introductions],
     ["Vous ont écrit", i.report.messages],
   ];
   const tilesHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr>${tiles
@@ -140,7 +153,7 @@ export function renderVisibilityRecap(i: { company: string; days: number; report
   });
   const text = [
     n ? `Ces ${i.days} derniers jours, nous avons présenté ${i.company} à ${n} entreprise(s).` : `Ces ${i.days} derniers jours, aucune présentation n'est partie. ${i.nothing ?? ""}`,
-    `Entreprises présentées : ${n} · Ont lu : ${i.report.read} · Vous ont écrit : ${i.report.messages}`,
+    `Entreprises présentées : ${n} · Ont ouvert votre fiche : ${i.report.clicked} · Mises en relation : ${i.report.introductions} · Vous ont écrit : ${i.report.messages}`,
     ...(names.length ? ["", "Parmi elles :", ...names] : []),
     "",
     `Voir le détail : ${i.url}`,

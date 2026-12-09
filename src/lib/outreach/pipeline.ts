@@ -8,7 +8,7 @@ import { SECTOR_PROFILES } from "@/lib/outreach/profiles";
 import { DISCOVERY_SOURCE, companyAltNames, discoverCompanies } from "@/lib/outreach/discovery";
 import { buildEmail, loadRecipientBundles, loadReferentials, loadSettings, loadSuppressions, realSendBlockers, selectAll, type Db, type OutreachSettings } from "@/lib/outreach/data";
 import { sendOutreachEmail } from "@/lib/outreach/send";
-import { boostClientEmail, sendClientCopy } from "@/lib/outreach/client-copy";
+import { boostClientEmail } from "@/lib/outreach/client-copy";
 import { configuredSearchers, enrichCompany } from "@/lib/outreach/enrich";
 import { decideRamp, RAMP_INTERVAL_DAYS } from "@/lib/outreach/ramp";
 import { refreshPublicAwards } from "@/lib/outreach/public-awards";
@@ -38,6 +38,14 @@ const startOfParisDay = () => parisDayStart(parisToday()).toISOString();
 const SEND_SAFETY_MS = 40_000;
 /** Nombre d'e-mails « Visibilité » envoyés par campagne avant de passer à la suivante (tour par tour). */
 const BOOST_TURN = 5;
+/** Heures d'envoi des campagnes de visibilité : du lundi au vendredi, de 8 h 30 à 17 h 30 (heure de Paris). */
+export function boostSendingHours(d = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const get = (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+  if (get("weekday") === "Sat" || get("weekday") === "Sun") return false;
+  const m = Number(get("hour")) * 60 + Number(get("minute"));
+  return m >= 8 * 60 + 30 && m < 17 * 60 + 30;
+}
 
 const OPP_FIELDS = "id, title, summary, description, sector_slug, skills, keywords, city, department_code, region, response_deadline, status, visibility, is_demo, published_at";
 
@@ -719,6 +727,8 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
         break;
       }
       if (boost && turn >= BOOST_TURN) break;
+      // Méthode lemlist : les e-mails partent en semaine aux heures de bureau, étalés sur la journée
+      if (boost && !simulate && !boostSendingHours()) break;
       const { data: batch } = await db.from("outreach_recipients").select("id").eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED"]).order("priority", { ascending: false }).order("score", { ascending: false }).limit(boost ? Math.min(room, BOOST_TURN - turn) : room);
       if (!batch?.length) {
         finished.add(c.id);
@@ -770,7 +780,9 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           .eq("email", email)
           .neq("id", rid)
           .or(`status.eq.SENDING,and(status.eq.SENT,sent_at.gte.${iso(Date.now() - settings.min_days_between_contacts * DAY)})`);
-        if (recent || inFlight || sameMailbox) {
+        // Relance de la séquence (même campagne, même entreprise) : ce n'est pas un nouveau contact
+        const followUp = boost && (b.recipient.sequence_step ?? 1) > 1;
+        if (!followUp && (recent || inFlight || sameMailbox)) {
           await skip("FREQUENCY", "Entreprise ou adresse déjà contactée récemment (autre campagne)");
           continue;
         }
@@ -795,7 +807,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           .in("status", ["PENDING", "QUEUED"])
           .select("id");
         if (!claimed?.length) continue;
-        const r = await sendOutreachEmail({ to: email, subject: message.subject, html: message.html, text: message.text, senderName: ("senderName" in message && typeof message.senderName === "string" && message.senderName) || settings.sender_name, replyTo: clientEmail ? [...new Set([clientEmail, settings.reply_to, env.emailReplyTo].filter(Boolean))].join(", ") : settings.reply_to, unsubscribeUrl: message.urls.unsubscribeOneClick, idempotencyKey: `outreach-${rid}` });
+        const r = await sendOutreachEmail({ to: email, subject: message.subject, html: message.html, text: message.text, senderName: ("senderName" in message && typeof message.senderName === "string" && message.senderName) || settings.sender_name, replyTo: clientEmail ? [...new Set([clientEmail, settings.reply_to, env.emailReplyTo].filter(Boolean))].join(", ") : settings.reply_to, unsubscribeUrl: message.urls.unsubscribeOneClick, idempotencyKey: `outreach-${rid}${(b.recipient.sequence_step ?? 1) > 1 ? `-s${b.recipient.sequence_step}` : ""}` });
         const done = new Date().toISOString();
         const trace = { smtp_response: r.response?.slice(0, 500) ?? null, transport: r.transport ?? null, updated_at: done };
         if (r.status === "SENT") {
@@ -805,19 +817,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           // Offre « Visibilité » : présentation comptée dans le suivi de l'entreprise
           if (boost && c.boost_id)
             await db.from("boost_presentations").upsert({ boost_id: c.boost_id, prospect_id: b.prospect.id, channel: "PROSPECT" }, { onConflict: "boost_id,prospect_id", ignoreDuplicates: true });
-          // Une seule copie par campagne (la toute première présentation), pour montrer au client le message
-          // envoyé en son nom : ensuite, le bilan du soir suffit (une copie par envoi = des dizaines d'e-mails).
-          const firstCopy = boost && clientEmail && c.boost_id
-            ? (await db.from("boost_presentations").select("prospect_id", { count: "exact", head: true }).eq("boost_id", c.boost_id).eq("channel", "PROSPECT")).count === 1
-            : false;
-          if (firstCopy && clientEmail)
-            await sendClientCopy({
-              to: clientEmail,
-              recipientId: rid,
-              subject: message.subject,
-              presented: b.campaign.intro_template,
-              prospect: { name: b.prospect.name, city: b.prospect.city ?? null, activity: b.prospect.naf_label ?? null, email },
-            }).catch(() => {});
+          // Aucune copie de l'e-mail au client (demande du fondateur, 09/12) : son tableau de bord et ses bilans suffisent
           result.sent++;
           if (need) {
             needRemaining--;

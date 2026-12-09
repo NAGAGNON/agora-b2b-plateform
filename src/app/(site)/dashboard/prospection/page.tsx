@@ -89,9 +89,8 @@ export default async function ProspectionHubPage() {
         </div>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard tone="sky" icon={<Send />} label="Entreprises contactées" value={hub.totals.sent + hub.totals.members} change={delta(sum(last7, "sent"), sum(prev7, "sent"))} spark={spark("sent")} hint="Depuis le début" />
-        <KpiCard tone="teal" icon={<Eye />} label="Ont lu votre présentation" value={hub.totals.read} change={delta(sum(last7, "read"), sum(prev7, "read"))} spark={spark("read")} hint={hub.totals.sent ? `${Math.round((hub.totals.read / hub.totals.sent) * 100)} % des e-mails` : "Depuis le début"} />
         <KpiCard tone="violet" icon={<MousePointerClick />} label="Ont ouvert votre fiche" value={hub.totals.clicked} change={delta(sum(last7, "clicked"), sum(prev7, "clicked"))} spark={spark("clicked")} hint="Intérêt marqué" />
         <KpiCard tone="rose" icon={<MessageSquare />} label="Vous ont écrit" value={hub.totals.messages} change={null} spark={[]} hint="Messages reçus sur LinkPro B2B" />
       </div>
@@ -109,7 +108,6 @@ export default async function ProspectionHubPage() {
               days={d.map((p) => p.day)}
               series={[
                 { key: "sent", label: "Entreprises contactées", color: "#0f2742", values: d.map((p) => p.sent) },
-                { key: "read", label: "Ont lu", color: "#14b8a6", values: d.map((p) => p.read) },
                 { key: "clicked", label: "Ont ouvert votre fiche", color: "#8b5cf6", values: d.map((p) => p.clicked) },
               ]}
             />
@@ -232,7 +230,7 @@ export default async function ProspectionHubPage() {
           {[
             { icon: Target, title: "1. Vous choisissez votre cible", text: "Métier, région, taille d'entreprise. Vous voyez tout de suite combien d'entreprises correspondent.", href: "/dashboard/visibilite", cta: "Mes campagnes" },
             { icon: Send, title: "2. On les contacte pour vous", text: "Chaque jour, un e-mail de présentation part de notre adresse, dans la limite de votre formule. Vous recevez une copie de chaque envoi.", href: "/dashboard/visibilite", cta: "Voir mes campagnes" },
-            { icon: Eye, title: "3. Vous suivez les résultats", text: "Qui a reçu l'e-mail, qui l'a lu, qui a ouvert votre fiche. Les réponses vous arrivent directement.", href: "/dashboard/prospection/entreprises", cta: "Entreprises contactées" },
+            { icon: Eye, title: "3. Vous suivez les résultats", text: "Qui a reçu l'e-mail, qui a ouvert votre fiche, qui demande une mise en relation. Les réponses vous arrivent directement.", href: "/dashboard/prospection/entreprises", cta: "Entreprises contactées" },
             { icon: Contact, title: "4. Vous transformez en clients", text: `Notez vos contacts et où en est chacun (${nf(contacts ?? 0)} enregistré${(contacts ?? 0) > 1 ? "s" : ""}) : à relancer, intéressé, client.`, href: "/dashboard/prospection/contacts", cta: "Mes contacts" },
           ].map((s) => (
             <li key={s.title} className="flex flex-col rounded-2xl bg-slate-50 p-4">

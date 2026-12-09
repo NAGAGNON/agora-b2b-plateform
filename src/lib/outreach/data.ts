@@ -214,7 +214,7 @@ export function templateVars(b: RecipientBundle, ref: Referentials, opps: Recipi
 /** E-mail complet d'un destinataire (aperçu ou envoi). */
 export function buildEmail(b: RecipientBundle, ref: Referentials, { withPixel = true }: { withPixel?: boolean } = {}) {
   if (b.campaign.kind === "NEED") return buildNeedEmail(b, ref, { withPixel });
-  if (b.campaign.kind === "BOOST") return buildPresentationEmail(b, { withPixel });
+  if (b.campaign.kind === "BOOST") return buildPresentationEmail(b);
   const urls = outreachUrls(b.recipient.id);
   const opps = b.opportunities.filter((o) => !o.excluded);
   const vars = templateVars(b, ref, opps);
@@ -275,8 +275,11 @@ export type PresentedCompany = {
   points?: string[];
 };
 
+/** « CHATEAUBOURG » → « Chateaubourg », « SAINT-MALO » → « Saint-Malo » */
+const cityCase = (c: string) => (c === c.toUpperCase() ? c.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, l: string) => a + l.toUpperCase()) : c);
+
 /** E-mail de présentation d'une entreprise inscrite (offre « Visibilité » en cours). */
-function buildPresentationEmail(b: RecipientBundle, { withPixel }: { withPixel: boolean }) {
+function buildPresentationEmail(b: RecipientBundle) {
   const urls = outreachUrls(b.recipient.id);
   let p: PresentedCompany;
   try {
@@ -285,17 +288,24 @@ function buildPresentationEmail(b: RecipientBundle, { withPixel }: { withPixel: 
     p = { name: "Une entreprise", slug: "", tagline: null, city: null, activities: [], description: null, sectorSlug: null };
   }
   const activity = b.prospect.naf_label ?? (b.prospect.naf_code ? `code NAF ${b.prospect.naf_code}` : "votre activité");
+  // Métier le plus précis d'abord (« Nettoyage » plutôt que « Services aux entreprises »)
+  const generic = /^services aux entreprises$/i;
+  p = { ...p, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
+  // Objet court (3 à 5 mots) et concret : le métier et la ville de l'entreprise présentée
+  const what = p.activities[0] ?? null;
+  const shortSubject = what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${p.name}, à découvrir`;
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
-    subject: b.recipient.subject ?? `${p.name} souhaite travailler avec ${b.prospect.name}`,
-    presented: { ...p, url: p.slug ? `${urls.landingTracked}?p=1` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
-    messageUrl: p.slug ? `${urls.landingTracked}?p=1&m=1` : undefined,
-    replyReaches: true,
+    recipient: { activity: b.prospect.naf_label ?? null, city: b.prospect.city ? cityCase(b.prospect.city) : null },
+    step: Math.min(3, Math.max(1, b.recipient.sequence_step ?? 1)) as 1 | 2 | 3,
     displayUrl: p.slug ? `${siteUrl().replace(/^https?:\/\//, "")}/entreprises/${p.slug}` : undefined,
+    subject: shortSubject.slice(0, 70),
+    presented: { ...p, url: p.slug ? `${urls.landingTracked}?p=1` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
+    replyReaches: true,
     unsubscribeUrl: urls.unsubscribePage,
-    pixelUrl: withPixel ? urls.pixel : undefined,
+    pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Il s'agit d'un message ponctuel : nous limitons volontairement la fréquence de ces envois.`,
+    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });

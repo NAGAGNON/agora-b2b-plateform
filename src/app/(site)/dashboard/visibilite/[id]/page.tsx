@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Mail, Eye, MessageSquare, Users } from "lucide-react";
+import { ArrowLeft, Handshake, Mail, Eye, MessageSquare, Users } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -70,10 +70,11 @@ export default async function MyCampaignPage(props: PageProps<"/dashboard/visibi
 
       {b.status === "ACTIVE" && <ProfileReadiness companyId={session.activeCompany.company.id} hasLogo={!!session.activeCompany.company.logo_path} context="campaign" />}
 
-      <section className="grid grid-cols-3 gap-3" aria-label="Vos retours">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Vos retours">
         {[
           { icon: Users, label: "Entreprises présentées", value: done },
-          { icon: Eye, label: "Ont lu votre présentation", value: report.read },
+          { icon: Eye, label: "Ont ouvert votre fiche", value: report.clicked },
+          { icon: Handshake, label: "Demandent une mise en relation", value: report.introductions },
           { icon: MessageSquare, label: "Vous ont écrit", value: report.messages },
         ].map(({ icon: Icon, label, value }, i) => (
           <div key={label} className="plan-in rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-slate-200" style={{ animationDelay: `${80 + i * 60}ms` }}>
