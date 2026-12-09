@@ -96,9 +96,9 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         campaign = created;
       }
       // Zone choisie par le client : strictement respectée (jamais d'envoi hors de ses départements ou régions,
-      // demande de RC Services le 07/12). Sans zone choisie seulement : élargissement à la région puis à la France.
+      // demande de RC Services le 07/12). Sans zone choisie : son département, puis sa région, jamais toute la France.
       const t = (b.targeting ?? {}) as { departments?: string[]; regions?: string[] };
-      const maxWiden = (t.departments?.length ?? 0) + (t.regions?.length ?? 0) > 0 ? 0 : 2;
+      const maxWiden = (t.departments?.length ?? 0) + (t.regions?.length ?? 0) > 0 ? 0 : 1;
       const picks: { id: string; email: string }[] = [];
       for (let widen = 0; widen <= maxWiden && picks.length < room; widen++) {
         const { data, error } = await db.rpc("boost_pick_prospects", { p_boost_id: b.id, p_limit: room, p_min_days: NEVER_AGAIN_DAYS, p_widen: widen });
