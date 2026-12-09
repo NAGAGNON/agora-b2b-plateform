@@ -113,7 +113,7 @@ export function GuidedFlow({
       ? saved
       : firstOpen;
   });
-  const [welcome] = useState(() =>
+  const [welcome, setWelcome] = useState(() =>
     typeof window === "undefined"
       ? false
       : readGuidedPos(id) !== null && pos > 0,
@@ -166,6 +166,7 @@ export function GuidedFlow({
   }, [away]);
 
   const go = (next: number) => {
+    setWelcome(false);
     setAway(null);
     setBack(false);
     setNo(false);
@@ -315,7 +316,7 @@ export function GuidedFlow({
               className="animate-rise flex w-full max-w-4xl flex-1 flex-col justify-center rounded-3xl bg-white p-6 shadow-2xl sm:p-12 lg:min-h-[62vh] lg:p-14 lg:text-lg"
               data-testid={`guided-q-${q.kind}`}
             >
-              {welcome && pos === firstOpen && (
+              {welcome && (
                 <p className="mb-4 rounded-xl bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800">
                   Bon retour ! Vous reprenez là où vous vous étiez arrêté.
                 </p>
