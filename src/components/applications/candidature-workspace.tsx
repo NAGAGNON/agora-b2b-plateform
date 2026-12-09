@@ -209,7 +209,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
   // Retour de l'annonce officielle (onglet de l'acheteur) : fenêtre obligatoire avec les questions de décision
   const leftForSource = useRef<number | null>(null);
   const [returnAsk, setReturnAsk] = useState<"ask" | null>(null);
-  const [partnerAsk, setPartnerAsk] = useState(0);
   // Retour du site de dépôt de l'acheteur : « Avez-vous déposé ? » (encart dans la page, jamais une fenêtre)
   const [depositAsk, setDepositAsk] = useState(false);
   // Fenêtre rendue à la racine de la page : au-dessus de l'en-tête et du bouton de l'assistant
@@ -502,7 +501,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
 
   return (
     <div className="space-y-6 pb-16 sm:space-y-8">
-      {data.partner && <PartnerNudge key={partnerAsk} partner={CERESIO} logo={data.partner.logo} opportunityId={data.id} offerTitle={data.title} stage={stage} paused={Boolean(returnAsk)} forceOpen={data.partner.forceOpen || partnerAsk > 0} />}
+      {data.partner && <PartnerNudge partner={CERESIO} logo={data.partner.logo} opportunityId={data.id} offerTitle={data.title} stage={stage} paused={Boolean(returnAsk)} forceOpen={data.partner.forceOpen} />}
       {returnAsk && mounted && createPortal(
         // Fenêtre bloquante : pas de fermeture en cliquant à côté, il faut répondre
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-navy/50 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="return-title" data-testid="return-ask">
@@ -695,7 +694,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         )}
       {!discovery && !sent && (
         <DepositPanel
-          partnerHelp={data.partner ? { logo: data.partner.logo, onAsk: () => setPartnerAsk((n) => n + 1) } : undefined}
           reference={data.reference}
           loading={briefState === "loading"}
           title={data.title}
@@ -2133,7 +2131,7 @@ function CopyRef({ reference, title }: { reference: string | null; title: string
 }
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ partnerHelp, loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { partnerHelp?: { logo: string | null; onAsk: () => void }; onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
@@ -2364,16 +2362,6 @@ function DepositPanel({ partnerHelp, loading, reference, title, id, platform, ur
             accountDone={doneSteps.includes(1)}
             site={site}
             depositHref={url ?? `/go/${id}`}
-            helper={
-              partnerHelp ? (
-                <GuidedPartner
-                  onAsk={() => {
-                    closeGuided();
-                    partnerHelp.onAsk();
-                  }}
-                />
-              ) : null
-            }
             findInfo={
               <>
                 <CopyRef reference={reference ?? null} title={title ?? ""} />
@@ -2728,44 +2716,6 @@ function MemoirParts({ id, text, onChange }: { id: string; text: string; onChang
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** Aide de Céresio dans le questionnaire : la carte complète une seule fois, ensuite un petit bouton discret. */
-const PARTNER_SEEN = "lp-partner-ceresio-guided-seen";
-function GuidedPartner({ onAsk }: { onAsk: () => void }) {
-  const [full] = useState(() => {
-    try {
-      return !localStorage.getItem(PARTNER_SEEN);
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(PARTNER_SEEN, "1");
-    } catch {}
-  }, []);
-  if (!full)
-    return (
-      <button type="button" onClick={onAsk} className="text-sm font-semibold text-slate-500 underline" data-testid="guided-partner-small">
-        Besoin d&apos;aide pour votre dossier ? Un expert peut vous accompagner
-      </button>
-    );
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200" data-testid="guided-partner">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={CERESIO.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" />
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-semibold text-navy">Besoin d&apos;un coup de main ?</p>
-        <p className="text-slate-600">
-          {CERESIO.person} ({CERESIO.brand}), {CERESIO.role.toLowerCase()}, peut constituer votre dossier avec vous.
-        </p>
-      </div>
-      <button type="button" onClick={onAsk} className="shrink-0 rounded-xl bg-navy px-3 py-2 text-sm font-semibold text-white">
-        Être aidé
-      </button>
     </div>
   );
 }

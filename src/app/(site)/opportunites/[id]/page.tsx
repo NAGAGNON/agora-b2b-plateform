@@ -52,6 +52,9 @@ import { ShareLinks } from "@/components/share-links";
 import { cookies, headers } from "next/headers";
 import { OfferAccessGate } from "@/components/opportunities/offer-access-gate";
 import { OfferChoices } from "@/components/opportunities/offer-choices";
+import { PartnerNudge } from "@/components/applications/partner-nudge";
+import { CERESIO } from "@/lib/partners";
+import { logoUrl } from "@/lib/storage-urls";
 import { boampId, ensureBrief, isCurrentBrief, storedBrief, tedId } from "@/lib/tender-brief";
 import { offerWhat } from "@/lib/offer-what";
 import { after } from "next/server";
@@ -399,6 +402,11 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
         }
       : null;
     const compatLocked = compatInput ? await proLockedForMe() : false;
+    // Partenaire Céresio (Régine Moullet) : proposé sur la fiche, avant « Je postule » (une fois, puis petit bouton)
+    const partnerCo =
+      guided && session?.activeCompany && session.activeCompany.id !== CERESIO.companyId
+        ? (await createAdminClient().from("companies").select("logo_path, status").eq("id", CERESIO.companyId).maybeSingle()).data
+        : null;
     const official = [
       o.description && { title: "Résumé", text: o.description },
       o.services && { title: "Prestations attendues", text: o.services },
@@ -408,6 +416,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     return (
       <div className="bg-slate-50/60">
         <div className="container-page py-6 sm:py-10">
+          {partnerCo?.status === "ACTIVE" && !pipeline?.data && (
+            <PartnerNudge partner={CERESIO} logo={logoUrl(partnerCo.logo_path)} opportunityId={o.id} offerTitle={o.title} stage="OFFER" paused={false} />
+          )}
           <JsonLd data={breadcrumbLd([...crumbs, { name: o.title, path: `/opportunites/${o.id}` }])} />
           <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-slate-500">
             {crumbs.map((c, i) => (
