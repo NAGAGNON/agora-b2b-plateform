@@ -72,6 +72,7 @@ export function GuidedFlow({
   onClose,
   notes,
   findInfo,
+  helper,
 }: {
   id: string;
   title: string;
@@ -94,6 +95,8 @@ export function GuidedFlow({
   notes?: (q: GuidedQuestion) => ReactNode;
   /** Numéro de l'annonce et contact de l'acheteur, pour la retrouver sur son site. */
   findInfo?: ReactNode;
+  /** Aide d'un partenaire, proposée sous chaque question avant le dépôt. */
+  helper?: ReactNode;
 }) {
   const questions: GuidedQuestion[] = [
     ...documents.map((doc, index) => ({ kind: "doc" as const, index, doc })),
@@ -440,6 +443,9 @@ export function GuidedFlow({
                 <div className="mt-3 text-sm" data-testid="guided-notes">
                   {notes(q)}
                 </div>
+              )}
+              {helper && q.kind !== "deposit" && (
+                <div className="mt-6">{helper}</div>
               )}
               {q.kind !== "deposit" && !no && (
                 <div className="mt-6 grid grid-cols-2 gap-3">
