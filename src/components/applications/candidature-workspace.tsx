@@ -71,7 +71,6 @@ import { ChecksList, ResultTracker, SubmissionForm } from "@/components/applicat
 import { CAPACITIES, type Journey } from "@/lib/journey";
 import type { AssistantMessage } from "@/app/actions/application-assistant";
 import { DcForm } from "@/components/applications/dc-form";
-import { DepositVideo } from "@/components/applications/deposit-video";
 import { MemoirForm } from "@/components/applications/memoir-form";
 import { RefsForm } from "@/components/applications/refs-form";
 import { PriceForm } from "@/components/applications/price-form";
@@ -693,7 +692,6 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           </div>,
           document.body,
         )}
-      {!sent && <DepositVideo path={`/dashboard/candidatures/${data.id}`} />}
       {!discovery && !sent && (
         <DepositPanel
           reference={data.reference}
