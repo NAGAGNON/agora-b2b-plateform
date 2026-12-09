@@ -722,10 +722,11 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
     await db.from("outreach_campaigns").update({ status: "SENDING" }).eq("id", c.id);
     while (Date.now() < deadline) {
       // Présentations « Visibilité » : service promis à une entreprise, déjà limité à son nombre quotidien
-      // au moment de la mise en file. Une pause de la prospection (quotas à 0) ne doit jamais les bloquer.
-      const room = simulate || boost ? 25 : Math.min(25, need ? needRemaining : totalRemaining, need ? needHourRemaining : hourRemaining, capped ? autoRemaining : 25);
+      // au moment de la mise en file. La pause de la prospection générale (quota automatique à 0) ne les bloque pas.
+      // Campagnes clients : même plafond que le reste (par jour et par heure), pour un rythme doux qui protège l'adresse d'envoi
+      const room = simulate ? 25 : boost ? Math.min(25, totalRemaining, hourRemaining) : Math.min(25, need ? needRemaining : totalRemaining, need ? needHourRemaining : hourRemaining, capped ? autoRemaining : 25);
       if (room <= 0) {
-        if (!simulate && (need ? needHourRemaining : hourRemaining) <= 0) {
+        if (!simulate && (need && !boost ? needHourRemaining : hourRemaining) <= 0) {
           result.stopped = "limite horaire";
           break;
         }
@@ -839,7 +840,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
             await db.from("boost_presentations").upsert({ boost_id: c.boost_id, prospect_id: b.prospect.id, channel: "PROSPECT" }, { onConflict: "boost_id,prospect_id", ignoreDuplicates: true });
           // Aucune copie de l'e-mail au client (demande du fondateur, 09/12) : son tableau de bord et ses bilans suffisent
           result.sent++;
-          if (need) {
+          if (need && !boost) {
             needRemaining--;
             needHourRemaining--;
           } else {
