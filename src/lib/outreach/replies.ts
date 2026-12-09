@@ -10,6 +10,13 @@ const CURSOR_KEY = "private.outreach_replies_cursor";
 const AUTO = /(r[ée]ponse automatique|automatic reply|auto[- ]?reply|autoreply|out of office|absen(t|ce)|accus[ée] de r[ée]ception|abwesenheit|undeliverable|non remis|delivery status|mail delivery)/i;
 
 export const isAutoReply = (subject: string | null | undefined) => AUTO.test(subject ?? "");
+/**
+ * Filtres anti-spam « challenge-réponse » (Buzzee, Oryanoo, Mailinblack…) : un robot demande de valider l'expéditeur.
+ * Ce n'est pas une réponse de l'entreprise : on ne la compte pas, on n'arrête pas la séquence, et on ne
+ * remplit jamais le captcha (le message reste bloqué chez eux).
+ */
+const CHALLENGE = /(prot[ée]g[ée]e? (des spams|par)|anti-?spam|valider votre identit[ée]|d[ée]bloquer (votre|mon) (e-?)?mail|authentifi(cation|er) de votre (e-?)?mail|saisir le code|captcha|mail-?buzzee|oryanoo|mailinblack|vade ?secure|verify (your|that you)|confirm you are human)/i;
+export const isSpamChallenge = (text: string) => CHALLENGE.test(text);
 /** Refus ou demande de ne plus être contacté : on n'envoie pas le lien, on retire l'adresse des envois. */
 const NEGATIVE = /(pas int[ée]ress|non,? merci|ne (plus |pas )?(me |nous )?(re)?contacte|d[ée]sinscri|retirez|supprimez|unsubscribe|aucun besoin|pas (de )?besoin|pas concern|^\s*(non|stop)\b)/i;
 export const isNegativeReply = (text: string) => NEGATIVE.test(text);
@@ -59,6 +66,11 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     if (r.replied_at) continue;
     const now = new Date().toISOString();
     const body = await fetchReplyText(key, m.id);
+    if (isSpamChallenge(body)) {
+      await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "AUTO_REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), challenge: true } });
+      auto++;
+      continue;
+    }
     const excerpt = replyExcerpt(body);
     const negative = isNegativeReply(excerpt);
     // Une réponse arrête les relances. Réponse positive ou neutre : on lui envoie la page de l'entreprise

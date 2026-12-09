@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { isAutoReply, isNegativeReply, replyExcerpt, senderAddress } from "@/lib/outreach/replies";
+import { isAutoReply, isNegativeReply, isSpamChallenge, replyExcerpt, senderAddress } from "@/lib/outreach/replies";
 import { abWinner } from "@/lib/visibility-send";
 
 describe("méthode lemlist", () => {
@@ -9,6 +9,10 @@ describe("méthode lemlist", () => {
     expect(isAutoReply("Automatic reply: Nettoyage à Rennes")).toBe(true);
     expect(isAutoReply("Absence du bureau")).toBe(true);
     expect(isAutoReply("Re: Nettoyage à Rennes")).toBe(false);
+    // Vrais messages reçus le 7 décembre : des filtres anti-spam, pas des réponses.
+    expect(isSpamChallenge("Ma messagerie est protégée par la solution anti-spam Buzzee. Merci de bien vouloir cliquer sur le bouton ci-dessous pour débloquer votre email.")).toBe(true);
+    expect(isSpamChallenge("L'adresse est protégée des spams par oryanoo.com. Afin de valider votre identité, merci de bien vouloir saisir le code")).toBe(true);
+    expect(isSpamChallenge("Bonjour, oui ça nous intéresse, rappelez-moi demain.")).toBe(false);
   });
   it("lit l'adresse de l'expéditeur", () => {
     expect(senderAddress("Christelle <Christelle@Menuiserie.fr>")).toBe("christelle@menuiserie.fr");
