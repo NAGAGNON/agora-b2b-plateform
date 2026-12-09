@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, Check, ExternalLink, FolderOpen, Lightbulb, PenLine, Search, X, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, ExternalLink, FolderOpen, Lightbulb, PenLine, Play, Search, X, XCircle } from "lucide-react";
 import { trackCta } from "@/app/actions/cta";
 import { goBackToSearch } from "@/components/applications/return-point";
 import { cn } from "@/lib/cn";
@@ -76,6 +76,7 @@ export function GuidedFlow({
   const [welcome] = useState(() => (typeof window === "undefined" ? false : readGuidedPos(id) !== null && pos > 0));
   const [no, setNo] = useState(false);
   const [tipHidden, setTipHidden] = useState(false);
+  const [video, setVideo] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [accountLeft, setAccountLeft] = useState(false);
   const q = questions[Math.min(pos, questions.length - 1)];
@@ -205,6 +206,13 @@ export function GuidedFlow({
                 <>
                   <h2 className="mt-2 font-heading text-2xl font-bold text-navy sm:text-4xl">Dernière étape : déposez votre dossier</h2>
                   <p className="mt-2 text-slate-600">{site.deposit}</p>
+                  {video ? (
+                    <video src="/videos/comment-deposer-v2.mp4" poster="/videos/comment-deposer-v2.jpg" controls autoPlay playsInline className="mt-4 w-full rounded-2xl bg-navy" data-testid="guided-video" />
+                  ) : (
+                    <button type="button" onClick={() => { setVideo(true); trackCta("guided_video", path).catch(() => null); }} className="mt-4 flex items-center gap-2 text-base font-semibold text-teal-700 underline" data-testid="guided-video-open">
+                      <Play className="size-5" aria-hidden /> Voir en vidéo comment déposer (1 min)
+                    </button>
+                  )}
                   <a href={depositHref} target="_blank" rel="noopener noreferrer nofollow" onClick={() => { onDeposit(); trackCta("guided_deposit_open", path).catch(() => null); }} className="btn-shine mt-5 flex items-center justify-center gap-2 rounded-2xl bg-navy px-5 py-4 text-lg font-bold text-white" data-testid="guided-deposit-link">
                     <ExternalLink className="size-5" aria-hidden /> Ouvrir l&apos;annonce officielle et déposer
                   </a>
