@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/errors";
 
 /**
- * Assistant de recherche des opportunités (IA, annoncé comme tel aux visiteurs) : comprend ce que la personne
+ * Assistant de recherche des opportunités (aucune mention d'IA sur le site, choix du propriétaire) : comprend ce que la personne
  * cherche malgré les fautes, les abréviations ou un vocabulaire différent de celui des acheteurs, et propose
  * les mots réellement employés dans les avis de marché (« référencement » → « SEO », « site internet »).
  * Les résultats viennent toujours de la vraie base : l'IA ne propose que des mots à chercher.

@@ -16,7 +16,6 @@ import { ButtonLink } from "@/components/ui/button";
 import { searchOpportunities } from "@/lib/queries/opportunities";
 import { correctQuery } from "@/lib/search-suggest";
 import { interpretQuery } from "@/lib/search-ai";
-import { Sparkles } from "lucide-react";
 import { track } from "@/lib/analytics";
 import {
   getDepartments,
@@ -713,22 +712,15 @@ export async function OpportunityResults({
           </p>
         )}
         {ai && (
-          <div
-            className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm text-slate-700"
+          <p
+            className="mt-4 rounded-xl bg-sky/60 px-4 py-3 text-sm text-slate-700"
             data-testid="search-ai"
           >
-            <p className="flex items-center gap-1.5 font-semibold text-navy">
-              <Sparkles className="size-4 text-teal-600" aria-hidden />{" "}
-              Assistant de recherche (IA)
-            </p>
-            <p className="mt-1">
-              Aucune offre ne contient exactement « {filters.q} ». Vous cherchez
-              sans doute :{" "}
-              <strong className="text-navy">{ai.understood}</strong>. Voici les
-              offres trouvées pour {ai.terms.map((t) => `« ${t} »`).join(", ")},{" "}
-              {ai.scope}.
-            </p>
-          </div>
+            Aucune offre ne contient exactement « {filters.q} ». Vous cherchez
+            sans doute : <strong className="text-navy">{ai.understood}</strong>.
+            Voici les offres pour {ai.terms.map((t) => `« ${t} »`).join(", ")},{" "}
+            {ai.scope}.
+          </p>
         )}
         <div className="mt-6">
           {error ? (
