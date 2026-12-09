@@ -277,6 +277,7 @@ export type PresentedCompany = {
   person?: string | null;
   /** Réalisation concrète donnée par le client (relue par l'équipe) */
   proof?: string | null;
+  freebie?: string | null;
 };
 
 /** « CHATEAUBOURG » → « Chateaubourg », « SAINT-MALO » → « Saint-Malo » */
