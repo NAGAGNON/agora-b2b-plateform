@@ -45,8 +45,8 @@ describe("campagnes de visibilité", () => {
       sender: [],
     });
     expect(mail.html).toContain("maintenance de chaudières à Brest");
-    expect(mail.html).toContain("Intervention sous 48 h");
-    expect(mail.text).toContain("– Intervention sous 48 h");
+    expect(mail.html).toContain("intervention sous 48 h");
+    expect(mail.text).toContain("En quelques mots : intervention sous 48 h.");
   });
 });
 
@@ -89,11 +89,16 @@ describe("présentation coupée", () => {
     const first = renderCompanyPresentationEmail(base);
     expect(first.subject).toBe("Chauffage à Brest");
     expect(first.html).not.toContain("<img");
-    expect(first.html).toContain("www.linkprob2b.com/entreprises/x");
+    expect(first.html).not.toContain("<a href=\"https://www.linkprob2b.com/api");
+    expect(first.text).toContain("répondez-moi simplement");
     const second = renderCompanyPresentationEmail({ ...base, step: 2 });
     expect(second.subject).toBe("Re: Chauffage à Brest");
-    expect(second.text).toContain("revenir vers vous");
+    expect(second.text).toContain("reviens vers vous");
+    expect(second.html).toContain("www.linkprob2b.com/entreprises/x");
+    const answer = renderCompanyPresentationEmail({ ...base, step: 4 });
+    expect(answer.text).toContain("Merci pour votre réponse");
+    expect(answer.html).toContain("www.linkprob2b.com/entreprises/x");
     const third = renderCompanyPresentationEmail({ ...base, step: 3 });
-    expect(third.text).toContain("Dernier message");
+    expect(third.text).toContain("mon dernier message");
   });
 });

@@ -786,7 +786,9 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           .or(`status.eq.SENDING,and(status.eq.SENT,sent_at.gte.${iso(Date.now() - settings.min_days_between_contacts * DAY)})`);
         // Relance de la séquence (même campagne, même entreprise) : ce n'est pas un nouveau contact
         const followUp = boost && (b.recipient.sequence_step ?? 1) > 1;
-        if (followUp && (b.recipient.replied_at || b.recipient.converted_at || b.recipient.unsubscribed_at)) {
+        // Étape 4 = réponse à une entreprise qui a répondu (lien vers la fiche) ; les relances 2 et 3 s'arrêtent dès qu'elle agit
+        const answer = (b.recipient.sequence_step ?? 1) === 4;
+        if (followUp && (answer ? Boolean(b.recipient.unsubscribed_at) : Boolean(b.recipient.replied_at || b.recipient.converted_at || b.recipient.unsubscribed_at))) {
           await db.from("outreach_recipients").update({ status: "SENT", updated_at: now }).eq("id", rid);
           result.skipped++;
           continue;

@@ -307,7 +307,7 @@ function buildPresentationEmail(b: RecipientBundle) {
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
     recipient: { activity: b.prospect.naf_label ?? null, city: b.prospect.city ? cityCase(b.prospect.city) : null },
-    step: Math.min(3, Math.max(1, b.recipient.sequence_step ?? 1)) as 1 | 2 | 3,
+    step: Math.min(4, Math.max(1, b.recipient.sequence_step ?? 1)) as 1 | 2 | 3 | 4,
     displayUrl: p.slug ? `${siteUrl().replace(/^https?:\/\//, "")}/entreprises/${p.slug}` : undefined,
     subject: shortSubject.slice(0, 70),
     presented: { ...p, url: p.slug ? `${urls.landingTracked}?p=1` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },

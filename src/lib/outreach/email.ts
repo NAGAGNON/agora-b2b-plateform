@@ -195,7 +195,7 @@ export type CompanyPresentationInput = {
   /** Activité et ville du destinataire (première phrase personnalisée). */
   recipient?: { activity: string | null; city: string | null };
   /** Étape de la séquence : 1 = premier contact, 2 = relance (J+3), 3 = dernier message (J+7) */
-  step?: 1 | 2 | 3;
+  step?: 1 | 2 | 3 | 4;
   subject: string;
   presented: { name: string; tagline: string | null; city: string | null; activities: string[]; description: string | null; url: string; sectorSlug: string | null; headline?: string | null; points?: string[]; person?: string | null; proof?: string | null };
   /** Lien suivi vers le formulaire de message de l'entreprise présentée. */
@@ -225,39 +225,54 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { s
   const step = i.step ?? 1;
   const what = (p.activities[0] ?? "").toLowerCase();
   const where = i.recipient?.city ? ` à ${i.recipient.city}` : "";
+  const cap = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, l: string) => a + l.toUpperCase()) : n);
   const esc = p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pitch = (p.headline ?? p.tagline ?? "").replace(new RegExp(`^${esc}\\s*[–:,-]\\s*`, "i"), "").replace(/\.$/, "").trim() || null;
   const points = (p.points ?? []).slice(0, 3);
   // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
   const sig = [`Bonne journée,`, ...(p.person ? [p.person] : []), `${p.name}${p.city ? `, ${p.city}` : ""}`];
   const via = `Message envoyé par LinkProB2B pour le compte de ${p.name}.`;
+  const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  const them = cap(i.companyName);
+  const me = p.person ? `Je m'appelle ${p.person}, je travaille chez ${p.name}${p.city ? ` à ${p.city}` : ""}.` : `Je vous écris de la part de ${p.name}${p.city ? `, à ${p.city}` : ""}.`;
+  const offer = [
+    pitch ? `Notre activité : ${lc(pitch)}.` : what ? `Notre activité : ${what}.` : null,
+    points.length ? `En quelques mots : ${points.map(lc).join(", ")}.` : null,
+  ].filter(Boolean).join(" ");
   let lines: (string | { link: string })[];
   if (step === 1) {
+    // Premier e-mail SANS lien (meilleure délivrabilité) : on demande une réponse, le lien vient ensuite
     lines = [
       "Bonjour,",
-      `Je vous contacte car ${i.companyName}${where} fait partie des entreprises avec lesquelles ${p.name} aimerait travailler.`,
-      `${p.name}${p.city ? ` (${p.city})` : ""} : ${pitch ? pitch.charAt(0).toLowerCase() + pitch.slice(1) : what || "à découvrir"}.`,
-      // Preuve concrète (lemlist) : une réalisation réelle donnée par le client
-      ...(p.proof ? [`Une réalisation récente : ${p.proof.charAt(0).toLowerCase() + p.proof.slice(1)}.`] : []),
-      ...(points.length ? [points.map((x) => `– ${x}`).join("\n")] : []),
-      ...(!points.length && p.description ? [p.description] : []),
-      `Si c'est utile pour vous, vous trouverez ses prestations ici et pouvez demander à être mis en relation en un clic, sans créer de compte :`,
-      { link: p.url },
-      `Sinon, répondez simplement à cet e-mail.`,
+      `${me} Je me permets de vous contacter car ${them}${where} fait partie des entreprises avec lesquelles nous aimerions travailler.`,
+      ...(offer ? [offer] : []),
+      ...(!offer && p.description ? [p.description] : []),
+      ...(p.proof ? [`Une de nos dernières réalisations : ${lc(p.proof)}.`] : []),
+      `Est-ce que ça pourrait vous être utile ? Si oui, répondez-moi simplement, même en un mot, et je vous envoie de quoi échanger.`,
     ];
   } else if (step === 2) {
     lines = [
       "Bonjour,",
-      `Je me permets de revenir vers vous au sujet de ${p.name}${what ? ` (${what})` : ""}.${points[0] ? ` En bref : ${points[0].replace(/\.$/, "")}.` : pitch ? ` ${pitch}` : ""}`,
-      `Si le sujet concerne ${i.companyName}, un clic suffit pour être mis en relation :`,
+      `Je reviens vers vous, au cas où mon précédent message serait passé inaperçu.`,
+      `Si vous voulez voir ce que fait ${p.name} avant d'en parler, tout est sur notre page. Vous pouvez y demander à être recontacté en un clic, sans créer de compte :`,
+      { link: p.url },
+      `Et bien sûr, vous pouvez aussi me répondre directement.`,
+    ];
+  } else if (step === 3) {
+    lines = [
+      "Bonjour,",
+      `Je ne veux pas encombrer votre boîte, c'est donc mon dernier message.`,
+      `Si ${what || "ce sujet"} devient d'actualité pour ${them} plus tard, vous pourrez toujours nous retrouver ici :`,
       { link: p.url },
     ];
   } else {
+    // Réponse à une entreprise qui a répondu : on lui donne le moyen d'être mise en relation
     lines = [
       "Bonjour,",
-      `Dernier message de ma part, je ne veux pas encombrer votre boîte.`,
-      `Si ${what || "ce sujet"} n'est pas une priorité pour ${i.companyName} en ce moment, aucun souci. La fiche de ${p.name} reste disponible si besoin :`,
+      `Merci pour votre réponse !`,
+      `Voici notre page, avec nos prestations. Un clic sur « Je souhaite être mis en relation » et ${p.person ? "je reçois" : "nous recevons"} vos coordonnées pour vous recontacter rapidement :`,
       { link: p.url },
+      `Vous pouvez aussi tout simplement continuer à me répondre ici.`,
     ];
   }
   const subject = step === 1 ? i.subject : `Re: ${i.subject}`;

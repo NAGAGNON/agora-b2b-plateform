@@ -10,6 +10,14 @@ const CURSOR_KEY = "private.outreach_replies_cursor";
 const AUTO = /(r[ée]ponse automatique|automatic reply|auto[- ]?reply|autoreply|out of office|absen(t|ce)|accus[ée] de r[ée]ception|abwesenheit|undeliverable|non remis|delivery status|mail delivery)/i;
 
 export const isAutoReply = (subject: string | null | undefined) => AUTO.test(subject ?? "");
+/** Refus ou demande de ne plus être contacté : on n'envoie pas le lien, on retire l'adresse des envois. */
+const NEGATIVE = /(pas int[ée]ress|non,? merci|ne (plus |pas )?(me |nous )?(re)?contacte|d[ée]sinscri|retirez|supprimez|unsubscribe|aucun besoin|pas (de )?besoin|pas concern|^\s*(non|stop)\b)/i;
+export const isNegativeReply = (text: string) => NEGATIVE.test(text);
+/** Garde la réponse elle-même (sans le message cité en dessous). */
+export function replyExcerpt(text: string): string {
+  const cut = text.split(/\n(?:>|le .{5,80} a [ée]crit|on .{5,80} wrote|-{2,}\s*(message d'origine|original message)|de\s*:|from\s*:)/i)[0] ?? "";
+  return cut.replace(/\s+/g, " ").trim().slice(0, 400);
+}
 export const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] ?? from).trim().toLowerCase();
 
 /**
@@ -36,7 +44,7 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     if (!email.includes("@")) continue;
     const { data: rows } = await db
       .from("outreach_recipients")
-      .select("id, campaign_id, status, replied_at")
+      .select("id, campaign_id, prospect_id, status, replied_at")
       .eq("email", email)
       .not("sent_at", "is", null)
       .order("sent_at", { ascending: false })
@@ -50,14 +58,56 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     }
     if (r.replied_at) continue;
     const now = new Date().toISOString();
-    // Relance déjà en file : annulée (la ligne redevient « envoyée »)
+    const body = await fetchReplyText(key, m.id);
+    const excerpt = replyExcerpt(body);
+    const negative = isNegativeReply(excerpt);
+    // Une réponse arrête les relances. Réponse positive ou neutre : on lui envoie la page de l'entreprise
+    // (étape 4, mise en relation en un clic). Refus : plus aucun e-mail, adresse retirée des envois.
     await db
       .from("outreach_recipients")
-      .update({ replied_at: m.created_at, ...(r.status === "PENDING" || r.status === "QUEUED" ? { status: "SENT" } : {}), updated_at: now })
+      .update({
+        replied_at: m.created_at,
+        ...(negative ? (r.status === "PENDING" || r.status === "QUEUED" ? { status: "SENT" } : {}) : { status: "PENDING", sequence_step: 4, priority: 2, attempts: 0 }),
+        updated_at: now,
+      })
       .eq("id", r.id);
-    await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "REPLY", meta: { subject: (m.subject ?? "").slice(0, 120) } });
+    if (negative) await db.from("outreach_suppressions").upsert({ kind: "EMAIL", value: email, reason: "UNSUBSCRIBE", note: "A répondu non à une campagne" }, { onConflict: "kind,value", ignoreDuplicates: true });
+    await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), negative } });
+    await notifyClient(db, r.campaign_id, r.prospect_id, excerpt, negative).catch((e) => logServerError("outreach reply notify", e));
     replies++;
   }
   if (fresh.length) await db.from("platform_settings").upsert({ key: CURSOR_KEY, value: { last: fresh[fresh.length - 1].created_at }, description: "Dernière réponse de prospect traitée" });
   return { replies, auto };
+}
+
+async function fetchReplyText(key: string, id: string): Promise<string> {
+  try {
+    const res = await fetch(`https://api.resend.com/emails/receiving/${id}`, { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" });
+    if (!res.ok) return "";
+    const j = (await res.json()) as { text?: string | null; html?: string | null };
+    return j.text ?? (j.html ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ");
+  } catch {
+    return "";
+  }
+}
+
+/** Le client est prévenu dans son espace (la réponse lui arrive aussi directement par e-mail). */
+async function notifyClient(db: Db, campaignId: string, prospectId: string, excerpt: string, negative: boolean) {
+  const { data: camp } = await db.from("outreach_campaigns").select("boost_id").eq("id", campaignId).maybeSingle();
+  if (!camp?.boost_id) return;
+  const [{ data: boost }, { data: prospect }] = await Promise.all([
+    db.from("visibility_boosts").select("id, company_id").eq("id", camp.boost_id).maybeSingle(),
+    db.from("outreach_prospects").select("name, email").eq("id", prospectId).maybeSingle(),
+  ]);
+  if (!boost) return;
+  const { data: members } = await db.from("company_members").select("user_id").eq("company_id", boost.company_id);
+  const who = (prospect?.name ?? "Une entreprise").slice(0, 80);
+  const rows = (members ?? []).map((m) => ({
+    user_id: m.user_id,
+    type: "campaign_reply",
+    title: negative ? `${who} a répondu : pas intéressé pour le moment` : `${who} a répondu à votre campagne`,
+    body: [excerpt ? `« ${excerpt.slice(0, 200)} »` : null, !negative && prospect?.email ? `Contact : ${prospect.email}. Nous lui avons envoyé votre page pour être mis en relation.` : null].filter(Boolean).join(" "),
+    link: `/dashboard/visibilite/${boost.id}`,
+  }));
+  if (rows.length) await db.from("notifications").insert(rows);
 }
