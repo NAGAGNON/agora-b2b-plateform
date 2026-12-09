@@ -3,7 +3,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { founderOffer, founderOpen, founderSeatsTaken, seatsLeft } from "@/lib/billing/founder";
+import {
+  founderOffer,
+  founderOpen,
+  founderSeatsTaken,
+  seatsLeft,
+} from "@/lib/billing/founder";
 import { logServerError } from "@/lib/errors";
 import { selectAll } from "@/lib/outreach/data";
 import { emptySeoSnapshot, type SeoSnapshot } from "@/lib/seo-snapshot";
@@ -20,25 +25,49 @@ export const REPORT_MODEL = "claude-haiku-5-5"; // Haiku : rapide et économique
 
 export const ReportSchema = z.object({
   titre: z.string().describe("Une phrase qui résume la journée jusqu'ici"),
-  resume: z.string().describe("2 à 4 phrases : ce qui s'est passé aujourd'hui et ce qui se passe en ce moment"),
+  resume: z
+    .string()
+    .describe(
+      "2 à 4 phrases : ce qui s'est passé aujourd'hui et ce qui se passe en ce moment",
+    ),
   points_forts: z
     .array(z.object({ domaine: z.string(), constat: z.string() }))
-    .describe("1 à 6 éléments qui ont bien fonctionné (domaine : Audience, Outreach, Référencement naturel, Collecte, Articles, Inscriptions…)"),
-  points_faibles: z.array(z.object({ domaine: z.string(), constat: z.string() })).describe("0 à 6 éléments décevants, en panne ou à surveiller"),
+    .describe(
+      "1 à 6 éléments qui ont bien fonctionné (domaine : Audience, Outreach, Référencement naturel, Collecte, Articles, Inscriptions…)",
+    ),
+  points_faibles: z
+    .array(z.object({ domaine: z.string(), constat: z.string() }))
+    .describe("0 à 6 éléments décevants, en panne ou à surveiller"),
   automatique: z
     .array(z.object({ domaine: z.string(), bilan: z.string() }))
-    .describe("Bilan de chaque tâche automatique du jour : Collecte des opportunités, Outreach, Référencement naturel, Articles, E-mails et alertes"),
-  recommandations: z.array(z.string()).describe("1 à 5 actions concrètes et réalistes pour le propriétaire"),
+    .describe(
+      "Bilan de chaque tâche automatique du jour : Collecte des opportunités, Outreach, Référencement naturel, Articles, E-mails et alertes",
+    ),
+  recommandations: z
+    .array(z.string())
+    .describe("1 à 5 actions concrètes et réalistes pour le propriétaire"),
 });
 export type DailySummary = z.infer<typeof ReportSchema>;
 
-const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const hm = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(d);
+const ymd = (d: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const hm = (d: Date) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
 
 /** Minuit (heure de Paris) du jour donné, en instant UTC. */
 export function parisDayStart(day: string): Date {
   const utcMidnight = new Date(`${day}T00:00:00Z`);
-  const parisHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(utcMidnight));
+  const parisHour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Paris",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(utcMidnight),
+  );
   return new Date(utcMidnight.getTime() - parisHour * 3_600_000);
 }
 export const parisToday = (now = new Date()) => ymd(now);
@@ -55,30 +84,75 @@ type Window = {
   alerts: number;
   outbound: number;
   searches: number;
-  channels: { channel: string; visits: number; pages_per_visit: number; bounce_rate: number }[];
+  channels: {
+    channel: string;
+    visits: number;
+    pages_per_visit: number;
+    bounce_rate: number;
+  }[];
   search_engines: { engine: string; visits: number }[];
-  sections: { section: string; views: number; visits: number; avg_duration_s: number }[];
-  pages: { path: string; views: number; visits: number; avg_duration_s: number }[];
+  sections: {
+    section: string;
+    views: number;
+    visits: number;
+    avg_duration_s: number;
+  }[];
+  pages: {
+    path: string;
+    views: number;
+    visits: number;
+    avg_duration_s: number;
+  }[];
   landing: { path: string; visits: number; bounce_rate: number }[];
   hourly: { hour: number; visits: number }[];
-  daily: { day: string; visits: number; page_views: number; seo: number; outreach: number }[];
+  daily: {
+    day: string;
+    visits: number;
+    page_views: number;
+    seo: number;
+    outreach: number;
+  }[];
 };
 
 const AI_HINT = "chatgpt";
-const channelVisits = (w: Window, prefix: string) => w.channels.filter((c) => c.channel.startsWith(prefix)).reduce((s, c) => s + c.visits, 0);
+const channelVisits = (w: Window, prefix: string) =>
+  w.channels
+    .filter((c) => c.channel.startsWith(prefix))
+    .reduce((s, c) => s + c.visits, 0);
 
 /** Impact des envois ciblés pour chaque besoin ouvert publié par un client. */
-async function needImpact(db: ReturnType<typeof createAdminClient>, sinceIso: string) {
+async function needImpact(
+  db: ReturnType<typeof createAdminClient>,
+  sinceIso: string,
+) {
   const { needMetrics } = await import("@/lib/needs");
-  const { data: needs } = await db.from("opportunities").select("id, title, company:companies(name)").eq("origin", "INTERNAL").eq("status", "PUBLISHED").eq("is_demo", false).order("published_at", { ascending: false }).limit(10);
+  const { data: needs } = await db
+    .from("opportunities")
+    .select("id, title, company:companies(name)")
+    .eq("origin", "INTERNAL")
+    .eq("status", "PUBLISHED")
+    .eq("is_demo", false)
+    .order("published_at", { ascending: false })
+    .limit(10);
   const out = [];
   for (const o of needs ?? []) {
     const m = await needMetrics(db, o.id);
-    const { data: nc } = await db.from("need_campaigns").select("outreach_campaign_id").eq("opportunity_id", o.id).maybeSingle();
+    const { data: nc } = await db
+      .from("need_campaigns")
+      .select("outreach_campaign_id")
+      .eq("opportunity_id", o.id)
+      .maybeSingle();
     const { count: today } = nc?.outreach_campaign_id
-      ? await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", nc.outreach_campaign_id).eq("status", "SENT").gte("sent_at", sinceIso)
+      ? await db
+          .from("outreach_recipients")
+          .select("id", { count: "exact", head: true })
+          .eq("campaign_id", nc.outreach_campaign_id)
+          .eq("status", "SENT")
+          .gte("sent_at", sinceIso)
       : { count: 0 };
-    const company = Array.isArray(o.company) ? o.company[0]?.name : (o.company as { name: string } | null)?.name;
+    const company = Array.isArray(o.company)
+      ? o.company[0]?.name
+      : (o.company as { name: string } | null)?.name;
     out.push({
       titre: o.title,
       entreprise: company ?? null,
@@ -88,7 +162,8 @@ async function needImpact(db: ReturnType<typeof createAdminClient>, sinceIso: st
       inscrits_venus_des_emails: m.emailsSignups,
       vues_du_besoin: m.views,
       clics_envoyer_un_message: m.messageClicks,
-      messages_et_reponses_recus: m.conversations + m.interests + m.proposals + m.contacts,
+      messages_et_reponses_recus:
+        m.conversations + m.interests + m.proposals + m.contacts,
       dont_messages_sans_compte: m.contacts,
     });
   }
@@ -100,12 +175,24 @@ async function launchFacts(db: ReturnType<typeof createAdminClient>) {
   const offer = await founderOffer(db);
   if (!offer.enabled) return { statut: "pas encore lancée" };
   const now = new Date().toISOString();
-  const [{ count: trials }, { count: ended }, taken, { count: paying }] = await Promise.all([
-    db.from("companies").select("id", { count: "exact", head: true }).eq("plan_code", "FREE").gt("trial_ends_at", now),
-    db.from("companies").select("id", { count: "exact", head: true }).eq("plan_code", "FREE").lte("trial_ends_at", now),
-    founderSeatsTaken(db),
-    db.from("subscriptions").select("id", { count: "exact", head: true }).in("status", ["active", "trialing", "past_due"]),
-  ]);
+  const [{ count: trials }, { count: ended }, taken, { count: paying }] =
+    await Promise.all([
+      db
+        .from("companies")
+        .select("id", { count: "exact", head: true })
+        .eq("plan_code", "FREE")
+        .gt("trial_ends_at", now),
+      db
+        .from("companies")
+        .select("id", { count: "exact", head: true })
+        .eq("plan_code", "FREE")
+        .lte("trial_ends_at", now),
+      founderSeatsTaken(db),
+      db
+        .from("subscriptions")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["active", "trialing", "past_due"]),
+    ]);
   return {
     statut: founderOpen(offer) ? "en cours" : "terminée",
     fin: offer.endsAt,
@@ -119,18 +206,55 @@ async function launchFacts(db: ReturnType<typeof createAdminClient>) {
 
 /** Faits de la journée (heure de Paris), jusqu'à l'instant présent. */
 /** Retours des campagnes de visibilité depuis `since`, par client (seuls les clients avec au moins un retour). */
-async function clientReturns(db: ReturnType<typeof createAdminClient>, since: string) {
-  const { data: boosts } = await db.from("visibility_boosts").select("id, company_id, companies(name)").eq("target", "COMPANY").eq("status", "ACTIVE");
-  const out: { client: string; reponses: number; mises_en_relation: number; fiches_ouvertes: number }[] = [];
+async function clientReturns(
+  db: ReturnType<typeof createAdminClient>,
+  since: string,
+) {
+  const { data: boosts } = await db
+    .from("visibility_boosts")
+    .select("id, company_id, companies(name)")
+    .eq("target", "COMPANY")
+    .eq("status", "ACTIVE");
+  const out: {
+    client: string;
+    reponses: number;
+    mises_en_relation: number;
+    fiches_ouvertes: number;
+  }[] = [];
   for (const b of boosts ?? []) {
-    const { data: camp } = await db.from("outreach_campaigns").select("id").eq("boost_id", b.id).maybeSingle();
+    const { data: camp } = await db
+      .from("outreach_campaigns")
+      .select("id")
+      .eq("boost_id", b.id)
+      .maybeSingle();
     if (!camp) continue;
-    const [{ count: rep }, { count: intro }, { count: clicks }] = await Promise.all([
-      db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).gte("replied_at", since),
-      db.from("company_contacts").select("id", { count: "exact", head: true }).eq("company_id", b.company_id).not("outreach_recipient_id", "is", null).gte("created_at", since),
-      db.from("outreach_events").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).eq("type", "CLICK").gte("created_at", since),
-    ]);
-    if (rep || intro || clicks) out.push({ client: (b.companies as { name?: string } | null)?.name ?? "Client", reponses: rep ?? 0, mises_en_relation: intro ?? 0, fiches_ouvertes: clicks ?? 0 });
+    const [{ count: rep }, { count: intro }, { count: clicks }] =
+      await Promise.all([
+        db
+          .from("outreach_recipients")
+          .select("id", { count: "exact", head: true })
+          .eq("campaign_id", camp.id)
+          .gte("replied_at", since),
+        db
+          .from("company_contacts")
+          .select("id", { count: "exact", head: true })
+          .eq("company_id", b.company_id)
+          .not("outreach_recipient_id", "is", null)
+          .gte("created_at", since),
+        db
+          .from("outreach_events")
+          .select("id", { count: "exact", head: true })
+          .eq("campaign_id", camp.id)
+          .eq("type", "CLICK")
+          .gte("created_at", since),
+      ]);
+    if (rep || intro || clicks)
+      out.push({
+        client: (b.companies as { name?: string } | null)?.name ?? "Client",
+        reponses: rep ?? 0,
+        mises_en_relation: intro ?? 0,
+        fiches_ouvertes: clicks ?? 0,
+      });
   }
   return out;
 }
@@ -140,69 +264,232 @@ export async function buildDailyFacts(now = new Date()) {
   const day = ymd(now);
   const start = parisDayStart(day);
   // Minuit de Paris N jours plus tôt (journées de 23 ou 25 h aux changements d'heure)
-  const daysBefore = (n: number) => parisDayStart(ymd(new Date(start.getTime() - n * 86_400_000 + 12 * 3_600_000)));
+  const daysBefore = (n: number) =>
+    parisDayStart(
+      ymd(new Date(start.getTime() - n * 86_400_000 + 12 * 3_600_000)),
+    );
   const yStart = daysBefore(1);
   const weekStart = daysBefore(7);
   const iso = start.toISOString();
-  const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
+  const count = async (q: PromiseLike<{ count: number | null }>) =>
+    (await q).count ?? 0;
 
-  const [{ data: seoRaw }, todayW, yesterdayW, weekW, campaign, events, sentToday, discovered, found, runs, newOpps, articles, users, companies, subs, cron, outreachSettings, manualCampaigns, campaignsToday, sentRows, bounces, oppRows] = await Promise.all([
+  const [
+    { data: seoRaw },
+    todayW,
+    yesterdayW,
+    weekW,
+    campaign,
+    events,
+    sentToday,
+    discovered,
+    found,
+    runs,
+    newOpps,
+    articles,
+    users,
+    companies,
+    subs,
+    cron,
+    outreachSettings,
+    manualCampaigns,
+    campaignsToday,
+    sentRows,
+    bounces,
+    oppRows,
+  ] = await Promise.all([
     db.rpc("seo_snapshot", { p_now: now.toISOString() }),
     db.rpc("audience_window", { p_from: iso, p_to: now.toISOString() }),
     db.rpc("audience_window", { p_from: yStart.toISOString(), p_to: iso }),
     db.rpc("audience_window", { p_from: weekStart.toISOString(), p_to: iso }),
-    db.from("outreach_campaigns").select("id, status, stats, report").eq("campaign_date", day).eq("kind", "AUTO").maybeSingle(),
-    selectAll((from, to) => db.from("outreach_events").select("type").gte("created_at", iso).order("id").range(from, to)).then((data) => ({ data })),
-    count(db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("status", "SENT").gte("sent_at", iso)),
-    count(db.from("outreach_prospects").select("id", { count: "exact", head: true }).gte("created_at", iso)),
-    count(db.from("outreach_prospects").select("id", { count: "exact", head: true }).eq("enrichment_status", "FOUND").gte("enriched_at", iso)),
-    db.from("source_sync_runs").select("status, fetched, created, updated, errors, source:external_sources(name)").gte("started_at", iso),
-    count(db.from("opportunities").select("id", { count: "exact", head: true }).gte("created_at", iso)),
-    db.from("articles").select("title, slug").eq("status", "PUBLISHED").gte("published_at", iso),
+    db
+      .from("outreach_campaigns")
+      .select("id, status, stats, report")
+      .eq("campaign_date", day)
+      .eq("kind", "AUTO")
+      .maybeSingle(),
+    selectAll((from, to) =>
+      db
+        .from("outreach_events")
+        .select("type")
+        .gte("created_at", iso)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data })),
+    count(
+      db
+        .from("outreach_recipients")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "SENT")
+        .gte("sent_at", iso),
+    ),
+    count(
+      db
+        .from("outreach_prospects")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", iso),
+    ),
+    count(
+      db
+        .from("outreach_prospects")
+        .select("id", { count: "exact", head: true })
+        .eq("enrichment_status", "FOUND")
+        .gte("enriched_at", iso),
+    ),
+    db
+      .from("source_sync_runs")
+      .select(
+        "status, fetched, created, updated, errors, source:external_sources(name)",
+      )
+      .gte("started_at", iso),
+    count(
+      db
+        .from("opportunities")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", iso),
+    ),
+    db
+      .from("articles")
+      .select("title, slug")
+      .eq("status", "PUBLISHED")
+      .gte("published_at", iso),
     // Chiffre de référence des inscriptions : comptes créés, hors comptes de l'équipe et de test
-    count(db.from("users").select("id", { count: "exact", head: true }).eq("is_internal", false).eq("is_demo", false).gte("created_at", iso)),
-    count(db.from("companies").select("id", { count: "exact", head: true }).eq("is_demo", false).gte("created_at", iso)),
+    count(
+      db
+        .from("users")
+        .select("id", { count: "exact", head: true })
+        .eq("is_internal", false)
+        .eq("is_demo", false)
+        .gte("created_at", iso),
+    ),
+    count(
+      db
+        .from("companies")
+        .select("id", { count: "exact", head: true })
+        .eq("is_demo", false)
+        .gte("created_at", iso),
+    ),
     db.from("subscriptions").select("plan_code, status").gte("created_at", iso),
-    db.from("platform_settings").select("value").eq("key", "private.cron").maybeSingle(),
-    db.from("outreach_settings").select("dry_run, require_validation, daily_send_cap, total_daily_send_cap, need_daily_send_cap, hourly_send_cap, send_ramp_enabled, send_ramp_target").eq("id", true).maybeSingle(),
-    count(db.from("outreach_campaigns").select("id", { count: "exact", head: true }).eq("campaign_date", day).eq("kind", "MANUAL")),
-    db.from("outreach_campaigns").select("id, kind, launched_by, status, created_at").eq("campaign_date", day).order("created_at"),
-    selectAll((from, to) => db.from("outreach_recipients").select("campaign_id").eq("status", "SENT").gte("sent_at", iso).order("id").range(from, to)).then((data) => ({ data })),
-    count(db.from("outreach_suppressions").select("id", { count: "exact", head: true }).eq("reason", "BOUNCE").gte("created_at", iso)),
-    selectAll((from, to) => db.from("opportunities").select("sector_slug, region").gte("created_at", iso).order("id").range(from, to)).then((data) => ({ data })),
+    db
+      .from("platform_settings")
+      .select("value")
+      .eq("key", "private.cron")
+      .maybeSingle(),
+    db
+      .from("outreach_settings")
+      .select(
+        "dry_run, require_validation, daily_send_cap, total_daily_send_cap, need_daily_send_cap, hourly_send_cap, send_ramp_enabled, send_ramp_target",
+      )
+      .eq("id", true)
+      .maybeSingle(),
+    count(
+      db
+        .from("outreach_campaigns")
+        .select("id", { count: "exact", head: true })
+        .eq("campaign_date", day)
+        .eq("kind", "MANUAL"),
+    ),
+    db
+      .from("outreach_campaigns")
+      .select("id, kind, launched_by, status, created_at")
+      .eq("campaign_date", day)
+      .order("created_at"),
+    selectAll((from, to) =>
+      db
+        .from("outreach_recipients")
+        .select("campaign_id")
+        .eq("status", "SENT")
+        .gte("sent_at", iso)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data })),
+    count(
+      db
+        .from("outreach_suppressions")
+        .select("id", { count: "exact", head: true })
+        .eq("reason", "BOUNCE")
+        .gte("created_at", iso),
+    ),
+    selectAll((from, to) =>
+      db
+        .from("opportunities")
+        .select("sector_slug, region")
+        .gte("created_at", iso)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data })),
   ]);
   if (todayW.error) throw todayW.error;
   const t = todayW.data as unknown as Window;
   const y = yesterdayW.data as unknown as Window | null;
   const w = weekW.data as unknown as Window | null;
   // Inscriptions du jour arrivées depuis un assistant IA (lien étiqueté chatgpt.com, perplexity…)
-  const { data: newUsers } = await db.from("users").select("signup_visit").eq("is_internal", false).eq("is_demo", false).gte("created_at", iso).not("signup_visit", "is", null).limit(500);
-  const visits = (newUsers ?? []).map((u) => u.signup_visit).filter((v): v is string => Boolean(v));
+  const { data: newUsers } = await db
+    .from("users")
+    .select("signup_visit")
+    .eq("is_internal", false)
+    .eq("is_demo", false)
+    .gte("created_at", iso)
+    .not("signup_visit", "is", null)
+    .limit(500);
+  const visits = (newUsers ?? [])
+    .map((u) => u.signup_visit)
+    .filter((v): v is string => Boolean(v));
   const { data: aiViews } = visits.length
-    ? await db.from("page_views").select("session_id").in("session_id", visits).or(`source.ilike.%${AI_HINT}%,referrer_host.ilike.%${AI_HINT}%,source.ilike.%perplexity%,referrer_host.ilike.%perplexity%,source.ilike.%copilot%,source.ilike.%gemini%`)
+    ? await db
+        .from("page_views")
+        .select("session_id")
+        .in("session_id", visits)
+        .or(
+          `source.ilike.%${AI_HINT}%,referrer_host.ilike.%${AI_HINT}%,source.ilike.%perplexity%,referrer_host.ilike.%perplexity%,source.ilike.%copilot%,source.ilike.%gemini%`,
+        )
     : { data: [] };
   const aiSignups = new Set((aiViews ?? []).map((v) => v.session_id)).size;
 
   const evCount: Record<string, number> = {};
-  for (const e of events.data ?? []) evCount[e.type] = (evCount[e.type] ?? 0) + 1;
+  for (const e of events.data ?? [])
+    evCount[e.type] = (evCount[e.type] ?? 0) + 1;
   const stats = (campaign.data?.stats ?? {}) as Record<string, number>;
-  const cronValue = (cron.data?.value ?? {}) as { last_run_at?: string; failed_steps?: string[]; history?: { at: string; passe?: string; failed_steps?: string[] }[] };
+  const cronValue = (cron.data?.value ?? {}) as {
+    last_run_at?: string;
+    failed_steps?: string[];
+    history?: { at: string; passe?: string; failed_steps?: string[] }[];
+  };
   const sentByCampaign: Record<string, number> = {};
-  for (const r of sentRows.data ?? []) if (r.campaign_id) sentByCampaign[r.campaign_id] = (sentByCampaign[r.campaign_id] ?? 0) + 1;
+  for (const r of sentRows.data ?? [])
+    if (r.campaign_id)
+      sentByCampaign[r.campaign_id] = (sentByCampaign[r.campaign_id] ?? 0) + 1;
   // Campagnes créées un autre jour qui ont envoyé aujourd'hui (e-mails dédiés aux besoins des clients)
   const todayIds = new Set((campaignsToday.data ?? []).map((c) => c.id));
-  const olderIds = Object.keys(sentByCampaign).filter((id) => !todayIds.has(id));
-  const { data: olderCampaigns } = olderIds.length ? await db.from("outreach_campaigns").select("id, kind, launched_by, status, created_at").in("id", olderIds) : { data: [] };
+  const olderIds = Object.keys(sentByCampaign).filter(
+    (id) => !todayIds.has(id),
+  );
+  const { data: olderCampaigns } = olderIds.length
+    ? await db
+        .from("outreach_campaigns")
+        .select("id, kind, launched_by, status, created_at")
+        .in("id", olderIds)
+    : { data: [] };
   const top = (values: (string | null)[], n = 6) => {
     const m = new Map<string, number>();
     for (const v of values) if (v) m.set(v, (m.get(v) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([nom, nombre]) => ({ nom, nombre }));
+    return [...m.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, n)
+      .map(([nom, nombre]) => ({ nom, nombre }));
   };
   const os = outreachSettings.data;
   const seo = (seoRaw as unknown as SeoSnapshot | null) ?? emptySeoSnapshot();
   // Retour des inscrits (jours de visite enregistrés) : à 7 et 30 jours après l'inscription
   const { data: rrRaw } = await db.rpc("return_rates");
-  const rr = rrRaw as { eligible7: number; returned7: number; eligible30: number; returned30: number; active7: number; visits_today: number } | null;
+  const rr = rrRaw as {
+    eligible7: number;
+    returned7: number;
+    eligible30: number;
+    returned30: number;
+    active7: number;
+    visits_today: number;
+  } | null;
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
   // Besoins publiés par les clients : impact de l'envoi ciblé (chiffres enregistrés uniquement)
   const besoins = await needImpact(db, iso).catch((e) => {
@@ -211,10 +498,12 @@ export async function buildDailyFacts(now = new Date()) {
   });
 
   // Campagnes de visibilité : retours obtenus par chaque client (réponses, mises en relation, fiches ouvertes) sur 24 h
-  const retoursClients = await clientReturns(db, yStart.toISOString()).catch((e) => {
-    logServerError("daily report client returns", e);
-    return [];
-  });
+  const retoursClients = await clientReturns(db, yStart.toISOString()).catch(
+    (e) => {
+      logServerError("daily report client returns", e);
+      return [];
+    },
+  );
 
   return {
     date: day,
@@ -240,36 +529,112 @@ export async function buildDailyFacts(now = new Date()) {
         duree_moyenne_secondes: t.avg_duration_s,
         pages_par_visite: t.pages_per_visit,
         taux_de_rebond_pourcent: t.bounce_rate,
-        canaux: t.channels.map((c) => ({ canal: c.channel, visites: c.visits })),
-        moteurs_de_recherche: t.search_engines.map((e) => ({ moteur: e.engine, visites: e.visits })),
-        rubriques: t.sections.slice(0, 8).map((s) => ({ rubrique: s.section, pages_vues: s.views })),
-        pages_les_plus_vues: t.pages.slice(0, 8).map((p) => ({ page: p.path, vues: p.views })),
-        pages_d_entree: t.landing.slice(0, 5).map((p) => ({ page: p.path, visites: p.visits })),
-        heure_la_plus_active: t.visits > 0 ? t.hourly.reduce((a, b) => (b.visits > a.visits ? b : a)).hour : null,
+        canaux: t.channels.map((c) => ({
+          canal: c.channel,
+          visites: c.visits,
+        })),
+        moteurs_de_recherche: t.search_engines.map((e) => ({
+          moteur: e.engine,
+          visites: e.visits,
+        })),
+        rubriques: t.sections
+          .slice(0, 8)
+          .map((s) => ({ rubrique: s.section, pages_vues: s.views })),
+        pages_les_plus_vues: t.pages
+          .slice(0, 8)
+          .map((p) => ({ page: p.path, vues: p.views })),
+        pages_d_entree: t.landing
+          .slice(0, 5)
+          .map((p) => ({ page: p.path, visites: p.visits })),
+        heure_la_plus_active:
+          t.visits > 0
+            ? t.hourly.reduce((a, b) => (b.visits > a.visits ? b : a)).hour
+            : null,
       },
-      hier_journee_complete: y ? { visites: y.visits, pages_vues: y.page_views, visites_moteurs_de_recherche: channelVisits(y, "Moteurs"), visites_outreach: channelVisits(y, "Outreach") } : null,
-      moyenne_7_derniers_jours: w ? { visites_par_jour: Math.round(w.visits / 7), visites_moteurs_par_jour: Math.round(channelVisits(w, "Moteurs") / 7) } : null,
+      hier_journee_complete: y
+        ? {
+            visites: y.visits,
+            pages_vues: y.page_views,
+            visites_moteurs_de_recherche: channelVisits(y, "Moteurs"),
+            visites_outreach: channelVisits(y, "Outreach"),
+          }
+        : null,
+      moyenne_7_derniers_jours: w
+        ? {
+            visites_par_jour: Math.round(w.visits / 7),
+            visites_moteurs_par_jour: Math.round(
+              channelVisits(w, "Moteurs") / 7,
+            ),
+          }
+        : null,
     },
-    actions_des_visiteurs: { inscriptions: t.signups, recherches: t.searches, interets_manifestes: t.interests, reponses_envoyees: t.proposals, alertes_creees: t.alerts, clics_vers_les_sources: t.outbound },
-    plateforme: { nouveaux_comptes: users, nouvelles_entreprises: companies, nouveaux_abonnements: (subs.data ?? []).map((s) => ({ formule: s.plan_code, statut: s.status })) },
+    actions_des_visiteurs: {
+      inscriptions: t.signups,
+      recherches: t.searches,
+      interets_manifestes: t.interests,
+      reponses_envoyees: t.proposals,
+      alertes_creees: t.alerts,
+      clics_vers_les_sources: t.outbound,
+    },
+    plateforme: {
+      nouveaux_comptes: users,
+      nouvelles_entreprises: companies,
+      nouveaux_abonnements: (subs.data ?? []).map((s) => ({
+        formule: s.plan_code,
+        statut: s.status,
+      })),
+    },
     offre_de_lancement: await launchFacts(db),
     outreach: {
-      mode: outreachSettings.data ? (outreachSettings.data.dry_run ? "simulation" : outreachSettings.data.require_validation ? "réel avec validation manuelle" : "réel et automatique") : "inconnu",
+      mode: outreachSettings.data
+        ? outreachSettings.data.dry_run
+          ? "simulation"
+          : outreachSettings.data.require_validation
+            ? "réel avec validation manuelle"
+            : "réel et automatique"
+        : "inconnu",
       // Prospection générale (sélections d'opportunités) : arrêtée volontairement quand le plafond est à 0.
       // Seuls les e-mails dédiés aux besoins publiés par les clients partent alors.
-      prospection_generale: os ? (os.total_daily_send_cap === 0 || os.daily_send_cap === 0 ? "en pause volontaire (décision du propriétaire) : les campagnes générales restent sans envoi, c'est normal et il ne faut pas les lancer" : "active") : null,
-      emails_besoins_clients_par_besoin_et_par_jour: os?.need_daily_send_cap ?? null,
+      prospection_generale: os
+        ? os.total_daily_send_cap === 0 || os.daily_send_cap === 0
+          ? "en pause volontaire (décision du propriétaire) : les campagnes générales restent sans envoi, c'est normal et il ne faut pas les lancer"
+          : "active"
+        : null,
+      emails_besoins_clients_par_besoin_et_par_jour:
+        os?.need_daily_send_cap ?? null,
       limite_envois_par_jour: os?.total_daily_send_cap ?? null,
       limite_envois_par_heure: os?.hourly_send_cap ?? null,
-      montee_en_charge: os ? (os.send_ramp_enabled ? `automatique, objectif ${os.send_ramp_target} par jour` : "désactivée") : null,
+      montee_en_charge: os
+        ? os.send_ramp_enabled
+          ? `automatique, objectif ${os.send_ramp_target} par jour`
+          : "désactivée"
+        : null,
       campagnes_lancees_manuellement_aujourdhui: manualCampaigns,
-      campagnes_du_jour: [...(campaignsToday.data ?? []), ...(olderCampaigns ?? [])].map((c) => ({
-        type: c.kind === "NEED" ? "besoin client" : c.kind === "AUTO" ? "automatique" : c.launched_by ? "manuelle" : "complémentaire",
-        heure: todayIds.has(c.id) ? hm(new Date(c.created_at)) : "créée un jour précédent, envoie chaque jour",
+      campagnes_du_jour: [
+        ...(campaignsToday.data ?? []),
+        ...(olderCampaigns ?? []),
+      ].map((c) => ({
+        type:
+          c.kind === "NEED"
+            ? "besoin client"
+            : c.kind === "AUTO"
+              ? "automatique"
+              : c.launched_by
+                ? "manuelle"
+                : "complémentaire",
+        heure: todayIds.has(c.id)
+          ? hm(new Date(c.created_at))
+          : "créée un jour précédent, envoie chaque jour",
         statut: c.status,
         emails_envoyes: sentByCampaign[c.id] ?? 0,
       })),
-      campagne_du_jour: campaign.data ? { statut: campaign.data.status, statistiques: stats, journal: (campaign.data.report ?? "").split("\n").slice(-8) } : null,
+      campagne_du_jour: campaign.data
+        ? {
+            statut: campaign.data.status,
+            statistiques: stats,
+            journal: (campaign.data.report ?? "").split("\n").slice(-8),
+          }
+        : null,
       entreprises_decouvertes_aujourdhui: discovered,
       adresses_email_trouvees_aujourdhui: found,
       emails_envoyes_aujourdhui: sentToday,
@@ -305,20 +670,33 @@ export async function buildDailyFacts(now = new Date()) {
     referencement_naturel: {
       visites_depuis_les_moteurs_aujourdhui: channelVisits(t, "Moteurs"),
       // ChatGPT, Perplexity… : visites et inscriptions venues des assistants IA
-      visites_depuis_les_assistants_ia_aujourdhui: channelVisits(t, "Assistants IA"),
-      visites_depuis_les_assistants_ia_hier: y ? channelVisits(y, "Assistants IA") : null,
-      visites_depuis_les_assistants_ia_par_jour_sur_7_jours: w ? Math.round(channelVisits(w, "Assistants IA") / 7) : null,
+      visites_depuis_les_assistants_ia_aujourdhui: channelVisits(
+        t,
+        "Assistants IA",
+      ),
+      visites_depuis_les_assistants_ia_hier: y
+        ? channelVisits(y, "Assistants IA")
+        : null,
+      visites_depuis_les_assistants_ia_par_jour_sur_7_jours: w
+        ? Math.round(channelVisits(w, "Assistants IA") / 7)
+        : null,
       inscriptions_venues_des_assistants_ia_aujourdhui: aiSignups,
       articles_publies_aujourdhui: (articles.data ?? []).map((a) => a.title),
-      vues_des_analyses: t.sections.find((s) => s.section.startsWith("Analyses"))?.views ?? 0,
-      vues_des_pages_regions_secteurs: t.sections.find((s) => s.section.startsWith("Pages régions"))?.views ?? 0,
+      vues_des_analyses:
+        t.sections.find((s) => s.section.startsWith("Analyses"))?.views ?? 0,
+      vues_des_pages_regions_secteurs:
+        t.sections.find((s) => s.section.startsWith("Pages régions"))?.views ??
+        0,
     },
     google_articles_inscriptions: {
       visites_depuis_google: {
         aujourdhui: seo.google.today,
         hier: seo.google.yesterday,
         sept_derniers_jours: seo.google.last_7_days,
-        pages_d_arrivee_aujourdhui: seo.google.landing_today.map((p) => ({ page: p.path, visites: p.visits })),
+        pages_d_arrivee_aujourdhui: seo.google.landing_today.map((p) => ({
+          page: p.path,
+          visites: p.visits,
+        })),
       },
       articles_publies_hier_et_aujourdhui: seo.articles.map((a) => ({
         titre: a.title,
@@ -332,16 +710,31 @@ export async function buildDailyFacts(now = new Date()) {
         nombre: seo.signups.today,
         venues_de_la_prospection: seo.signups.from_outreach,
         // Noms : affichés dans l'e-mail uniquement, jamais transmis à la rédaction automatique
-        par_provenance: (seo.signups.by_origin ?? []).map((x) => ({ provenance: x.origin, inscriptions: x.count })),
-        liste: seo.signups.list.map((u) => ({ nom: u.name, entreprise: u.company, heure: hm(new Date(u.at)), via_prospection: u.from_outreach, provenance: u.origin ?? null })),
+        par_provenance: (seo.signups.by_origin ?? []).map((x) => ({
+          provenance: x.origin,
+          inscriptions: x.count,
+        })),
+        liste: seo.signups.list.map((u) => ({
+          nom: u.name,
+          entreprise: u.company,
+          heure: hm(new Date(u.at)),
+          via_prospection: u.from_outreach,
+          provenance: u.origin ?? null,
+        })),
       },
     },
     taches_automatiques: {
-      derniere_execution_tache_quotidienne: cronValue.last_run_at ? `${ymd(new Date(cronValue.last_run_at))} ${hm(new Date(cronValue.last_run_at))}` : null,
+      derniere_execution_tache_quotidienne: cronValue.last_run_at
+        ? `${ymd(new Date(cronValue.last_run_at))} ${hm(new Date(cronValue.last_run_at))}`
+        : null,
       etapes_en_echec: cronValue.failed_steps ?? [],
       passages_du_jour: (cronValue.history ?? [])
         .filter((h) => ymd(new Date(h.at)) === day)
-        .map((h) => ({ heure: hm(new Date(h.at)), passage: h.passe ?? "matin", etapes_en_echec: h.failed_steps ?? [] })),
+        .map((h) => ({
+          heure: hm(new Date(h.at)),
+          passage: h.passe ?? "matin",
+          etapes_en_echec: h.failed_steps ?? [],
+        })),
     },
   };
 }
@@ -353,26 +746,48 @@ export type DailyFacts = Awaited<ReturnType<typeof buildDailyFacts>>;
  */
 export function factNumbersText(facts: unknown): string {
   return JSON.stringify(facts)
-    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, " ")
+    .replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      " ",
+    )
     .replace(/https?:\/\/[^"\s]+/g, " ")
     .replace(/"\/[^"\s]*"/g, '" "');
 }
 
 /** Nombres du bilan absents des faits (contrôle anti-invention). */
-export function unknownReportNumbers(s: DailySummary, facts: unknown): string[] {
-  const allowed = new Set((factNumbersText(facts).match(/\d+/g) ?? []).map((n) => String(Number(n))));
-  const text = [s.titre, s.resume, ...s.points_forts.map((p) => p.constat), ...s.points_faibles.map((p) => p.constat), ...s.automatique.map((a) => a.bilan), ...s.recommandations].join(" ");
-  const found = (text.replace(/(\d)[\s  ](?=\d{3}\b)/g, "$1").match(/\d+/g) ?? []).map((n) => String(Number(n)));
+export function unknownReportNumbers(
+  s: DailySummary,
+  facts: unknown,
+): string[] {
+  const allowed = new Set(
+    (factNumbersText(facts).match(/\d+/g) ?? []).map((n) => String(Number(n))),
+  );
+  const text = [
+    s.titre,
+    s.resume,
+    ...s.points_forts.map((p) => p.constat),
+    ...s.points_faibles.map((p) => p.constat),
+    ...s.automatique.map((a) => a.bilan),
+    ...s.recommandations,
+  ].join(" ");
+  const found = (
+    text.replace(/(\d)[\s  ](?=\d{3}\b)/g, "$1").match(/\d+/g) ?? []
+  ).map((n) => String(Number(n)));
   return [...new Set(found.filter((n) => !allowed.has(n)))];
 }
 
 /** Bilan des tâches automatiques trop pauvre (ligne manquante ou vide, ex. « x ») : à réécrire. */
 export function weakAutomatique(s: DailySummary): boolean {
-  return s.automatique.length < 3 || s.automatique.some((a) => a.bilan.trim().length < 15);
+  return (
+    s.automatique.length < 3 ||
+    s.automatique.some((a) => a.bilan.trim().length < 15)
+  );
 }
 
 /** Bilan factuel de secours pour les tâches automatiques, construit directement depuis les faits. */
-export function automatiqueFromFacts(facts: Pick<DailyFacts, "collecte" | "taches_automatiques">): DailySummary["automatique"] {
+export function automatiqueFromFacts(
+  facts: Pick<DailyFacts, "collecte" | "taches_automatiques">,
+): DailySummary["automatique"] {
   const c = facts.collecte;
   const errors = c.sources.reduce((n, x) => n + x.erreurs, 0);
   const failed = c.sources.filter((x) => x.statut !== "SUCCESS").length;
@@ -413,11 +828,30 @@ Le résumé peut faire jusqu'à 6 phrases. Les recommandations portent sur demai
 
 /** Faits transmis à la rédaction : sans nom de personne ni d'entreprise inscrite (données personnelles). */
 export function factsForModel(facts: DailyFacts) {
-  const { nombre, venues_de_la_prospection, par_provenance } = facts.google_articles_inscriptions.inscriptions_du_jour;
-  return { ...facts, besoins_publies: (facts.besoins_publies ?? []).map(({ entreprise: _e, ...b }) => b), google_articles_inscriptions: { ...facts.google_articles_inscriptions, inscriptions_du_jour: { nombre, venues_de_la_prospection, par_provenance } } };
+  const { nombre, venues_de_la_prospection, par_provenance } =
+    facts.google_articles_inscriptions.inscriptions_du_jour;
+  return {
+    ...facts,
+    besoins_publies: (facts.besoins_publies ?? []).map(
+      ({ entreprise: _e, ...b }) => b,
+    ),
+    google_articles_inscriptions: {
+      ...facts.google_articles_inscriptions,
+      inscriptions_du_jour: {
+        nombre,
+        venues_de_la_prospection,
+        par_provenance,
+      },
+    },
+  };
 }
 
-async function writeSummary(facts: DailyFacts, correction?: string, final = false, timeout = 110_000) {
+async function writeSummary(
+  facts: DailyFacts,
+  correction?: string,
+  final = false,
+  timeout = 110_000,
+) {
   // Délai borné, sans nouvel essai : la tâche du soir doit avoir le temps d'envoyer le rapport (limite de 300 s)
   const client = new Anthropic({ timeout, maxRetries: 0 });
   const response = await client.beta.messages.parse({
@@ -427,9 +861,17 @@ async function writeSummary(facts: DailyFacts, correction?: string, final = fals
     fallbacks: "default",
     output_config: { format: betaZodOutputFormat(ReportSchema) },
     system: final ? `${SYSTEM}\n\n${FINAL}` : SYSTEM,
-    messages: [{ role: "user", content: `Faits de la journée (JSON) :\n\n${JSON.stringify(factsForModel(facts), null, 2)}` + (correction ? `\n\nIMPORTANT : ${correction}` : "") }],
+    messages: [
+      {
+        role: "user",
+        content:
+          `Faits de la journée (JSON) :\n\n${JSON.stringify(factsForModel(facts), null, 2)}` +
+          (correction ? `\n\nIMPORTANT : ${correction}` : ""),
+      },
+    ],
   });
-  if (response.stop_reason === "refusal" || !response.parsed_output) throw new Error(`Analyse impossible (${response.stop_reason})`);
+  if (response.stop_reason === "refusal" || !response.parsed_output)
+    throw new Error(`Analyse impossible (${response.stop_reason})`);
   return { summary: response.parsed_output, model: response.model };
 }
 
@@ -437,45 +879,88 @@ async function writeSummary(facts: DailyFacts, correction?: string, final = fals
  * Calcule les faits du jour, rédige le bilan et l'enregistre (un bilan par jour, le plus
  * récent remplace le précédent). Sans clé ANTHROPIC_API_KEY, seuls les faits sont enregistrés.
  */
-export async function generateDailyReport(now = new Date(), { final = false }: { final?: boolean } = {}) {
+export async function generateDailyReport(
+  now = new Date(),
+  { final = false }: { final?: boolean } = {},
+) {
   const db = createAdminClient();
   const facts = await buildDailyFacts(now);
   let summary: DailySummary | null = null;
   let model: string | null = null;
   let note: string | null = null;
   let error: string | null = null;
-  if (!process.env.ANTHROPIC_API_KEY) error = "ANTHROPIC_API_KEY absente : chiffres affichés sans commentaire.";
+  if (!process.env.ANTHROPIC_API_KEY)
+    error = "ANTHROPIC_API_KEY absente : chiffres affichés sans commentaire.";
   else {
     try {
       // Rédaction bornée à 220 s au total (la tâche doit ensuite enregistrer et envoyer le rapport)
       const until = Date.now() + 220_000;
-      ({ summary, model } = await writeSummary(facts, undefined, final, 120_000));
+      ({ summary, model } = await writeSummary(
+        facts,
+        undefined,
+        final,
+        120_000,
+      ));
       let unknown = unknownReportNumbers(summary, facts);
       // Réécriture seulement s'il reste au moins une minute (sinon : nombres signalés « à vérifier »)
       if (unknown.length && until - Date.now() >= 60_000) {
-        ({ summary, model } = await writeSummary(facts, `une première version contenait des nombres absents des faits (${unknown.join(", ")}). Supprime-les ou remplace-les par des nombres présents dans les faits.`, final, until - Date.now()));
+        ({ summary, model } = await writeSummary(
+          facts,
+          `une première version contenait des nombres absents des faits (${unknown.join(", ")}). Supprime-les ou remplace-les par des nombres présents dans les faits.`,
+          final,
+          until - Date.now(),
+        ));
         unknown = unknownReportNumbers(summary, facts);
       }
       // Bilan des tâches incomplet (déjà vu : une seule ligne « x ») : une réécriture si le temps le permet
       if (weakAutomatique(summary) && until - Date.now() >= 60_000) {
-        const retry = await writeSummary(facts, "le bilan « automatique » était incomplet. Écris une ligne détaillée (au moins une phrase) pour chaque domaine : Collecte des opportunités, Outreach, Référencement naturel, Articles, E-mails et alertes.", final, until - Date.now()).catch(() => null);
-        if (retry && !weakAutomatique(retry.summary) && !unknownReportNumbers(retry.summary, facts).length) ({ summary, model } = retry);
+        const retry = await writeSummary(
+          facts,
+          "le bilan « automatique » était incomplet. Écris une ligne détaillée (au moins une phrase) pour chaque domaine : Collecte des opportunités, Outreach, Référencement naturel, Articles, E-mails et alertes.",
+          final,
+          until - Date.now(),
+        ).catch(() => null);
+        if (
+          retry &&
+          !weakAutomatique(retry.summary) &&
+          !unknownReportNumbers(retry.summary, facts).length
+        )
+          ({ summary, model } = retry);
       }
       // Dernier recours : lignes vides remplacées par un bilan factuel, jamais de « x » affiché
       if (weakAutomatique(summary)) {
-        const solid = summary.automatique.filter((a) => a.bilan.trim().length >= 15);
+        const solid = summary.automatique.filter(
+          (a) => a.bilan.trim().length >= 15,
+        );
         const known = new Set(solid.map((a) => a.domaine));
-        summary = { ...summary, automatique: [...automatiqueFromFacts(facts).filter((a) => !known.has(a.domaine)), ...solid] };
+        summary = {
+          ...summary,
+          automatique: [
+            ...automatiqueFromFacts(facts).filter((a) => !known.has(a.domaine)),
+            ...solid,
+          ],
+        };
       }
       unknown = unknownReportNumbers(summary, facts);
-      if (unknown.length) note = `Nombres non retrouvés dans les données, à vérifier : ${unknown.join(", ")}`;
+      if (unknown.length)
+        note = `Nombres non retrouvés dans les données, à vérifier : ${unknown.join(", ")}`;
     } catch (e) {
       logServerError("daily report", e);
       const msg = e instanceof Error ? e.message : String(e);
-      error = /credit balance/i.test(msg) ? "Crédit du service de rédaction épuisé : chiffres affichés sans commentaire." : msg.slice(0, 300);
+      error = /credit balance/i.test(msg)
+        ? "Crédit du service de rédaction épuisé : chiffres affichés sans commentaire."
+        : msg.slice(0, 300);
     }
   }
-  const row = { day: facts.date, generated_at: now.toISOString(), facts: facts as unknown as NonNullable<Json>, summary: summary as unknown as Json, model, note, error };
+  const row = {
+    day: facts.date,
+    generated_at: now.toISOString(),
+    facts: facts as unknown as NonNullable<Json>,
+    summary: summary as unknown as Json,
+    model,
+    note,
+    error,
+  };
   const { error: dbError } = await db.from("daily_reports").upsert(row);
   if (dbError) throw dbError;
   return row;

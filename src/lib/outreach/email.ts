@@ -1,5 +1,17 @@
 import { escapeHtml } from "@/lib/email/escape";
-import { button, callout, cards, facts, note, noteLink, paragraph, sectorBannerUrl, sectorThumbUrl, shell, C } from "@/lib/email/design";
+import {
+  button,
+  callout,
+  cards,
+  facts,
+  note,
+  noteLink,
+  paragraph,
+  sectorBannerUrl,
+  sectorThumbUrl,
+  shell,
+  C,
+} from "@/lib/email/design";
 
 /**
  * E-mail de veille commerciale : une entreprise, ses opportunités du jour
@@ -39,21 +51,45 @@ export type OutreachEmailInput = {
 };
 
 /** Remplace {variable} dans un modèle (texte brut, échappé ensuite). */
-export function fillTemplate(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? vars[k] : m)).replace(/\s+([,.])/g, "$1").trim();
+export function fillTemplate(
+  template: string,
+  vars: Record<string, string>,
+): string {
+  return template
+    .replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? vars[k] : m))
+    .replace(/\s+([,.])/g, "$1")
+    .trim();
 }
 
 /** Famille de secteur la plus représentée (photo d'en-tête). */
 function mainSector(items: EmailOpportunity[]): string | null {
   const count = new Map<string, number>();
-  for (const o of items) if (o.sectorSlug) count.set(o.sectorSlug, (count.get(o.sectorSlug) ?? 0) + 1);
+  for (const o of items)
+    if (o.sectorSlug)
+      count.set(o.sectorSlug, (count.get(o.sectorSlug) ?? 0) + 1);
   return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-const footerNotes = (i: { reason: string; dataSource: string; sender: string[]; unsubscribeUrl: string }, unsubscribe: string, extra = "") =>
-  note(escapeHtml(i.reason)) + note(`${extra}${escapeHtml(i.dataSource)}`) + note(i.sender.map(escapeHtml).join("<br>")) + note(noteLink(unsubscribe, i.unsubscribeUrl));
+const footerNotes = (
+  i: {
+    reason: string;
+    dataSource: string;
+    sender: string[];
+    unsubscribeUrl: string;
+  },
+  unsubscribe: string,
+  extra = "",
+) =>
+  note(escapeHtml(i.reason)) +
+  note(`${extra}${escapeHtml(i.dataSource)}`) +
+  note(i.sender.map(escapeHtml).join("<br>")) +
+  note(noteLink(unsubscribe, i.unsubscribeUrl));
 
-export function renderOutreachEmail(i: OutreachEmailInput): { subject: string; html: string; text: string } {
+export function renderOutreachEmail(i: OutreachEmailInput): {
+  subject: string;
+  html: string;
+  text: string;
+} {
   const n = i.opportunities.length;
   const html = shell({
     base: i.siteUrl,
@@ -72,7 +108,9 @@ export function renderOutreachEmail(i: OutreachEmailInput): { subject: string; h
           title: o.title,
           url: o.url,
           summary: o.summary,
-          meta: [o.location, o.source ? `Source : ${o.source}` : null].filter((x): x is string => Boolean(x)),
+          meta: [o.location, o.source ? `Source : ${o.source}` : null].filter(
+            (x): x is string => Boolean(x),
+          ),
           deadline: o.deadline,
           image: sectorThumbUrl(i.siteUrl, o.sectorSlug),
         })),
@@ -83,7 +121,11 @@ export function renderOutreachEmail(i: OutreachEmailInput): { subject: string; h
         text: "LinkProB2B rassemble chaque jour les appels d'offres et besoins d'entreprises partout en France. Créez un compte gratuit pour recevoir les opportunités adaptées à votre activité.",
         cta: { label: "Créer mon compte gratuitement", url: i.signupUrl },
       }),
-    notes: footerNotes(i, "Ne plus recevoir ces sélections", "Les opportunités proviennent de sources publiques (BOAMP, TED…) ou d'entreprises inscrites sur LinkProB2B ; l'annonce officielle fait foi. "),
+    notes: footerNotes(
+      i,
+      "Ne plus recevoir ces sélections",
+      "Les opportunités proviennent de sources publiques (BOAMP, TED…) ou d'entreprises inscrites sur LinkProB2B ; l'annonce officielle fait foi. ",
+    ),
     pixelUrl: i.pixelUrl,
   });
   const text = [
@@ -97,7 +139,14 @@ export function renderOutreachEmail(i: OutreachEmailInput): { subject: string; h
     "",
     ...i.opportunities.flatMap((o) => [
       `• ${o.title}`,
-      [o.sector, o.location, o.deadline ? `date limite : ${o.deadline}` : null, o.source ? `source : ${o.source}` : null].filter(Boolean).join(" · "),
+      [
+        o.sector,
+        o.location,
+        o.deadline ? `date limite : ${o.deadline}` : null,
+        o.source ? `source : ${o.source}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       `  Voir l'opportunité : ${o.url}`,
       "",
     ]),
@@ -130,7 +179,11 @@ export type NeedEmailInput = {
  * E-mail dédié à UN besoin publié par une entreprise inscrite : court, factuel, sans relation
  * préalable supposée, avec une action principale « Envoyer un message ».
  */
-export function renderNeedEmail(i: NeedEmailInput): { subject: string; html: string; text: string } {
+export function renderNeedEmail(i: NeedEmailInput): {
+  subject: string;
+  html: string;
+  text: string;
+} {
   const n = i.need;
   const pairs = [
     n.sector ? ["Secteur", n.sector] : null,
@@ -193,11 +246,28 @@ ${facts(pairs)}
 export type CompanyPresentationInput = {
   companyName: string;
   /** Activité et ville du destinataire (première phrase personnalisée). */
-  recipient?: { activity: string | null; city: string | null };
+  recipient?: {
+    activity: string | null;
+    city: string | null;
+    icebreaker?: string | null;
+    publicAwards?: number | null;
+  };
   /** Étape de la séquence : 1 = premier contact, 2 = relance (J+3), 3 = dernier message (J+7) */
   step?: 1 | 2 | 3 | 4;
   subject: string;
-  presented: { name: string; tagline: string | null; city: string | null; activities: string[]; description: string | null; url: string; sectorSlug: string | null; headline?: string | null; points?: string[]; person?: string | null; proof?: string | null };
+  presented: {
+    name: string;
+    tagline: string | null;
+    city: string | null;
+    activities: string[];
+    description: string | null;
+    url: string;
+    sectorSlug: string | null;
+    headline?: string | null;
+    points?: string[];
+    person?: string | null;
+    proof?: string | null;
+  };
   /** Lien suivi vers le formulaire de message de l'entreprise présentée. */
   messageUrl?: string;
   /** Une réponse à cet e-mail parvient à l'entreprise présentée (adresse en réponse). */
@@ -216,7 +286,11 @@ export type CompanyPresentationInput = {
  * Offre « Visibilité » : présentation d'UNE entreprise inscrite sur LinkProB2B (demande validée par
  * l'équipe) à une entreprise ciblée. Court, factuel, une seule action : « Découvrir l'entreprise ».
  */
-export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { subject: string; html: string; text: string } {
+export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
+  subject: string;
+  html: string;
+  text: string;
+} {
   // Méthode lemlist : e-mail court, écrit comme un message personnel (pas de logo, d'image ni de bouton,
   // aucun pixel de suivi), première phrase sur le destinataire, un seul appel à l'action, séquence en
   // 3 temps (premier contact, relance à J+3, dernier message à J+7) arrêtée dès que la personne agit.
@@ -225,29 +299,66 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { s
   const step = i.step ?? 1;
   const what = (p.activities[0] ?? "").toLowerCase();
   const where = i.recipient?.city ? ` à ${i.recipient.city}` : "";
-  const cap = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, l: string) => a + l.toUpperCase()) : n);
+  const cap = (n: string) =>
+    n === n.toUpperCase()
+      ? n
+          .toLowerCase()
+          .replace(
+            /(^|[\s'-])(\p{L})/gu,
+            (_, a: string, l: string) => a + l.toUpperCase(),
+          )
+      : n;
   const esc = p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pitch = (p.headline ?? p.tagline ?? "").replace(new RegExp(`^${esc}\\s*[–:,-]\\s*`, "i"), "").replace(/\.$/, "").trim() || null;
+  const pitch =
+    (p.headline ?? p.tagline ?? "")
+      .replace(new RegExp(`^${esc}\\s*[–:,-]\\s*`, "i"), "")
+      .replace(/\.$/, "")
+      .trim() || null;
   const points = (p.points ?? []).slice(0, 3);
   // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
-  const sig = [`Bonne journée,`, ...(p.person ? [p.person] : []), `${p.name}${p.city ? `, ${p.city}` : ""}`];
+  const sig = [
+    `Bonne journée,`,
+    ...(p.person ? [p.person] : []),
+    `${p.name}${p.city ? `, ${p.city}` : ""}`,
+  ];
   const via = `Message envoyé par LinkProB2B pour le compte de ${p.name}.`;
   const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   const them = cap(i.companyName);
-  const me = p.person ? `Je m'appelle ${p.person}, je travaille chez ${p.name}${p.city ? ` à ${p.city}` : ""}.` : `Je vous écris de la part de ${p.name}${p.city ? `, à ${p.city}` : ""}.`;
+  const me = p.person
+    ? `Je m'appelle ${p.person}, je travaille chez ${p.name}${p.city ? ` à ${p.city}` : ""}.`
+    : `Je vous écris de la part de ${p.name}${p.city ? `, à ${p.city}` : ""}.`;
   const offer = [
-    pitch ? `Notre activité : ${lc(pitch)}.` : what ? `Notre activité : ${what}.` : null,
+    pitch
+      ? `Notre activité : ${lc(pitch)}.`
+      : what
+        ? `Notre activité : ${what}.`
+        : null,
     points.length ? `En quelques mots : ${points.map(lc).join(", ")}.` : null,
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
   let lines: (string | { link: string })[];
   if (step === 1) {
     // Premier e-mail SANS lien (meilleure délivrabilité) : on demande une réponse, le lien vient ensuite
+    // Accroche (méthode lemlist) : un fait réel sur le destinataire, lu sur son site ou dans les données publiques
+    const awards = i.recipient?.publicAwards ?? 0;
+    const hook = i.recipient?.icebreaker
+      ? `J'ai vu sur votre site que ${i.recipient.icebreaker}.`
+      : awards > 0
+        ? `J'ai vu que ${them} a déjà remporté ${awards > 1 ? "plusieurs marchés publics" : "un marché public"}.`
+        : null;
     lines = [
       "Bonjour,",
-      `${me} Je me permets de vous contacter car ${them}${where} fait partie des entreprises avec lesquelles nous aimerions travailler.`,
+      ...(hook
+        ? [hook, `${me} Je pense que nous pourrions vous être utiles.`]
+        : [
+            `${me} Je me permets de vous contacter car ${them}${where} fait partie des entreprises avec lesquelles nous aimerions travailler.`,
+          ]),
       ...(offer ? [offer] : []),
       ...(!offer && p.description ? [p.description] : []),
-      ...(p.proof ? [`Une de nos dernières réalisations : ${lc(p.proof)}.`] : []),
+      ...(p.proof
+        ? [`Une de nos dernières réalisations : ${lc(p.proof)}.`]
+        : []),
       `Est-ce que ça pourrait vous être utile ? Si oui, répondez-moi simplement, même en un mot, et je vous envoie de quoi échanger.`,
     ];
   } else if (step === 2) {
@@ -276,14 +387,25 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): { s
     ];
   }
   const subject = step === 1 ? i.subject : `Re: ${i.subject}`;
-  const P = (t: string) => `<p style="margin:0 0 14px">${escapeHtml(t).replace(/\n/g, "<br>")}</p>`;
+  const P = (t: string) =>
+    `<p style="margin:0 0 14px">${escapeHtml(t).replace(/\n/g, "<br>")}</p>`;
   const body =
-    lines.map((l) => (typeof l === "string" ? P(l) : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayUrl ?? l.link.replace(/^https?:\/\//, "").split("?")[0])}</a></p>`)).join("") +
+    lines
+      .map((l) =>
+        typeof l === "string"
+          ? P(l)
+          : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayUrl ?? l.link.replace(/^https?:\/\//, "").split("?")[0])}</a></p>`,
+      )
+      .join("") +
     `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
-  const foot = [via, i.reason, i.dataSource, ...i.sender].map(escapeHtml).join("<br>");
+  const foot = [via, i.reason, i.dataSource, ...i.sender]
+    .map(escapeHtml)
+    .join("<br>");
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 0;font-size:11px;line-height:16px;color:#9ca3af">${foot}<br><a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#9ca3af">Ne plus recevoir de messages</a></p></div></body></html>`;
   const text = [
-    ...lines.map((l) => (typeof l === "string" ? l : l.link)).flatMap((l) => [l, ""]),
+    ...lines
+      .map((l) => (typeof l === "string" ? l : l.link))
+      .flatMap((l) => [l, ""]),
     ...sig,
     "",
     "--",

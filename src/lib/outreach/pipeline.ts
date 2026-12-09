@@ -14,6 +14,7 @@ import { boostClientEmail } from "@/lib/outreach/client-copy";
 import { configuredSearchers, enrichCompany } from "@/lib/outreach/enrich";
 import { decideRamp, RAMP_INTERVAL_DAYS } from "@/lib/outreach/ramp";
 import { refreshPublicAwards } from "@/lib/outreach/public-awards";
+import { prepareIcebreakers } from "@/lib/outreach/icebreaker";
 import { parisDayStart, parisToday } from "@/lib/daily-report";
 import { currentStrategy } from "@/lib/growth/engine";
 
@@ -624,6 +625,8 @@ export async function processSendQueue(db: Db, { deadline = Date.now() + 60_000,
   // Un seul envoi à la fois (tâches planifiées qui se chevauchent, lancement manuel) : limites et
   // intervalle entre deux e-mails respectés globalement. Verrou libéré à la fin, ou expiré si la
   // fonction est arrêtée en cours de route.
+  // Accroche personnalisée des prochains premiers e-mails (fait réel lu sur le site du destinataire)
+  if (deadline - Date.now() > 120_000) await prepareIcebreakers(db, { deadline: Date.now() + Math.min(90_000, (deadline - Date.now()) / 3) }).catch((e) => logServerError("outreach icebreakers", e));
   const lock = new Date(Math.max(deadline, Date.now()) + 2 * 60_000).toISOString();
   const { data: locked } = await db
     .from("outreach_settings")
