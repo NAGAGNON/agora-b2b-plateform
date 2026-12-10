@@ -1,6 +1,6 @@
 "use client";
 
-import { docKind, type Reused } from "@/lib/doc-reuse";
+import { docKind, docRequirement, type Reused } from "@/lib/doc-reuse";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -381,6 +381,24 @@ export function GuidedFlow({
                     {q.doc.name}
                   </p>
                   {(() => {
+                    const r = docRequirement(q.doc.name);
+                    const label = r === "required" ? "Obligatoire" : r === "conditional" ? "Seulement si vous êtes concerné" : "Conseillé, pas obligatoire";
+                    const hint =
+                      r === "required"
+                        ? "Sans cette pièce, l'acheteur peut écarter votre dossier."
+                        : r === "conditional"
+                          ? "L'annonce ne la demande que dans certains cas : lisez la condition ci-dessus."
+                          : "Elle n'est pas exigée, mais elle peut vous faire gagner des points.";
+                    return (
+                      <p className="mt-2 text-sm text-slate-600" data-testid="guided-requirement">
+                        <span className={cn("mr-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold", r === "required" ? "bg-navy text-white" : r === "conditional" ? "bg-sky-100 text-sky-900" : "bg-teal-100 text-teal-900")}>
+                          {label}
+                        </span>
+                        {hint}
+                      </p>
+                    );
+                  })()}
+                  {(() => {
                     const k = docKind(q.doc.name);
                     const r = k ? reused?.[k] : undefined;
                     if (!r || isDone(q)) return null;
@@ -661,8 +679,14 @@ function NoDoc({
       {a === "memoir" ? (
         <>
           <p className="mt-1 text-sm text-slate-700">
-            On le rédige avec vous, partie par partie. Vous répondez simplement,
-            on met en forme et on crée le PDF.
+            Le mémoire technique, c&apos;est la présentation de votre
+            organisation et des moyens que vous utiliserez pour ce marché.
+            L&apos;acheteur s&apos;en sert pour noter votre offre.
+          </p>
+          <p className="mt-2 text-sm text-slate-700">
+            On le prépare ensemble, une question simple à la fois. On commence
+            par vos moyens humains (qui fera le travail), puis votre matériel,
+            votre méthode et vos références. On met en forme et on crée le PDF.
           </p>
           <button
             type="button"
@@ -670,15 +694,16 @@ function NoDoc({
             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-3 font-semibold text-white"
             data-testid="guided-memoir"
           >
-            <PenLine className="size-4" aria-hidden /> Rédiger mon mémoire avec
-            vous
+            <PenLine className="size-4" aria-hidden /> Commencer : mes moyens
+            humains
           </button>
         </>
       ) : fill ? (
         <>
           <p className="mt-1 text-sm text-slate-700">
-            On le remplit avec vous ici, en quelques minutes, à partir de votre
-            fiche entreprise.
+            {doc.what ? `${doc.what} ` : ""}On le remplit avec vous ici, en
+            quelques minutes : la plupart des cases viennent déjà de votre fiche
+            entreprise, vous n&apos;avez qu&apos;à vérifier.
           </p>
           <button
             type="button"

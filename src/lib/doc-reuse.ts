@@ -43,3 +43,17 @@ export function reusableDocs(others: { title: string; at: string; docs: string[]
   }
   return out;
 }
+
+/**
+ * Statut d'une pièce d'après la phrase de l'annonce : conditionnelle (« le cas échéant », « en cas de
+ * groupement »…), recommandée (« facultatif », « souhaité »…) ; sinon obligatoire. Dans le doute :
+ * obligatoire (une pièce manquante peut faire écarter le dossier).
+ */
+export type DocRequirement = "required" | "conditional" | "recommended";
+const CONDITIONAL = /le cas [ée]ch[ée]ant|en cas de|si (le|la|les|l'|vous|votre|l'entreprise|le candidat|le soumissionnaire)\b|pour les? (groupements?|sous-traitants?|candidats? (étrangers|établis))|lorsque|uniquement si|s'il y a lieu/i;
+const RECOMMENDED = /facultati(f|ve)|recommand[ée]|souhait[ée]|si possible|[àa] titre indicatif|optionnel(le)?|conseill[ée]/i;
+export function docRequirement(name: string): DocRequirement {
+  if (RECOMMENDED.test(name)) return "recommended";
+  if (CONDITIONAL.test(name)) return "conditional";
+  return "required";
+}
