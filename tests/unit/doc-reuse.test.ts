@@ -23,3 +23,13 @@ describe("pièces réutilisables d'une candidature à l'autre", () => {
     expect(r.urssaf).toBeUndefined();
   });
 });
+
+import { docRequirement } from "@/lib/doc-reuse";
+describe("docRequirement", () => {
+  it("classe les pièces", () => {
+    expect(docRequirement("Extrait Kbis de moins de 3 mois")).toBe("required");
+    expect(docRequirement("Pouvoir du signataire, le cas échéant")).toBe("conditional");
+    expect(docRequirement("DC4 en cas de sous-traitance")).toBe("conditional");
+    expect(docRequirement("Planning prévisionnel (facultatif)")).toBe("recommended");
+  });
+});
