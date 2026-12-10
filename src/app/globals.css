@@ -565,3 +565,9 @@
   .text-flow, .word-in { animation: none !important; }
   .route-progress { display: none; }
 }
+
+/* Questionnaire guidé ouvert : tout le reste de la page est flouté, pour ne pas distraire */
+body.guided-open > *:not([data-testid="guided-flow"]):not([data-testid="guided-loading"]) {
+  filter: blur(6px);
+  pointer-events: none;
+}

@@ -132,6 +132,11 @@ export function GuidedFlow({
   // Parti sur un autre site (inscription, dépôt, document) : à son retour, on lui demande où il en est
   const [away, setAway] = useState<null | "doc" | "account" | "deposit">(null);
   const [back, setBack] = useState(false);
+  // Fond flouté pendant le questionnaire (retiré à la fermeture)
+  useEffect(() => {
+    document.body.classList.add("guided-open");
+    return () => document.body.classList.remove("guided-open");
+  }, []);
   const leave = (kind: "doc" | "account" | "deposit") => {
     setAway(kind);
     setBack(false);
@@ -217,7 +222,7 @@ export function GuidedFlow({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col bg-navy/40 backdrop-blur-md"
+      className="fixed inset-0 z-[60] flex flex-col bg-navy/60 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-label="Ma candidature, question par question"
@@ -229,14 +234,14 @@ export function GuidedFlow({
         </p>
         <div className="flex min-w-[220px] flex-1 items-center gap-3 sm:max-w-md">
           <span
-            className="shrink-0 text-xs font-semibold text-slate-500"
+            className="shrink-0 text-sm font-bold text-navy"
             data-testid="guided-count"
           >
             Question {pos + 1} sur {questions.length}
           </span>
-          <span className="h-2 flex-1 rounded-full bg-slate-200">
+          <span className="h-3 flex-1 rounded-full bg-slate-200">
             <span
-              className="block h-2 rounded-full bg-teal-500 transition-all"
+              className="block h-3 rounded-full bg-gradient-to-r from-teal to-electric transition-all"
               style={{ width: `${Math.max(4, percent)}%` }}
             />
           </span>
@@ -701,7 +706,7 @@ function NoDoc({
       ) : fill ? (
         <>
           <p className="mt-1 text-sm text-slate-700">
-            {doc.what ? `${doc.what} ` : ""}On le remplit avec vous ici, en
+            On le remplit avec vous ici, en
             quelques minutes : la plupart des cases viennent déjà de votre fiche
             entreprise, vous n&apos;avez qu&apos;à vérifier.
           </p>

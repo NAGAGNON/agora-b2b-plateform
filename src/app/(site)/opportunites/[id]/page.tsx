@@ -184,9 +184,16 @@ async function membersOnlyGate(id: string) {
 }
 
 /** Ce que veut l'acheteur, en une phrase simple, tiré de la fiche synthèse de l'avis (null si elle n'est pas encore prête). */
-async function briefSummary(id: string): Promise<{ summary: string | null; current: boolean }> {
+async function briefSummary(id: string) {
   const b = await storedBrief(id, createAdminClient()).catch(() => null);
-  return { summary: b?.summary || null, current: isCurrentBrief(b) };
+  return {
+    summary: b?.summary || null,
+    current: isCurrentBrief(b),
+    details: (b?.details ?? []) as string[],
+    certifications: (b?.certifications ?? []) as string[],
+    capacity: (b?.capacity ?? []) as string[],
+    key_dates: (b?.key_dates ?? []) as { label: string; date: string }[],
+  };
 }
 
 /**
@@ -386,6 +393,33 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     // Le membre ouvre l'offre : la fiche complète de « En savoir plus » se prépare aussitôt, en arrière-plan,
     // pour être prête quand il clique (y compris une fiche d'un ancien style, réécrite)
     if (brief && !brief.current && guided && session) after(() => ensureBrief(o.id).catch(() => null));
+    // Le détail, avant de postuler : le travail point par point, ce qu'on demandera, les dates utiles (tirés de la fiche synthèse, rien d'inventé)
+    const detailPts = (brief?.details ?? []).slice(0, 4);
+    const asked = [...(brief?.certifications ?? []), ...(brief?.capacity ?? [])].slice(0, 4);
+    const dates = (brief?.key_dates ?? []).slice(0, 3);
+    const offerDetail =
+      detailPts.length || asked.length || dates.length ? (
+        <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 text-[15px] text-slate-700 sm:grid-cols-2" data-testid="offer-detail">
+          {detailPts.length > 0 && (
+            <div className="sm:col-span-2">
+              <p className="text-xs font-bold tracking-wide text-navy uppercase">Le travail en détail</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5">{detailPts.map((d) => <li key={d}>{d}</li>)}</ul>
+            </div>
+          )}
+          {asked.length > 0 && (
+            <div>
+              <p className="text-xs font-bold tracking-wide text-navy uppercase">Ce qu&apos;on vous demandera</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5">{asked.map((d) => <li key={d}>{d}</li>)}</ul>
+            </div>
+          )}
+          {dates.length > 0 && (
+            <div>
+              <p className="text-xs font-bold tracking-wide text-navy uppercase">Dates utiles</p>
+              <ul className="mt-1.5 space-y-1">{dates.map((d) => <li key={d.label}><span className="text-slate-500">{d.label} :</span> {d.date}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      ) : null;
     const days = o.response_deadline ? Math.ceil((new Date(o.response_deadline).getTime() - new Date().getTime()) / 86_400_000) : null;
     const where = [(await getLocationLabel())(o.city, o.department_code), o.region].filter(Boolean).join(" · ") || null;
     const trade = o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null;
@@ -524,7 +558,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                     {o.type === "PUBLIC_TENDER" && (
                       <p className="mb-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="how-to-apply">
                         <strong className="text-navy">Comment répondre :</strong> ce marché public se dépose sur le site de l&apos;acheteur, pas sur LinkPro.
-                        Cliquez sur « En savoir plus » : vous y trouverez les pièces à fournir et le lien pour déposer votre offre.
+                        Cliquez sur « Je postule à cette offre » : on vous guide pas à pas, puis on vous donne le lien pour déposer votre offre.
                       </p>
                     )}
                     <OfferChoices
@@ -537,11 +571,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       part="main"
                     />
                     {source?.original_url && (
-                      <p className="mt-3 text-center text-sm">
-                        <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-slate-500 underline hover:text-navy" data-testid="official-link">
-                          Voir l&apos;annonce officielle <ExternalLink className="size-3.5" aria-hidden />
-                        </a>
-                      </p>
+                      <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy" data-testid="official-link">
+                        Voir l&apos;annonce officielle <ExternalLink className="size-4" aria-hidden />
+                      </a>
                     )}
                   </>
                 ) : source?.original_url ? (
@@ -569,6 +601,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 <div className="mt-5 rounded-2xl bg-gradient-to-br from-sky to-white p-4 ring-1 ring-slate-200 sm:mt-6 sm:p-5" data-testid="offer-what">
                   <p className="text-xs font-bold tracking-wide text-teal-700 uppercase">Ce que cherche l&apos;acheteur</p>
                   <p className="mt-1.5 leading-relaxed text-navy sm:text-[17px]">{what}</p>
+                  {offerDetail}
                 </div>
               )}
 
@@ -604,6 +637,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 <div className="mt-5 rounded-2xl bg-gradient-to-br from-sky to-white p-4 ring-1 ring-slate-200 sm:mt-6 sm:p-5" data-testid="offer-what">
                   <p className="text-xs font-bold tracking-wide text-teal-700 uppercase">Ce que cherche l&apos;acheteur</p>
                   <p className="mt-1.5 leading-relaxed text-navy sm:text-[17px]">{what}</p>
+                  {offerDetail}
                 </div>
               )}
 
@@ -637,7 +671,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                     {o.type === "PUBLIC_TENDER" && (
                       <p className="mb-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="how-to-apply">
                         <strong className="text-navy">Comment répondre :</strong> ce marché public se dépose sur le site de l&apos;acheteur, pas sur LinkPro.
-                        Cliquez sur « En savoir plus » : vous y trouverez les pièces à fournir et le lien pour déposer votre offre.
+                        Cliquez sur « Je postule à cette offre » : on vous guide pas à pas, puis on vous donne le lien pour déposer votre offre.
                       </p>
                     )}
                     <OfferChoices
@@ -649,11 +683,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       declined={prompt?.data?.answer === "NOT_FOR_ME"}
                     />
                     {source?.original_url && (
-                      <p className="mt-3 text-center text-sm">
-                        <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-slate-500 underline hover:text-navy" data-testid="official-link">
-                          Voir l&apos;annonce officielle <ExternalLink className="size-3.5" aria-hidden />
-                        </a>
-                      </p>
+                      <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy" data-testid="official-link">
+                        Voir l&apos;annonce officielle <ExternalLink className="size-4" aria-hidden />
+                      </a>
                     )}
                   </>
                 ) : source?.original_url ? (

@@ -1,3 +1,4 @@
+import { priorityBuyers } from "@/lib/priority-buyers";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSettings } from "@/lib/outreach/data";
@@ -54,7 +55,6 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const pickVariant = await variantPicker(db);
   boosts.sort((a, b) => (todayBy.get(a.id) ?? 0) / a.daily_presentations - (todayBy.get(b.id) ?? 0) / b.daily_presentations);
   for (const b of boosts) {
-    if (left <= 0) break;
     try {
       const { data: pres } = await db.from("boost_presentations").select("created_at").eq("boost_id", b.id).gte("created_at", new Date(Date.now() - 2 * 86_400_000).toISOString());
       const doneToday = (pres ?? []).filter((p) => parisDay(new Date(p.created_at)) === today).length;
@@ -64,11 +64,11 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         ? await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).eq("sequence_step", 1).in("status", ["PENDING", "QUEUED", "SENDING"])
         : { count: 0 };
       // Relances d'abord (elles ne comptent pas comme de nouvelles entreprises présentées)
-      if (campaign && left > 0) {
-        const f = await queueFollowUps(db, campaign.id, Math.min(left, BOOST_NEW_PER_DAY));
+      // Relances : hors budget (le budget ne compte que les nouvelles entreprises, décision du 10/12)
+      if (campaign) {
+        const f = await queueFollowUps(db, campaign.id, BOOST_NEW_PER_DAY);
         if (f) await reopen(db, campaign.id);
         queued += f;
-        left -= f;
       }
       const room = Math.min(Math.min(b.daily_presentations, BOOST_NEW_PER_DAY) - doneToday - (waiting ?? 0), left);
       if (room <= 0) continue;
@@ -117,7 +117,16 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       }
       // Zone choisie par le client : strictement respectée (jamais d'envoi hors de ses départements ou régions,
       // demande de RC Services le 07/12). Sans zone choisie : son département, puis sa région, jamais toute la France.
-      const t = (b.targeting ?? {}) as { departments?: string[]; regions?: string[] };
+      const t = (b.targeting ?? {}) as { departments?: string[]; regions?: string[]; sectors?: string[]; nafs?: string[] };
+      // Acheteurs prioritaires choisis automatiquement d'après le métier du client (sauf s'il a choisi lui-même ses secteurs cibles)
+      if (!t.nafs?.length && !t.sectors?.length) {
+        const { data: prof } = await db.from("company_profiles").select("sectors, tagline, description").eq("company_id", b.company_id).maybeSingle();
+        const nafs = priorityBuyers(prof?.sectors, [prof?.tagline, prof?.description, b.ad_title, b.ad_text].filter(Boolean).join(" "));
+        if (nafs.length) {
+          await db.from("visibility_boosts").update({ targeting: { ...(b.targeting as object), nafs, nafs_auto: true } }).eq("id", b.id);
+          t.nafs = nafs;
+        }
+      }
       const maxWiden = (t.departments?.length ?? 0) + (t.regions?.length ?? 0) > 0 ? 0 : 1;
       const picks: { id: string; email: string }[] = [];
       for (let widen = 0; widen <= maxWiden && picks.length < room; widen++) {
