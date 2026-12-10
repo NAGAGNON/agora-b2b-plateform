@@ -132,6 +132,11 @@ export function GuidedFlow({
   // Parti sur un autre site (inscription, dépôt, document) : à son retour, on lui demande où il en est
   const [away, setAway] = useState<null | "doc" | "account" | "deposit">(null);
   const [back, setBack] = useState(false);
+  // Fond flouté pendant le questionnaire (retiré à la fermeture)
+  useEffect(() => {
+    document.body.classList.add("guided-open");
+    return () => document.body.classList.remove("guided-open");
+  }, []);
   const leave = (kind: "doc" | "account" | "deposit") => {
     setAway(kind);
     setBack(false);
@@ -217,7 +222,7 @@ export function GuidedFlow({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col bg-navy/55 backdrop-blur-xl"
+      className="fixed inset-0 z-[60] flex flex-col bg-navy/60 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-label="Ma candidature, question par question"
