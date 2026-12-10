@@ -54,3 +54,17 @@ test("administration : suivi d'une campagne étape par étape (relecture, messag
   // Mobile : pas de défilement horizontal
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test("administration : tableau du jour client par client et suivi jour par jour", async ({ browser }) => {
+  const page = await newPage(browser, { width: 1280, height: 900 });
+  await login(page, "admin@demo.linkprob2b.test");
+  await page.goto("/admin/visibilite");
+  const today = page.getByTestId("visibility-today");
+  await expect(today).toBeVisible();
+  await expect(today.getByRole("link", { name: `E2E ${RUN} Campagne` })).toBeVisible();
+  if (process.env.SHOTS) await today.screenshot({ path: `${process.env.SHOTS}/admin-aujourdhui.png` });
+  await page.goto(`/admin/visibilite/${boostId}`);
+  await expect(page.getByTestId("campaign-daily")).toContainText("Jour par jour");
+  await expect(page.getByText("E-mails lus")).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/admin-suivi.png`, fullPage: false });
+});
