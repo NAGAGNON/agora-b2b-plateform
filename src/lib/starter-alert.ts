@@ -142,3 +142,33 @@ export async function welcomeNewMember(user: { id: string; email: string }, next
   // Notification aux administrateurs (adresse du rapport du soir) : qui vient de s'inscrire et d'où
   await notifyAdminsOfSignup(user.id, alertName);
 }
+
+/**
+ * Alertes trop générales rendues précises dès que la fiche entreprise est remplie (création ou mise à jour) :
+ * une alerte sans mots du métier reçoit ceux des compétences de la fiche, une alerte sans métier reçoit le
+ * secteur précis de l'entreprise, une alerte sans zone reçoit le département de l'entreprise (sauf métiers
+ * exercés à distance). Ne touche jamais une alerte que la personne a précisée elle-même (mots, compétences,
+ * mots-clés, acheteurs suivis). Sans alerte : alerte de départ sur ce métier et ce département. Jamais bloquant.
+ */
+export async function sharpenAlerts(userId: string, company: { sectors: string[]; skills: string[]; department: string | null }) {
+  try {
+    const db = createAdminClient();
+    const sector = mainSector(company.sectors);
+    const { terms, remote } = alertTermsFor(company.skills);
+    const { data: alerts } = await db.from("alerts").select("id, sector_slug, department_code, region, place_slug, match_terms, skills, keywords, buyer_terms").eq("user_id", userId).eq("is_active", true);
+    if (!alerts?.length) {
+      if (sector) await createStarterAlert(userId, { sector, department: company.department, skills: company.skills });
+      return;
+    }
+    for (const a of alerts) {
+      if (a.match_terms?.length || a.skills?.length || a.keywords?.trim() || a.buyer_terms?.length) continue;
+      const patch: { match_terms?: string[]; sector_slug?: string; department_code?: string } = {};
+      if (terms.length) patch.match_terms = terms;
+      if (!a.sector_slug && sector) patch.sector_slug = sector;
+      if (!a.department_code && !a.region && !a.place_slug && company.department && !remote) patch.department_code = company.department;
+      if (Object.keys(patch).length) await db.from("alerts").update(patch).eq("id", a.id);
+    }
+  } catch (e) {
+    logServerError("sharpen alerts", e);
+  }
+}
