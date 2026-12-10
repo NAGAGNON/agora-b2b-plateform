@@ -35,12 +35,12 @@ export const heroUrl = (base: string, hero: Hero) => `${base}/email/hero-${hero}
 export function familyOf(sectorSlug: string | null | undefined): string {
   return (sectorSlug && SECTOR_FAMILIES.find((f) => f.sectors.includes(sectorSlug) || f.slug === sectorSlug)?.slug) || "autres";
 }
-/** Métiers dont la photo de famille ne correspond pas (entrepôt pour le nettoyage) : photo de bureaux, plus juste. */
-const OWN_PHOTO: Record<string, string> = { "nettoyage-proprete": "hero-bureau" };
+/** Métiers qui ont leur propre photo (public/email/metier-*.jpg), plus parlante que celle de la famille. */
+const OWN_PHOTO = new Set(["nettoyage-proprete", "travaux-btp", "transport-logistique"]);
 export const sectorBannerUrl = (base: string, sectorSlug: string | null | undefined) =>
-  `${base}/email/${(sectorSlug && OWN_PHOTO[sectorSlug]) || `secteur-${familyOf(sectorSlug)}`}.jpg`;
+  `${base}/email/${sectorSlug && OWN_PHOTO.has(sectorSlug) ? `metier-${sectorSlug}` : `secteur-${familyOf(sectorSlug)}`}.jpg`;
 export const sectorThumbUrl = (base: string, sectorSlug: string | null | undefined) =>
-  `${base}/email/${(sectorSlug && OWN_PHOTO[sectorSlug]) || `vignette-${familyOf(sectorSlug)}`}.jpg`;
+  `${base}/email/${sectorSlug && OWN_PHOTO.has(sectorSlug) ? `vignette-metier-${sectorSlug}` : `vignette-${familyOf(sectorSlug)}`}.jpg`;
 
 export function paragraph(text: string): string {
   return `<p style="margin:0 0 14px;font-size:15px;line-height:24px;color:${C.slate}">${escapeHtml(text)}</p>`;
