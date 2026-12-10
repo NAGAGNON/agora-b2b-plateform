@@ -64,7 +64,7 @@ export async function interpretQuery(
     const client = new Anthropic({ timeout: 6_000, maxRetries: 0 });
     const r = await client.beta.messages.parse({
       model: MODEL,
-      max_tokens: 300,
+      max_tokens: 800,
       output_config: { format: betaZodOutputFormat(Out) },
       system: SYSTEM,
       messages: [
