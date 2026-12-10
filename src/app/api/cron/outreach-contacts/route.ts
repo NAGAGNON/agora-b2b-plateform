@@ -11,6 +11,7 @@ import { loadSettings } from "@/lib/outreach/data";
 import { cronCpuBudgetReached } from "@/lib/cron-usage";
 import { parisToday } from "@/lib/daily-report";
 import { importRgeCompanies, importRgeContacts } from "@/lib/outreach/rge-import";
+import { resolveAwardWinners } from "@/lib/outreach/award-winners";
 
 export const maxDuration = 300;
 
@@ -57,13 +58,15 @@ async function run(req: Request) {
     const broad = settingsNow.discovery_enabled
       ? await discoverBroad(db, Date.now() + 60_000, 200).catch((e) => (logServerError("broad discovery", e), { error: e instanceof Error ? e.message : String(e) }))
       : null;
+    // Titulaires de marchés publics : fiche officielle (SIREN) retrouvée, pour chercher ensuite leur e-mail
+    const winners = await resolveAwardWinners(db, { deadline: Date.now() + 45_000, limit: 150 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
     // Besoins publiés d'abord : recherche d'adresses et envoi (quota séparé), puis la prospection habituelle
     const needs = await enrichNeedCampaigns(db, { deadline: Date.now() + 90_000 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     // Prospection générale en pause : pas de campagne complémentaire (les besoins publiés sont traités ci-dessus)
     const paused = generalProspectingPaused(settingsNow);
     const report =
       complement && !paused ? { mode: "complement" as const, ...(await runManualCampaign(db, { userId: null, budgetMs: 180_000 })) } : await runOutreachFollowUp(db, { budgetMs: 180_000 });
-    return NextResponse.json({ ok: true, rge, rgeCompanies, broad, needs, ...report });
+    return NextResponse.json({ ok: true, rge, rgeCompanies, broad, winners, needs, ...report });
   } catch (e) {
     logServerError("cron outreach-contacts", e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

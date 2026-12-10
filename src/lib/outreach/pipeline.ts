@@ -987,6 +987,16 @@ export async function enrichProspects(db: Db, { campaignId = null, deadline = Da
   const rank = (p: Row) => (p.is_individual_entrepreneur ? 2 : hasEmployees(p.size_range) ? 0 : 1);
   const queue = rows.filter(searchable).sort((a, b) => rank(a) - rank(b));
   result.already_searched = rows.length - queue.length;
+  // Titulaires de marchés publics (page Sous-traitance) : leurs adresses sont cherchées en priorité
+  if (queue.length < budget && settings.enrichment_enabled) {
+    const { data: links } = await db.from("award_winner_links").select("prospect_id").eq("status", "FOUND").not("prospect_id", "is", null).order("checked_at", { ascending: false }).limit(1000);
+    const wIds = (links ?? []).map((l) => l.prospect_id!).filter((id) => !queue.some((x) => x.id === id));
+    for (const part of chunk(wIds, 200)) {
+      if (queue.length >= budget) break;
+      const { data } = await db.from("outreach_prospects").select(ENRICH_FIELDS).in("id", part).is("email", null).eq("status", "ACTIVE");
+      for (const p of data ?? []) if (searchable(p) && queue.length < budget) queue.push(p);
+    }
+  }
   // Acheteurs prioritaires des campagnes clients (raison concrète d'acheter), dans leur zone : cherchés en premier
   if (queue.length < budget && settings.enrichment_enabled) {
     const { data: targets } = await db.rpc("boost_enrich_targets", { p_limit: Math.min(budget - queue.length, 2000) });
@@ -1045,7 +1055,7 @@ export async function enrichProspects(db: Db, { campaignId = null, deadline = Da
     const email = r.email && !blocked.has(r.email) && !blocked.has(r.email.split("@")[1]) ? r.email : null;
     const { error } = await db
       .from("outreach_prospects")
-      .update({ enrichment_status: email ? "FOUND" : r.status === "FOUND" ? "NO_EMAIL" : r.status, enriched_at: now, enrichment_deferred_until: null, enrichment_note: r.note || null, website: r.website ?? p.website, ...(email ? { email, email_source: r.source } : {}), updated_at: now })
+      .update({ enrichment_status: email ? "FOUND" : r.status === "FOUND" ? "NO_EMAIL" : r.status, enriched_at: now, enrichment_deferred_until: null, enrichment_note: r.note || null, website: r.website ?? p.website, ...("phone" in r && r.phone ? { phone: r.phone } : {}), ...(email ? { email, email_source: r.source } : {}), updated_at: now })
       .eq("id", p.id);
     if (error?.code === "23505") {
       await db.from("outreach_prospects").update({ enrichment_status: "NO_EMAIL", enriched_at: now, enrichment_note: "Adresse déjà utilisée par une autre entreprise" }).eq("id", p.id);

@@ -124,6 +124,27 @@ export function isGenericCompanyEmail(email: string, siteHost: string | null, co
   return FREE_MAIL.has(domain);
 }
 
+/** Numéro de téléphone professionnel publié sur une page (lien « tel: » d'abord, sinon numéro français écrit). */
+export function extractPhone(html: string): string | null {
+  const clean = (raw: string) => {
+    let d = raw.replace(/[^\d+]/g, "");
+    if (d.startsWith("+33")) d = "0" + d.slice(3);
+    else if (d.startsWith("0033")) d = "0" + d.slice(4);
+    if (!/^0[1-59]\d{8}$/.test(d)) return null; // fixes et 09 ; pas de 08 surtaxés ni de mobiles devinés
+    return d.replace(/(\d{2})(?=\d)/g, "$1 ");
+  };
+  for (const m of html.matchAll(/href=["']tel:([^"']+)["']/gi)) {
+    const n = clean(decodeURIComponent(m[1]));
+    if (n) return n;
+  }
+  const text = html.replace(/<[^>]+>/g, " ");
+  for (const m of text.matchAll(/(?:\+33\s?|0)[1-59](?:[\s.-]?\d{2}){4}/g)) {
+    const n = clean(m[0]);
+    if (n) return n;
+  }
+  return null;
+}
+
 /** Adresses présentes dans une page HTML (liens mailto et texte, y compris « [at] »). */
 export function extractEmails(html: string): string[] {
   const text = html
@@ -463,7 +484,7 @@ export function freeWebsiteSearch(fetchImpl: typeof fetch = fetch): WebsiteSearc
   };
 }
 
-export type EnrichResult = { status: "FOUND" | "NO_WEBSITE" | "NO_EMAIL" | "BLOCKED" | "ERROR"; website: string | null; email: string | null; source: string | null; note: string };
+export type EnrichResult = { status: "FOUND" | "NO_WEBSITE" | "NO_EMAIL" | "BLOCKED" | "ERROR"; website: string | null; email: string | null; source: string | null; note: string; phone?: string | null };
 
 /** Recherche complète pour une entreprise. */
 export async function enrichCompany(
@@ -509,15 +530,17 @@ export async function enrichCompany(
         pages.push(link);
       }
     }
+    let phone: string | null = null;
+    for (const html of candidates) if ((phone = extractPhone(html))) break;
     for (const [i, html] of candidates.entries()) {
       // Adresse générique d'abord (contact@…), sinon boîte au nom de l'entreprise
       const found = extractEmails(html);
       const email = found.find((e) => isGenericCompanyEmail(e, host)) ?? found.find((e) => isGenericCompanyEmail(e, host, c.name));
       if (email) {
-        return { status: "FOUND", website, email, source: `Site officiel de l'entreprise (${pages[i] ?? website}), consulté le ${new Date().toLocaleDateString("fr-FR")} — site trouvé via ${provider}`, note: "" };
+        return { status: "FOUND", website, email, source: `Site officiel de l'entreprise (${pages[i] ?? website}), consulté le ${new Date().toLocaleDateString("fr-FR")} — site trouvé via ${provider}`, note: "", phone };
       }
     }
-    return { status: "NO_EMAIL", website, email: null, source: null, note: "Aucune adresse générique publiée sur le site" };
+    return { status: "NO_EMAIL", website, email: null, source: null, note: "Aucune adresse générique publiée sur le site", phone };
   } catch (e) {
     return { status: "ERROR", website, email: null, source: null, note: e instanceof Error ? e.message.slice(0, 200) : "Erreur" };
   }

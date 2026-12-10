@@ -36,3 +36,8 @@ export function mainSector(sectors: readonly string[] | null | undefined): strin
   if (!sectors?.length) return null;
   return sectors.find((s) => !GENERIC_SECTORS.has(s)) ?? sectors[0];
 }
+
+/** Annonce « sous-traitance » du tableau de bord : visible une semaine (jusqu'au 17/12/2026 inclus). */
+export function subcontractAnnounceActive(now: number = Date.now()): boolean {
+  return now < Date.parse("2026-12-17T23:00:00Z");
+}

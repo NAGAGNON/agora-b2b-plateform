@@ -642,6 +642,12 @@ export function GuidedFlow({
                     m&apos;intéresse plus
                   </button>
                 </div>
+                <p className="mt-3 text-center text-sm text-slate-500">
+                  Marché trop gros pour vous ?{" "}
+                  <a href="/dashboard/sous-traitance" className="font-semibold text-teal-700 underline" data-testid="guided-subcontract">
+                    Proposez-vous en sous-traitance aux entreprises qui gagnent ces marchés
+                  </a>
+                </p>
               </div>
             </div>
 

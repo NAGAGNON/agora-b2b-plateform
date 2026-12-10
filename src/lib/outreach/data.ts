@@ -242,7 +242,7 @@ export function buildEmail(b: RecipientBundle, ref: Referentials, { withPixel = 
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: withPixel ? urls.pixel : undefined,
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} ${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux opportunités ci-dessus. Il s'agit d'une sélection ponctuelle : nous limitons volontairement la fréquence de ces envois.`,
+    reason: `Vous recevez ce message car l'activité de ${b.prospect.name}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux opportunités ci-dessus. Il s'agit d'une sélection ponctuelle : nous limitons volontairement la fréquence de ces envois.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
@@ -316,7 +316,7 @@ function buildPresentationEmail(b: RecipientBundle) {
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de l'entreprise ${cityCase(b.prospect.name.replace(/^entreprise\s+/i, ""))} ${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
+    reason: `Vous recevez ce message car l'activité de l'entreprise ${cityCase(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
@@ -352,7 +352,7 @@ function buildNeedEmail(b: RecipientBundle, ref: Referentials, { withPixel }: { 
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: withPixel ? urls.pixel : undefined,
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} ${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent à ce besoin. Il s'agit d'un message ponctuel : nous limitons volontairement la fréquence de ces envois.`,
+    reason: `Vous recevez ce message car l'activité de ${b.prospect.name}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent à ce besoin. Il s'agit d'un message ponctuel : nous limitons volontairement la fréquence de ces envois.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
