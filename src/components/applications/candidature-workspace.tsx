@@ -2156,7 +2156,6 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
   const offKey = `lp-guided-off-${id}`;
   const [guided, setGuided] = useState(false);
   useEffect(() => {
-    if (loading) return;
     try {
       if (sessionStorage.getItem(offKey) || localStorage.getItem("lp-guided-disabled")) return;
     } catch {
@@ -2164,7 +2163,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
     }
     const t = setTimeout(() => setGuided(true), 0);
     return () => clearTimeout(t);
-  }, [loading, offKey]);
+  }, [offKey]);
   const closeGuided = () => {
     setGuided(false);
     try {
@@ -2357,7 +2356,16 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-2 ring-teal/40 sm:p-6" data-testid="deposit-panel">
       {guided && !dcOpen && !refsOpen && !priceOpen && !delegOpen && !declOpen &&
         createPortal(
-          <GuidedFlow
+          loading ? (
+            <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/60 p-4 backdrop-blur-sm" data-testid="guided-loading">
+              <div className="w-full max-w-xl rounded-3xl bg-white p-8 text-center shadow-2xl">
+                <Loader2 className="mx-auto size-8 animate-spin text-teal-700" aria-hidden />
+                <p className="mt-4 text-xl font-bold text-navy">On lit l&apos;annonce pour préparer vos questions…</p>
+                <p className="mt-2 text-slate-600">Quelques secondes : on relève les pièces que cet acheteur demande, pour ne vous poser que les bonnes questions.</p>
+                <button type="button" onClick={closeGuided} className="mt-5 text-sm text-slate-500 underline hover:text-navy">Voir toute ma candidature</button>
+              </div>
+            </div>
+          ) : <GuidedFlow
             id={id}
             title={title ?? ""}
             days={days}

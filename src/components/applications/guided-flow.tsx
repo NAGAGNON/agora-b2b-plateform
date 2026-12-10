@@ -701,7 +701,7 @@ function NoDoc({
       ) : fill ? (
         <>
           <p className="mt-1 text-sm text-slate-700">
-            {doc.what ? `${doc.what} ` : ""}On le remplit avec vous ici, en
+            On le remplit avec vous ici, en
             quelques minutes : la plupart des cases viennent déjà de votre fiche
             entreprise, vous n&apos;avez qu&apos;à vérifier.
           </p>

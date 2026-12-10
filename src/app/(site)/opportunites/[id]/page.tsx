@@ -524,7 +524,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                     {o.type === "PUBLIC_TENDER" && (
                       <p className="mb-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="how-to-apply">
                         <strong className="text-navy">Comment répondre :</strong> ce marché public se dépose sur le site de l&apos;acheteur, pas sur LinkPro.
-                        Cliquez sur « En savoir plus » : vous y trouverez les pièces à fournir et le lien pour déposer votre offre.
+                        Cliquez sur « Je postule à cette offre » : on vous guide pas à pas, puis on vous donne le lien pour déposer votre offre.
                       </p>
                     )}
                     <OfferChoices
@@ -637,7 +637,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                     {o.type === "PUBLIC_TENDER" && (
                       <p className="mb-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="how-to-apply">
                         <strong className="text-navy">Comment répondre :</strong> ce marché public se dépose sur le site de l&apos;acheteur, pas sur LinkPro.
-                        Cliquez sur « En savoir plus » : vous y trouverez les pièces à fournir et le lien pour déposer votre offre.
+                        Cliquez sur « Je postule à cette offre » : on vous guide pas à pas, puis on vous donne le lien pour déposer votre offre.
                       </p>
                     )}
                     <OfferChoices
