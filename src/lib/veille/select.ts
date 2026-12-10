@@ -21,7 +21,7 @@ export type VeilleOpportunity = {
   source: string | null;
 };
 
-export type VeilleCriteria = { sectors: string[]; regions: string[]; types: string[]; keywords: string[]; departments?: string[] };
+export type VeilleCriteria = { sectors: string[]; regions: string[]; types: string[]; keywords: string[]; departments?: string[]; /** Au moins un mot-clé doit apparaître (mots du métier tirés des alertes) */ requireKeyword?: boolean };
 export type CriteriaBasis = "preferences" | "entreprise" | null;
 
 export type AudienceMember = {
@@ -78,8 +78,10 @@ export function criteriaFor(
   const alertSectors = preciseSectors(m.alert_sectors ?? []);
   if (alertSectors.length || (m.alert_terms ?? []).length) {
     const deps = (m.alert_departments ?? []).length ? m.alert_departments! : m.company_department ? [m.company_department] : [];
+    // Mots du métier des alertes : une offre doit en contenir au moins un (le secteur seul est trop large)
+    const terms = (m.alert_terms ?? []).filter((k) => k.trim().length >= 3);
     return {
-      criteria: { sectors: alertSectors, regions: deps.length || !m.company_region ? [] : [m.company_region], types: [], keywords: (m.alert_terms ?? []).filter((k) => k.trim().length >= 3), departments: deps },
+      criteria: { sectors: alertSectors, regions: deps.length || !m.company_region ? [] : [m.company_region], types: [], keywords: terms, departments: deps, requireKeyword: terms.length > 0 },
       basis: "preferences",
     };
   }
@@ -115,7 +117,7 @@ export function matchScore(o: VeilleOpportunity, c: VeilleCriteria): number | nu
     const text = norm(`${o.title} ${o.summary ?? ""} ${(o.description ?? "").slice(0, 1500)}`);
     const hits = c.keywords.filter((k) => text.includes(norm(k))).length;
     // Mots-clés seuls : au moins un doit apparaître ; sinon ils départagent seulement
-    if (!hits && !c.sectors.length && !c.regions.length && !c.types.length) return null;
+    if (!hits && (c.requireKeyword || (!c.sectors.length && !c.regions.length && !c.types.length))) return null;
     score += hits * 3;
   }
   // Besoin publié par une entreprise inscrite : mis en avant (une mise en relation est attendue)

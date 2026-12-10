@@ -45,6 +45,9 @@ describe("Critères de veille", () => {
     const a = criteriaFor({ ...rc, alert_departments: ["35"], alert_sectors: ["nettoyage-proprete"], alert_terms: ["vitrerie"] });
     expect(a.basis).toBe("preferences");
     expect(a.criteria).toMatchObject({ sectors: ["nettoyage-proprete"], departments: ["35"], keywords: ["vitrerie"] });
+    // Mot du métier obligatoire : une offre de nettoyage industriel sans « vitrerie » n'entre pas
+    expect(matchScore(opp({ id: "x", title: "Collecte des déchets", sector_slug: "nettoyage-proprete", department_code: "35" }), a.criteria)).toBeNull();
+    expect(matchScore(opp({ id: "y", title: "Nettoyage et vitrerie des écoles", sector_slug: "nettoyage-proprete", department_code: "35" }), a.criteria)).not.toBeNull();
   });
 
   it("une annonce hors secteur ou hors région ne correspond pas ; les mots-clés seuls doivent apparaître", () => {
