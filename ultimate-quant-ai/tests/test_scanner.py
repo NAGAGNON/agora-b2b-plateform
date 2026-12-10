@@ -72,6 +72,16 @@ def test_history_screen_quarantines_new_and_illiquid_listings():
     assert "flat" in history_screen("X/EUR", flat, cfg)
 
 
+def test_listing_quarantine_setting_can_only_tighten_the_history_requirement():
+    import dataclasses
+    base = UniverseConfig()                                                   # 400 candles required by default, quarantine 14 d = 336 candles
+    assert history_screen("X/EUR", fake_frame("1h", n=450), base) is None
+    strict = dataclasses.replace(base, new_listing_quarantine_days=30)        # 720 candles
+    assert "720" in history_screen("X/EUR", fake_frame("1h", n=450), strict)
+    lax = dataclasses.replace(base, new_listing_quarantine_days=1)
+    assert history_screen("X/EUR", fake_frame("1h", n=300), lax) is not None, "a short quarantine must not loosen min_history_candles_1h"
+
+
 # ---------------------------------------------------------------- movement phases
 def phase(rows=None, **last):
     f = fake_frame("15m", rows=rows, last=last)

@@ -86,9 +86,10 @@ def build_universe(instruments: Iterable[Instrument], tickers: dict[str, Ticker]
 
 def history_screen(symbol: str, frame_1h: TFFrame | None, cfg: UniverseConfig) -> str | None:
     """Reason to exclude a symbol on its candle history (new listings, holes, manipulation footprints), else None."""
-    if frame_1h is None or len(frame_1h.df) < cfg.min_history_candles_1h:
+    need = max(cfg.min_history_candles_1h, int(cfg.new_listing_quarantine_days * 24))     # the quarantine can only tighten the history requirement
+    if frame_1h is None or len(frame_1h.df) < need:
         n = 0 if frame_1h is None else len(frame_1h.df)
-        return f"new/short history ({n} 1h candles < {cfg.min_history_candles_1h}): quarantined until liquidity data is reliable"
+        return f"new/short history ({n} 1h candles < {need}): quarantined until liquidity data is reliable"
     d = frame_1h.df.tail(300)
     zero = float((d["volume"] <= 0).mean())
     if zero > 0.08:

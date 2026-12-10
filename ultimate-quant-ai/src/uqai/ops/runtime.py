@@ -32,6 +32,7 @@ from ..learning.engine import LearningEngine
 from ..news import NewsEngine
 from ..risk.killswitch import KillSwitch
 from ..timeframes import closed_only, index_ms, tf_ms
+from . import commands
 from .flow import describe as describe_flow
 from ..types import Instrument, Mode
 
@@ -231,6 +232,7 @@ class Runtime:
         if self.flow is not None:
             await self.flow.refresh(self.active[:self.flow_symbols_cap()], now)
         await self._news_housekeeping(now)
+        self._apply_operator_commands(now)
         cyc.entries_paused = bool(self.db.kv_get("control.entries_paused", False)) or self.mode is Mode.RESEARCH
         rep = await cyc.step(now, quotes, symbols=self.active)
         self._after_cycle(rep, now)
@@ -250,6 +252,30 @@ class Runtime:
         except Exception:                                                       # noqa: BLE001
             log.exception("could not publish the status snapshot")
         return {"ts": now, "decisions": {d.symbol: d.action.value for d in rep.decisions}, "adaptive": rep.adaptive_mode, "risk": rep.risk_mode}
+
+    def _apply_operator_commands(self, now: int) -> None:
+        """Human-issued commands (see ops/commands.py). Each one is applied once, audited by the engine it touches, and reported."""
+        for key, cmd in commands.pending(self.db):
+            try:
+                op, actor, note = cmd.get("op"), str(cmd.get("actor", "operator")), str(cmd.get("note", ""))
+                if op == "reset_halt":
+                    had = self.stack.risk.reset_latch(actor, note)
+                    extra = ""
+                    if cmd.get("rebase_peak"):
+                        old = self.stack.portfolio.rebase_peak(actor, note)
+                        extra = f"; equity high-water mark rebased from {old:.2f}"
+                    self.alert("warn", f"operator {actor} reset the risk HALT (latch was {'set' if had else 'not set'}){extra}: {note}")
+                elif op == "cash_flow":
+                    amt = float(cmd["amount"])
+                    self.stack.portfolio.declare_cash_flow(amt, actor, note)
+                    self.alert("info", f"operator {actor} declared a {'deposit' if amt > 0 else 'withdrawal'} of {abs(amt):g}: {note}")
+                else:
+                    raise commands.BadCommand(f"unknown operator command {op!r}")
+            except Exception as e:                                              # noqa: BLE001 - a bad command must never stop the trading loop
+                self.alert("error", f"operator command {key} failed: {type(e).__name__}: {e}")
+                self.db.audit("runtime", "command.failed", {"key": key, "error": f"{type(e).__name__}: {e}"})
+            finally:
+                commands.discard(self.db, key)
 
     def flow_symbols_cap(self) -> int:
         return max(4, self.cfg.universe.max_deep_symbols + 4)

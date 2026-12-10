@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .types import TF_SECONDS
+
 
 class ConfigError(ValueError):
     pass
@@ -164,8 +166,6 @@ class LiveConfig:
     spot_enabled: bool = False               # master switch for real spot orders
     derivatives_enabled: bool = False        # real derivatives: OFF by default, extra gates
     authorization_ttl_h: float = 72.0
-    require_keys_without_withdraw: bool = True
-    allow_derivative_leverage: bool = False
     derivatives_jurisdiction_confirmed: bool = False   # the human states that derivatives are legal for them and their account is eligible
 
 
@@ -178,11 +178,28 @@ class RuntimeConfig:
     entry_ttl_s: float = 120.0               # limit entries are cancelled after this
     max_chase_bps: float = 15.0
     starting_equity_paper: float = 300.0
-    timeframes: tuple[str, ...] = ("1m", "5m", "15m", "1h", "4h")
-    candles_per_tf: int = 400
-    order_timeout_s: float = 15.0
+    timeframes: tuple[str, ...] = ("5m", "15m", "1h", "4h")     # fetched per symbol; 15m and 1h are mandatory (see validate)
+    candles_per_tf: int = 720                                    # Kraken serves at most 720 candles per call
+    order_timeout_s: float = 15.0                                # HTTP timeout of the Kraken adapter (a timeout on a write = outcome UNKNOWN)
     api_host: str = "127.0.0.1"
     api_port: int = 8787
+
+
+    def validate(self) -> None:
+        bad = [t for t in self.timeframes if t not in TF_SECONDS]
+        if bad:
+            raise ConfigError(f"unknown timeframes {bad}: use some of {list(TF_SECONDS)}")
+        if len(set(self.timeframes)) != len(self.timeframes):
+            raise ConfigError("runtime.timeframes contains duplicates")
+        missing = [t for t in ("15m", "1h") if t not in self.timeframes]
+        if missing:
+            raise ConfigError(f"runtime.timeframes must include {missing}: the analyzer needs them to produce a tradable snapshot")
+        if not (250 <= self.candles_per_tf <= 720):
+            raise ConfigError("runtime.candles_per_tf must be within [250, 720] (indicators need history; Kraken serves at most 720)")
+        if not (2.0 <= self.order_timeout_s <= 60.0):
+            raise ConfigError("runtime.order_timeout_s must be within [2, 60] seconds")
+        if self.cycle_s < 5:
+            raise ConfigError("runtime.cycle_s must be >= 5 seconds (exchange rate limits)")
 
 
 @dataclass
@@ -220,6 +237,7 @@ def load_config(path: str | Path | None = None) -> Config:
     cfg = Config()
     if path is None:
         cfg.risk.validate()
+        cfg.runtime.validate()
         return cfg
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     sections = {"risk": "risk", "ind": "ind", "universe": "universe", "costs": "costs", "adaptive": "adaptive",
@@ -232,5 +250,6 @@ def load_config(path: str | Path | None = None) -> Config:
     if unknown:
         raise ConfigError(f"unknown config sections: {sorted(unknown)}")
     cfg.risk.validate()
+    cfg.runtime.validate()
     cfg.source = str(path)
     return cfg

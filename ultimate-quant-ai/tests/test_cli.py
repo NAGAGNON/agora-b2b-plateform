@@ -150,6 +150,27 @@ def test_backup_and_restore_round_trip(home, capsys):
     assert run(*base, "restore", str(home / "missing.db")) == 2
 
 
+def test_restoring_a_backup_never_resurrects_a_live_authorisation(home, capsys):
+    from uqai.config import LiveConfig
+    from uqai.data.db import Database
+    from uqai.security import LiveAuthorization
+    from uqai.types import Mode
+    base = ["--config", str(home / "config" / "uqai.toml")]
+    run(*base, "pause")
+    db = Database(home / "var" / "uqai.db")
+    auth = LiveAuthorization(db, LiveConfig(spot_enabled=True))
+    ok, _ = auth.confirm(auth.request(Mode.LIVE_SPOT))
+    assert ok and auth.status()["armed"]
+    db.close()
+    dest = home / "armed.db"
+    assert run(*base, "backup", "--dest", str(dest)) == 0                          # the backup contains an ARMED authorisation
+    assert run(*base, "restore", str(dest)) == 0
+    db = Database(home / "var" / "uqai.db")
+    assert LiveAuthorization(db, LiveConfig(spot_enabled=True)).status()["armed"] is False
+    assert "live.authorization.revoked" in [r["action"] for r in db.query("SELECT action FROM audit")]
+    db.close()
+
+
 def test_serve_refuses_remote_binding_and_missing_token(home):
     base = ["--config", str(home / "config" / "uqai.toml")]
     assert run(*base, "serve", "--host", "0.0.0.0") == 2

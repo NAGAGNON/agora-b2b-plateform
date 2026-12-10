@@ -370,6 +370,46 @@ def cmd_status(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_halt_reset(args: argparse.Namespace, cfg: Config) -> int:
+    """Lift a risk HALT (drawdown / error latch). The bot applies it at its next cycle. A human must confirm: this loosens a safety latch."""
+    from .ops import commands
+    if len(args.note.strip()) < 5:
+        raise CliError("a reset needs a note of at least 5 characters saying why it is safe")
+    out("Une levee de HALT autorise de nouveau les entrees. Verifiez d'abord le compte chez l'exchange et la cause (onglet Risque).")
+    if args.rebase_peak:
+        out("--rebase-peak : le plus haut d'equity repart de l'equity ACTUELLE (sinon un drawdown >= seuil re-declencherait aussitot le HALT).")
+    if input("Tapez RESET pour confirmer : ").strip() != "RESET":
+        raise CliError("not confirmed")
+    db, _, _ = _kv(cfg)
+    try:
+        key = commands.enqueue(db, "reset_halt", "cli", args.note, rebase_peak=bool(args.rebase_peak))
+    finally:
+        db.close()
+    out(f"Commande en file ({key}) : le bot l'applique a son prochain cycle (60 s). Suivez-la dans `uqai status` (alertes).")
+    return 0
+
+
+def cmd_cashflow(args: argparse.Namespace, cfg: Config) -> int:
+    """Declare a deposit (+) or withdrawal (-) you made on the exchange, so it is not mistaken for profit or loss."""
+    from .ops import commands
+    try:
+        amount = float(args.amount)
+    except ValueError as e:
+        raise CliError("amount must be a number, e.g. 100 (deposit) or -50 (withdrawal)") from e
+    if input(f"Declarer {'un DEPOT' if amount > 0 else 'un RETRAIT'} de {abs(amount):g} ? Tapez OUI : ").strip() != "OUI":
+        raise CliError("not confirmed")
+    db, _, _ = _kv(cfg)
+    try:
+        try:
+            key = commands.enqueue(db, "cash_flow", "cli", args.note, amount=amount)
+        except commands.BadCommand as e:
+            raise CliError(str(e)) from e
+    finally:
+        db.close()
+    out(f"Commande en file ({key}) : appliquee par le bot a son prochain cycle.")
+    return 0
+
+
 def cmd_health(args: argparse.Namespace, cfg: Config) -> int:
     """Exit 0 only if the bot published a heartbeat recently (for Docker / systemd watchdogs). Prints nothing on success."""
     db, _, _ = _kv(cfg)
@@ -470,7 +510,13 @@ def cmd_restore(args: argparse.Namespace, cfg: Config) -> int:
             shutil.copy2(src, p.db)
     except AlreadyRunning as e:
         raise CliError(str(e)) from e
-    out("Base restauree. Au prochain demarrage le bot relira l'etat REEL de l'exchange avant d'ouvrir quoi que ce soit.")
+    db, _, _ = open_state(cfg)
+    try:                                                      # an old backup may carry a still-valid authorisation: real trading must be re-armed by a human
+        LiveAuthorization(db, cfg.live).revoke(who="cli.restore")
+    finally:
+        db.close()
+    out("Base restauree. L'autorisation de trading reel a ete REVOQUEE (a redonner a la main si besoin).")
+    out("Au prochain demarrage le bot relira l'etat REEL de l'exchange avant d'ouvrir quoi que ce soit.")
     return 0
 
 
@@ -533,6 +579,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_serve)
 
     sub.add_parser("status", help="etat du bot (lit la base partagee)").set_defaults(fn=cmd_status)
+
+    s = sub.add_parser("halt-reset", help="lever un HALT de risque (drawdown / erreurs) apres verification humaine")
+    s.add_argument("--note", required=True)
+    s.add_argument("--rebase-peak", action="store_true")
+    s.set_defaults(fn=cmd_halt_reset)
+    s = sub.add_parser("cashflow", help="declarer un depot (+) ou un retrait (-) fait chez l'exchange")
+    s.add_argument("amount")
+    s.add_argument("--note", required=True)
+    s.set_defaults(fn=cmd_cashflow)
 
     sub.add_parser("health", help="code retour 0 si le bot est vivant (sondes Docker/systemd)").set_defaults(fn=cmd_health)
 

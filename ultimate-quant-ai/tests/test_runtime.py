@@ -300,7 +300,7 @@ async def test_universe_widens_analysis_and_never_drops_a_held_symbol(tmp_path):
     rd = ReplayData(data)
     rd.now = WARM
     base = Config()
-    cfg = dc.replace(base, universe=dc.replace(base.universe, min_history_candles_1h=100, watchlist=("BTC/EUR",), max_deep_symbols=2, min_quote_volume_24h=1.0))
+    cfg = dc.replace(base, universe=dc.replace(base.universe, min_history_candles_1h=100, new_listing_quarantine_days=1, watchlist=("BTC/EUR",), max_deep_symbols=2, min_quote_volume_24h=1.0))   # ~10 days of synthetic history: this test is about widening, not about the 14-day quarantine (tests/test_scanner.py)
     rd.qv = 5_000_000.0
     db = Database(tmp_path / "bot.db")
     kill = KillSwitch(tmp_path / "KILL", db)

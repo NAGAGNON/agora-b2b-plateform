@@ -41,10 +41,10 @@ class StartupRefused(Exception):
     """The requested mode cannot be started safely. The message says why, in plain words."""
 
 
-def public_adapter(name: str) -> ExchangeAdapter:
+def public_adapter(name: str, timeout_s: float = 15.0) -> ExchangeAdapter:
     n = name.lower()
     if n == "kraken":
-        return KrakenAdapter()
+        return KrakenAdapter(timeout_s=timeout_s)
     if n == "coinbase":
         return CoinbaseAdapter()
     if n == "bitvavo":
@@ -106,11 +106,11 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
         key, secret = vault.get(KRAKEN_KEY), vault.get(KRAKEN_SECRET)
         register_secret(key)
         register_secret(secret)
-        data_adapter: ExchangeAdapter = KrakenAdapter(key, secret)
+        data_adapter: ExchangeAdapter = KrakenAdapter(key, secret, timeout_s=cfg.runtime.order_timeout_s)
         live_auth = LiveAuthorization(db, cfg.live, clock)
         live_gate = live_auth.gate_for(mode)
     else:
-        data_adapter = public_adapter(cfg.runtime.exchange)
+        data_adapter = public_adapter(cfg.runtime.exchange, cfg.runtime.order_timeout_s)
 
     try:
         insts = _spot_instruments(await data_adapter.instruments(), cfg)
@@ -141,7 +141,7 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
     stack = build_stack(cfg, db, exec_adapter, insts, mode=mode, kill=kill, clock=clock, now_ms=clock(), live_gate=live_gate, stat_source=("live" if mode.is_live else "paper"),
                         symbols=watch, persist=True, **hooks)
     um = UniverseManager(cfg.universe, cfg.ind, insts, data_adapter, clock, watchlist=watch) if scan and cfg.universe.max_deep_symbols > 0 else None
-    rt = Runtime(cfg, db, mode, stack, MarketFeed(data_adapter, watch), watch, kill, paper=paper, news=news, learning=LearningEngine(db, cfg, reg, clock), clock=clock,
+    rt = Runtime(cfg, db, mode, stack, MarketFeed(data_adapter, watch, tfs=cfg.runtime.timeframes, limit=cfg.runtime.candles_per_tf), watch, kill, paper=paper, news=news, learning=LearningEngine(db, cfg, reg, clock), clock=clock,
                  adapter=exec_adapter if mode.is_live else None, live_auth=live_auth, universe=um, flow=flow)
     if paper is not None:
         rt.closers.append(data_adapter.aclose)

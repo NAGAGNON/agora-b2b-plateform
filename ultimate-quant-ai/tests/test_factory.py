@@ -9,7 +9,7 @@ import pytest
 from tests.conftest import BTC, ETH
 from tests.test_cycle_backtest import CHEAP
 from tests.test_runtime import ReplayData
-from uqai.config import Config
+from uqai.config import Config, ConfigError
 from uqai.exchanges.base import PermissionReport
 from uqai.exchanges.paper import PaperExchange
 from uqai.ops import factory
@@ -53,7 +53,7 @@ class FakeKraken(PaperExchange):
 @pytest.fixture(autouse=True)
 def stubs(monkeypatch):
     FakeKraken.made.clear()
-    monkeypatch.setattr(factory, "public_adapter", lambda name: StubPublic({}))
+    monkeypatch.setattr(factory, "public_adapter", lambda name, timeout_s=15.0: StubPublic({}))
     monkeypatch.setattr(factory, "KrakenAdapter", FakeKraken)
 
 
@@ -132,3 +132,28 @@ async def test_empty_watchlist_is_refused(tmp_path):
     c = dc.replace(base, universe=dc.replace(base.universe, watchlist=("NOPE/EUR",)))
     with pytest.raises(StartupRefused, match="watchlist"):
         await build_runtime(c, Mode.PAPER)
+
+
+@pytest.mark.parametrize("kw, why", [
+    ({"timeframes": ("5m", "15m", "4h")}, "1h"),                   # 1h is required by the analyzer
+    ({"timeframes": ("5m", "1h", "4h")}, "15m"),
+    ({"timeframes": ("15m", "1h", "7m")}, "unknown timeframes"),
+    ({"timeframes": ("15m", "1h", "1h")}, "duplicates"),
+    ({"candles_per_tf": 100}, "candles_per_tf"),
+    ({"candles_per_tf": 5000}, "candles_per_tf"),
+    ({"order_timeout_s": 0.1}, "order_timeout_s"),
+    ({"cycle_s": 1}, "cycle_s"),
+])
+def test_runtime_settings_are_validated(kw, why):
+    with pytest.raises(ConfigError, match=why):
+        dc.replace(Config().runtime, **kw).validate()
+    Config().runtime.validate()                                      # the defaults are valid
+
+
+async def test_runtime_settings_reach_the_feed_and_the_adapter(tmp_path):
+    base = cfg_in(tmp_path)
+    c = dc.replace(base, runtime=dc.replace(base.runtime, timeframes=("15m", "1h"), candles_per_tf=300, order_timeout_s=9.0))
+    rt = await build_runtime(c, Mode.PAPER, scan=False)
+    assert rt.feed.tfs == ("15m", "1h") and rt.feed.limit == 300     # the settings are not decoration
+    await rt.stop("test")
+    rt.db.close()
