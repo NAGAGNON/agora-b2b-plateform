@@ -67,7 +67,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
   const keys = winners.map((w) => w.key);
   const { data: links } = keys.length ? await db.from("award_winner_links").select("winner_key, prospect_id").in("winner_key", keys).not("prospect_id", "is", null) : { data: [] };
   const pIds = (links ?? []).map((l) => l.prospect_id!);
-  const { data: prospects } = pIds.length ? await db.from("outreach_prospects").select("id, email, website, status").in("id", pIds) : { data: [] };
+  const { data: prospects } = pIds.length ? await db.from("outreach_prospects").select("id, email, phone, website, status").in("id", pIds) : { data: [] };
   const pById = new Map((prospects ?? []).map((p) => [p.id, p]));
   const contactOf = new Map((links ?? []).map((l) => [l.winner_key, pById.get(l.prospect_id!)]));
   const me = company?.name ?? "notre entreprise";
@@ -127,7 +127,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
                 {(() => {
                   const c = contactOf.get(w.key);
                   const email = c?.status === "ACTIVE" ? c.email : null;
-                  return <WinnerContact prospectId={c?.id ?? null} email={email} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />;
+                  return <WinnerContact prospectId={c?.id ?? null} email={email} phone={c?.status === "ACTIVE" ? (c.phone ?? null) : null} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />;
                 })()}
               </li>
             ))}
@@ -135,8 +135,8 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
           <div className="mt-6 rounded-2xl bg-teal-50/60 p-4 text-sm text-slate-700 ring-1 ring-teal/30">
             <p className="font-semibold text-navy">Deux façons de les contacter</p>
             <p className="mt-1">
-              <strong>Écrire moi-même</strong> : votre messagerie s&apos;ouvre avec un message prêt, qui cite le marché
-              remporté ; complétez la phrase sur ce que vous faites. <strong>LinkPro la contacte pour moi</strong> :
+              <strong>Appeler</strong> ou <strong>Contacter par e-mail</strong> : votre messagerie s&apos;ouvre avec un message prêt, qui cite le marché
+              remporté ; complétez la phrase sur ce que vous faites. <strong>Envoyer en passant par LinkPro</strong> :
               l&apos;entreprise est ajoutée à votre{" "}
               <Link href="/dashboard/visibilite" className="font-semibold text-teal-700 underline">campagne de visibilité</Link>{" "}
               et reçoit votre présentation, avec les relances prévues.

@@ -1055,7 +1055,7 @@ export async function enrichProspects(db: Db, { campaignId = null, deadline = Da
     const email = r.email && !blocked.has(r.email) && !blocked.has(r.email.split("@")[1]) ? r.email : null;
     const { error } = await db
       .from("outreach_prospects")
-      .update({ enrichment_status: email ? "FOUND" : r.status === "FOUND" ? "NO_EMAIL" : r.status, enriched_at: now, enrichment_deferred_until: null, enrichment_note: r.note || null, website: r.website ?? p.website, ...(email ? { email, email_source: r.source } : {}), updated_at: now })
+      .update({ enrichment_status: email ? "FOUND" : r.status === "FOUND" ? "NO_EMAIL" : r.status, enriched_at: now, enrichment_deferred_until: null, enrichment_note: r.note || null, website: r.website ?? p.website, ...("phone" in r && r.phone ? { phone: r.phone } : {}), ...(email ? { email, email_source: r.source } : {}), updated_at: now })
       .eq("id", p.id);
     if (error?.code === "23505") {
       await db.from("outreach_prospects").update({ enrichment_status: "NO_EMAIL", enriched_at: now, enrichment_note: "Adresse déjà utilisée par une autre entreprise" }).eq("id", p.id);

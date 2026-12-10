@@ -27,3 +27,6 @@ language sql stable security definer set search_path = '' as $$
   limit p_limit;
 $$;
 revoke all on function public.award_winners_to_resolve(int) from public, anon, authenticated;
+
+-- Téléphone professionnel publié sur le site de l'entreprise (bouton « Appeler » de la page Sous-traitance)
+alter table public.outreach_prospects add column if not exists phone text;

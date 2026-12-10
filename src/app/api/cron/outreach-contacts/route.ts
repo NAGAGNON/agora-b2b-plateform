@@ -59,7 +59,7 @@ async function run(req: Request) {
       ? await discoverBroad(db, Date.now() + 60_000, 200).catch((e) => (logServerError("broad discovery", e), { error: e instanceof Error ? e.message : String(e) }))
       : null;
     // Titulaires de marchés publics : fiche officielle (SIREN) retrouvée, pour chercher ensuite leur e-mail
-    const winners = await resolveAwardWinners(db, { deadline: Date.now() + 30_000 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
+    const winners = await resolveAwardWinners(db, { deadline: Date.now() + 45_000, limit: 150 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
     // Besoins publiés d'abord : recherche d'adresses et envoi (quota séparé), puis la prospection habituelle
     const needs = await enrichNeedCampaigns(db, { deadline: Date.now() + 90_000 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     // Prospection générale en pause : pas de campagne complémentaire (les besoins publiés sont traités ci-dessus)
