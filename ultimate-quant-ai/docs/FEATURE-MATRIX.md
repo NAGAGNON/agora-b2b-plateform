@@ -21,12 +21,12 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 |---|---|---|
 | Bougies 5m/15m/1h/4h par REST (Kraken, Coinbase, Bitvavo) | TESTED | Lecture réelle publique vérifiée (3 tests réseau). |
 | Timeframe 1 minute | PARTIAL | Le moteur d'analyse le sait traiter, mais le flux live ne le télécharge pas par défaut (`runtime.timeframes`) ; jamais éprouvé en réel. |
-| Flux temps réel WebSocket des exchanges | NOT IMPLEMENTED | REST seulement (sondage ~60 s). |
+| Flux temps réel WebSocket Kraken (cotes, ruban, carnet vérifié par CRC32) | TESTED | **V2.** Public, lecture seule ; repli REST si le flux est vieux (> 20 s). Vérifié en direct sur le marché public (0 échec de checksum), jamais sur plusieurs jours. Ordres et réconciliation restent en REST ; pas de flux privé. Voir `docs/v2/REALTIME-WS.md`. Coinbase / Bitvavo : REST seulement. |
 | Carnet d'ordres + transactions (REST, par cycle) | PARTIAL | Vérifié en lecture réelle sur Kraken ; instantanés, pas un flux. Bitvavo : pas de flux de transactions. |
 | Univers dynamique multi-crypto (scanner) | TESTED | Basé sur les instruments réellement accessibles ; filtres de liquidité, spread, historique, nouvelles cotations (quarantaine 14 j). |
 | Moteur de qualité des données | TESTED | Détecte et **bloque** ; n'invente rien. |
 | Divergence entre fournisseurs (`compare_prices`), cohérence entre timeframes (`timeframe_consistency`) | PARTIAL | Fonctions écrites et testées (un test réseau a comparé Kraken / Coinbase / Bitvavo en lecture réelle : écart < 0,6 %), mais **non appelées par la boucle de trading** : aucun second fournisseur n'est interrogé en exploitation. Les trous de bougies, doublons, prix incohérents et données périmées, eux, sont détectés et bloquent bien les entrées. |
-| Funding rate, open interest, liquidations (données réelles) | NOT IMPLEMENTED | Aucune source branchée ; les 3 stratégies correspondantes restent donc **inactives**. |
+| Funding rate, open interest, liquidations (données réelles) | TESTED | **V2.** Kraken Futures, endpoints publics, ~1 an d'historique horaire, vue causale (aucune donnée future). Actives en **paper / recherche** seulement, jamais créées en `live-spot`. Les unités des liquidations ressemblent à des quantités en actif de base et le côté n'est pas publié. Voir `docs/v2/DERIVATIVES.md`. |
 | Données on-chain, flux ETF | NOT IMPLEMENTED | |
 | Kraken : trading spot (ordres, annulation, soldes, stops attachés) | TESTED | **Jamais contre un vrai compte** : testé contre un faux Kraken reproduisant le protocole. |
 | Kraken : marge / futures | NOT IMPLEMENTED | |
@@ -57,7 +57,7 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 |---|---|---|
 | Trend following, trend pullback, breakout, breakout + retest, liquidity sweep, SMC/ICT, mean reversion, momentum, volatility expansion | TESTED | Aucune n'a démontré d'avantage statistique rentable (voir README). |
 | Order flow (stratégie) | PARTIAL | Logique testée avec flux injecté ; en réel elle dépend du flux REST ; jamais validée en backtest. |
-| Liquidation cascade, funding rate, open interest | PARTIAL | Logique testée avec des données injectées ; **désactivées en pratique** (aucune donnée réelle). |
+| Liquidation cascade, funding rate, open interest | TESTED | **V2.** Évaluées sur de vraies données dérivées (recherche) : verdict LOSING à 15 m / 1 h / 4 h après frais (`docs/v2/STUDY.md`). Actives en paper ; inactives en réel. |
 | Arène des 4 cerveaux, performance par régime, corrélation entre cerveaux | TESTED | |
 | Allocateur (PROBATION / VALIDATED / SUSPENDED / DISABLED) | TESTED | |
 | Classement des opportunités (score ≠ probabilité) | TESTED | |
@@ -80,7 +80,7 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 | Qualité d'exécution avant/après (TCA) | TESTED | |
 | Spot : entrées/sorties, protections, performances nettes | TESTED | |
 | Dérivés **paper** (perpétuels simulés, funding, liquidation, marge) | TESTED | Simulation. |
-| Dérivés **réels** | BLOCKED | Désactivés par défaut ; aucun connecteur de dérivés ; exige validation technique, réglementaire, statistique **et** votre autorisation. |
+| Dérivés **réels** | BLOCKED | Désactivés par défaut ; aucun connecteur d'**ordres** dérivés (seulement des données publiques) ; exige validation technique, réglementaire, statistique **et** votre autorisation. |
 | Levier > 1 | BLOCKED | Plafond `max_leverage` = 1 par défaut ; aucune augmentation automatique. |
 
 ## 5. Apprentissage et validation

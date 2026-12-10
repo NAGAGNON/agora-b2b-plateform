@@ -36,7 +36,7 @@ de lui confier de l'argent réel.
   cachée.
 * **Backtest** : pas de profondeur de carnet historique, funding non simulé, stratégies order flow / funding / OI /
   liquidations **inactives** (pas de données historiques), prix d'un autre exchange, évaluation en échantillon.
-* **Funding, open interest, liquidations** : aucune source de données réelle n'est branchée → 3 stratégies sur 13 ne
+* **Funding, open interest, liquidations** (V2 : branchés en lecture publique pour paper / recherche, voir `docs/v2/DERIVATIVES.md` ; texte V1 ci-dessous conservé pour l'historique) : aucune source de données réelle n'était branchée → 3 stratégies sur 13 ne
   produisent jamais de signal. L'order flow dépend du carnet REST.
 * **Actualités** : le calendrier économique est **un fichier JSON que vous devez maintenir** ; aucun flux RSS n'est
   configuré par défaut ; pas de synthèse par LLM. Le bot ne « lit » donc pas l'actualité comme un humain : il se contente

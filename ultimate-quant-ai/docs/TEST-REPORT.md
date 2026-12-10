@@ -7,9 +7,9 @@ dépôt au moment de la livraison de la V1.
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Hors réseau (toute la logique) | `python -m pytest -o addopts="-m 'not network'" -q` | **493 passés**, 0 échec, 3 désélectionnés — 197 s |
+| Hors réseau (toute la logique) | `python -m pytest -o addopts="-m 'not network'" -q` | **540 passés** (V2), 0 échec, 3 désélectionnés — 200 s |
 | Réseau, **lecture seule** sur les API publiques (Kraken, Coinbase, Bitvavo) | `python -m pytest tests/test_live_public.py -m network` | **3 passés** |
-| **Total collecté** | | **496 tests**, ≈ 6 100 lignes de tests pour ≈ 12 600 lignes de code |
+| **Total collecté** | | **543 tests** (V2), ≈ 6 100 lignes de tests pour ≈ 12 600 lignes de code |
 
 Aucun test n'a été sauté, désactivé ni assoupli pour passer. Un test existant a dû être **ajusté** pendant la dernière
 passe, pour une raison légitime : la quarantaine des nouvelles cotations (14 jours) était un réglage déclaré mais jamais lu ;
@@ -60,7 +60,8 @@ fixer explicitement `new_listing_quarantine_days=1`. Le comportement de quaranta
 * **Rentabilité** : aucune démonstration ; les backtests réels sont en échantillon et se réduisent à un trade.
 * **Durée** : aucune exécution continue de plusieurs jours / semaines n'a été observée (les tests de redémarrage et de
   reprise sont des tests unitaires/intégration, pas un essai de longue durée).
-* **Stratégies à données dérivées** (funding, open interest, liquidations) : jamais exercées sur de vraies données.
+* **Stratégies à données dérivées** : exercées en V2 sur ~1 an de données publiques Kraken Futures (recherche, pas de trading dérivé réel).
+* **V2** : WebSocket vérifié en direct (public) mais pas plusieurs jours ; palier de frais réel du compte non lu (aucune clé) ; paper de V2 observé seulement quelques heures.
 * **Le timeframe 1 minute** en conditions réelles.
 * **Charge / limites de débit réelles** sous un grand univers pendant des heures.
 
