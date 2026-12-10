@@ -152,7 +152,7 @@ async function notifyFounder(db: Db, campaignId: string, prospectId: string, exc
       ? "Nous lui avons envoyé automatiquement la page du client pour être mis en relation."
       : kind === "NEGATIVE"
         ? "Plus aucun e-mail ne lui sera envoyé."
-        : "Aucune réponse automatique : le client doit lui répondre (la réponse est aussi dans sa boîte e-mail).";
+        : "Aucune réponse automatique : nous avons transmis la question au client par e-mail pour qu'il réponde.";
   const link = boost?.id ? `${siteUrl()}/admin/visibilite` : `${siteUrl()}/admin`;
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const lines = [`${who}${prospect?.city ? ` (${prospect.city})` : ""} a répondu à la campagne de ${client}.`, `Type : ${label}.`, excerpt ? `« ${excerpt.slice(0, 400)} »` : "", prospect?.email ? `Contact : ${prospect.email}` : "", action];
@@ -170,7 +170,9 @@ async function notifyFounder(db: Db, campaignId: string, prospectId: string, exc
 }
 
 async function notifyClient(db: Db, campaignId: string, prospectId: string, excerpt: string, kind: ReplyKind) {
-  const negative = kind === "NEGATIVE";
+  // Refus : rien à faire pour le client, on ne le dérange pas (l'adresse est déjà retirée des envois)
+  if (kind === "NEGATIVE") return;
+  const negative = false;
   const { data: camp } = await db.from("outreach_campaigns").select("boost_id").eq("id", campaignId).maybeSingle();
   if (!camp?.boost_id) return;
   const [{ data: boost }, { data: prospect }] = await Promise.all([
@@ -188,4 +190,25 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
     link: `/dashboard/visibilite/${boost.id}`,
   }));
   if (rows.length) await db.from("notifications").insert(rows);
+  // E-mail au client avec la réponse : c'est à lui de répondre (question, tarifs) ou de rappeler (intérêt)
+  const { data: users } = await db.from("users").select("id, email").in("id", (members ?? []).map((m) => m.user_id));
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const subject = kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : `${who} est intéressé(e) par votre entreprise`;
+  const lines = [
+    kind === "QUESTION" ? `${who} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.` : `${who} a répondu à votre campagne et se montre intéressé(e). Nous lui avons envoyé votre page pour la mise en relation ; le plus efficace est de l'appeler ou de lui écrire aujourd'hui.`,
+    excerpt ? `Sa réponse : « ${excerpt.slice(0, 400)} »` : "",
+    prospect?.email ? `Son adresse : ${prospect.email}` : "",
+  ].filter(Boolean);
+  const link = `${siteUrl()}/dashboard/visibilite/${boost.id}`;
+  for (const u of users ?? []) {
+    if (!u.email) continue;
+    await sendEmail({
+      to: u.email,
+      subject,
+      text: [...lines, "", `Votre campagne : ${link}`, "", "L'équipe LinkProB2B"].join("\n"),
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:23px;color:#0f172a">${lines.map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}${prospect?.email ? `<p><a href="mailto:${esc(prospect.email)}" style="display:inline-block;background:#0d9488;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Lui répondre</a></p>` : ""}<p style="margin:16px 0 0;color:#64748b;font-size:13px"><a href="${link}" style="color:#0d9488">Voir ma campagne</a> · L'équipe LinkProB2B</p></div>`,
+      idempotencyKey: `campaign-reply-client-${prospectId}-${campaignId}-${u.id}`,
+      important: true,
+    });
+  }
 }

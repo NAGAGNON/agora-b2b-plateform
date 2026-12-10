@@ -983,6 +983,15 @@ export async function enrichProspects(db: Db, { campaignId = null, deadline = Da
   const rank = (p: Row) => (p.is_individual_entrepreneur ? 2 : hasEmployees(p.size_range) ? 0 : 1);
   const queue = rows.filter(searchable).sort((a, b) => rank(a) - rank(b));
   result.already_searched = rows.length - queue.length;
+  // Acheteurs prioritaires des campagnes clients (raison concrète d'acheter), dans leur zone : cherchés en premier
+  if (queue.length < budget && settings.enrichment_enabled) {
+    const { data: targets } = await db.rpc("boost_enrich_targets", { p_limit: Math.min(budget - queue.length, 2000) });
+    const tIds = (targets ?? []).map((t: { id: string }) => t.id).filter((id: string) => !queue.some((x) => x.id === id));
+    for (const part of chunk(tIds, 200)) {
+      const { data } = await db.from("outreach_prospects").select(ENRICH_FIELDS).in("id", part).is("email", null).eq("status", "ACTIVE");
+      for (const p of data ?? []) if (searchable(p) && queue.length < budget) queue.push(p);
+    }
+  }
   // Hors campagne : d'abord les entreprises avec salariés, puis les autres
   for (const withStaff of [true, false]) {
     // Recherche générale désactivée : seules les entreprises du besoin publié sont cherchées
