@@ -1103,7 +1103,7 @@ const ENRICH_ERROR_RETRY_HOURS = 12;
 const ENRICH_DEFER_HOURS = 6;
 // Recherches simultanées (chaque recherche attend surtout le réseau) : plus d'entreprises par passage
 const ENRICH_CONCURRENCY = 10;
-const ENRICH_FIELDS = "id, name, city, siren, website, enrichment_status, enriched_at, enrichment_deferred_until, alt_names, alt_names_checked_at, size_range, is_individual_entrepreneur";
+const ENRICH_FIELDS = "id, name, city, postal_code, siren, website, enrichment_status, enriched_at, enrichment_deferred_until, alt_names, alt_names_checked_at, size_range, is_individual_entrepreneur";
 const hasEmployees = (size: string | null) => Boolean(size && size !== "0 salarié");
 /** Délai avant une nouvelle recherche d'adresse pour une entreprise sans résultat. */
 const ENRICH_RETRY_DAYS = 30;

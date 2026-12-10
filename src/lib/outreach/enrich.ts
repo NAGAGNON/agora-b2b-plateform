@@ -206,7 +206,7 @@ export async function fetchText(url: string, fetchImpl: typeof fetch, maxBytes =
   return { status: res.status, text };
 }
 
-export type WebsiteSearch = (company: { name: string; city: string | null; siren: string | null; alt_names?: string[] }) => Promise<{ website: string | null; email?: string | null; provider: string } | null>;
+export type WebsiteSearch = (company: { name: string; city: string | null; siren: string | null; alt_names?: string[]; postal_code?: string | null }) => Promise<{ website: string | null; email?: string | null; provider: string } | null>;
 
 /** Erreur d'un service de recherche saturé (limite de requêtes ou forfait épuisé) : à réessayer plus tard. */
 export class SearchQuotaError extends Error {}
@@ -389,6 +389,8 @@ export function domainCandidates(name: string, city: string | null = null): stri
   for (const l of labels) for (const tld of ["fr", "com"]) out.push(`${l}.${tld}`);
   if (cityWord && joined.length + cityWord.length <= 50) out.push(`${dashed}-${cityWord}.fr`);
   for (const l of [...labels].slice(0, 2)) for (const tld of ["net", "eu", "bzh"]) out.push(`${l}.${tld}`);
+  // Nom d'un seul mot (souvent un patronyme) : préfixes usuels des professions de bureau (cabinet-martin.fr, agence-martin.fr)
+  if (core.length === 1) for (const pre of ["cabinet", "agence", "immobilier", "groupe"]) out.push(`${pre}-${core[0]}.fr`);
   return [...new Set(out)].slice(0, 16);
 }
 
@@ -398,6 +400,21 @@ export function sirenOnPage(html: string, siren: string): boolean {
   const text = html.replace(/<[^>]+>/g, " ").replace(/([0-9A-Z])[\s\u00a0.]+(?=\d)/gi, "$1");
   // SIREN seul ou en tête du SIRET, ou dans le numéro de TVA intracommunautaire (FR + 2 caractères + SIREN)
   return new RegExp(`(^|\\D)${siren}`).test(text) || new RegExp(`FR[0-9A-Z]{2}${siren}(\\D|$)`, "i").test(text);
+}
+
+/**
+ * Autre preuve, quand le SIREN n'est pas affiché : le code postal de l'entreprise ET tous les mots
+ * distinctifs de son nom figurent sur la même page (évite de retenir le site d'un homonyme d'une autre ville).
+ */
+export function identityOnPage(html: string, name: string, postalCode: string | null | undefined): boolean {
+  if (!postalCode || !/^\d{5}$/.test(postalCode)) return false;
+  const text = normalizeText(html.replace(/<[^>]+>/g, " "));
+  if (!new RegExp(`(^|\\D)${postalCode}(\\D|$)`).test(html.replace(/<[^>]+>/g, " "))) return false;
+  const words = normalizeText(name)
+    .replace(/\b(sarl|sas|sasu|eurl|sa|sci|snc|scop|ets|etablissements|societe|entreprise)\b/g, " ")
+    .split(" ")
+    .filter((w) => w.length >= 3 && !ARTICLES.has(w));
+  return words.length > 0 && words.every((w) => new RegExp(`\\b${w}\\b`).test(text));
 }
 
 /**
@@ -413,7 +430,7 @@ export function freeWebsiteSearch(fetchImpl: typeof fetch = fetch): WebsiteSearc
     const candidates = [...new Set([c.name, ...(c.alt_names ?? [])].flatMap((n) => domainCandidates(n, c.city)))].slice(0, 32);
     const exists = await Promise.all(candidates.map((d) => isPublicHost(d).catch(() => false)));
     // Trois domaines au plus (les plus probables d'abord) : la recherche reste rapide
-    for (const domain of candidates.filter((_, i) => exists[i]).slice(0, 3)) {
+    for (const domain of candidates.filter((_, i) => exists[i]).slice(0, 5)) {
       try {
         const origin = `https://${domain}`;
         const robots = await fetchText(`${origin}/robots.txt`, fetchImpl, 100_000).catch(() => null);
@@ -423,12 +440,14 @@ export function freeWebsiteSearch(fetchImpl: typeof fetch = fetch): WebsiteSearc
         const home = await fetchText(origin, fetchImpl).catch(() => null);
         if (!home?.text) continue;
         if (sirenOnPage(home.text, c.siren)) return { website: origin, provider: "domaine vérifié par le SIREN (gratuit)" };
+        if (identityOnPage(home.text, c.name, c.postal_code)) return { website: origin, provider: "domaine vérifié par le nom et le code postal (gratuit)" };
         // Pages liées depuis l'accueil, puis adresses usuelles des mentions légales (souvent non liées)
         const links = [...new Set([...contactLinks(home.text, origin), ...LEGAL_PATHS.map((p) => origin + p)])].slice(0, 5);
         for (const link of links) {
           if (!allowed(new URL(link).pathname)) continue;
           const page = await fetchText(link, fetchImpl).catch(() => null);
           if (page?.text && sirenOnPage(page.text, c.siren)) return { website: origin, provider: "domaine vérifié par le SIREN (gratuit)" };
+          if (page?.text && identityOnPage(page.text, c.name, c.postal_code)) return { website: origin, provider: "domaine vérifié par le nom et le code postal (gratuit)" };
         }
       } catch {
         // domaine suivant
@@ -442,7 +461,7 @@ export type EnrichResult = { status: "FOUND" | "NO_WEBSITE" | "NO_EMAIL" | "BLOC
 
 /** Recherche complète pour une entreprise. */
 export async function enrichCompany(
-  c: { name: string; city: string | null; siren: string | null; website: string | null; alt_names?: string[] },
+  c: { name: string; city: string | null; siren: string | null; website: string | null; alt_names?: string[]; postal_code?: string | null },
   searchers: WebsiteSearch[],
   fetchImpl: typeof fetch = fetch,
 ): Promise<EnrichResult> {
