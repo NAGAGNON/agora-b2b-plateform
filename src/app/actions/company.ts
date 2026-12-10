@@ -14,7 +14,7 @@ import { logServerError, actionError } from "@/lib/errors";
 import { safeInternalPath } from "@/lib/safe-path";
 import { storagePath, validateUpload } from "@/lib/files";
 import { autoLogoFor } from "@/lib/company-logos";
-import { createStarterAlert } from "@/lib/starter-alert";
+import { createStarterAlert, sharpenAlerts } from "@/lib/starter-alert";
 import { notifyAdminsOfCompany } from "@/lib/signup-notify";
 import { sendCompanyCreated } from "@/lib/email/auth-emails";
 import { correctTypos } from "@/lib/spell";
@@ -65,6 +65,11 @@ export async function createCompany(_prev: ActionResult | null, fd: FormData): P
   fetchLogoAfterResponse(companyId);
   after(() => notifyAdminsOfCompany(session.userId, companyId));
   after(() => sendCompanyCreated(session.userId, companyId));
+  // Alertes précises dès la création : métier, compétences et département de l'entreprise
+  after(async () => {
+    const { data: co } = await createAdminClient().from("companies").select("department_code").eq("id", companyId).maybeSingle();
+    await sharpenAlerts(session.userId, { sectors: d.sectors, skills: d.skills, department: co?.department_code ?? null });
+  });
   if (d.siren) after(() => autoVerifyCompany(createAdminClient(), companyId));
   await requestStarterBoost(fd, companyId);
   (await cookies()).set(ACTIVE_COMPANY_COOKIE, companyId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
@@ -191,6 +196,11 @@ export async function updateCompanyProfile(_prev: ActionResult | null, fd: FormD
 
   if (d.description && d.sectors.length && d.skills.length) {
     await supabase.rpc("track_event", { p_event_name: "profile_completed" });
+  }
+  // Fiche mise à jour : les alertes encore générales prennent les mots du métier et la zone de l'entreprise
+  {
+    const uid = session.userId;
+    after(() => sharpenAlerts(uid, { sectors: d.sectors, skills: d.skills, department: d.departmentCode ?? null }));
   }
   revalidatePath("/", "layout");
   // SIREN renseigné : contrôle automatique dans l'annuaire officiel (badge « vérifiée »)

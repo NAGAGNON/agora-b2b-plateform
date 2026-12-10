@@ -35,8 +35,12 @@ export const heroUrl = (base: string, hero: Hero) => `${base}/email/hero-${hero}
 export function familyOf(sectorSlug: string | null | undefined): string {
   return (sectorSlug && SECTOR_FAMILIES.find((f) => f.sectors.includes(sectorSlug) || f.slug === sectorSlug)?.slug) || "autres";
 }
-export const sectorBannerUrl = (base: string, sectorSlug: string | null | undefined) => `${base}/email/secteur-${familyOf(sectorSlug)}.jpg`;
-export const sectorThumbUrl = (base: string, sectorSlug: string | null | undefined) => `${base}/email/vignette-${familyOf(sectorSlug)}.jpg`;
+/** Métiers qui ont leur propre photo (public/email/metier-*.jpg), plus parlante que celle de la famille. */
+const OWN_PHOTO = new Set(["nettoyage-proprete", "travaux-btp", "transport-logistique"]);
+export const sectorBannerUrl = (base: string, sectorSlug: string | null | undefined) =>
+  `${base}/email/${sectorSlug && OWN_PHOTO.has(sectorSlug) ? `metier-${sectorSlug}` : `secteur-${familyOf(sectorSlug)}`}.jpg`;
+export const sectorThumbUrl = (base: string, sectorSlug: string | null | undefined) =>
+  `${base}/email/${sectorSlug && OWN_PHOTO.has(sectorSlug) ? `vignette-metier-${sectorSlug}` : `vignette-${familyOf(sectorSlug)}`}.jpg`;
 
 export function paragraph(text: string): string {
   return `<p style="margin:0 0 14px;font-size:15px;line-height:24px;color:${C.slate}">${escapeHtml(text)}</p>`;
@@ -92,7 +96,7 @@ export function card(o: CardInput): string {
 ${o.subtitle ? `<p style="margin:4px 0 0;font-size:13px;line-height:19px;color:${C.slate}">${escapeHtml(o.subtitle)}</p>` : ""}
 ${o.summary ? `<p style="margin:8px 0 0;font-size:14px;line-height:21px;color:#475569">${escapeHtml(o.summary)}</p>` : ""}
 ${o.meta?.length ? `<p style="margin:10px 0 0;font-size:12px;line-height:18px;color:${C.muted}">${o.meta.map(escapeHtml).join(" &nbsp;·&nbsp; ")}</p>` : ""}
-${o.deadline ? `<p style="margin:12px 0 0"><span style="display:inline-block;padding:4px 10px;border-radius:999px;${solid("#FEF3C7")};color:#92400E;font-size:12px;line-height:16px;font-weight:700;white-space:nowrap">Réponse avant le ${escapeHtml(o.deadline)}</span></p>` : ""}
+${o.deadline ? `<p style="margin:12px 0 0"><span style="display:inline-block;padding:4px 10px;border-radius:999px;${solid("#E6F6F4")};color:${C.tealDark};font-size:12px;line-height:16px;font-weight:700;white-space:nowrap">Réponse avant le ${escapeHtml(o.deadline)}</span></p>` : ""}
 <p style="margin:12px 0 0"><a href="${escapeHtml(o.url)}" style="font-size:14px;font-weight:700;color:${C.tealDark};text-decoration:none">${escapeHtml(o.action ?? "Voir l'opportunité")} →</a></p>`;
   return `<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.border};border-radius:14px;background:#ffffff"><tr>
 ${o.image ? `<td width="84" valign="top" style="padding:16px 0 16px 16px"><a href="${escapeHtml(o.url)}"><img src="${escapeHtml(o.image)}" width="68" height="68" alt="" style="display:block;border:0;width:68px;height:68px;border-radius:12px"></a></td>` : ""}

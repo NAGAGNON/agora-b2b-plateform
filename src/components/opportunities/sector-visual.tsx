@@ -12,6 +12,9 @@ export function sectorFamilySlug(sector: string | null | undefined): string | nu
   return SECTOR_FAMILIES.find((f) => f.sectors.includes(sector))?.slug ?? null;
 }
 
+/** Métiers qui ont leur propre photo (public/images/metiers), plus parlante que celle de la famille. */
+export const SECTOR_PHOTOS = new Set(["nettoyage-proprete", "travaux-btp", "transport-logistique"]);
+
 export function familyPhoto(family: string | null | undefined): string {
   return `/images/secteurs/${family && FAMILY_SLUGS.has(family) ? family : "autres"}.webp`;
 }
@@ -28,7 +31,7 @@ export function SectorVisual({
   className?: string;
   priority?: boolean;
 }) {
-  const src = familyPhoto(family ?? sectorFamilySlug(sector));
+  const src = !family && sector && SECTOR_PHOTOS.has(sector) ? `/images/metiers/${sector}.webp` : familyPhoto(family ?? sectorFamilySlug(sector));
   return (
     <div aria-hidden className={`relative overflow-hidden bg-navy ${className}`}>
       <Image

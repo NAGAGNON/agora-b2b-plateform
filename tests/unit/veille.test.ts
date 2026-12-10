@@ -27,9 +27,27 @@ describe("Critères de veille", () => {
     expect(criteriaFor({ ...none, keywords: ["cybersécurité"] }).basis).toBe("preferences");
     expect(criteriaFor({ ...none, company_sectors: ["informatique"], company_region: "Bretagne" })).toEqual({
       basis: "entreprise",
-      criteria: { sectors: ["informatique"], regions: ["Bretagne"], types: [], keywords: [] },
+      criteria: { sectors: ["informatique"], regions: ["Bretagne"], types: [], keywords: [], departments: [] },
     });
     expect(criteriaFor(none).basis).toBeNull();
+  });
+
+  it("secteur précis plutôt que général, département plutôt que région, critères des alertes", () => {
+    // Nettoyeur classé aussi « Services aux entreprises » : jamais d'intérim ni d'archivage, seulement son département
+    const rc = { ...none, company_sectors: ["services-aux-entreprises", "nettoyage-proprete"], company_region: "Bretagne", company_department: "35" };
+    const { criteria } = criteriaFor(rc);
+    expect(criteria.sectors).toEqual(["nettoyage-proprete"]);
+    expect(criteria.departments).toEqual(["35"]);
+    expect(matchScore(opp({ id: "i", sector_slug: "services-aux-entreprises", region: "Bretagne", department_code: "22" }), criteria)).toBeNull();
+    expect(matchScore(opp({ id: "n", sector_slug: "nettoyage-proprete", region: "Bretagne", department_code: "29" }), criteria)).toBeNull();
+    expect(matchScore(opp({ id: "ok", sector_slug: "nettoyage-proprete", region: "Bretagne", department_code: "35" }), criteria)).not.toBeNull();
+    // Alertes actives : leur département et leur secteur priment sur l'entreprise
+    const a = criteriaFor({ ...rc, alert_departments: ["35"], alert_sectors: ["nettoyage-proprete"], alert_terms: ["vitrerie"] });
+    expect(a.basis).toBe("preferences");
+    expect(a.criteria).toMatchObject({ sectors: ["nettoyage-proprete"], departments: ["35"], keywords: ["vitrerie"] });
+    // Mot du métier obligatoire : une offre de nettoyage industriel sans « vitrerie » n'entre pas
+    expect(matchScore(opp({ id: "x", title: "Collecte des déchets", sector_slug: "nettoyage-proprete", department_code: "35" }), a.criteria)).toBeNull();
+    expect(matchScore(opp({ id: "y", title: "Nettoyage et vitrerie des écoles", sector_slug: "nettoyage-proprete", department_code: "35" }), a.criteria)).not.toBeNull();
   });
 
   it("une annonce hors secteur ou hors région ne correspond pas ; les mots-clés seuls doivent apparaître", () => {

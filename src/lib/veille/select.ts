@@ -21,7 +21,7 @@ export type VeilleOpportunity = {
   source: string | null;
 };
 
-export type VeilleCriteria = { sectors: string[]; regions: string[]; types: string[]; keywords: string[] };
+export type VeilleCriteria = { sectors: string[]; regions: string[]; types: string[]; keywords: string[]; departments?: string[]; /** Au moins un mot-clé doit apparaître (mots du métier tirés des alertes) */ requireKeyword?: boolean };
 export type CriteriaBasis = "preferences" | "entreprise" | null;
 
 export type AudienceMember = {
@@ -37,7 +37,21 @@ export type AudienceMember = {
   company_sectors: string[];
   company_region: string | null;
   consent: string;
+  /** Département de l'entreprise */
+  company_department?: string | null;
+  /** Critères des alertes actives de la personne (départements, secteurs, mots du métier) */
+  alert_departments?: string[];
+  alert_sectors?: string[];
+  alert_terms?: string[];
 };
+
+/** Secteurs trop généraux pour choisir des offres quand l'entreprise en a un plus précis (ex. « Services aux entreprises »). */
+const GENERIC_SECTORS = new Set(["services-aux-entreprises", "autres"]);
+/** Retire les secteurs généraux s'il reste au moins un secteur précis. */
+export function preciseSectors(sectors: readonly string[]): string[] {
+  const precise = sectors.filter((s) => !GENERIC_SECTORS.has(s));
+  return precise.length ? precise : [...sectors];
+}
 
 export const MAX_ITEMS = 10;
 /** Newsletter : en dessous de ce nombre d'annonces pertinentes, rien n'est envoyé à la personne. */
@@ -46,10 +60,37 @@ export const MIN_DAILY_ITEMS = 1;
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function criteriaFor(m: Pick<AudienceMember, "sectors" | "regions" | "types" | "keywords" | "company_sectors" | "company_region">): { criteria: VeilleCriteria; basis: CriteriaBasis } {
-  const explicit = { sectors: m.sectors ?? [], regions: m.regions ?? [], types: m.types ?? [], keywords: (m.keywords ?? []).map((k) => k.trim()).filter((k) => k.length >= 2) };
-  if (explicit.sectors.length || explicit.regions.length || explicit.types.length || explicit.keywords.length) return { criteria: explicit, basis: "preferences" };
-  if (m.company_sectors?.length) return { criteria: { sectors: m.company_sectors, regions: m.company_region ? [m.company_region] : [], types: [], keywords: [] }, basis: "entreprise" };
+/**
+ * Critères de la veille, du plus précis au plus général : préférences de veille explicites, sinon les alertes
+ * actives de la personne (département, secteur, mots du métier), sinon l'entreprise (secteurs précis et son
+ * département, à défaut sa région). Un secteur général (« Services aux entreprises ») ne sert plus à choisir
+ * des offres quand un secteur précis existe : il ramenait de l'intérim ou de l'archivage à un nettoyeur.
+ */
+export function criteriaFor(
+  m: Pick<AudienceMember, "sectors" | "regions" | "types" | "keywords" | "company_sectors" | "company_region" | "company_department" | "alert_departments" | "alert_sectors" | "alert_terms">,
+): { criteria: VeilleCriteria; basis: CriteriaBasis } {
+  const explicit = { sectors: preciseSectors(m.sectors ?? []), regions: m.regions ?? [], types: m.types ?? [], keywords: (m.keywords ?? []).map((k) => k.trim()).filter((k) => k.length >= 2) };
+  if (explicit.sectors.length || explicit.regions.length || explicit.types.length || explicit.keywords.length) {
+    // Préférences sans zone : la zone de l'entreprise s'applique (département, à défaut région)
+    const zone = explicit.regions.length ? {} : m.company_department ? { departments: [m.company_department] } : m.company_region ? { regions: [m.company_region] } : {};
+    return { criteria: { ...explicit, ...zone }, basis: "preferences" };
+  }
+  const alertSectors = preciseSectors(m.alert_sectors ?? []);
+  if (alertSectors.length || (m.alert_terms ?? []).length) {
+    const deps = (m.alert_departments ?? []).length ? m.alert_departments! : m.company_department ? [m.company_department] : [];
+    // Mots du métier des alertes : une offre doit en contenir au moins un (le secteur seul est trop large)
+    const terms = (m.alert_terms ?? []).filter((k) => k.trim().length >= 3);
+    return {
+      criteria: { sectors: alertSectors, regions: deps.length || !m.company_region ? [] : [m.company_region], types: [], keywords: terms, departments: deps, requireKeyword: terms.length > 0 },
+      basis: "preferences",
+    };
+  }
+  if (m.company_sectors?.length) {
+    return {
+      criteria: { sectors: preciseSectors(m.company_sectors), regions: m.company_department || !m.company_region ? [] : [m.company_region], types: [], keywords: [], departments: m.company_department ? [m.company_department] : [] },
+      basis: "entreprise",
+    };
+  }
   return { criteria: { sectors: [], regions: [], types: [], keywords: [] }, basis: null };
 }
 
@@ -58,6 +99,10 @@ export function matchScore(o: VeilleOpportunity, c: VeilleCriteria): number | nu
   let score = 0;
   if (c.sectors.length) {
     if (!o.sector_slug || !c.sectors.includes(o.sector_slug)) return null;
+    score += 3;
+  }
+  if (c.departments?.length) {
+    if (!o.department_code || !c.departments.includes(o.department_code)) return null;
     score += 3;
   }
   if (c.regions.length) {
@@ -72,7 +117,7 @@ export function matchScore(o: VeilleOpportunity, c: VeilleCriteria): number | nu
     const text = norm(`${o.title} ${o.summary ?? ""} ${(o.description ?? "").slice(0, 1500)}`);
     const hits = c.keywords.filter((k) => text.includes(norm(k))).length;
     // Mots-clés seuls : au moins un doit apparaître ; sinon ils départagent seulement
-    if (!hits && !c.sectors.length && !c.regions.length && !c.types.length) return null;
+    if (!hits && (c.requireKeyword || (!c.sectors.length && !c.regions.length && !c.types.length))) return null;
     score += hits * 3;
   }
   // Besoin publié par une entreprise inscrite : mis en avant (une mise en relation est attendue)
