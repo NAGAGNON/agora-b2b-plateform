@@ -28,6 +28,7 @@ from ..news import EventCalendar, NewsEngine
 from ..risk.killswitch import KillSwitch
 from ..security import LiveAuthorization, Vault, install_log_redaction, register_secret
 from ..types import Instrument, MarketType, Mode
+from .flow import FlowProvider
 from .paths import Paths, paths                       # noqa: F401 - re-exported for callers that used to import them from here
 from .runtime import MarketFeed, Runtime
 from .universe import UniverseManager
@@ -133,14 +134,15 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
     cfg = apply_champions(cfg, reg, scope)
     news = NewsEngine(db, cfg.news, EventCalendar.load(cfg.news.calendar_file, cfg.news), clock, assets=sorted({insts[s].base for s in watch}))
     quality = _quality_hook(reg, st_paths.root, scope)
-    hooks: dict = {"news_blocked": news.is_blocked}
+    flow = FlowProvider(data_adapter, db)
+    hooks: dict = {"news_blocked": news.is_blocked, "flow": flow}
     if quality is not None:
         hooks["quality"] = quality
     stack = build_stack(cfg, db, exec_adapter, insts, mode=mode, kill=kill, clock=clock, now_ms=clock(), live_gate=live_gate, stat_source=("live" if mode.is_live else "paper"),
                         symbols=watch, persist=True, **hooks)
     um = UniverseManager(cfg.universe, cfg.ind, insts, data_adapter, clock, watchlist=watch) if scan and cfg.universe.max_deep_symbols > 0 else None
     rt = Runtime(cfg, db, mode, stack, MarketFeed(data_adapter, watch), watch, kill, paper=paper, news=news, learning=LearningEngine(db, cfg, reg, clock), clock=clock,
-                 adapter=exec_adapter if mode.is_live else None, live_auth=live_auth, universe=um)
+                 adapter=exec_adapter if mode.is_live else None, live_auth=live_auth, universe=um, flow=flow)
     if paper is not None:
         rt.closers.append(data_adapter.aclose)
     return rt

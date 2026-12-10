@@ -32,6 +32,7 @@ from ..learning.engine import LearningEngine
 from ..news import NewsEngine
 from ..risk.killswitch import KillSwitch
 from ..timeframes import closed_only, index_ms, tf_ms
+from .flow import describe as describe_flow
 from ..types import Instrument, Mode
 
 log = logging.getLogger("uqai.runtime")
@@ -121,8 +122,9 @@ class Health:
 class Runtime:
     def __init__(self, cfg: Config, db: Database, mode: Mode, stack: Stack, feed: MarketFeed, symbols: Sequence[str], kill: KillSwitch, *, paper: PaperExchange | None = None,
                  news: NewsEngine | None = None, learning: LearningEngine | None = None, clock: Callable[[], int] | None = None, adapter: ExchangeAdapter | None = None,
-                 live_auth: Any = None, universe: Any = None):
+                 live_auth: Any = None, universe: Any = None, flow: Any = None):
         self.cfg, self.db, self.mode, self.stack, self.feed = cfg, db, mode, stack, feed
+        self.flow = flow                                  # optional FlowProvider: real book + tape snapshots, refreshed once per cycle
         self.symbols, self.kill, self.paper, self.news, self.learning = list(symbols), kill, paper, news, learning
         self.universe = universe                         # optional UniverseManager: widens self.symbols (the always-watched base) at run time
         self.active: list[str] = list(symbols)
@@ -226,6 +228,8 @@ class Runtime:
                     self.news.observe_price(s, now, (t.bid + t.ask) / 2)
         if self.paper is not None:
             self._advance_paper(now, quotes)
+        if self.flow is not None:
+            await self.flow.refresh(self.active[:self.flow_symbols_cap()], now)
         await self._news_housekeeping(now)
         cyc.entries_paused = bool(self.db.kv_get("control.entries_paused", False)) or self.mode is Mode.RESEARCH
         rep = await cyc.step(now, quotes, symbols=self.active)
@@ -246,6 +250,9 @@ class Runtime:
         except Exception:                                                       # noqa: BLE001
             log.exception("could not publish the status snapshot")
         return {"ts": now, "decisions": {d.symbol: d.action.value for d in rep.decisions}, "adaptive": rep.adaptive_mode, "risk": rep.risk_mode}
+
+    def flow_symbols_cap(self) -> int:
+        return max(4, self.cfg.universe.max_deep_symbols + 4)
 
     async def _update_active(self, now: int) -> None:
         """Symbols analysed this cycle = watchlist + open positions + the scanner's shortlist. A held symbol is never dropped, whatever the scan says."""
@@ -407,7 +414,7 @@ class Runtime:
             markets[sym] = {"regime": rg.primary if rg else None, "regime_confidence": rg.confidence if rg else None, "phase": snap.phase, "phase_direction": snap.phase_direction,
                             "htf_bias": snap.mtf.htf_bias, "signal_bias": snap.mtf.signal_bias, "micro_bias": snap.mtf.micro_bias, "divergences": snap.mtf.divergences,
                             "spread_pct": snap.spread_pct, "data_ok": not snap.dq.blocks_entries, "data_score": snap.dq.score, "data_warnings": list(snap.dq.warnings)[:3],
-                            "news_blocked": snap.news_blocked, "price": acct.marks.get(sym)}
+                            "news_blocked": snap.news_blocked, "price": acct.marks.get(sym), "flow": describe_flow(self.flow, sym, now)}
         opps = [{"symbol": o.signal.symbol, "strategy": o.signal.strategy_id, "direction": o.signal.direction, "tf": o.signal.timeframe, "score": o.score, "net_rr": o.net_rr,
                  "cost_r": o.cost_r, "phase": o.phase, "accepted": o.accepted, "rejects": o.rejects[:3], "rationale": o.signal.rationale[:160]} for o in cyc.last_ranked[:20]]
         rg0 = next((m["regime"] for m in markets.values() if m["regime"]), None)

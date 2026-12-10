@@ -243,6 +243,7 @@ const VIEWS = {
       h("h2", null, s), h("div", { class: "v", style: "font-size:20px;font-weight:600" }, m.price != null ? fmt(m.price, m.price < 10 ? 4 : 2) : "—"),
       h("div", { class: "muted" }, "régime : " + (m.regime || "—") + " (" + fmt((m.regime_confidence || 0) * 100, 0) + " %)"), h("div", { class: "muted" }, "phase : " + (m.phase || "—")),
       h("div", { class: "muted" }, `biais 4h/1h ${sgn(m.htf_bias, 2)} · 15m ${sgn(m.signal_bias, 2)} · 1m/5m ${sgn(m.micro_bias, 2)}`), h("div", { class: "muted" }, "spread " + fmt(m.spread_pct, 3) + " %"),
+      h("div", { class: "muted", title: "Carnet et transactions relevés toutes les ~60 s (pas un flux continu) ; inutilisés au-delà de 2 min" }, m.flow && m.flow.available ? `flux d'ordres : carnet ${sgn(m.flow.obi, 2)} · achats ${fmt(m.flow.buy_ratio_5m * 100, 0)} % (5 min) · âge ${fmt(m.flow.age_s, 0)} s` : "flux d'ordres : indisponible" + (m.flow && m.flow.error ? " (" + m.flow.error.slice(0, 60) + ")" : "")),
       h("div", null, status(m.data_ok, "données OK", "données bloquantes"), m.news_blocked ? h("span", { class: "warn" }, " ▲ actualité") : null)); })));
     if (SYMBOL) {
       const rows = await api(`/api/candles?symbol=${encodeURIComponent(SYMBOL)}&tf=${TF}`), pos = (V.positions || []).find(p => p.symbol === SYMBOL);
