@@ -7,6 +7,12 @@ import { certStatus } from "@/lib/certification-match";
 import type { TenderBrief } from "@/lib/tender-brief";
 import { briefProgress, loadTenderBrief, toggleBriefStep } from "@/app/actions/tender-brief";
 
+const ACCESS_LABEL = {
+  direct: "Accessible à une petite entreprise",
+  groupement: "Possible pour une petite entreprise, en s'associant",
+  sous_traitance: "Plutôt en sous-traitance pour une petite entreprise",
+} as const;
+
 /** Fiche synthèse : l'essentiel de l'avis officiel en 30 secondes. */
 export type BriefSteps = { done: number[]; onToggle: (step: number, done: boolean) => void; pending?: boolean };
 
@@ -42,6 +48,16 @@ export function TenderBriefView({
           <strong className="font-semibold text-navy">Qui achète : </strong>
           {brief.buyer}
         </p>
+      )}
+      {brief.access && (
+        <BriefBlock icon={Users} title={ACCESS_LABEL[brief.access.verdict]}>
+          <p className="text-sm text-slate-700">{brief.access.reason}</p>
+        </BriefBlock>
+      )}
+      {(brief.means ?? []).length > 0 && (
+        <BriefBlock icon={Layers} title="Moyens nécessaires (estimation)">
+          <List items={brief.means ?? []} />
+        </BriefBlock>
       )}
       {(brief.details ?? []).length > 0 && (
         <BriefBlock icon={ClipboardCheck} title="Le besoin en détail">

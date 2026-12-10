@@ -19,7 +19,7 @@ import { trackCta } from "@/app/actions/cta";
 import { logGuidedStep } from "@/app/actions/applications";
 import { goBackToSearch } from "@/components/applications/return-point";
 import { cn } from "@/lib/cn";
-import type { DepositDoc, DepositPlatform } from "@/lib/deposit-platforms";
+import { FORM_GUIDE, type DepositDoc, type DepositPlatform } from "@/lib/deposit-platforms";
 
 /** Une question du parcours guidé : une pièce à fournir, le compte chez l'acheteur, puis le dépôt. */
 export type GuidedQuestion =
@@ -75,6 +75,7 @@ export function GuidedFlow({
   notes,
   findInfo,
   reused,
+  checks = [],
 }: {
   id: string;
   title: string;
@@ -99,6 +100,8 @@ export function GuidedFlow({
   findInfo?: ReactNode;
   /** Pièces déjà fournies pour une autre candidature (Kbis, attestations…), encore valables. */
   reused?: Reused;
+  /** Points à vérifier avant le dépôt, tirés de l'annonce (certifications, visite…) : ok = déjà en règle. */
+  checks?: { ok: boolean; label: string }[];
 }) {
   const questions: GuidedQuestion[] = [
     ...documents.map((doc, index) => ({ kind: "doc" as const, index, doc })),
@@ -462,6 +465,14 @@ export function GuidedFlow({
                     Dernière étape : déposez votre dossier
                   </h2>
                   <p className="mt-2 text-slate-600">{site.deposit}</p>
+                  <PreDepositCheck
+                    missing={questions
+                      .map((x, i) => ({ x, i }))
+                      .filter(({ x }) => x.kind !== "deposit" && !isDone(x))
+                      .map(({ x, i }) => ({ i, label: x.kind === "doc" ? x.doc.name : `Votre compte sur ${site.name}` }))}
+                    checks={checks}
+                    onGo={go}
+                  />
                   {findInfo && (
                     <div
                       className="mt-4 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200"
@@ -703,6 +714,19 @@ function NoDoc({
       <p className="font-semibold text-navy">
         Pas de souci, voici quoi faire :
       </p>
+      {a && FORM_GUIDE[a] && (
+        <div className="mt-2 rounded-xl bg-white/80 p-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="guided-form-guide">
+          <p>
+            <strong className="text-navy">À quoi il sert : </strong>
+            {FORM_GUIDE[a].why}
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            {FORM_GUIDE[a].steps.map((st) => (
+              <li key={st}>{st}</li>
+            ))}
+          </ol>
+        </div>
+      )}
       {a === "memoir" ? (
         <>
           <p className="mt-1 text-sm text-slate-700">
@@ -813,6 +837,59 @@ function NoDoc({
       >
         Je m&apos;en occupe plus tard : question suivante
       </button>
+    </div>
+  );
+}
+
+/** Vérification du dossier avant le dépôt : ce qui manque encore, puis les erreurs qui font refuser une offre. */
+function PreDepositCheck({
+  missing,
+  checks,
+  onGo,
+}: {
+  missing: { i: number; label: string }[];
+  checks: { ok: boolean; label: string }[];
+  onGo: (i: number) => void;
+}) {
+  const alerts = checks.filter((c) => !c.ok);
+  const ready = missing.length === 0 && alerts.length === 0;
+  return (
+    <div
+      className={cn("mt-4 rounded-2xl p-4 ring-1", ready ? "bg-teal-50/60 ring-teal/30" : "bg-slate-50 ring-slate-300")}
+      data-testid="guided-pre-check"
+    >
+      <p className="font-semibold text-navy">
+        {ready ? "Vérification de votre dossier : tout est prêt" : "Vérification de votre dossier avant le dépôt"}
+      </p>
+      {missing.length > 0 && (
+        <>
+          <p className="mt-1 text-sm text-slate-700">Pas encore prêt :</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {missing.map((m) => (
+              <li key={m.i} className="flex items-center justify-between gap-2">
+                <span className="text-navy">• {m.label}</span>
+                <button type="button" onClick={() => onGo(m.i)} className="shrink-0 font-semibold text-teal-700 underline">
+                  Y aller
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {alerts.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-navy">
+          {alerts.map((c) => (
+            <li key={c.label}>• {c.label}</li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-sm font-semibold text-navy">Avant d&apos;envoyer, vérifiez aussi :</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-700">
+        <li>le même prix total dans l&apos;acte d&apos;engagement et dans votre devis ou tableau de prix ;</li>
+        <li>les documents signés (DC1, acte d&apos;engagement) et datés ;</li>
+        <li>des fichiers en PDF, aux noms clairs (ex. « DC1 - nom de l&apos;entreprise ») ;</li>
+        <li>les attestations datées de moins de 6 mois (Kbis : moins de 3 mois).</li>
+      </ul>
     </div>
   );
 }

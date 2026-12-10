@@ -61,6 +61,20 @@ const BriefExtra = z.object({
     .array(z.object({ label: z.string(), weight: z.number().nullable() }))
     .max(8)
     .describe("Critères de notation en mots simples (ex. « Prix », « Qualité du travail proposé », « Délai ») et leur poids en pourcentage quand l'avis le donne (weight null sinon) ; liste vide si l'avis renvoie au règlement de la consultation"),
+  access: z
+    .object({
+      verdict: z.enum(["direct", "groupement", "sous_traitance"]),
+      reason: z.string(),
+    })
+    .describe(
+      "Ce marché est-il accessible à une très petite entreprise (1 à 5 personnes, micro-entreprise comprise) ? « direct » : elle peut répondre seule ; « groupement » : possible à condition de s'associer avec d'autres entreprises ; « sous_traitance » : trop gros ou trop exigeant pour elle, mieux vaut proposer ses services à l'entreprise qui le remportera. Décide d'après ce que dit l'avis (montant, durée, nombre de lots et de sites, quantités, chiffre d'affaires ou effectif exigés, certifications). reason : 1 ou 2 phrases simples qui citent ces éléments de l'avis",
+    ),
+  means: z
+    .array(z.string())
+    .max(5)
+    .describe(
+      "Estimation des moyens nécessaires pour faire le travail décrit : personnes (nombre et métier), matériel ou véhicules, temps de travail quand les quantités le permettent. 2 à 5 lignes courtes, déduites du travail, des quantités, des lieux et de la durée écrits dans l'avis (ex. « 2 à 3 agents d'entretien à temps partiel pour 4 bâtiments »). C'est une estimation : ne cite aucun chiffre que l'avis ne permet pas de justifier, reste en fourchettes",
+    ),
   tips: z
     .array(z.string())
     .max(5)
@@ -70,10 +84,11 @@ const BriefExtra = z.object({
 const BriefGenSchema = BriefBase.merge(BriefExtra);
 /**
  * Style de rédaction des fiches. 2 : langage simple (mots de tous les jours, sigles expliqués). 3 : fiche
- * détaillée (le besoin point par point, l'acheteur, les dates, ce que contient l'annonce officielle).
+ * détaillée (le besoin point par point, l'acheteur, les dates, ce que contient l'annonce officielle). 4 : accessibilité
+ * pour une petite entreprise (seule, en groupement ou en sous-traitance) et estimation des moyens nécessaires.
  * Une fiche d'un style plus ancien est réécrite quand quelqu'un l'ouvre (jamais à l'avance).
  */
-export const BRIEF_STYLE = 3;
+export const BRIEF_STYLE = 4;
 /** Fiche conservée : les fiches préparées avant l'ajout des rubriques « Préparer sa réponse » restent valides. */
 export const BriefSchema = BriefBase.merge(BriefExtra.partial()).extend({ style: z.number().optional(), contact_emails: z.array(z.string()).optional() });
 export type TenderBrief = z.infer<typeof BriefSchema>;
@@ -90,6 +105,7 @@ Règles absolues :
 - Certifications et conditions pour répondre : uniquement celles que l'avis exige. Les certifications sont recopiées telles qu'elles sont écrites ; si l'avis n'en exige pas, liste vide.
 - Adresse de dépôt : uniquement une adresse internet écrite dans l'avis, recopiée à l'identique.
 - Conseils : chaque conseil s'appuie sur un critère, une exigence ou un piège présent dans l'avis. Jamais de promesse de résultat.
+- Deux rubriques sont des avis raisonnés et non des faits recopiés : « access » (accessible à une petite entreprise ?) et « means » (moyens estimés). Appuie-les uniquement sur des éléments écrits dans l'avis, cite-les, et reste prudent (fourchettes). Si l'avis donne trop peu d'éléments, dis-le dans reason et choisis le verdict le plus prudent.
 
 Langage simple (très important) :
 - Des mots de tous les jours et des phrases courtes : une idée par phrase, 20 mots au plus. Pas de jargon administratif.
