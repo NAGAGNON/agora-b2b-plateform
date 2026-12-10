@@ -23,6 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "guided_progress": {
+                  Row: { "id": number,"user_id": string,"company_id": string | null,"opportunity_id": string,"pos": number,"total": number,"label": string,"action": string,"created_at": string }
+                  Insert: { "id"?: number,"user_id": string,"company_id"?: string | null,"opportunity_id": string,"pos": number,"total": number,"label": string,"action": string,"created_at"?: string }
+                  Update: { "id"?: number,"user_id"?: string,"company_id"?: string | null,"opportunity_id"?: string,"pos"?: number,"total"?: number,"label"?: string,"action"?: string,"created_at"?: string }
+                  Relationships: []
+                },
             "partner_events": {
                   Row: { "id": string,"partner_company_id": string,"company_id": string | null,"user_id": string | null,"opportunity_id": string | null,"event": string,"service": string | null,"stage": string | null,"created_at": string }
                   Insert: { "id"?: string,"partner_company_id": string,"company_id"?: string | null,"user_id"?: string | null,"opportunity_id"?: string | null,"event": string,"service"?: string | null,"stage"?: string | null,"created_at"?: string }
