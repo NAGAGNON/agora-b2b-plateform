@@ -180,7 +180,13 @@ export function robotsAllows(robots: string, path: string): boolean {
   if (!chosen.length) return true;
   const allow = chosen.flatMap((g) => g.allow);
   const disallow = chosen.flatMap((g) => g.disallow);
-  const longest = (rules: string[]) => Math.max(-1, ...rules.filter((r) => path.startsWith(r.replace(/\*.*$/, ""))).map((r) => r.length));
+  // Règles avec jokers (RFC 9309) : « * » = n'importe quels caractères, « $ » final = fin du chemin.
+  // Avant : tout ce qui suivait le premier « * » était ignoré, si bien que « Disallow: /*search=* » bloquait tout le site.
+  const matches = (rule: string) => {
+    const re = new RegExp("^" + rule.replace(/[.+?^{}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\?\$$/, "$"));
+    return re.test(path);
+  };
+  const longest = (rules: string[]) => Math.max(-1, ...rules.filter(matches).map((r) => r.length));
   return longest(allow) >= longest(disallow);
 }
 

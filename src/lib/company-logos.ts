@@ -25,9 +25,9 @@ const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"').trim();
 
 /** Version de la méthode de repérage : les logos trouvés par une version antérieure sont recherchés à nouveau. */
-export const LOGO_METHOD_VERSION = 4;
+export const LOGO_METHOD_VERSION = 5; // 5 : robots.txt avec jokers bien lu (avant, des sites comme croix-rouge.fr étaient vus comme fermés)
 /** Échecs qu'une méthode plus récente peut réessayer ; un logo trouvé puis retiré par l'entreprise n'est jamais remis. */
-const RETRYABLE = ["Aucun site connu", "Aucun logo exploitable sur la page d'accueil", "Site injoignable"];
+const RETRYABLE = ["Aucun site connu", "Aucun logo exploitable sur la page d'accueil", "Site injoignable", "Exploration non autorisée par le site (robots.txt)"];
 
 // Visuels de campagne, d'événement ou de contenu : jamais retenus comme logo de l'entreprise
 const CAMPAIGN = /(campagne|campaign|promo|banni[eè]re|banner|slider|carousel|hero|octobre[-_ ]?rose|movember|no[eë]l|christmas|xmas|black[-_ ]?friday|soldes|[ée]v[ée]nement|event|anniversaire|jubil|webinar|salon|affiche|poster|edition[-_ ]?20\d\d|20\d\d[-_ ]?edition)/i;
