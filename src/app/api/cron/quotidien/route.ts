@@ -1,3 +1,4 @@
+import { welcomeActiveNewcomers } from "@/lib/newcomer-welcome";
 import { processApplicationReminders, processProgressNudges } from "@/lib/application-reminders";
 import { queueWeeklyRecaps } from "@/lib/weekly-recap";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
@@ -146,6 +147,8 @@ async function run(req: Request) {
   // Bilan des campagnes par e-mail chaque soir du lundi au vendredi (choix du fondateur le 04/12)
   if (new URL(req.url).searchParams.get("passe") === "soir") await step("visibilite-bilan", async () => sendVisibilityRecaps());
   await step("visibilite-relance-annonce", async () => announceFollowUps());
+  // Nouveaux inscrits vraiment actifs : un message de bienvenue personnel dans la messagerie, une seule fois
+  await step("bienvenue-actifs", async () => welcomeActiveNewcomers());
   // Rappel dans le site (notification, pas d'e-mail) : fiche prête ou aucun contact depuis 14 jours
   await step("visibilite-rappel", async () => {
     const { data, error } = await createAdminClient().rpc("process_visibility_nudges", { p_limit: 100 });
