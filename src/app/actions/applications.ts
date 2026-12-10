@@ -154,7 +154,7 @@ export async function answerApplicationResult(opportunityId: string, result: "WO
     .update({ ...(result === "WAITING" ? {} : { stage: result }), result_asked_at: new Date().toISOString(), updated_by: session.userId })
     .eq("company_id", session.activeCompany.company.id)
     .eq("opportunity_id", opportunityId);
-  if (error) return { ok: false, error: "Enregistrement impossible. Réessayez." };
+  if (error) return { ok: false, error: error.code === "22023" ? error.message : "Enregistrement impossible. Réessayez." };
   if (result !== "WAITING")
     await logJournal(db, session.activeCompany.company.id, opportunityId, session.userId, result, result === "WON" ? "Marché remporté !" : "Offre non retenue.");
   revalidatePath("/dashboard/candidatures");
@@ -425,7 +425,7 @@ export async function addJourneyResult(opportunityId: string, value: unknown): P
     .from("pipeline_items")
     .update({ journey: journey as unknown as Database["public"]["Tables"]["pipeline_items"]["Row"]["journey"], updated_by: session.userId, ...(final ? { stage: final as Stage } : {}) })
     .eq("id", item.id);
-  if (error) return { ok: false, error: "Enregistrement impossible. Réessayez." };
+  if (error) return { ok: false, error: error.code === "22023" ? error.message : "Enregistrement impossible. Réessayez." };
   await logJournal(db, companyId, opportunityId, session.userId, "NOTE", `Résultat : ${RESULT_LABEL[parsed.data.status]}${parsed.data.comment ? ` — ${parsed.data.comment}` : ""}.`);
   revalidatePath("/dashboard/candidatures");
   return { ok: true, journey };
