@@ -21,8 +21,8 @@ const BriefBase = z.object({
   lots: z.array(z.string()).describe("Un élément par lot (une partie du marché) : « Lot 1 · intitulé simple : ce qu'il comprend en une phrase » ; vide s'il n'y a pas de lots"),
   documents: z.array(z.string()).describe("Pièces à fournir, une ligne courte chacune ; chaque sigle est expliqué entre parenthèses (ex. « Kbis (extrait d'immatriculation de l'entreprise) »)"),
   judging: z.string().describe("Comment l'offre sera notée, en 1 ou 2 phrases simples (ex. « Le prix compte pour 40 % de la note, la qualité du travail proposé pour 60 % ») ; si l'avis renvoie au règlement de la consultation, le dire simplement"),
-  todo: z.array(z.string()).max(6).describe("5 actions au plus, dans l'ordre ; chacune commence par un verbe (« Téléchargez… », « Inscrivez-vous… », « Déposez… ») et donne la date quand l'avis la donne"),
-  warnings: z.array(z.string()).max(4).describe("3 pièges réels au plus, tirés de l'avis et dits simplement (ex. « Visite obligatoire : sans elle, votre offre sera refusée »)"),
+  todo: z.array(z.string()).describe("5 actions au plus, dans l'ordre ; chacune commence par un verbe (« Téléchargez… », « Inscrivez-vous… », « Déposez… ») et donne la date quand l'avis la donne"),
+  warnings: z.array(z.string()).describe("3 pièges réels au plus, tirés de l'avis et dits simplement (ex. « Visite obligatoire : sans elle, votre offre sera refusée »)"),
 });
 /** Préparer sa réponse : conditions pour candidater, dépôt, notation et conseils (tirés de l'avis uniquement). */
 const BriefExtra = z.object({
@@ -228,7 +228,9 @@ async function generateBrief(opportunityId: string, existing: TenderBrief | null
       messages: [{ role: "user", content: `Avis ${ref} :\n\n${text}` }],
     });
     if (response.stop_reason === "refusal" || !response.parsed_output) return { reason: "refusal" };
-    const brief: TenderBrief = { ...response.parsed_output, style: BRIEF_STYLE };
+    // Au-delà des limites affichées, on coupe au lieu de rejeter toute la fiche (avant : erreur « too_big »).
+    const out = response.parsed_output;
+    const brief: TenderBrief = { ...out, todo: out.todo.slice(0, 6), warnings: out.warnings.slice(0, 4), style: BRIEF_STYLE };
     // Adresse de dépôt : gardée seulement si elle figure telle quelle dans l'avis (jamais devinée)
     const url = brief.submission_url?.trim() ?? null;
     brief.submission_url = url && /^https?:\/\/[^\s]+$/i.test(url) && text.includes(url.replace(/\/$/, "")) ? url : null;

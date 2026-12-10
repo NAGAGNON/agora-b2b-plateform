@@ -69,6 +69,13 @@ describe("outreach — adresses génériques uniquement", () => {
     const own = "User-agent: *\nDisallow: /\n\nUser-agent: LinkProB2B\nAllow: /";
     expect(robotsAllows(own, "/contact")).toBe(true);
     expect(robotsAllows("User-agent: Googlebot\nUser-agent: *\nDisallow: /contact", "/contact")).toBe(false);
+    // Jokers (RFC 9309) : « Disallow: /*search=* » ne bloque que les pages de recherche, pas tout le site
+    const wild = "User-agent: *\nAllow: *\nDisallow: /campagnes/\nDisallow: /*search=*\nDisallow: /*.pdf$";
+    expect(robotsAllows(wild, "/")).toBe(true);
+    expect(robotsAllows(wild, "/?search=x")).toBe(false);
+    expect(robotsAllows(wild, "/campagnes/hiver")).toBe(false);
+    expect(robotsAllows(wild, "/doc.pdf")).toBe(false);
+    expect(robotsAllows(wild, "/doc.pdf.html")).toBe(true);
   });
 
   it("robots.txt en erreur serveur (5xx) : aucune page explorée", async () => {

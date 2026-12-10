@@ -50,7 +50,7 @@ export const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] ?? 
  * du client) ; on les relie au destinataire par son adresse e-mail, on arrête sa séquence et on compte la réponse.
  */
 export async function detectReplies(db: Db): Promise<{ replies: number; auto: number }> {
-  const key = process.env.RESEND_API_KEY;
+  const key = process.env.RESEND_RECEIVING_KEY || process.env.RESEND_API_KEY; // clé « accès complet » requise pour lire la boîte de réception
   if (!key) return { replies: 0, auto: 0 };
   const { data: cur } = await db.from("platform_settings").select("value").eq("key", CURSOR_KEY).maybeSingle();
   const since = (cur?.value as { last?: string } | null)?.last ?? new Date(Date.now() - 3 * 86_400_000).toISOString();
