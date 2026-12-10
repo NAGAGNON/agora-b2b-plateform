@@ -1,0 +1,65 @@
+-- Rappels de date limite : un seul e-mail par personne et par jour (demande du fondateur le 10/12)
+create or replace function public.process_deadline_reminders(p_limit int default 300)
+returns int language plpgsql security definer set search_path = '' as $$
+declare
+  p record;
+  n int := 0;
+  v_days int;
+  v_when text;
+  v_body text;
+begin
+  for p in
+    with followed as (
+      select f.user_id, f.opportunity_id, 'favori' as via, null::text as stage from public.favorites f where f.opportunity_id is not null
+      union
+      select cm.user_id, pi.opportunity_id, 'pipeline' as via, pi.stage::text
+        from public.pipeline_items pi join public.company_members cm on cm.company_id = pi.company_id
+       where pi.stage not in ('WON', 'LOST')
+    )
+    select distinct on (x.user_id, x.opportunity_id) x.user_id, x.opportunity_id, x.via, x.stage, o.title, o.response_deadline,
+           case when o.response_deadline <= now() + interval '2 days' then 2 else 7 end as bucket
+      from followed x
+      join public.opportunities o on o.id = x.opportunity_id
+      join public.users u on u.id = x.user_id and u.status = 'ACTIVE' and not u.is_demo
+     where o.status = 'PUBLISHED'
+       and o.response_deadline > now() and o.response_deadline <= now() + interval '7 days'
+       -- Réponse déjà déposée : aucun rappel (même si l'offre est aussi en favori)
+       and not exists (
+         select 1 from public.pipeline_items d join public.company_members m on m.company_id = d.company_id
+          where m.user_id = x.user_id and d.opportunity_id = x.opportunity_id
+            and d.stage in ('RESPONSE_SENT', 'DISCUSSION', 'NEGOTIATION', 'WON', 'LOST'))
+       and not exists (
+         select 1 from public.deadline_reminders r
+          where r.user_id = x.user_id and r.opportunity_id = x.opportunity_id
+            and r.days_before = case when o.response_deadline <= now() + interval '2 days' then 2 else 7 end)
+     order by x.user_id, x.opportunity_id, (x.via = 'pipeline') desc
+     limit p_limit
+  loop
+    v_days := p.bucket;
+    insert into public.deadline_reminders (user_id, opportunity_id, days_before) values (p.user_id, p.opportunity_id, v_days) on conflict do nothing;
+    if not found then continue; end if;
+    if v_days = 2 then
+      insert into public.deadline_reminders (user_id, opportunity_id, days_before) values (p.user_id, p.opportunity_id, 7) on conflict do nothing;
+    end if;
+    v_when := to_char(p.response_deadline at time zone 'Europe/Paris', 'DD/MM/YYYY "à" HH24"h"MI');
+    v_body := case
+      when p.stage = 'INTERESTED' then 'Vous avez gardé cette offre pour plus tard. Les réponses sont attendues avant le ' || v_when
+        || '. C''est le moment de vous décider : conditions, pièces à fournir et planning sont prêts dans votre fiche de candidature.'
+      when p.stage = 'RESPONSE_PREPARING' then 'Votre candidature est en préparation. Les réponses sont attendues avant le ' || v_when
+        || '. Ouvrez votre fiche de candidature pour voir les étapes qu''il vous reste.'
+      when p.via = 'pipeline' then 'Vous étudiez cette offre. Les réponses sont attendues avant le ' || v_when
+        || '. Votre fiche de candidature résume les conditions et les pièces pour décider vite.'
+      else 'Vous suivez cette offre (favoris). Les réponses sont attendues avant le ' || v_when
+        || case when v_days = 2 then '. Il est encore temps de répondre.' else '. Prenez le temps de préparer votre réponse.' end
+    end;
+    perform public.notify_user(p.user_id, 'deadline_soon',
+      case when v_days = 2 then 'Dernier rappel : date limite dans moins de 48 h' else 'Date limite dans ' || greatest(3, ceil(extract(epoch from p.response_deadline - now()) / 86400))::int || ' jours' end || ' — ' || left(p.title, 90),
+      v_body,
+      case when p.via = 'pipeline' then '/dashboard/candidatures/' || p.opportunity_id else '/opportunites/' || p.opportunity_id end,
+      -- Un seul e-mail de rappel par personne et par jour (les autres restent dans l'espace client)
+      not exists (select 1 from public.email_outbox eo where eo.user_id = p.user_id and eo.payload->>'type' = 'deadline_soon' and eo.created_at > now() - interval '20 hours'));
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;

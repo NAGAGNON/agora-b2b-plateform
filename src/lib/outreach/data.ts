@@ -242,8 +242,8 @@ export function buildEmail(b: RecipientBundle, ref: Referentials, { withPixel = 
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: withPixel ? urls.pixel : undefined,
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux opportunités ci-dessus. Il s'agit d'une sélection ponctuelle : nous limitons volontairement la fréquence de ces envois.`,
-    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
+    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} ${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux opportunités ci-dessus. Il s'agit d'une sélection ponctuelle : nous limitons volontairement la fréquence de ces envois.`,
+    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
   return { ...email, urls, opportunities: items };
@@ -292,7 +292,7 @@ function buildPresentationEmail(b: RecipientBundle) {
   } catch {
     p = { name: "Une entreprise", slug: "", tagline: null, city: null, activities: [], description: null, sectorSlug: null };
   }
-  const activity = b.prospect.naf_label ?? (b.prospect.naf_code ? `code NAF ${b.prospect.naf_code}` : "votre activité");
+  const activity = b.prospect.naf_label ?? (b.prospect.naf_code ? `code NAF ${b.prospect.naf_code}` : "");
   // Métier le plus précis d'abord (« Nettoyage » plutôt que « Services aux entreprises »)
   const generic = /^services aux entreprises$/i;
   p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
@@ -316,8 +316,8 @@ function buildPresentationEmail(b: RecipientBundle) {
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de l'entreprise ${cityCase(b.prospect.name.replace(/^entreprise\s+/i, ""))} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
-    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
+    reason: `Vous recevez ce message car l'activité de l'entreprise ${cityCase(b.prospect.name.replace(/^entreprise\s+/i, ""))} ${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
+    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
   return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? (p.person ? `${p.person} | ${p.name}` : p.name).replace(/[<>"]/g, "").slice(0, 60) : undefined };
@@ -352,8 +352,8 @@ function buildNeedEmail(b: RecipientBundle, ref: Referentials, { withPixel }: { 
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: withPixel ? urls.pixel : undefined,
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} (${activity})${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent à ce besoin. Il s'agit d'un message ponctuel : nous limitons volontairement la fréquence de ces envois.`,
-    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
+    reason: `Vous recevez ce message car l'activité de ${b.prospect.name} ${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent à ce besoin. Il s'agit d'un message ponctuel : nous limitons volontairement la fréquence de ces envois.`,
+    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
   return { ...email, urls, opportunities: [item] };
