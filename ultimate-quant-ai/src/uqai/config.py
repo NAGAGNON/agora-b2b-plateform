@@ -181,6 +181,8 @@ class RuntimeConfig:
     timeframes: tuple[str, ...] = ("5m", "15m", "1h", "4h")     # fetched per symbol; 15m and 1h are mandatory (see validate)
     candles_per_tf: int = 720                                    # Kraken serves at most 720 candles per call
     order_timeout_s: float = 15.0                                # HTTP timeout of the Kraken adapter (a timeout on a write = outcome UNKNOWN)
+    use_websocket: bool = True                                   # Kraken public WebSocket for quotes / book / tape (REST fallback when it is stale or down)
+    ws_stale_s: float = 20.0                                     # a websocket quote / book / tape older than this is never used
     api_host: str = "127.0.0.1"
     api_port: int = 8787
 
@@ -198,6 +200,8 @@ class RuntimeConfig:
             raise ConfigError("runtime.candles_per_tf must be within [250, 720] (indicators need history; Kraken serves at most 720)")
         if not (2.0 <= self.order_timeout_s <= 60.0):
             raise ConfigError("runtime.order_timeout_s must be within [2, 60] seconds")
+        if not (5.0 <= self.ws_stale_s <= 120.0):
+            raise ConfigError("runtime.ws_stale_s must be within [5, 120] seconds")
         if self.cycle_s < 5:
             raise ConfigError("runtime.cycle_s must be >= 5 seconds (exchange rate limits)")
 

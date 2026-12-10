@@ -24,6 +24,7 @@ class DerivStats:
     liq_long_usd_15m: float | None = None
     liq_short_usd_15m: float | None = None
     liq_baseline_usd_15m: float | None = None     # typical 15m liquidation volume
+    liq_window_min: int = 15                      # real width of the liquidation buckets above (the names say 15m; hourly history sets 60)
 
 
 @dataclass

@@ -292,6 +292,9 @@ class Runtime:
                 self.alert("warn", f"universe scan failed: {type(e).__name__}: {e}")
         self.active = list(dict.fromkeys([*base, *extra]))
         self.feed.set_symbols(self.active)
+        ws_set = getattr(self.feed.adapter, "set_symbols", None)            # websocket overlay: follow the scanner's shortlist
+        if ws_set is not None:
+            await ws_set(self.active)
         cyc = self.stack.cycle
         insts = cyc.inst
         for s in self.active:
@@ -458,7 +461,8 @@ class Runtime:
         return {
             "mode": self.mode.value, "ready": self.ready, "running": not self.stop_event.is_set(), "now": now,
             "health": {"cycles": self.health.cycles, "last_cycle_ts": self.health.last_cycle_ts, "consecutive_errors": self.health.consecutive_errors,
-                       "last_error": self.health.last_error, "last_duration_ms": round(self.health.last_duration_ms, 1), "feed_errors": dict(self.feed.errors)},
+                       "last_error": self.health.last_error, "last_duration_ms": round(self.health.last_duration_ms, 1), "feed_errors": dict(self.feed.errors),
+                       "websocket": (self.feed.adapter.ws_status() if hasattr(self.feed.adapter, "ws_status") else None)},
             "kill_switch": None if ks is None else {"reason": ks.reason, "actor": ks.actor, "policy": ks.policy, "ts": ks.ts, "corrupt": ks.corrupt},
             "entries_paused": bool(self.db.kv_get("control.entries_paused", False)),
             "adaptive_mode": self.stack.adaptive.mode.value, "active_symbols": list(self.active),

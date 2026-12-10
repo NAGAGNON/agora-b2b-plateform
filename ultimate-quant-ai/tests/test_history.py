@@ -77,3 +77,33 @@ async def test_download_is_aligned_to_complete_4h_bars_and_stored(clean, tmp_pat
     again = load_timeframes(db, "fake", "BTC/EUR")
     assert len(again["5m"]) == len(df) and {"15m", "1h", "4h"} <= set(again)
     db.close()
+
+
+# ---------------------------------------------------------------------------------------------------------------------- V2: no-trade bars
+def _bars(opens_min: list[int]) -> "pd.DataFrame":
+    import pandas as pd
+    idx = pd.to_datetime([1_700_000_000_000 - (1_700_000_000_000 % 300_000) + m * 60_000 for m in opens_min], unit="ms", utc=True)
+    px = [100.0 + i for i in range(len(idx))]
+    return pd.DataFrame({"open": px, "high": [p + 1 for p in px], "low": [p - 1 for p in px], "close": px, "volume": [1.0] * len(idx)}, index=idx)
+
+
+def test_fill_no_trade_bars_makes_flat_zero_volume_bars_and_counts_them():
+    from uqai.data.history import active_share, fill_no_trade_bars
+    df = _bars([0, 5, 20, 25])                                   # slots 10 and 15 are missing
+    assert active_share(df) == 4 / 6
+    out, n = fill_no_trade_bars(df)
+    assert n == 2 and len(out) == 6
+    gap = out.iloc[2:4]
+    assert (gap["volume"] == 0).all()
+    assert (gap["open"] == gap["high"]).all() and (gap["high"] == gap["low"]).all() and (gap["low"] == gap["close"]).all()
+    assert (gap["close"] == df["close"].iloc[1]).all()           # last traded price carried, never a new price
+    assert active_share(out) == 1.0
+
+
+def test_fill_no_trade_bars_leaves_long_outages_as_holes():
+    from uqai.data.history import fill_no_trade_bars
+    df = _bars([0, 5, 5 + 5 * 50])                                # 49 slots missing: longer than the 36-slot limit
+    out, n = fill_no_trade_bars(df, max_run_bars=36)
+    assert n == 0 and len(out) == 3                               # real outage: stays visible to the quality checks
+    out2, n2 = fill_no_trade_bars(df, max_run_bars=60)
+    assert n2 == 49 and len(out2) == 52

@@ -30,8 +30,12 @@ class Outcome:
 
 
 def triple_barrier(fwd: pd.DataFrame, direction: int, entry_ref: float, stop: float, target: float, horizon_bars: int, cost_frac: float,
-                   limit: bool = False, fill_window: int = 4, final: bool = False) -> Outcome:
-    """`fwd` = closed candles strictly after the decision, oldest first. `final=True` forces resolution at the data's end."""
+                   limit: bool = False, fill_window: int = 4, final: bool = False, through: float = 0.0) -> Outcome:
+    """`fwd` = closed candles strictly after the decision, oldest first. `final=True` forces resolution at the data's end.
+
+    `through` (fraction of price, default 0) makes the limit-fill test stricter: price must trade THROUGH the limit by that fraction, not merely
+    touch it. A resting order that is only touched is usually still queued behind others; requiring trade-through is the cheap, pessimistic
+    way to model that (and the adverse selection that comes with it: the orders that do fill are the ones price kept running through)."""
     n = len(fwd)
     if n == 0:
         return Outcome(False, False, 0.0, "pending")
@@ -41,7 +45,7 @@ def triple_barrier(fwd: pd.DataFrame, direction: int, entry_ref: float, stop: fl
     if limit:
         entry, j0 = entry_ref, -1
         for j in range(min(n, fill_window)):
-            if (l[j] <= entry_ref) if d > 0 else (h[j] >= entry_ref):
+            if (l[j] <= entry_ref * (1.0 - through)) if d > 0 else (h[j] >= entry_ref * (1.0 + through)):
                 j0 = j
                 break
         if j0 < 0:
