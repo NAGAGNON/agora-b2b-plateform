@@ -415,6 +415,15 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
             <div className={`rounded-xl p-3 ring-1 sm:col-span-2 ${access.tone}`} data-testid="offer-access">
               <p className="font-semibold text-navy">{access.label}</p>
               <p className="mt-0.5 text-sm text-slate-700">{brief!.access!.reason}</p>
+              {brief!.access!.verdict !== "direct" && (
+                <Link
+                  href={`/dashboard/sous-traitance${o.department_code ? `?dep=${o.department_code}` : ""}`}
+                  className="mt-2 inline-block text-sm font-semibold text-teal-700 underline"
+                  data-testid="offer-subcontract-link"
+                >
+                  Voir les entreprises qui gagnent ce type de marché près de chez vous, et leur proposer vos services →
+                </Link>
+              )}
             </div>
           )}
           {detailPts.length > 0 && (
