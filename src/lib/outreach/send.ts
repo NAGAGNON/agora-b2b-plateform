@@ -28,8 +28,10 @@ export async function sendOutreachEmail(msg: {
   const from = /</.test(fromAddress) ? fromAddress : `${msg.senderName.replace(/[<>"]/g, "")} <${fromAddress}>`;
   // Les réponses doivent aussi arriver dans la boîte suivie par le site (adresse d'envoi, réception Resend) :
   // c'est elle qui permet d'arrêter les relances et de prévenir le client et le fondateur.
-  const bare = (fromAddress.match(/<(.+)>/)?.[1] ?? fromAddress).trim();
-  if (msg.replyTo && bare.includes("@") && !msg.replyTo.toLowerCase().includes(bare.toLowerCase())) msg = { ...msg, replyTo: `${msg.replyTo}, ${bare}` };
+  // Les réponses doivent aussi arriver dans la boîte que le site lit (réception Resend sur linkprob2b.com),
+  // jamais sur une adresse d'envoi SMTP de test ou personnelle.
+  const inbound = ([fromAddress, env.resendFrom].map((a) => (a.match(/<(.+)>/)?.[1] ?? a).trim()).find((a) => /@linkprob2b\.com$/i.test(a))) ?? "notifications@linkprob2b.com";
+  if (msg.replyTo && !msg.replyTo.toLowerCase().includes(inbound.toLowerCase())) msg = { ...msg, replyTo: `${msg.replyTo}, ${inbound}` };
   const unsubscribe = { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
 
   if (env.emailTransport === "smtp") {
