@@ -53,13 +53,15 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
     const id = setTimeout(() => {
       shown.current = true;
       setToast(true);
+      // Montrée une seule fois : ensuite il ne reste que le petit bouton à gauche
+      pause(partner.key, 3650);
       void trackPartner(partner.key, "shown", opportunityId, stage);
     }, 2000);
     return () => clearTimeout(id);
   }, [mounted, paused, partner.key, opportunityId, stage, forceOpen]);
 
   const close = (kind: "dismissed" | "later") => {
-    pause(partner.key, kind === "later" ? 7 : 30);
+    pause(partner.key, 3650);
     setToast(false);
     void trackPartner(partner.key, kind, opportunityId, stage);
   };
@@ -79,7 +81,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
   return createPortal(
     <>
       {toast && !open && (
-        <div className="fixed inset-x-3 bottom-3 z-[90] animate-rise sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px]" role="complementary" aria-label="Accompagnement" data-testid="partner-toast">
+        <div className="fixed inset-x-3 bottom-24 z-[90] animate-rise sm:inset-x-auto sm:left-6 sm:bottom-6 sm:w-[380px]" role="complementary" aria-label="Accompagnement" data-testid="partner-toast">
           <div className="relative overflow-hidden rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal to-violet" aria-hidden />
             <button type="button" onClick={() => close("dismissed")} className="absolute top-2.5 right-2.5 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy" aria-label="Fermer" data-testid="partner-close">
@@ -109,7 +111,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
       )}
 
       {!toast && !open && (
-        <button type="button" onClick={openSheet} className="fixed right-3 bottom-3 z-[80] inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-navy shadow-lg ring-1 ring-slate-200 hover:ring-teal sm:right-6 sm:bottom-6" data-testid="partner-pill">
+        <button type="button" onClick={openSheet} className="fixed left-3 bottom-24 z-[80] inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-navy shadow-lg ring-1 ring-slate-200 hover:ring-teal sm:left-6 sm:bottom-6" data-testid="partner-pill">
           <Handshake className="size-4 text-teal-700" aria-hidden /> Besoin d&apos;accompagnement ?
         </button>
       )}
