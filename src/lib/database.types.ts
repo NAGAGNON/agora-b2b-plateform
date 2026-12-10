@@ -23,6 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "assistant_log": {
+                  Row: { "id": number,"user_id": string | null,"company_id": string | null,"conversation_id": string | null,"kind": string,"reason": string | null,"created_at": string }
+                  Insert: { "id"?: number,"user_id"?: string | null,"company_id"?: string | null,"conversation_id"?: string | null,"kind": string,"reason"?: string | null,"created_at"?: string }
+                  Update: { "id"?: number,"user_id"?: string | null,"company_id"?: string | null,"conversation_id"?: string | null,"kind"?: string,"reason"?: string | null,"created_at"?: string }
+                  Relationships: []
+                },
             "guided_progress": {
                   Row: { "id": number,"user_id": string,"company_id": string | null,"opportunity_id": string,"pos": number,"total": number,"label": string,"action": string,"created_at": string }
                   Insert: { "id"?: number,"user_id": string,"company_id"?: string | null,"opportunity_id": string,"pos": number,"total": number,"label": string,"action": string,"created_at"?: string }

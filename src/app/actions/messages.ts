@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ import { getSession } from "@/lib/auth";
 import { actionError } from "@/lib/errors";
 import { flushEmailsAfterResponse } from "@/lib/email/flush";
 import { messageSchema, parseForm, type ActionResult } from "@/lib/validation";
+import { ASSISTANT_COMPANY_ID, assistantReply } from "@/lib/support-assistant";
 
 const startSchema = z.object({
   opportunityId: z.uuid(),
@@ -46,6 +48,9 @@ export async function sendMessage(_prev: ActionResult | null, fd: FormData): Pro
   });
   if (error) return actionError(error);
   flushEmailsAfterResponse();
+  // Conversation avec l'assistant : la réponse est préparée juste après l'envoi.
+  const { data: conv } = await supabase.from("conversations").select("buyer_company_id").eq("id", conversationId).maybeSingle();
+  if (conv?.buyer_company_id === ASSISTANT_COMPANY_ID) after(() => assistantReply(conversationId).catch(() => "erreur"));
   revalidatePath(`/dashboard/messages/${conversationId}`);
   revalidatePath("/dashboard/messages");
   return { ok: true };
