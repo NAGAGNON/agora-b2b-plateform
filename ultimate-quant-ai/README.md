@@ -11,7 +11,7 @@ Bot de trading crypto **personnel** (une personne, un compte, aucun client). Le 
 | **Utilisable aujourd'hui** | Paper trading en temps réel sur données Kraken réelles, recherche/backtests sur historique réel, supervision web, arrêt d'urgence, sauvegardes. |
 | **Trading réel (spot Kraken)** | Code complet et testé **contre un faux Kraken** ; **jamais exécuté contre le vrai compte** (je n'ai pas de clé). Verrouillé par défaut derrière 4 barrières (voir [Sécurité](docs/05-SECURITE.md)). Ne le branchez qu'après des semaines de paper et un premier test avec une toute petite somme. |
 | **Pas implémenté** | WebSocket temps réel, timeframe 1 minute, trading sur dérivés (réel *et* données funding / open interest / liquidations), connecteurs Coinbase et Bitvavo pour **trader** (données publiques seulement). Détail : [FEATURE-MATRIX](docs/FEATURE-MATRIX.md). |
-| **Tests** | 478 tests automatisés (475 hors réseau + 3 lecteurs de l'API publique) — rapport complet : [TEST-REPORT](docs/TEST-REPORT.md). |
+| **Tests** | 496 tests automatisés (493 hors réseau, tous passés, + 3 lecteurs de l'API publique) — rapport complet : [TEST-REPORT](docs/TEST-REPORT.md). |
 
 ## Démarrage rapide (paper trading, sans argent, sans clé)
 
@@ -54,8 +54,8 @@ Pour qu'il trade davantage *sans* détruire son avantage, il faudra l'une de ces
 ## Carte du dépôt
 
 ```
-src/uqai/            le bot (≈12 500 lignes)     docs/        guides + rapports
-  analysis/ strategies/ risk/ execution/            tests/       478 tests (≈5 900 lignes)
+src/uqai/            le bot (≈12 600 lignes)     docs/        guides + rapports
+  analysis/ strategies/ risk/ execution/            tests/       496 tests (≈6 100 lignes)
   exchanges/ backtest/ learning/ ml/ ops/ api/      docker/ deploy/ scripts/   déploiement, sauvegarde
 config/              configuration (créée par `uqai init`)
 ```

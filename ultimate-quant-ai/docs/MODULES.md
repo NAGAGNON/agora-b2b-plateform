@@ -25,7 +25,7 @@ et testé séparément ; le statut détaillé de chaque fonction est dans [`FEAT
 | 18 | Backtesting Engine | `backtest/` (engine, metrics, walkforward, validation, montecarlo, stress, research) | `test_cycle_backtest`, `test_walkforward_stress` |
 | 19 | Simulation Engine | `exchanges/paper.py` (venue **simulée**, jamais présentée comme une vraie), `synthetic.py` (tests uniquement) | `test_exchange_sim` |
 | 20 | Operational Resilience Engine | `ops/runtime.py`, `ops/lock.py`, `ops/commands.py`, réconciliation (`portfolio.py`, `execution/engine.py`), `risk/killswitch.py` | `test_runtime`, `test_portfolio`, `test_execution`, `test_commands` |
-| 21 | Monitoring & Alerting | alertes internes (`Runtime.alert` → base + tableau de bord), `/healthz`, `uqai health` | `test_runtime`, `test_api` |
+| 21 | Monitoring & Alerting | alertes internes (`Runtime.alert` → base + tableau de bord), `/healthz`, `/metrics` (format Prometheus), `uqai health` | `test_runtime`, `test_api` |
 | 22 | Trading Journal | `journal.py`, `data/db.py` | `test_cycle_backtest`, `test_api` |
 | 23 | Personal Control Interface | `api/app.py`, `api/static/index.html`, `cli.py` | `test_api`, `test_cli` |
 
@@ -117,6 +117,6 @@ uqai.security (coffre) : importé seulement par api/app.py, cli.py, ops/factory.
 
 ## Non implémenté (honnêteté)
 
-Prometheus / Grafana, notifications externes (n8n, e-mail, push), PostgreSQL / TimescaleDB / Redis, trading réel Coinbase
+Serveur Prometheus / tableaux Grafana (seul le point de collecte `/metrics` existe), notifications externes (n8n, e-mail, push), PostgreSQL / TimescaleDB / Redis, trading réel Coinbase
 Advanced et Bitvavo, connecteur de dérivés réels, flux WebSocket des exchanges, résumeur d'actualités par LLM. Voir
 [`FEATURE-MATRIX.md`](FEATURE-MATRIX.md).

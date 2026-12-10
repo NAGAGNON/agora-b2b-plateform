@@ -8,12 +8,15 @@ Une clé inconnue ou une valeur incohérente est refusée au démarrage avec un 
 
 ## Les réglages qui comptent
 
+> `uqai init` écrit `config/uqai.toml` avec **toutes** les clés et leurs valeurs par défaut ; ce guide commente celles qui comptent. Une clé inconnue ou une valeur hors limites est refusée au chargement avec un message clair (le bot ne démarre pas).
+
 ### `[live]` — interrupteurs de sécurité (laissez tout à `false` au début)
 
 | Clé | Défaut | Effet |
 |---|---|---|
 | `spot_enabled` | `false` | Tant qu'il est `false`, **aucun ordre réel n'est possible**, même avec une clé et une autorisation. |
 | `derivatives_enabled` | `false` | Sans effet dans cette version : le trading réel sur dérivés est **BLOQUÉ** (aucun connecteur dérivés n'existe). |
+| `derivatives_jurisdiction_confirmed` | `false` | Déclaration **humaine** que les dérivés sont légaux pour vous et que votre compte y est éligible. Une des portes d'accès aux dérivés ; sans effet tant que le trading réel sur dérivés est BLOQUÉ. |
 | `authorization_ttl_h` | `72` | Durée de validité de votre autorisation de trading réel, après quoi il faut la redonner. |
 
 > Le refus d'une clé qui pourrait retirer des fonds n'est **pas** un réglage : il est câblé dans le code et ne peut pas être désactivé par la configuration.
