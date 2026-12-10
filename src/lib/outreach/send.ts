@@ -26,6 +26,10 @@ export async function sendOutreachEmail(msg: {
   if (process.env.OUTREACH_SEND_ENABLED === "false") return { status: "SKIPPED", error: "Envoi réel non autorisé" };
   const fromAddress = process.env.OUTREACH_EMAIL_FROM?.trim() || (env.emailFrom.match(/<(.+)>/)?.[1] ?? env.emailFrom);
   const from = /</.test(fromAddress) ? fromAddress : `${msg.senderName.replace(/[<>"]/g, "")} <${fromAddress}>`;
+  // Les réponses doivent aussi arriver dans la boîte suivie par le site (adresse d'envoi, réception Resend) :
+  // c'est elle qui permet d'arrêter les relances et de prévenir le client et le fondateur.
+  const bare = (fromAddress.match(/<(.+)>/)?.[1] ?? fromAddress).trim();
+  if (msg.replyTo && bare.includes("@") && !msg.replyTo.toLowerCase().includes(bare.toLowerCase())) msg = { ...msg, replyTo: `${msg.replyTo}, ${bare}` };
   const unsubscribe = { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
 
   if (env.emailTransport === "smtp") {
