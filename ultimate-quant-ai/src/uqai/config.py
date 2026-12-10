@@ -156,7 +156,7 @@ class NewsConfig:
     shock_sigma: float = 6.0                # 1-min return z-score that triggers an unscheduled blackout
     shock_blackout_min: int = 15
     rss_feeds: tuple[str, ...] = ()
-    calendar_file: str = "config/events.yaml"
+    calendar_file: str = "config/events.json"
 
 
 @dataclass

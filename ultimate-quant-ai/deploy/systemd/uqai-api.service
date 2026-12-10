@@ -1,0 +1,26 @@
+# /etc/systemd/system/uqai-api.service  -  the supervision dashboard (separate process, holds no exchange key)
+[Unit]
+Description=ULTIMATE QUANT AI - supervision API
+After=network-online.target
+
+[Service]
+Type=simple
+User=uqai
+Group=uqai
+WorkingDirectory=/var/lib/uqai
+Environment=UQAI_CONFIG=/var/lib/uqai/config/uqai.toml
+ExecStart=/opt/uqai/venv/bin/uqai serve
+Restart=on-failure
+RestartSec=10
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/uqai
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

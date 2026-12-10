@@ -89,6 +89,7 @@ class TradingCycle:
         self.last_report: CycleReport | None = None
         self.on_trade_closed: list[Callable[[ClosedTrade], None]] = []
         self.flatten_requested = False
+        self.entries_paused = False
         engine.on_closed.append(self._on_closed)
 
     # ------------------------------------------------------------------ callbacks
@@ -172,7 +173,7 @@ class TradingCycle:
         acct = self.pf.account(now)
         risk_mode = self.risk.assess_mode(acct, now)
         rep.risk_mode = risk_mode.value
-        kill = bool(self.engine.kill and self.engine.kill.active)
+        kill = bool(self.engine.kill and self.engine.kill.active) or self.entries_paused     # a pause blocks NEW entries only; management of open positions continues
 
         # ---- 1. analysis (closed candles only)
         snaps: dict[str, MarketSnapshot] = {}

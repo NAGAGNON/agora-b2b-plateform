@@ -1,0 +1,588 @@
+"""`uqai` command line: install, configure, connect, research, run, watch, stop, back up.
+
+Design rules
+* Secrets are NEVER accepted as command-line arguments (they would land in shell history and `ps`): they are read from a hidden prompt or, for
+  unattended servers, from the UQAI_VAULT_PASSPHRASE environment variable.
+* Nothing here can arm real trading by itself: `live request` prints a phrase, and a human must type it back with `live confirm`.
+* The bot and the supervision API are two separate processes sharing the data directory (`run` and `serve`).
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import dataclasses
+import getpass
+import json
+import logging
+import os
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from .config import Config, ConfigError, load_config
+from .ops.factory import KRAKEN_KEY, KRAKEN_SECRET, StartupRefused, _spot_instruments, build_runtime, open_state, paths, public_adapter
+from .ops.lock import AlreadyRunning, ProcessLock
+from .ops.runtime import jsonable
+from .ops.templates import EXAMPLE_EVENTS, render_default_toml
+from .risk.killswitch import POLICIES
+from .security import LiveAuthorization, Vault, VaultError, ApiAuth
+from .types import Mode
+
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,10}/[A-Z]{2,5}$")
+DEFAULT_CONFIG = "config/uqai.toml"
+MIN_DAYS = 14
+RUN_MODES = {"paper": Mode.PAPER, "research": Mode.RESEARCH, "live-spot": Mode.LIVE_SPOT}
+
+
+class CliError(Exception):
+    """A problem the user can fix; printed without a traceback."""
+
+
+def out(msg: str = "") -> None:
+    print(msg, flush=True)
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+# ------------------------------------------------------------------------------------------------------ helpers
+def load(args: argparse.Namespace) -> Config:
+    path = args.config or os.environ.get("UQAI_CONFIG") or (DEFAULT_CONFIG if Path(DEFAULT_CONFIG).exists() else None)
+    try:
+        return load_config(path)
+    except (OSError, ConfigError, ValueError) as e:
+        raise CliError(f"configuration problem: {e}") from e
+
+
+def passphrase(confirm: bool = False) -> str:
+    env = os.environ.get("UQAI_VAULT_PASSPHRASE")
+    if env:
+        return env
+    if not sys.stdin.isatty():
+        raise CliError("no terminal to ask the vault passphrase: run interactively or set UQAI_VAULT_PASSPHRASE in the process environment")
+    p = getpass.getpass("Passphrase du coffre (cachee) : ")
+    if confirm and getpass.getpass("Confirmez la passphrase : ") != p:
+        raise CliError("the two passphrases differ")
+    return p
+
+
+def check_symbols(symbols: list[str] | None) -> list[str] | None:
+    for s in symbols or []:
+        if not SYMBOL_RE.match(s):
+            raise CliError(f"invalid symbol {s!r} (expected like BTC/EUR)")
+    return symbols or None
+
+
+def atomic_json(path: Path, doc: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(jsonable(doc), indent=1, default=str), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------------------------------------------ setup commands
+def cmd_init(args: argparse.Namespace, cfg: Config) -> int:
+    root = Path(args.dir)
+    made = []
+    for rel, content in (("config/uqai.toml", render_default_toml()), ("config/events.json", EXAMPLE_EVENTS)):
+        p = root / rel
+        if p.exists() and not args.force:
+            out(f"  deja present, conserve : {p}")
+            continue
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+        made.append(p)
+    out("Fichiers ecrits : " + (", ".join(str(m) for m in made) if made else "aucun (tout existait)"))
+    out("Etape suivante : uqai check   (puis  uqai run --mode paper)")
+    return 0
+
+
+def cmd_keys(args: argparse.Namespace, cfg: Config) -> int:
+    p = paths(cfg)
+    vault = Vault(p.vault)
+    try:
+        if args.action == "init":
+            vault.init(passphrase(confirm=True))
+            out(f"Coffre cree : {p.vault}  (chiffre ; ne le versionnez jamais)")
+            return 0
+        if not vault.exists:
+            raise CliError("no vault yet: run `uqai keys init` first")
+        vault.unlock(passphrase())
+        if args.action == "set-kraken":
+            out("Creez la cle chez Kraken avec UNIQUEMENT : consulter les fonds + creer/modifier des ordres.")
+            out("Ne cochez JAMAIS retrait ni transfert ; ajoutez une restriction d'IP si possible.")
+            key = getpass.getpass("API key (cachee) : ").strip()
+            secret = getpass.getpass("API secret (cache) : ").strip()
+            if not key or not secret:
+                raise CliError("empty key or secret")
+            vault.set(KRAKEN_KEY, key)
+            vault.set(KRAKEN_SECRET, secret)
+            out("Cle enregistree dans le coffre. Verifiez ses droits : uqai check --private")
+        elif args.action == "list":
+            out("Entrees du coffre (les valeurs ne sont jamais affichees) : " + (", ".join(vault.names()) or "aucune"))
+        elif args.action == "delete":
+            vault.delete(args.name)
+            out(f"{args.name} supprime du coffre.")
+    except VaultError as e:
+        raise CliError(str(e)) from e
+    return 0
+
+
+def cmd_token(args: argparse.Namespace, cfg: Config) -> int:
+    p = paths(cfg)
+    p.root.mkdir(parents=True, exist_ok=True)
+    tok = ApiAuth(p.token).create_token()
+    out("Jeton de l'interface (affiche UNE SEULE FOIS, seul son hash est conserve) :")
+    out(tok)
+    out("Creez-en un nouveau a tout moment pour revoquer l'ancien.")
+    return 0
+
+
+# ------------------------------------------------------------------------------------------------------ verification
+async def _check(cfg: Config, private: bool) -> int:
+    problems = 0
+    out(f"Configuration : {cfg.source}  | empreinte des limites de risque : {cfg.risk.fingerprint()}")
+    out(f"Exchange de trading : {cfg.runtime.exchange}  | capital paper : {cfg.runtime.starting_equity_paper:g}")
+    ad = public_adapter(cfg.runtime.exchange)
+    try:
+        insts = await ad.instruments()
+        spot = _spot_instruments(insts, cfg)
+        out(f"OK  donnees publiques : {len(insts)} instruments, {len(spot)} spot en {'/'.join(cfg.universe.quote_currencies)}")
+        for s in cfg.universe.watchlist:
+            i = spot.get(s)
+            if i is None:
+                out(f"!!  {s} : indisponible chez {cfg.runtime.exchange}")
+                continue
+            t = (await ad.tickers([s])).get(s)
+            out(f"OK  {s} : bid {t.bid if t else '?'} ask {t.ask if t else '?'} | min {i.min_qty:g} / tick {i.tick_size:g} | frais maker {i.maker_fee:.2%} taker {i.taker_fee:.2%}")
+    except Exception as e:                                                       # noqa: BLE001 - report, do not crash a diagnostic
+        problems += 1
+        out(f"KO  donnees publiques : {type(e).__name__}: {e}")
+    finally:
+        await ad.aclose()
+    p = paths(cfg)
+    out(f"{'OK ' if p.vault.exists() else '-- '} coffre de cles : {'present' if p.vault.exists() else 'absent (inutile en paper)'}")
+    out(f"-- trading reel spot : {'ACTIVE dans la config' if cfg.live.spot_enabled else 'desactive (config live.spot_enabled=false)'}")
+    if private:
+        if cfg.runtime.exchange != "kraken":
+            raise CliError("private checks are only implemented for kraken")
+        from .exchanges.kraken import KrakenAdapter
+        vault = Vault(p.vault)
+        if not vault.exists:
+            raise CliError("no vault: run `uqai keys init` and `uqai keys set-kraken`")
+        vault.unlock(passphrase())
+        k = KrakenAdapter(vault.get(KRAKEN_KEY), vault.get(KRAKEN_SECRET))
+        try:
+            rep = await k.check_permissions()
+            out(f"{'OK ' if rep.ok_read else 'KO '} lecture des soldes : {rep.ok_read}")
+            out(f"{'OK ' if rep.can_trade else 'KO '} droit de trading : {rep.can_trade}")
+            out(f"{'OK ' if rep.can_withdraw is False else 'KO '} AUCUN droit de retrait : {rep.can_withdraw is False} (valeur mesuree : {rep.can_withdraw})")
+            for d in rep.details:
+                out(f"    {d}")
+            out("=> cle utilisable en reel : " + ("OUI" if rep.live_safe else "NON - le reel restera refuse"))
+            problems += 0 if rep.live_safe else 1
+        finally:
+            await k.aclose()
+    return 1 if problems else 0
+
+
+def cmd_check(args: argparse.Namespace, cfg: Config) -> int:
+    return asyncio.run(_check(cfg, args.private))
+
+
+# ------------------------------------------------------------------------------------------------------ research
+async def _history(cfg: Config, venue: str, symbols: list[str], days: float, store) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    from .data.history import build_timeframes, download_5m
+    ad = public_adapter(venue)
+    candles: dict[str, dict[str, Any]] = {}
+    reports: dict[str, Any] = {}
+    try:
+        for s in symbols:
+            df, rep = await download_5m(ad, s, days, store)
+            reports[s] = dataclasses.asdict(rep)
+            if not rep.usable:
+                raise CliError(f"{s}: history from {venue} is not usable ({'; '.join(rep.problems)})")
+            candles[s] = build_timeframes(df)
+            out(f"  {s}: {rep.rows} bougies 5m ({rep.missing_bars} manquantes) depuis {venue}")
+    finally:
+        await ad.aclose()
+    return candles, reports
+
+
+async def _research_inputs(cfg: Config, args: argparse.Namespace):
+    symbols = check_symbols(getattr(args, "symbols", None)) or [s for s in cfg.universe.watchlist if s in ("BTC/EUR", "ETH/EUR")] or ["BTC/EUR"]
+    trading = public_adapter(cfg.runtime.exchange)
+    try:
+        spot = _spot_instruments(await trading.instruments(), cfg)
+    finally:
+        await trading.aclose()
+    missing = [s for s in symbols if s not in spot]
+    if missing:
+        raise CliError(f"not tradable on {cfg.runtime.exchange}: {missing}")
+    insts = {s: dataclasses.replace(spot[s], maker_fee=args.maker_fee, taker_fee=args.taker_fee) for s in symbols}
+    from .data.db import Database
+    paths(cfg).root.mkdir(parents=True, exist_ok=True)
+    hist = Database(paths(cfg).root / "history.db")
+    try:
+        candles, reports = await _history(cfg, args.venue, symbols, args.days, hist)
+    finally:
+        hist.close()
+    return insts, candles, reports
+
+
+def _caveats(args: argparse.Namespace, cfg: Config) -> list[str]:
+    return [f"prices come from {args.venue}, trading rules from {cfg.runtime.exchange}: a close approximation of the real venue, not the same market",
+            f"fees assumed: maker {args.maker_fee:.3%} / taker {args.taker_fee:.3%} (your real tier may differ)"]
+
+
+def cmd_backtest(args: argparse.Namespace, cfg: Config) -> int:
+    from .backtest.engine import BacktestConfig, Backtester
+    from .backtest.montecarlo import monte_carlo
+    if not NAME_RE.match(args.name):
+        raise CliError("invalid --name (letters, digits, . _ - only)")
+    symbols = check_symbols(args.symbols)
+    if args.days < MIN_DAYS:
+        raise CliError(f"--days must be at least {MIN_DAYS}: the indicators need ~9 days of 1h candles before the first decision")
+    job_path = paths(cfg).root / "backtests" / f"{args.name}.json"
+    params = {"days": args.days, "maker_fee": args.maker_fee, "taker_fee": args.taker_fee, "symbols": symbols, "venue": args.venue}
+    job: dict[str, Any] = {"name": args.name, "status": "running", "started": now_ms(), "finished": None, "pid": os.getpid(), "params": params, "result": None, "error": None}
+    atomic_json(job_path, job)
+    try:
+        args.symbols = symbols
+        insts, candles, reports = asyncio.run(_research_inputs(cfg, args))
+        out("Simulation en cours (plusieurs minutes pour 180 jours)...")
+        res = Backtester(cfg, insts, BacktestConfig(label=args.name)).run(candles)
+        r = res.r_multiples()
+        result: dict[str, Any] = {"metrics": res.metrics, "caveats": res.caveats + _caveats(args, cfg), "rejects": list(res.reject_reasons.items())[:15],
+                                  "n_decisions": res.n_decisions, "n_signals": res.n_signals, "violations": res.violations, "span": res.span, "history": reports}
+        if len(r) >= 5:
+            mc = monte_carlo(r, n_sims=3000, risk_pct=cfg.risk.risk_per_trade_pct, start_equity=cfg.runtime.starting_equity_paper)
+            result["monte_carlo"] = dataclasses.asdict(mc)
+        else:
+            result["monte_carlo"] = None
+            result["caveats"].append(f"only {len(r)} trade(s): too few for any statistical conclusion (Monte Carlo skipped)")
+        job.update(status="done", result=result)
+    except Exception as e:                                                       # noqa: BLE001 - the job file must always end in done/failed
+        job.update(status="failed", error=f"{type(e).__name__}: {e}")
+        out(f"ECHEC : {job['error']}")
+    job["finished"] = now_ms()
+    atomic_json(job_path, job)
+    if job["status"] == "done":
+        m = job["result"]["metrics"]
+        out(f"Termine : {m.get('trades')} trade(s), net {m.get('net_pnl')}, frais {m.get('fees')}, drawdown max {m.get('max_drawdown_pct')} %")
+        out(f"Resultat complet : {job_path}   (ne garantit rien : en echantillon, prix d'un autre exchange)")
+    return 0 if job["status"] == "done" else 1
+
+
+def cmd_walkforward(args: argparse.Namespace, cfg: Config) -> int:
+    from .backtest.engine import BacktestConfig
+    from .backtest.walkforward import walk_forward
+    args.symbols = check_symbols(args.symbols)
+    insts, candles, _ = asyncio.run(_research_inputs(cfg, args))
+    wf = walk_forward(cfg, insts, candles, BacktestConfig(label="walk-forward"), n_windows=args.windows)
+    out(f"Fenetres positives : {wf.positive_windows}/{wf.traded_windows} avec trades | trades hors-echantillon : {len(wf.oos_trades)}")
+    out(f"Pool : {json.dumps(jsonable(wf.pooled), default=str)}")
+    for w in wf.windows:
+        out(f"  fenetre {w.idx}: {w.trades} trades, net {w.net_pnl:.2f}, expectancy {w.expectancy_r}, dd {w.max_drawdown_pct:.2f} %")
+    for c in wf.caveats + _caveats(args, cfg):
+        out(f"  ! {c}")
+    return 0
+
+
+def cmd_stress(args: argparse.Namespace, cfg: Config) -> int:
+    from .backtest.engine import BacktestConfig
+    from .backtest.stress import run_stress
+    args.symbols = check_symbols(args.symbols)
+    insts, candles, _ = asyncio.run(_research_inputs(cfg, args))
+    rep = run_stress(cfg, insts, candles, BacktestConfig(label="stress"))
+    for row in rep.rows:
+        out(f"  {row.name:<28} trades {row.trades:>3}  net {row.net_pnl:>8.2f}  dd {row.max_drawdown_pct:>6.2f} %  violations {len(row.violations)}  {row.note}")
+    out("RESULTAT : " + ("TOUS LES STRESS-TESTS PASSES" if rep.passed else "ECHEC : " + "; ".join(rep.breaches)))
+    return 0 if rep.passed else 1
+
+
+# ------------------------------------------------------------------------------------------------------ operation
+def cmd_run(args: argparse.Namespace, cfg: Config) -> int:
+    mode = RUN_MODES[args.mode]
+    p = paths(cfg)
+    if mode.is_live:
+        out("MODE REEL : de l'argent reel peut etre engage si (et seulement si) le trading reel a ete autorise par vous (uqai live ...).")
+    try:
+        with ProcessLock(p.root / "bot.lock"):
+            async def go() -> None:
+                pw = passphrase() if mode.is_live else None
+                rt = await build_runtime(cfg, mode, passphrase=pw, symbols=check_symbols(args.symbols), scan=not args.no_scan)
+                out(f"Demarrage en mode {mode.value}. Ctrl+C ou SIGTERM = arret propre (les stops de protection restent chez l'exchange).")
+                await rt.run()
+            asyncio.run(go())
+    except AlreadyRunning as e:
+        raise CliError(str(e)) from e
+    except StartupRefused as e:
+        raise CliError(f"demarrage refuse : {e}") from e
+    except RuntimeError as e:
+        raise CliError(str(e)) from e
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace, cfg: Config) -> int:
+    import uvicorn
+    from .api.app import create_app
+    host, port = args.host or cfg.runtime.api_host, args.port or cfg.runtime.api_port
+    if host not in ("127.0.0.1", "localhost", "::1") and not args.allow_remote:
+        raise CliError("refusing to expose the API beyond localhost without --allow-remote; prefer an SSH tunnel or a TLS reverse proxy")
+    p = paths(cfg)
+    if not p.token.exists():
+        raise CliError("no API token yet: run `uqai token` first")
+    cfg_path = args.config or os.environ.get("UQAI_CONFIG") or (DEFAULT_CONFIG if Path(DEFAULT_CONFIG).exists() else None)
+    out(f"Interface sur http://{host}:{port}  (jeton requis ; ce processus ne detient aucune cle d'exchange)")
+    uvicorn.run(create_app(cfg, cfg_path=cfg_path), host=host, port=port, log_level="warning")
+    return 0
+
+
+def _kv(cfg: Config) -> tuple[Any, Any, Any]:
+    return open_state(cfg)
+
+
+def cmd_status(args: argparse.Namespace, cfg: Config) -> int:
+    db, kill, _ = _kv(cfg)
+    try:
+        hb = db.kv_get("runtime.heartbeat") or {}
+        st = db.kv_get("runtime.status") or {}
+        age = (now_ms() - hb["ts"]) / 1000 if hb.get("ts") else None
+        alive = age is not None and age < max(180.0, 3 * cfg.runtime.cycle_s)
+        out(f"Bot : {'ACTIF' if alive else 'ARRETE ou injoignable'}" + (f" (dernier cycle il y a {age:.0f} s, mode {hb.get('mode')})" if age is not None else " (jamais lance)"))
+        k = kill.state()
+        out("Arret d'urgence : " + (f"ACTIF - {k.reason} (par {k.actor}, politique {k.policy})" if k else "inactif"))
+        out(f"Entrees suspendues : {bool(db.kv_get('control.entries_paused', False))}")
+        a = st.get("account") or {}
+        if a:
+            out(f"Compte : equity {a.get('equity')} | cash {a.get('cash')} | positions {a.get('positions')} | drawdown {a.get('drawdown_pct')} % | etat certain : {a.get('certain')}")
+        out(f"Mode adaptatif : {st.get('adaptive_mode')} | autorisation reel : {LiveAuthorization(db, cfg.live).status()}")
+        for al in (db.kv_get("runtime.alerts") or [])[-5:]:
+            out(f"  [{al.get('level')}] {al.get('msg')}")
+    finally:
+        db.close()
+    return 0
+
+
+def cmd_health(args: argparse.Namespace, cfg: Config) -> int:
+    """Exit 0 only if the bot published a heartbeat recently (for Docker / systemd watchdogs). Prints nothing on success."""
+    db, _, _ = _kv(cfg)
+    try:
+        hb = db.kv_get("runtime.heartbeat") or {}
+    finally:
+        db.close()
+    age = (now_ms() - hb["ts"]) / 1000 if hb.get("ts") else None
+    if age is None or age > max(180.0, 3 * cfg.runtime.cycle_s):
+        print("unhealthy: no recent heartbeat" if age is None else f"unhealthy: last cycle {age:.0f} s ago", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_kill(args: argparse.Namespace, cfg: Config) -> int:
+    db, kill, _ = _kv(cfg)
+    try:
+        if args.action == "trigger":
+            if len(args.reason.strip()) < 3:
+                raise CliError("give a reason (at least 3 characters)")
+            st = kill.trigger(args.reason, actor="cli", policy=args.policy)
+            db.audit("cli", "kill.trigger", {"reason": args.reason, "policy": args.policy})
+            out(f"ARRET D'URGENCE ACTIVE (politique {st.policy}). Le bot bloque toute nouvelle entree des son prochain cycle.")
+            if args.policy == "flatten":
+                out("Politique flatten : la sortie des positions exige que la boucle du bot tourne encore.")
+        else:
+            if len(args.note.strip()) < 5:
+                raise CliError("a reset needs a note of at least 5 characters saying why it is safe")
+            if input("Tapez RESET pour lever l'arret d'urgence : ").strip() != "RESET":
+                raise CliError("not confirmed")
+            ok = kill.reset("cli", args.note)
+            db.audit("cli", "kill.reset", {"note": args.note, "ok": ok})
+            out("Arret d'urgence leve." if ok else "Il n'etait pas actif.")
+    finally:
+        db.close()
+    return 0
+
+
+def cmd_pause(args: argparse.Namespace, cfg: Config) -> int:
+    db, _, _ = _kv(cfg)
+    try:
+        paused = args.action == "pause"
+        db.kv_set("control.entries_paused", paused)
+        db.audit("cli", f"control.{args.action}", {})
+        out("Nouvelles entrees SUSPENDUES (la gestion des positions continue)." if paused else "Nouvelles entrees reprises.")
+    finally:
+        db.close()
+    return 0
+
+
+def cmd_live(args: argparse.Namespace, cfg: Config) -> int:
+    db, _, _ = _kv(cfg)
+    try:
+        auth = LiveAuthorization(db, cfg.live)
+        if args.action == "request":
+            if not cfg.live.spot_enabled:
+                raise CliError("live spot is disabled in the configuration ([live] spot_enabled = false): enable it deliberately first")
+            phrase = auth.request(Mode.LIVE_SPOT, who="cli")
+            out("Pour armer le trading REEL (argent reel), tapez exactement, dans les 5 minutes :")
+            out(f'  uqai live confirm "{phrase}"')
+        elif args.action == "confirm":
+            ok, msg = auth.confirm(args.phrase, who="cli")
+            out(msg)
+            return 0 if ok else 1
+        elif args.action == "revoke":
+            auth.revoke(who="cli")
+            out("Autorisation de trading reel revoquee.")
+        else:
+            out(json.dumps(auth.status(), indent=1))
+    finally:
+        db.close()
+    return 0
+
+
+def cmd_backup(args: argparse.Namespace, cfg: Config) -> int:
+    db, _, p = _kv(cfg)
+    try:
+        dest = Path(args.dest) if args.dest else p.backups / f"uqai-{time.strftime('%Y%m%d-%H%M%S')}.db"
+        out(f"Sauvegarde ecrite : {db.backup(dest)}")
+    finally:
+        db.close()
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace, cfg: Config) -> int:
+    p = paths(cfg)
+    src = Path(args.source)
+    if not src.is_file():
+        raise CliError(f"no such backup: {src}")
+    try:
+        with ProcessLock(p.root / "bot.lock"):
+            if p.db.exists():
+                keep = p.db.with_name(f"uqai.before-restore-{time.strftime('%Y%m%d-%H%M%S')}.db")
+                shutil.copy2(p.db, keep)
+                out(f"Base actuelle conservee : {keep}")
+            for suffix in ("-wal", "-shm"):
+                Path(str(p.db) + suffix).unlink(missing_ok=True)
+            shutil.copy2(src, p.db)
+    except AlreadyRunning as e:
+        raise CliError(str(e)) from e
+    out("Base restauree. Au prochain demarrage le bot relira l'etat REEL de l'exchange avant d'ouvrir quoi que ce soit.")
+    return 0
+
+
+# ------------------------------------------------------------------------------------------------------ parser
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="uqai", description="ULTIMATE QUANT AI - bot de trading personnel")
+    ap.add_argument("--config", help=f"fichier TOML (defaut : $UQAI_CONFIG ou {DEFAULT_CONFIG} s'il existe)")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("init", help="ecrire la configuration et le calendrier d'exemple")
+    s.add_argument("--dir", default=".")
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_init)
+
+    s = sub.add_parser("keys", help="coffre chiffre des cles d'API")
+    ks = s.add_subparsers(dest="action", required=True)
+    ks.add_parser("init")
+    ks.add_parser("set-kraken")
+    ks.add_parser("list")
+    d = ks.add_parser("delete")
+    d.add_argument("name")
+    s.set_defaults(fn=cmd_keys)
+
+    sub.add_parser("token", help="creer le jeton de l'interface (affiche une seule fois)").set_defaults(fn=cmd_token)
+
+    s = sub.add_parser("check", help="verifier la connexion, les instruments et (avec --private) les droits de la cle")
+    s.add_argument("--private", action="store_true")
+    s.set_defaults(fn=cmd_check)
+
+    def research(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--days", type=int, default=60)
+        p.add_argument("--maker-fee", type=float, default=0.0025)
+        p.add_argument("--taker-fee", type=float, default=0.0040)
+        p.add_argument("--symbols", nargs="+")
+        p.add_argument("--venue", default="bitvavo", choices=("bitvavo", "coinbase"), help="source des bougies historiques profondes")
+
+    s = sub.add_parser("backtest", help="backtest sur historique reel (ecrit un fichier lisible par l'interface)")
+    s.add_argument("--name", default=None)
+    research(s)
+    s.set_defaults(fn=cmd_backtest)
+    s = sub.add_parser("walkforward", help="stabilite dans le temps (fenetres consecutives)")
+    s.add_argument("--windows", type=int, default=6)
+    research(s)
+    s.set_defaults(fn=cmd_walkforward)
+    s = sub.add_parser("stress", help="couts x2/x3, choc de prix, panne de l'exchange")
+    research(s)
+    s.set_defaults(fn=cmd_stress)
+
+    s = sub.add_parser("run", help="lancer le bot (processus de trading)")
+    s.add_argument("--mode", choices=sorted(RUN_MODES), default="paper")
+    s.add_argument("--symbols", nargs="+")
+    s.add_argument("--no-scan", action="store_true", help="ne pas explorer l'univers : watchlist seulement")
+    s.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("serve", help="lancer l'interface de supervision (processus separe)")
+    s.add_argument("--host")
+    s.add_argument("--port", type=int)
+    s.add_argument("--allow-remote", action="store_true")
+    s.set_defaults(fn=cmd_serve)
+
+    sub.add_parser("status", help="etat du bot (lit la base partagee)").set_defaults(fn=cmd_status)
+
+    sub.add_parser("health", help="code retour 0 si le bot est vivant (sondes Docker/systemd)").set_defaults(fn=cmd_health)
+
+    s = sub.add_parser("kill", help="arret d'urgence")
+    kk = s.add_subparsers(dest="action", required=True)
+    t = kk.add_parser("trigger")
+    t.add_argument("--reason", required=True)
+    t.add_argument("--policy", choices=POLICIES, default="block_only")
+    r = kk.add_parser("reset")
+    r.add_argument("--note", required=True)
+    s.set_defaults(fn=cmd_kill)
+
+    s = sub.add_parser("pause", help="suspendre les nouvelles entrees")
+    s.set_defaults(fn=cmd_pause, action="pause")
+    s = sub.add_parser("resume", help="reprendre les nouvelles entrees")
+    s.set_defaults(fn=cmd_pause, action="resume")
+
+    s = sub.add_parser("live", help="autorisation humaine du trading reel")
+    ls = s.add_subparsers(dest="action", required=True)
+    ls.add_parser("request")
+    c = ls.add_parser("confirm")
+    c.add_argument("phrase")
+    ls.add_parser("revoke")
+    ls.add_parser("status")
+    s.set_defaults(fn=cmd_live)
+
+    s = sub.add_parser("backup", help="sauvegarde coherente de la base")
+    s.add_argument("--dest")
+    s.set_defaults(fn=cmd_backup)
+    s = sub.add_parser("restore", help="restaurer une sauvegarde (bot arrete)")
+    s.add_argument("source")
+    s.set_defaults(fn=cmd_restore)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if getattr(args, "cmd", None) == "backtest" and not args.name:
+        args.name = time.strftime("bt-%Y%m%d-%H%M%S", time.gmtime())
+    try:
+        cfg = load(args)
+        return int(args.fn(args, cfg) or 0)
+    except CliError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
