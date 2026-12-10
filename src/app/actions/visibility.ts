@@ -1,5 +1,6 @@
 "use server";
 
+import { mainSector } from "@/lib/sector-families";
 import { buyerAdvice } from "@/lib/campaign-advice";
 import { DAILY_PRESENTATION_CAP, type PlanCode } from "@/lib/billing/plans";
 import { freeLaunch } from "@/lib/billing/entitlements";
@@ -83,7 +84,7 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
   // Aucun métier choisi : on vise ceux qui achètent le service de l'entreprise (jamais « toutes les entreprises »)
   if (read && read.sectors.length === 0) {
     const { data: own } = await supabase.from("company_profiles").select("sectors").eq("company_id", companyId).maybeSingle();
-    const advice = buyerAdvice(own?.sectors?.[0]);
+    const advice = buyerAdvice(mainSector(own?.sectors));
     if (advice) {
       read.sectors = advice.sectors;
       read.nafs = [...new Set(advice.sectors.flatMap((s) => SECTOR_PROFILES[s]?.naf ?? []))];

@@ -27,3 +27,12 @@ export function groupSectors<S extends { slug: string }>(sectors: S[]): { family
   if (others.length) groups.push({ family: { slug: "autres", label: "Autres secteurs", sectors: others.map((s) => s.slug) }, sectors: others });
   return groups;
 }
+
+/** Secteurs trop généraux pour représenter une entreprise quand elle en a un plus précis. */
+const GENERIC_SECTORS = new Set(["services-aux-entreprises", "autres"]);
+
+/** Secteur principal affiché : le premier secteur précis, sinon le premier tout court. */
+export function mainSector(sectors: readonly string[] | null | undefined): string | null {
+  if (!sectors?.length) return null;
+  return sectors.find((s) => !GENERIC_SECTORS.has(s)) ?? sectors[0];
+}

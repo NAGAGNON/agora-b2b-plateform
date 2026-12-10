@@ -1,3 +1,4 @@
+import { mainSector } from "@/lib/sector-families";
 import Link from "next/link";
 import { ArrowRight, MapPin, Sparkles } from "lucide-react";
 import { getSession } from "@/lib/auth";
@@ -27,7 +28,7 @@ export async function ForYouBlock({ filters, rawParams, basePath }: { filters: O
   const dep = departments.find((d) => d.code === c?.department_code);
   if (!dep) return null;
   const region = REGIONS.find((r) => r.name === dep.region) ?? null;
-  const sector = filters.sector ?? (!filters.q ? (prof?.sectors?.[0] ?? undefined) : undefined);
+  const sector = filters.sector ?? (!filters.q ? (mainSector(prof?.sectors) ?? undefined) : undefined);
   const base = { ...filters, sector, page: 1 };
   const [local, regional] = await Promise.all([
     searchOpportunities({ ...base, department: dep.code }, 3),

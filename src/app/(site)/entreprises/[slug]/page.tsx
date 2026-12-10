@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { familyPhoto, sectorFamilySlug } from "@/components/opportunities/sector-visual";
-import { SECTOR_FAMILIES } from "@/lib/sector-families";
+import { SECTOR_FAMILIES, mainSector as pickMainSector } from "@/lib/sector-families";
 import { companyPhotoUrl } from "@/lib/storage-urls";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -55,7 +55,7 @@ export async function generateMetadata(props: PageProps<"/entreprises/[slug]">):
   const c = await getCompanyBySlug(slug);
   if (!c) return { title: "Entreprise introuvable", robots: { index: false } };
   const profile = (Array.isArray(c.profile) ? c.profile[0] : c.profile) as Database["public"]["Tables"]["company_profiles"]["Row"] | null;
-  const mainSector = profile?.sectors?.[0] ? (await getSectorLabels())[profile.sectors[0]] : null;
+  const mainSector = pickMainSector(profile?.sectors) ? (await getSectorLabels())[pickMainSector(profile?.sectors)!] : null;
   return pageMetadata({
     // Titre descriptif : nom, activité principale et ville (déclarés par l'entreprise)
     title: [c.name, mainSector, c.city ? `à ${c.city}` : null].filter(Boolean).join(" – ").replace(" – à ", " à "),
@@ -169,18 +169,18 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
         <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
           <article className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div aria-hidden className="relative h-40 bg-navy sm:h-52">
-              <Image src={familyPhoto(sectorFamilySlug(profile?.sectors?.[0]))} alt="" fill unoptimized priority sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover" />
+              <Image src={familyPhoto(sectorFamilySlug(pickMainSector(profile?.sectors)))} alt="" fill unoptimized priority sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-navy/25 to-transparent" />
-              {profile?.sectors?.[0] && (
+              {pickMainSector(profile?.sectors) && (
                 <span className="absolute top-4 left-4 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide text-white uppercase ring-1 ring-white/25 backdrop-blur">
-                  {SECTOR_FAMILIES.find((f) => f.slug === sectorFamilySlug(profile.sectors[0]))?.label ?? sectorLabel(profile.sectors[0], sectorLabels)}
+                  {SECTOR_FAMILIES.find((f) => f.slug === sectorFamilySlug(pickMainSector(profile?.sectors)!))?.label ?? sectorLabel(pickMainSector(profile?.sectors)!, sectorLabels)}
                 </span>
               )}
             </div>
             <div className="p-5 pt-0 sm:p-8 sm:pt-0">
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end">
               <div className="-mt-12 w-fit shrink-0 rounded-3xl bg-white p-2 shadow-xl ring-1 ring-slate-200 sm:-mt-14">
-                <CompanyLogo name={c.name} path={c.logo_path} size={96} sector={profile?.sectors?.[0]} />
+                <CompanyLogo name={c.name} path={c.logo_path} size={96} sector={pickMainSector(profile?.sectors)} />
               </div>
               <div className="min-w-0 sm:pt-4">
                 <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold sm:text-3xl">

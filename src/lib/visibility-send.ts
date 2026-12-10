@@ -1,3 +1,4 @@
+import { mainSector } from "@/lib/sector-families";
 import { priorityBuyers } from "@/lib/priority-buyers";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -89,7 +90,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
           tagline: prof?.tagline ?? null,
           description: prof?.description ?? null,
           activities: (prof?.sectors ?? []).map((s) => label.get(s) ?? s).slice(0, 3),
-          sectorSlug: prof?.sectors?.[0] ?? null,
+          sectorSlug: mainSector(prof?.sectors),
           person: senderPerson(b.ad_signer, co!.name) ?? senderPerson(requester?.full_name, co!.name),
           proof: b.ad_status !== "REJECTED" ? b.ad_proof : null,
           freebie: b.ad_status !== "REJECTED" ? b.ad_offer : null,

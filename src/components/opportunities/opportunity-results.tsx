@@ -1,4 +1,4 @@
-import { SECTOR_FAMILIES } from "@/lib/sector-families";
+import { SECTOR_FAMILIES, mainSector } from "@/lib/sector-families";
 import { SearchX } from "lucide-react";
 import { OpportunityCard } from "@/components/opportunities/opportunity-card";
 import { FilterFields } from "@/components/opportunities/filter-panel";
@@ -591,7 +591,7 @@ export async function OpportunityResults({
           .maybeSingle(),
       ])
     : [{ data: null }, { data: null }];
-  const mySector = myProfile?.sectors?.[0];
+  const mySector = mainSector(myProfile?.sectors);
   const myDept = myCompany?.department_code;
   const in15 = dateInDays(15);
   const quick: QuickFilter[] = [
