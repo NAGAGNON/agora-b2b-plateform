@@ -89,7 +89,7 @@ export default async function ConversationPage(props: PageProps<"/dashboard/mess
             <li key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
               <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 shadow-sm sm:max-w-[70%]", mine ? "bg-navy text-white" : "bg-white text-slate-800")}>
                 <p className={cn("text-xs font-semibold", mine ? "text-teal-50" : "text-teal-700")}>{names[m.sender_company_id]}</p>
-                <p className="mt-0.5 text-sm whitespace-pre-line">{m.body}</p>
+                <p className="mt-0.5 text-sm whitespace-pre-line">{withLinks(m.body, mine)}</p>
                 {m.attachment_path && (
                   <a href={`/api/fichiers/message/${m.id}`} className={cn("mt-2 inline-flex items-center gap-1 text-xs underline", mine ? "text-white" : "text-navy")}>
                     <Paperclip className="size-3" aria-hidden /> {m.attachment_name ?? "Pièce jointe"}
@@ -112,5 +112,18 @@ export default async function ConversationPage(props: PageProps<"/dashboard/mess
       <ScrollToEnd count={messages?.length ?? 0} targetId="conversation-messages" />
       <MessageComposer conversationId={conv.id} />
     </div>
+  );
+}
+
+/** Les chemins internes (/dashboard/…, /opportunites/…) écrits dans un message deviennent des liens. */
+function withLinks(body: string, mine: boolean) {
+  return body.split(/(\/(?:dashboard|opportunites)\/[\w\-/]+)/g).map((part, i) =>
+    i % 2 ? (
+      <Link key={i} href={part} className={mine ? "underline" : "font-semibold text-teal-700 underline"}>
+        {part.startsWith("/dashboard/candidatures/") ? "Reprendre ma candidature" : part}
+      </Link>
+    ) : (
+      part
+    ),
   );
 }

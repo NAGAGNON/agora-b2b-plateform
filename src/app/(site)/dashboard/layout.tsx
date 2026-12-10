@@ -1,5 +1,6 @@
 import { DashboardNav } from "@/components/dashboard/side-nav";
 import { DashboardScrollReset } from "@/components/dashboard/scroll-reset";
+import { AssistantPing } from "@/components/dashboard/assistant-ping";
 import { CompanySwitcher } from "@/components/dashboard/company-switcher";
 import { requireSession } from "@/lib/auth";
 import { PRIVATE_METADATA } from "@/lib/seo";
@@ -42,6 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="relative isolate">
     <DashboardScrollReset />
+    {session.activeCompany && <AssistantPing />}
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[40rem] bg-gradient-to-b from-sky/70 via-slate-50/60 to-transparent" />
     <div className="container-page py-6 sm:py-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

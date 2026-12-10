@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building2, ClipboardCheck, FileStack, Flag, History, Settings, Users, UserPlus, Database, RefreshCw, Tags, Inbox, Mail, Newspaper, Megaphone, Send, TrendingUp, Handshake, Activity, MousePointerClick, Repeat, MessageSquareQuote, UserCheck, Target, MailX, ClipboardList, Gavel, CalendarCheck2, Search } from "lucide-react";
+import { BarChart3, Building2, ClipboardCheck, FileStack, Flag, History, Settings, Users, UserPlus, Database, RefreshCw, Tags, Inbox, Mail, Newspaper, Megaphone, Send, TrendingUp, Handshake, Activity, MousePointerClick, Repeat, MessageSquareQuote, UserCheck, Target, MailX, ClipboardList, Gavel, CalendarCheck2, Search, Bot } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const LINKS = [
@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/admin/referencement", label: "Référencement (inscrits)", icon: Search, admin: true },
   { href: "/admin/fidelite", label: "Fidélité des utilisateurs", icon: Repeat, admin: true },
   { href: "/admin/candidatures", label: "Candidatures", icon: ClipboardList, admin: true },
+  { href: "/admin/assistant", label: "Assistant", icon: Bot, admin: true },
   { href: "/admin/desabonnements", label: "Désabonnements", icon: MailX, admin: true },
   { href: "/admin/clients-potentiels", label: "Clients potentiels", icon: Target, admin: true },
   { href: "/admin/retours", label: "Inscrits revenus (48 h)", icon: UserCheck, admin: true },
