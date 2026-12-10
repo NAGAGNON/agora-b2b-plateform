@@ -72,7 +72,9 @@ function meta(o: VeilleOpportunity, i: Pick<VeilleEmailInput, "sectorLabel">): s
 export function renderCards(items: VeilleOpportunity[], link: (id: string) => string, i: Pick<VeilleEmailInput, "sectorLabel" | "typeLabel"> & { base?: string }): string {
   return cardList(
     items.map((o) => {
-      const desc = o.summary ?? o.description;
+      // Résumé de collecte « Acheteur — Marché de services » : il répète l'acheteur sans rien dire du besoin
+      const collected = Boolean(o.summary && o.external_buyer_name && o.summary.startsWith(o.external_buyer_name));
+      const desc = collected ? null : (o.summary ?? o.description);
       return {
         kicker: isUpcoming(o) ? "Projet à venir" : i.typeLabel(o.type),
         title: clip(o.title, 140),

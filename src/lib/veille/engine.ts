@@ -81,7 +81,7 @@ export async function loadAudience(db: DB): Promise<AudienceMember[]> {
   return (data ?? []) as AudienceMember[];
 }
 
-/** Opportunités déjà envoyées (ou en attente d'envoi) à chaque destinataire : jamais deux fois la même. */
+/** Opportunités à ne pas proposer : déjà envoyées, ou déjà connues de l'entreprise (candidature, réponse, suivi). */
 export async function alreadySent(db: DB, userIds: string[]) {
   const map = new Map<string, Set<string>>();
   for (let i = 0; i < userIds.length; i += 200) {
@@ -91,6 +91,29 @@ export async function alreadySent(db: DB, userIds: string[]) {
       for (const id of r.opportunity_ids) s.add(id);
       map.set(r.user_id, s);
     }
+  }
+  // Offres que l'entreprise connaît déjà : candidature en cours, réponse envoyée ou offre suivie.
+  const add = (u: string, id: string | null) => {
+    if (!id) return;
+    const s = map.get(u) ?? new Set<string>();
+    s.add(id);
+    map.set(u, s);
+  };
+  for (let i = 0; i < userIds.length; i += 200) {
+    const ids = userIds.slice(i, i + 200);
+    const { data: members } = await db.from("company_members").select("user_id, company_id").in("user_id", ids);
+    const byCompany = new Map<string, string[]>();
+    for (const m of members ?? []) byCompany.set(m.company_id, [...(byCompany.get(m.company_id) ?? []), m.user_id]);
+    const companies = [...byCompany.keys()];
+    if (companies.length) {
+      const [{ data: pipe }, { data: props }] = await Promise.all([
+        db.from("pipeline_items").select("company_id, opportunity_id").in("company_id", companies),
+        db.from("proposals").select("company_id, opportunity_id").in("company_id", companies),
+      ]);
+      for (const r of [...(pipe ?? []), ...(props ?? [])]) for (const u of byCompany.get(r.company_id) ?? []) add(u, r.opportunity_id);
+    }
+    const { data: favs } = await db.from("favorites").select("user_id, opportunity_id").in("user_id", ids);
+    for (const r of favs ?? []) add(r.user_id, r.opportunity_id);
   }
   return map;
 }
