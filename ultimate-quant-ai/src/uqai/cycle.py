@@ -72,8 +72,9 @@ class TradingCycle:
                  ranker: OpportunityRanker, analyzers: dict[str, Analyzer], journal: Journal, mode: Mode, stat_source: str | None = "paper",
                  fixed_risk_scale: float | None = None, persist: bool = True, check_staleness: bool = True,
                  news_blocked: Callable[[str, int], bool] | None = None, derivs: Callable[[str, int], DerivStats | None] | None = None,
-                 flow: Callable[[str, int], Any] | None = None):
+                 flow: Callable[[str, int], Any] | None = None, quality: Callable[[Signal, MarketSnapshot, float], float | None] | None = None):
         self.cfg, self.db, self.inst = cfg, db, dict(instruments)
+        self.quality = quality                          # validated signal-quality model (veto only); None = not deployed
         self.engine, self.pf, self.risk = engine, portfolio, risk
         self.strategies, self.allocator, self.arena, self.adaptive = strategies, allocator, arena, adaptive
         self.decision, self.ranker, self.analyzers, self.journal = decision, ranker, analyzers, journal
@@ -198,12 +199,16 @@ class TradingCycle:
             sigs = [x for st in self.strategies.values() for x in st.evaluate(snap)]
             signals[s] = sigs
             rep.n_signals += len(sigs)
+            cost_frac = estimate_round_trip(self.inst[s], snap.spread_pct, self.cfg.costs).total
             for x in sigs:
                 self.allocator.record_signal(x.strategy_id, s, now, int(x.direction.value))
+                if self.quality is not None:
+                    pm = self.quality(x, snap, cost_frac)
+                    if pm is not None:
+                        x.tags["p_model"] = float(pm)
                 items.append((x, snap, self.inst[s]))
             views = brain_views(sigs, self.strategies)
             regime = snap.regime.primary.value
-            cost_frac = estimate_round_trip(self.inst[s], snap.spread_pct, self.cfg.costs).total
             for bv in views.values():
                 self.arena.record(now, s, bv, regime, cost_frac)
             self.arena.resolve(s, {tf: c for tf in self.analyzers[s].frames if (c := self.analyzers[s].closed(tf, now)) is not None}, now)

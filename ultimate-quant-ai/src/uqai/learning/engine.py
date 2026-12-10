@@ -1,0 +1,215 @@
+"""Learning engine: review trades -> find recurring mistakes -> propose a change -> test it out-of-sample -> challenger -> paper champion -> (human) live.
+
+What it can change: ONLY strategy parameters that the strategy declares tunable (see registry.tunable_params) and, through the model
+registry, the signal-quality model. What it can never touch: risk limits, leverage, kill switch, credentials, execution safeguards.
+A change that merely sounds plausible is worth nothing; every proposal is tested on data it was not derived from.
+"""
+from __future__ import annotations
+
+import dataclasses
+import json
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+import numpy as np
+import pandas as pd
+
+from ..backtest.research import collect_signals
+from ..config import Config
+from ..data.db import Database
+from ..strategies.library import build_strategies
+from ..types import Instrument
+from .registry import ForbiddenChange, Registry, guard_payload, tunable_params
+from .review import ERROR_KINDS, TradeReview, review_trade
+
+LAST_REVIEWED = "learning.last_trade_id"
+PostFetch = Callable[[str, int, int], "pd.DataFrame | None"]          # (symbol, from_ts_ms, n_bars) -> candles after the exit
+
+
+def _boot_diff(a: np.ndarray, b: np.ndarray, n: int = 2000, seed: int = 11) -> tuple[float, float, float]:
+    """mean(b) - mean(a) with a 95% interval (unpaired bootstrap). Returns (diff, lo95, p_positive)."""
+    rng = np.random.default_rng(seed)
+    diffs = rng.choice(b, (n, len(b)), replace=True).mean(axis=1) - rng.choice(a, (n, len(a)), replace=True).mean(axis=1)
+    return float(b.mean() - a.mean()), float(np.percentile(diffs, 2.5)), float((diffs > 0).mean())
+
+
+class LearningEngine:
+    def __init__(self, db: Database, cfg: Config, registry: Registry | None = None, clock: Callable[[], int] | None = None):
+        self.db, self.cfg = db, cfg
+        self.clock = clock or (lambda: int(time.time() * 1000))
+        self.registry = registry or Registry(db, self.clock)
+        self._strategies = build_strategies(cfg.strategies)
+        self.allowed = tunable_params(self._strategies)
+
+    # ------------------------------------------------------------------ 1. review
+    def review_new_trades(self, post_fetch: PostFetch | None = None) -> list[TradeReview]:
+        last = int(self.db.kv_get(LAST_REVIEWED, 0) or 0)
+        rows = self.db.query("SELECT * FROM trades WHERE id>? ORDER BY id", (last,))
+        out: list[TradeReview] = []
+        for t in rows:
+            if json.loads(t.get("meta") or "{}").get("estimated"):
+                continue                                              # closed outside the bot with a guessed price: nothing reliable to learn from
+            dec = self.db.one("SELECT * FROM decisions WHERE symbol=? AND strategy=? AND action IN ('LONG','SHORT') AND ts<=? ORDER BY ts DESC LIMIT 1",
+                              (t["symbol"], t["strategy"], t["entry_ts"]))
+            st = self._strategies.get(t["strategy"])
+            post = post_fetch(t["symbol"], int(t["exit_ts"]), 48) if post_fetch else None
+            rv = review_trade(t, dec, post, unfavorable=frozenset(r.value for r in (st.unfavorable if st else ())),
+                              family_breakout=bool(st and "breakout" in st.id))
+            for kind in rv.errors:
+                self.db.execute("INSERT INTO errors_log(trade_id, ts, kind, strategy, regime, detail) VALUES (?,?,?,?,?,?)",
+                                (t["id"], t["exit_ts"], kind, t["strategy"], t["regime"], json.dumps({"r": rv.r_mult, "process": rv.process_score, "quadrant": rv.quadrant})))
+            out.append(rv)
+            last = max(last, int(t["id"]))
+        self.db.kv_set(LAST_REVIEWED, last)
+        return out
+
+    def decision_quality_summary(self, since_ts: int = 0) -> dict[str, Any]:
+        """How often were good decisions followed by bad outcomes (variance) and weak decisions by good ones (luck)? Derived from the stored errors/trades."""
+        rows = self.db.query("SELECT detail FROM errors_log WHERE ts>=?", (since_ts,))
+        q = Counter(json.loads(r["detail"]).get("quadrant") for r in rows)
+        return {"errors_by_quadrant": dict(q)}
+
+    # ------------------------------------------------------------------ 2. recurring errors -> hypotheses
+    def recurring_errors(self, since_ts: int = 0, min_count: int = 5, min_share: float = 0.15) -> list[dict[str, Any]]:
+        trades = {r["strategy"]: r["n"] for r in self.db.query("SELECT strategy, COUNT(*) n FROM trades WHERE exit_ts>=? GROUP BY strategy", (since_ts,))}
+        out = []
+        for r in self.db.query("SELECT strategy, kind, COUNT(*) n FROM errors_log WHERE ts>=? GROUP BY strategy, kind", (since_ts,)):
+            tot = trades.get(r["strategy"], 0)
+            if r["n"] >= min_count and tot and r["n"] / tot >= min_share:
+                out.append({"strategy": r["strategy"], "kind": r["kind"], "count": r["n"], "share": r["n"] / tot, "trades": tot})
+        return sorted(out, key=lambda x: -x["share"])
+
+    def _current_params(self, sid: str) -> dict[str, Any]:
+        st = self._strategies[sid]
+        return {**st.default_params, **self.cfg.strategies.get(sid, {})}
+
+    def propose(self, since_ts: int = 0, **kw: Any) -> list[int]:
+        ids = []
+        for e in self.recurring_errors(since_ts, **kw):
+            sid, kind = e["strategy"], e["kind"]
+            if sid not in self._strategies:
+                continue
+            P = self._current_params(sid)
+            change: dict[str, Any] | None = None
+            if kind == "stop_too_tight" and "stop_atr" in P:
+                change = {"stop_atr": round(float(P["stop_atr"]) * 1.25, 2)}
+            elif kind == "late_entry" and "max_dist_atr" in P:
+                change = {"max_dist_atr": round(float(P["max_dist_atr"]) * 0.8, 2)}
+            elif kind == "costs_decided_it":
+                cur = P.get("signal_tf") or self._strategies[sid].signal_tf
+                nxt = {"5m": "15m", "15m": "1h", "1h": "4h"}.get(cur)
+                change = {"signal_tf": nxt} if nxt else None
+            statement = f"{sid}: '{kind}' on {e['share']:.0%} of its trades ({e['count']}/{e['trades']}) - {ERROR_KINDS.get(kind, kind)}"
+            if self.db.one("SELECT id FROM hypotheses WHERE strategy=? AND change=? AND status IN ('proposed','testing','accepted_challenger','observation')", (sid, json.dumps(change or {"observe": kind}, sort_keys=True))):
+                continue
+            status = "proposed" if change else "observation"          # no tunable parameter addresses it: record, do not pretend
+            ids.append(self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
+                                       (self.clock(), "own_trades", sid, statement, json.dumps(change or {"observe": kind}, sort_keys=True), status, "{}", self.clock())))
+        return ids
+
+    # ------------------------------------------------------------------ 3. external ideas (other traders): data in, hypotheses out
+    def import_external(self, path: str | Path, source: str | None = None) -> list[int]:
+        """Read hypotheses from a JSON file the USER supplies (a public strategy write-up, an exported statement, their own notes):
+        [{"strategy": "trend_following", "statement": "...", "change": {"stop_atr": 2.0}}]. Nothing is scraped, nothing is copied blindly: each entry
+        must name a tunable parameter, is stored as `proposed`, and must pass the same out-of-sample test as the bot's own ideas."""
+        items = json.loads(Path(path).read_text())
+        ids = []
+        for it in items:
+            sid, change = it["strategy"], dict(it["change"])
+            try:
+                guard_payload("strategy_params", sid, change, self.allowed)
+            except ForbiddenChange as e:
+                ids.append(self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
+                                           (self.clock(), f"external:{source or Path(path).name}", sid, it.get("statement", ""), json.dumps(change, sort_keys=True), "rejected",
+                                            json.dumps({"reason": str(e)}), self.clock())))
+                continue
+            ids.append(self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
+                                       (self.clock(), f"external:{source or Path(path).name}", sid, it.get("statement", ""), json.dumps(change, sort_keys=True), "proposed", "{}", self.clock())))
+        return ids
+
+    # ------------------------------------------------------------------ 4. out-of-sample test of a hypothesis
+    def _signals(self, cfg: Config, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], sid: str, start_ms: int | None = None) -> pd.DataFrame:
+        return collect_signals(cfg, instruments, candles, strategies=frozenset({sid}), start_ms=start_ms)
+
+    def _with(self, sid: str, change: dict[str, Any]) -> Config:
+        over = {k: dict(v) for k, v in self.cfg.strategies.items()}
+        over.setdefault(sid, {}).update(change)
+        return dataclasses.replace(self.cfg, strategies=over)
+
+    def test_hypothesis(self, hid: int, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], discovery_frac: float = 0.6, min_n: int = 20) -> dict[str, Any]:
+        h = self.db.one("SELECT * FROM hypotheses WHERE id=?", (hid,))
+        if h is None:
+            raise KeyError(hid)
+        change = json.loads(h["change"])
+        if "observe" in change:
+            raise ValueError("an observation has no testable change")
+        sid = h["strategy"]
+        guard_payload("strategy_params", sid, change, self.allowed)
+        self.db.execute("UPDATE hypotheses SET status='testing', updated_ts=? WHERE id=?", (self.clock(), hid))
+        base = self._signals(self.cfg, instruments, candles, sid)
+        var = self._signals(self._with(sid, change), instruments, candles, sid)
+        res: dict[str, Any] = {"change": change, "n_base_total": len(base), "n_var_total": len(var)}
+        if len(base) == 0 or len(var) == 0:
+            res.update(verdict="rejected", reason="one of the variants produced no ideas")
+        else:
+            split = int(base["ts"].min() + discovery_frac * (base["ts"].max() - base["ts"].min()))          # the first part is where the errors were seen: do not judge on it
+            b, v = base[base["ts"] >= split]["r_net"].to_numpy(float), var[var["ts"] >= split]["r_net"].to_numpy(float)
+            res.update(split_ts=split, n_base=len(b), n_var=len(v), mean_base=float(b.mean()) if len(b) else None, mean_var=float(v.mean()) if len(v) else None)
+            if len(b) < min_n or len(v) < min_n:
+                res.update(verdict="inconclusive", reason=f"fewer than {min_n} validation ideas ({len(b)} baseline / {len(v)} variant): not enough evidence either way")
+            else:
+                diff, lo, pp = _boot_diff(b, v)
+                res.update(diff_r=diff, diff_lo95=lo, p_better=pp)
+                if lo > 0 and float(v.mean()) > 0:
+                    res["verdict"] = "accepted"
+                else:
+                    res.update(verdict="rejected", reason="not shown to beat the baseline net of costs on unseen data" if float(v.mean()) > 0 else "still negative after costs")
+        status = {"accepted": "accepted_challenger", "rejected": "rejected", "inconclusive": "proposed"}[res["verdict"]]
+        if res["verdict"] == "accepted":
+            merged = {**self.cfg.strategies.get(sid, {}), **change}
+            res["registry_id"] = self.registry.register("strategy_params", sid, merged, {k: res[k] for k in ("diff_r", "diff_lo95", "p_better", "n_base", "n_var")}, status="challenger",
+                                                        note=h["statement"][:200], allowed=self.allowed)
+        self.db.execute("UPDATE hypotheses SET status=?, result=?, updated_ts=? WHERE id=?", (status, json.dumps(res, default=str), self.clock(), hid))
+        return res
+
+    def test_pending(self, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], limit: int = 5) -> dict[int, dict[str, Any]]:
+        out = {}
+        for h in self.db.query("SELECT id FROM hypotheses WHERE status='proposed' ORDER BY id LIMIT ?", (limit,)):
+            out[h["id"]] = self.test_hypothesis(h["id"], instruments, candles)
+        return out
+
+    # ------------------------------------------------------------------ 5. forward test: challenger vs champion on data AFTER the challenger existed
+    def forward_test(self, rid: int, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], min_n: int = 30) -> dict[str, Any]:
+        row = self.registry.get(rid)
+        if row["status"] != "challenger" or row["kind"] != "strategy_params":
+            raise ValueError("forward test applies to strategy-parameter challengers")
+        sid, since = row["name"], int(row["created_ts"])
+        champ = self.registry.current("strategy_params", sid, "paper")
+        base_cfg = dataclasses.replace(self.cfg, strategies={**self.cfg.strategies, sid: {**self.cfg.strategies.get(sid, {}), **(champ["payload"] if champ else {})}})
+        chal_cfg = dataclasses.replace(self.cfg, strategies={**self.cfg.strategies, sid: {**self.cfg.strategies.get(sid, {}), **row["payload"]}})
+        b = self._signals(base_cfg, instruments, candles, sid, start_ms=since)["r_net"].to_numpy(float)
+        c = self._signals(chal_cfg, instruments, candles, sid, start_ms=since)["r_net"].to_numpy(float)
+        res: dict[str, Any] = {"since": since, "n_champion": len(b), "n_challenger": len(c)}
+        if len(b) < min_n or len(c) < min_n:
+            res.update(verdict="wait", reason=f"{len(b)}/{len(c)} ideas since the challenger was created; need {min_n} each")
+            return res
+        diff, lo, pp = _boot_diff(b, c)
+        res.update(diff_r=diff, diff_lo95=lo, p_better=pp, mean_challenger=float(c.mean()))
+        if lo > 0 and float(c.mean()) > 0:
+            res["verdict"] = "promoted_to_paper"
+            self.registry.promote_to_paper(rid, res)
+        elif diff < 0 and pp < 0.1:
+            res["verdict"] = "rejected"
+            self.registry.set_status(rid, "rejected", "worse than the champion in forward test")
+        else:
+            res["verdict"] = "wait"
+        return res
+
+    # ------------------------------------------------------------------ dashboard
+    def summary(self) -> dict[str, Any]:
+        hyp = Counter(r["status"] for r in self.db.query("SELECT status FROM hypotheses"))
+        errs = {r["kind"]: r["n"] for r in self.db.query("SELECT kind, COUNT(*) n FROM errors_log GROUP BY kind ORDER BY n DESC")}
+        return {"hypotheses": dict(hyp), "errors": errs, "registry": self.registry.history()[-20:], "recurring": self.recurring_errors(),
+                "tunable": {k: sorted(v) for k, v in self.allowed.items() if len(v) > 1 or True}}

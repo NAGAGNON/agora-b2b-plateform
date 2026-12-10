@@ -33,6 +33,14 @@ from .metrics import summarize
 WARMUP_BARS = {"15m": 80, "1h": 210}
 
 
+def first_tradable_ms(candles: Mapping[str, Mapping[str, pd.DataFrame]], symbols: list[str] | None = None) -> int | None:
+    """First instant at which every symbol has enough closed 15m and 1h history for its indicators (None if the history is too short)."""
+    syms = symbols or list(candles)
+    if not all(len(candles[s].get(tf, ())) > WARMUP_BARS[tf] for s in syms for tf in WARMUP_BARS):
+        return None
+    return max(int(index_ms(candles[s][tf].index)[WARMUP_BARS[tf]]) + tf_ms(tf) for s in syms for tf in WARMUP_BARS)
+
+
 @dataclass
 class BacktestConfig:
     start_equity: float = 300.0
@@ -130,8 +138,7 @@ class Backtester:
         arrays = {s: series[s][["open", "high", "low", "close", "volume"]].to_numpy(float) for s in symbols}
         pos_of = {s: {int(t): i for i, t in enumerate(opens[s])} for s in symbols}
         timeline = sorted(set().union(*(set(map(int, o)) for o in opens.values())))
-        first_ready = max(int(index_ms(candles[s][tf].index)[WARMUP_BARS[tf]]) + tf_ms(tf) for s in symbols for tf in WARMUP_BARS if len(candles[s][tf]) > WARMUP_BARS[tf]) \
-            if all(len(candles[s][tf]) > WARMUP_BARS[tf] for s in symbols for tf in WARMUP_BARS) else None
+        first_ready = first_tradable_ms(candles, symbols)
         if first_ready is None:
             raise ValueError("not enough history to warm the indicators up (need > 210 1h candles and > 80 15m candles)")
         start = max(first_ready, b.start_ms or 0)

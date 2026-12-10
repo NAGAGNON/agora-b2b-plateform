@@ -147,6 +147,10 @@ class DecisionEngine:
         sig, sid = best.signal, best.signal.strategy_id
         regime = sig.tags.get("regime")
         p, n = self.allocator.p_win(sid, regime) if sid in self.allocator.rec else (0.35, 0)
+        p_model = sig.tags.get("p_model")
+        if p_model is not None:                     # a validated quality model may only LOWER the probability used here: it is a veto, never a booster
+            base.meta["p_model"] = float(p_model)
+            p = min(p, float(p_model))
         reward_r = sig.rr(0)
         ev = expected_r(p, reward_r, best.cost_r)
         st = self.allocator.state(sid) if sid in self.allocator.rec else StrategyState.PROBATION
