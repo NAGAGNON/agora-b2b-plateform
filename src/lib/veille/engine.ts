@@ -5,7 +5,7 @@ import { siteUrl } from "@/lib/seo";
 import { parisDayStart, parisToday } from "@/lib/daily-report";
 import { OPPORTUNITY_TYPE_LABELS, SECTOR_LABELS, sectorLabel } from "@/lib/constants";
 import { renderVeilleEmail, renderVeilleInvitation, type VeilleKind } from "@/lib/veille/render";
-import { cleanPool, criteriaFor, MIN_DAILY_ITEMS, MIN_NEWSLETTER_ITEMS, selectOpportunities, type AudienceMember, type VeilleOpportunity } from "@/lib/veille/select";
+import { cleanPool, criteriaFor, MIN_DAILY_ITEMS, MIN_NEWSLETTER_ITEMS, selectOpportunities, type AudienceMember, type VeilleOpportunity, preciseSectors } from "@/lib/veille/select";
 import type { VeilleMessage, VeilleSendResult } from "@/lib/veille/send";
 import { buildSuivi, freshForMember, loadSuiviAudience, loadSuiviSettings, renderSuiviEmail, SUIVI_NEWS, type SuiviMember, type SuiviStep } from "@/lib/veille/suivi";
 
@@ -511,7 +511,7 @@ export async function sendVeilleInvitations(db: DB, opts: { send: QueueOptions["
   for (const c of candidates.slice(0, opts.max ?? 50)) {
     if (Date.now() > opts.deadline) break;
     const basis = c.company_sectors?.length ? "entreprise" : null;
-    const items = selectOpportunities(pool, { sectors: c.company_sectors ?? [], regions: c.company_region ? [c.company_region] : [], types: [], keywords: [] }, basis, new Set(), 3);
+    const items = selectOpportunities(pool, { sectors: preciseSectors(c.company_sectors ?? []), regions: c.company_region ? [c.company_region] : [], types: [], keywords: [] }, basis, new Set(), 3);
     const shown = items.length ? items : selectOpportunities(pool, { sectors: [], regions: [], types: [], keywords: [] }, null, new Set(), 3);
     // Ligne d'envoi créée avant l'envoi : l'invitation n'est jamais envoyée deux fois
     const { data: row, error: e } = await db.from("veille_sends").insert({ campaign_id: campaignId, user_id: c.user_id, email: c.email, status: "SENDING", opportunity_ids: shown.map((o) => o.id), personalized: Boolean(items.length && basis), attempts: 1 }).select("id, token").single();

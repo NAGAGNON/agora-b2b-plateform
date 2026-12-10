@@ -2403,7 +2403,7 @@ isOneToOne: false
                            },
 "veille_audience":
 { Args: Record<PropertyKey, never>; Returns: {
-              "company_name": string,"company_region": string,"company_sectors": (string)[],"consent": string,"email": string,"frequency": string,"full_name": string,"keywords": (string)[],"regions": (string)[],"sectors": (string)[],"types": (Database["public"]['Enums']["opportunity_type"])[],"user_id": string
+              "alert_departments": (string)[],"alert_sectors": (string)[],"alert_terms": (string)[],"company_department": string,"company_name": string,"company_region": string,"company_sectors": (string)[],"consent": string,"email": string,"frequency": string,"full_name": string,"keywords": (string)[],"regions": (string)[],"sectors": (string)[],"types": (Database["public"]['Enums']["opportunity_type"])[],"user_id": string
             }[]
                            },
 "veille_invitation_candidates":
