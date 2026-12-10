@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { LiveRefresh } from "@/components/visibility/live-refresh";
+import { parisDayStart } from "@/lib/daily-report";
+import { parisDay } from "@/lib/prospection-hub";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ReviewAdButtons, ReviewBoostButtons, StopBoostButton } from "@/components/dashboard/boost-actions";
@@ -26,6 +29,36 @@ export default async function VisibilityAdminPage() {
   for (const r of counts ?? []) presented.set(r.boost_id, (presented.get(r.boost_id) ?? 0) + 1);
   const pending = list.filter((b) => b.status === "PENDING");
   const ads = list.filter((b) => b.ad_status === "PENDING_REVIEW" && b.status === "ACTIVE");
+  // Aujourd'hui, campagne par campagne : ce qui est parti et ce qui est revenu (les ouvertures ne comptent pas)
+  const active = list.filter((b) => b.status === "ACTIVE");
+  const since = parisDayStart(parisDay(new Date())).toISOString();
+  const { data: camps } = active.length ? await db.from("outreach_campaigns").select("id, boost_id").eq("kind", "BOOST").in("boost_id", active.map((b) => b.id)) : { data: [] };
+  const campIds = (camps ?? []).map((c) => c.id);
+  const [{ data: sentToday }, { data: evToday }, { data: waiting }] = campIds.length
+    ? await Promise.all([
+        db.from("outreach_recipients").select("campaign_id, sequence_step").in("campaign_id", campIds).eq("status", "SENT").gte("sent_at", since).limit(20_000),
+        db.from("outreach_events").select("campaign_id, type, recipient_id").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).limit(20_000),
+        db.from("outreach_recipients").select("campaign_id").in("campaign_id", campIds).in("status", ["PENDING", "QUEUED"]).limit(20_000),
+      ])
+    : [{ data: [] }, { data: [] }, { data: [] }];
+  const boostOf = new Map((camps ?? []).map((c) => [c.id, c.boost_id as string]));
+  type T = { first: number; follow: number; clicks: Set<string>; replies: Set<string>; waiting: number };
+  const t = new Map<string, T>(active.map((b) => [b.id, { first: 0, follow: 0, clicks: new Set(), replies: new Set(), waiting: 0 }]));
+  for (const r of sentToday ?? []) {
+    const x = t.get(boostOf.get(r.campaign_id) ?? "");
+    if (x && (r.sequence_step ?? 1) > 1) x.follow++;
+    else if (x) x.first++;
+  }
+  for (const e of evToday ?? []) {
+    const x = t.get(boostOf.get(e.campaign_id ?? "") ?? "");
+    if (x && e.recipient_id) (e.type === "CLICK" ? x.clicks : x.replies).add(e.recipient_id);
+  }
+  for (const r of waiting ?? []) {
+    const x = t.get(boostOf.get(r.campaign_id) ?? "");
+    if (x) x.waiting++;
+  }
+  const todayRows = active.map((b) => ({ b, v: t.get(b.id)! })).sort((a, z) => z.v.first + z.v.follow - (a.v.first + a.v.follow));
+  const tot = todayRows.reduce((s, { v }) => ({ first: s.first + v.first, follow: s.follow + v.follow, clicks: s.clicks + v.clicks.size, replies: s.replies + v.replies.size }), { first: 0, follow: 0, clicks: 0, replies: 0 });
   return (
     <div className="space-y-6">
       <div>
@@ -69,6 +102,44 @@ export default async function VisibilityAdminPage() {
             ))}
           </ul>
         )}
+      </section>
+      <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" aria-labelledby="aujourdhui" data-testid="visibility-today">
+        <h2 id="aujourdhui" className="flex flex-wrap items-center gap-3 text-lg font-bold text-navy">
+          Aujourd&apos;hui, client par client <LiveRefresh />
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          {tot.first} premiers e-mails · {tot.follow} relances · {tot.clicks} clics vers une fiche · <strong className="text-teal-700">{tot.replies} réponses</strong>. Envois en semaine de 8 h 30 à 17 h 30 ; la page se met à jour toute seule.
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+                <th className="py-2 pr-3 font-semibold">Client</th>
+                <th className="py-2 pr-3 text-right font-semibold">1ers e-mails</th>
+                <th className="py-2 pr-3 text-right font-semibold">Relances</th>
+                <th className="py-2 pr-3 text-right font-semibold">Clics fiche</th>
+                <th className="py-2 pr-3 text-right font-semibold">Réponses</th>
+                <th className="py-2 text-right font-semibold">En attente</th>
+              </tr>
+            </thead>
+            <tbody>
+              {todayRows.map(({ b, v }) => (
+                <tr key={b.id} className="border-b border-slate-100 tabular-nums">
+                  <td className="py-2 pr-3">
+                    <Link href={`/admin/visibilite/${b.id}`} className="font-semibold text-navy hover:underline">
+                      {company.get(b.company_id)?.name ?? "Entreprise"}
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-3 text-right">{v.first}</td>
+                  <td className="py-2 pr-3 text-right">{v.follow}</td>
+                  <td className="py-2 pr-3 text-right">{v.clicks.size}</td>
+                  <td className={v.replies.size ? "py-2 pr-3 text-right font-bold text-teal-700" : "py-2 pr-3 text-right"}>{v.replies.size}</td>
+                  <td className={v.waiting ? "py-2 text-right" : "py-2 text-right text-rose-600"}>{v.waiting || "aucune entreprise"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
         <table className="w-full min-w-[56rem] text-sm">

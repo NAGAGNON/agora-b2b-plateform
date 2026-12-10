@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { campaignReport } from "@/lib/visibility-report";
 import { PresentedByDay } from "@/components/visibility/presented-by-day";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
+import { parisDay } from "@/lib/prospection-hub";
 
 export const metadata = { title: "Visibilité — suivi d'une campagne" };
 export const dynamic = "force-dynamic";
@@ -44,20 +45,46 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
     memberIds.length
       ? db.from("notifications").select("created_at, read_at, type").in("user_id", memberIds).in("type", ["visibility_ad_approved", "visibility_ad_rejected"]).gte("created_at", b.created_at).order("created_at")
       : Promise.resolve({ data: [] as { created_at: string; read_at: string | null; type: string }[] }),
-    camp ? db.from("outreach_events").select("recipient_id, type").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK"]).limit(20_000) : Promise.resolve({ data: [] as { recipient_id: string; type: string }[] }),
+    camp
+      ? db.from("outreach_events").select("recipient_id, type, created_at").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK", "REPLY", "AUTO_REPLY", "UNSUBSCRIBE", "BOUNCE", "BOUNCED"]).limit(20_000)
+      : Promise.resolve({ data: [] as { recipient_id: string; type: string; created_at: string }[] }),
     path && b.starts_at ? db.from("page_views_human").select("id", { count: "exact", head: true }).eq("path", path).gte("created_at", b.starts_at) : Promise.resolve({ count: 0 }),
   ]);
 
   const list = pres ?? [];
+  // Envois jour par jour (premier e-mail / relances), à partir des destinataires de la campagne
+  const { data: sentRows } = camp
+    ? await db.from("outreach_recipients").select("sent_at, sequence_step").eq("campaign_id", camp.id).eq("status", "SENT").not("sent_at", "is", null).limit(20_000)
+    : { data: [] as { sent_at: string; sequence_step: number | null }[] };
+  type Day = { first: number; follow: number; clicks: number; replies: number; stops: number; bounces: number };
+  const days = new Map<string, Day>();
+  const day = (d: string) => {
+    const k = parisDay(d);
+    if (!days.has(k)) days.set(k, { first: 0, follow: 0, clicks: 0, replies: 0, stops: 0, bounces: 0 });
+    return days.get(k)!;
+  };
+  for (const r of sentRows ?? []) {
+    if ((r.sequence_step ?? 1) > 1) day(r.sent_at).follow++;
+    else day(r.sent_at).first++;
+  }
+  for (const e of ev ?? []) {
+    if (e.type === "CLICK") day(e.created_at).clicks++;
+    else if (e.type === "REPLY") day(e.created_at).replies++;
+    else if (e.type === "UNSUBSCRIBE") day(e.created_at).stops++;
+    else if (e.type === "BOUNCE" || e.type === "BOUNCED") day(e.created_at).bounces++;
+  }
+  const dayRows = [...days.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 21);
+  const today = parisDay(new Date());
   const report = await campaignReport(db, b);
   const steps = campaignTimeline({ boost: b, logs: [...(logsBoost ?? []), ...(logsCompany ?? [])], notifications: notes ?? [], firstPresentation: list[0]?.created_at ?? null });
   const stats = [
     { label: "Présentations dans l'espace des membres", value: list.filter((p) => !p.prospect_id).length },
     { label: "Présentations par e-mail", value: list.filter((p) => p.prospect_id).length },
-    { label: "E-mails lus", value: new Set((ev ?? []).map((e) => e.recipient_id)).size },
-    { label: "Clics vers la fiche", value: new Set((ev ?? []).filter((e) => e.type === "CLICK").map((e) => e.recipient_id)).size },
+    { label: "Entreprises qui ont cliqué vers la fiche", value: new Set((ev ?? []).filter((e) => e.type === "CLICK").map((e) => e.recipient_id)).size },
+    { label: "Réponses par e-mail", value: new Set((ev ?? []).filter((e) => e.type === "REPLY").map((e) => e.recipient_id)).size },
+    { label: "Messages reçus sur LinkPro", value: report.messages },
     { label: "Visites de la fiche depuis le début", value: views ?? 0 },
-    { label: "Entreprises qui leur ont écrit", value: report.messages },
+    { label: "Ouvertures d'e-mail (indicatif, peu fiable)", value: new Set((ev ?? []).filter((e) => e.type === "OPEN").map((e) => e.recipient_id)).size },
   ];
 
   return (
@@ -88,6 +115,45 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
             <p className="mt-1 text-xs text-slate-600">{s.label}</p>
           </div>
         ))}
+      </section>
+
+      <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" aria-labelledby="jour-par-jour" data-testid="campaign-daily">
+        <h2 id="jour-par-jour" className="text-lg font-bold text-navy">
+          Jour par jour
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">Mis à jour automatiquement chaque minute. Les ouvertures d&apos;e-mail ne sont pas comptées : elles ne sont pas fiables.</p>
+        {dayRows.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">Aucun envoi pour l&apos;instant.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[34rem] text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+                  <th className="py-2 pr-3 font-semibold">Jour</th>
+                  <th className="py-2 pr-3 text-right font-semibold">1ers e-mails</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Relances</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Clics fiche</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Réponses</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Désinscriptions</th>
+                  <th className="py-2 text-right font-semibold">Erreurs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dayRows.map(([d, v]) => (
+                  <tr key={d} className={cn("border-b border-slate-100 tabular-nums", d === today && "bg-teal-50/60 font-semibold")}>
+                    <td className="py-2 pr-3 text-navy">{d === today ? "Aujourd'hui" : new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</td>
+                    <td className="py-2 pr-3 text-right">{v.first}</td>
+                    <td className="py-2 pr-3 text-right">{v.follow}</td>
+                    <td className="py-2 pr-3 text-right">{v.clicks}</td>
+                    <td className={cn("py-2 pr-3 text-right", v.replies > 0 && "font-bold text-teal-700")}>{v.replies}</td>
+                    <td className="py-2 pr-3 text-right">{v.stops}</td>
+                    <td className={cn("py-2 text-right", v.bounces > 0 && "text-rose-600")}>{v.bounces}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" aria-labelledby="presentees" data-testid="admin-presented">
