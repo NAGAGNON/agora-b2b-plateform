@@ -391,7 +391,7 @@ export function GuidedFlow({
                           {new Date(r.at).toLocaleDateString("fr-FR")}.
                         </p>
                         <p className="mt-1 text-sm text-slate-700">
-                          Le même document convient{r.validity ? ` s'il est ${r.validity}` : ""}. Inutile de le refaire : réutilisez-le.
+                          Le même document convient{r.validity ? ` ${r.validity}` : ""}. Inutile de le refaire : réutilisez-le.
                         </p>
                         <button
                           type="button"

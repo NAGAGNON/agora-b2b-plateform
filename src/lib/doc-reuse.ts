@@ -7,10 +7,10 @@
 export type DocKind = "kbis" | "urssaf" | "fiscale" | "assurance" | "rib" | "statuts" | "pouvoir";
 
 const KINDS: { kind: DocKind; re: RegExp; validDays: number; label: string }[] = [
-  { kind: "kbis", re: /\bk-?bis\b|extrait d'immatriculation|registre du commerce/i, validDays: 90, label: "moins de 3 mois" },
-  { kind: "urssaf", re: /urssaf|attestation de vigilance|cotisations sociales/i, validDays: 180, label: "moins de 6 mois" },
-  { kind: "fiscale", re: /r[ée]gularit[ée] fiscale|attestation fiscale|imp[ôo]ts/i, validDays: 365, label: "de l'année" },
-  { kind: "assurance", re: /assurance|responsabilit[ée] civile|d[ée]cennale/i, validDays: 365, label: "en cours de validité" },
+  { kind: "kbis", re: /\bk-?bis\b|extrait d'immatriculation|registre du commerce/i, validDays: 90, label: "s'il a moins de 3 mois" },
+  { kind: "urssaf", re: /urssaf|attestation de vigilance|cotisations sociales/i, validDays: 180, label: "s'il a moins de 6 mois" },
+  { kind: "fiscale", re: /r[ée]gularit[ée] fiscale|attestation fiscale|imp[ôo]ts/i, validDays: 365, label: "s'il date de cette année" },
+  { kind: "assurance", re: /assurance|responsabilit[ée] civile|d[ée]cennale/i, validDays: 365, label: "s'il est toujours en cours de validité" },
   { kind: "rib", re: /\brib\b|relev[ée] d'identit[ée] bancaire/i, validDays: 3650, label: "" },
   { kind: "statuts", re: /\bstatuts\b/i, validDays: 3650, label: "" },
   { kind: "pouvoir", re: /d[ée]l[ée]gation de (signature|pouvoir)|pouvoir du signataire/i, validDays: 365, label: "" },
