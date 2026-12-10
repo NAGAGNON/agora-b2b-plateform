@@ -1,5 +1,6 @@
 "use client";
 
+import { docKind, type Reused } from "@/lib/doc-reuse";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -72,6 +73,7 @@ export function GuidedFlow({
   onClose,
   notes,
   findInfo,
+  reused,
 }: {
   id: string;
   title: string;
@@ -94,6 +96,8 @@ export function GuidedFlow({
   notes?: (q: GuidedQuestion) => ReactNode;
   /** Numéro de l'annonce et contact de l'acheteur, pour la retrouver sur son site. */
   findInfo?: ReactNode;
+  /** Pièces déjà fournies pour une autre candidature (Kbis, attestations…), encore valables. */
+  reused?: Reused;
 }) {
   const questions: GuidedQuestion[] = [
     ...documents.map((doc, index) => ({ kind: "doc" as const, index, doc })),
@@ -376,6 +380,29 @@ export function GuidedFlow({
                   <p className="mt-3 rounded-2xl bg-slate-50 px-5 py-4 text-xl font-semibold text-navy ring-1 ring-slate-200 lg:text-2xl">
                     {q.doc.name}
                   </p>
+                  {(() => {
+                    const k = docKind(q.doc.name);
+                    const r = k ? reused?.[k] : undefined;
+                    if (!r || isDone(q)) return null;
+                    return (
+                      <div className="mt-3 rounded-2xl bg-teal-50 p-4 text-navy ring-1 ring-teal-200" data-testid="guided-reused">
+                        <p className="font-semibold">
+                          Vous l&apos;avez déjà fourni pour « {r.offer.length > 70 ? `${r.offer.slice(0, 70)}…` : r.offer} » le{" "}
+                          {new Date(r.at).toLocaleDateString("fr-FR")}.
+                        </p>
+                        <p className="mt-1 text-sm text-slate-700">
+                          Le même document convient{r.validity ? ` ${r.validity}` : ""}. Inutile de le refaire : réutilisez-le.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => { trackCta("guided_reused_doc", path).catch(() => null); yes(); }}
+                          className="mt-3 rounded-xl bg-teal-700 px-4 py-2.5 font-semibold text-white"
+                        >
+                          Oui, je réutilise le même
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </>
               )}
               {q.kind === "account" && (

@@ -2176,6 +2176,9 @@ isOneToOne: false
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number; "p_widen"?: number }; Returns: { "id": string,"email": string }[]
                            },
+"boost_enrich_targets":
+{ Args: { "p_limit": number }; Returns: { "id": string }[]
+                           },
 "process_prospection_announce":
 { Args: { "p_limit"?: number }; Returns: Json
                            }

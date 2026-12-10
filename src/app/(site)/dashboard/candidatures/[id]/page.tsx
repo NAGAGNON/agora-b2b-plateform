@@ -1,3 +1,4 @@
+import { reusableDocs } from "@/lib/doc-reuse";
 import { logoUrl } from "@/lib/storage-urls";
 import { readJourney } from "@/lib/journey";
 import { notFound } from "next/navigation";
@@ -76,6 +77,26 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
 
   // Partenaire d'accompagnement (pas affiché à l'entreprise partenaire elle-même)
   const { data: partnerCo } = company.id === CERESIO.companyId ? { data: null } : await admin.from("companies").select("logo_path, status").eq("id", CERESIO.companyId).maybeSingle();
+  // Pièces administratives déjà cochées sur d'autres candidatures (Kbis, attestations…) : pas redemandées comme neuves
+  const { data: otherItems } = await db
+    .from("pipeline_items")
+    .select("opportunity_id, docs_done, updated_at, opportunity:opportunities(title)")
+    .eq("company_id", company.id)
+    .neq("opportunity_id", id)
+    .not("docs_done", "eq", "{}")
+    .order("updated_at", { ascending: false })
+    .limit(30);
+  const { data: otherBriefs } = (otherItems ?? []).length
+    ? await admin.from("tender_briefs").select("opportunity_id, content").in("opportunity_id", (otherItems ?? []).map((x) => x.opportunity_id))
+    : { data: [] as { opportunity_id: string; content: unknown }[] };
+  const briefDocs = new Map((otherBriefs ?? []).map((b) => [b.opportunity_id, BriefSchema.safeParse(b.content).data?.documents ?? []]));
+  const reused = reusableDocs(
+    (otherItems ?? []).map((x) => ({
+      title: (x.opportunity as { title?: string } | null)?.title ?? "une autre candidature",
+      at: x.updated_at,
+      docs: (x.docs_done ?? []).map(Number).filter((n) => n >= 20).map((n) => briefDocs.get(x.opportunity_id)?.[n - 20]).filter((d): d is string => Boolean(d)),
+    })),
+  );
   const { data: dcInfo } = await db.from("company_dc_info").select("is_legal_rep, memoir_defaults").eq("company_id", company.id).maybeSingle();
   return (
     <CandidatureWorkspace
@@ -108,6 +129,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
         awardWatched: Boolean(idweb),
         hasSource: (sources ?? []).some((s) => s.original_url),
         mine: profile?.certifications ?? [],
+        reused,
         startedAt: item?.created_at ?? null,
         reference: primary?.external_id ?? null,
         journal: (journal ?? []).map((j) => ({

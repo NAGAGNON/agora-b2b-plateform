@@ -1,5 +1,6 @@
 "use client";
 
+import type { Reused } from "@/lib/doc-reuse";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -113,6 +114,8 @@ export type WorkspaceData = {
   sourceLabel: string | null;
   hasSource: boolean;
   mine: string[];
+  /** Pièces déjà fournies pour une autre candidature, encore valables. */
+  reused?: Reused;
   company: DraftCompany;
   startedAt: string | null;
   reference: string | null;
@@ -711,6 +714,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           onMemoir={() => setMemoirOpen(true)}
           brief={brief}
           mine={data.mine}
+          reused={data.reused}
           done={docs}
           onDone={toggleDoc}
           notes={journal}
@@ -2131,7 +2135,7 @@ function CopyRef({ reference, title }: { reference: string | null; title: string
 }
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision }: { onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision, reused }: { reused?: Reused; onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
@@ -2358,6 +2362,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             title={title ?? ""}
             days={days}
             documents={documents}
+            reused={reused}
             done={done}
             accountDone={doneSteps.includes(1)}
             site={site}
