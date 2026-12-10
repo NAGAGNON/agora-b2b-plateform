@@ -37,11 +37,12 @@ test.afterAll(async () => {
 test("administration : suivi du questionnaire « Je postule » (étape atteinte, dernier arrêt, état)", async ({ browser }) => {
   const page = await newPage(browser, { width: 1280, height: 900 });
   await login(page, "admin@demo.linkprob2b.test");
-  await page.goto("/admin/candidatures");
+  await page.goto("/admin/candidatures?periode=30j");
   const box = page.getByTestId("guided-tracking");
   await expect(box).toContainText(`E2E ${RUN} Questionnaire`);
   await expect(box).toContainText("Mémoire technique");
   await expect(box).toContainText("Arrêté depuis 3 j");
   await expect(box).toContainText("Dossier déposé");
+  await expect(page.getByTestId("guided-daily")).toContainText("Aujourd'hui");
   if (process.env.SHOTS) await box.screenshot({ path: `${process.env.SHOTS}/suivi-questionnaire.png` });
 });

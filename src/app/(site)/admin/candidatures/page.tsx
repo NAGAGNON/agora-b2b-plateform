@@ -116,6 +116,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
   const PERIODS = [
     { key: "24h", label: "24 h", long: "les dernières 24 heures", since: new Date(now - DAY).toISOString() },
     { key: "48h", label: "48 h", long: "les dernières 48 heures", since: new Date(now - 2 * DAY).toISOString() },
+    { key: "72h", label: "72 h", long: "les dernières 72 heures", since: new Date(now - 3 * DAY).toISOString() },
     { key: "7j", label: "7 jours", long: "les 7 derniers jours", since: since7 },
     { key: "30j", label: "30 jours", long: "les 30 derniers jours", since: since30 },
   ];
@@ -170,7 +171,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
       ],
     };
   });
-  const period = periodStats.find((p) => p.key === (typeof sp.periode === "string" ? sp.periode : "7j")) ?? periodStats[2];
+  const period = periodStats.find((p) => p.key === (typeof sp.periode === "string" ? sp.periode : "7j")) ?? periodStats.find((p) => p.key === "7j")!;
   // Qui a fait quoi sur la période : une ligne par action, regroupées par personne
   type Act = { at: string; what: string; offer: string | null; tone: "view" | "keep" | "open" | "work" | "sent" | "ask" };
   const KIND_TEXT: Record<string, { what: string; tone: Act["tone"] }> = {
@@ -323,7 +324,23 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
     .limit(20000);
   type GRun = { key: string; user_id: string; company_id: string | null; opportunity_id: string; first: string; last: string; maxPos: number; total: number; lastPos: number; lastLabel: string; lastAction: string; days: Set<string>; yes: number; no: number; deposited: boolean; withdrawn: boolean; reachedAccount: boolean; reachedDeposit: boolean };
   const runs = new Map<string, GRun>();
-  for (const e of (gp ?? []).filter((x) => !internalIds.includes(x.user_id))) {
+  const gpReal = (gp ?? []).filter((x) => !internalIds.includes(x.user_id));
+  // Activité jour par jour (7 derniers jours, heure de Paris) : ouvertures, réponses, pauses, dépôts
+  const gDayKey = (iso: string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(iso));
+  const gDays = Array.from({ length: 7 }, (_, i) => gDayKey(new Date(now - i * DAY).toISOString()));
+  const gDaily = gDays.map((d) => {
+    const ev = gpReal.filter((e) => gDayKey(e.created_at) === d);
+    return {
+      d,
+      people: new Set(ev.map((e) => e.user_id)).size,
+      opened: new Set(ev.filter((e) => e.action === "view").map((e) => `${e.user_id}:${e.opportunity_id}`)).size,
+      yes: ev.filter((e) => e.action === "yes").length,
+      no: ev.filter((e) => e.action === "no").length,
+      later: ev.filter((e) => e.action === "later").length,
+      deposited: ev.filter((e) => e.action === "deposited").length,
+    };
+  });
+  for (const e of gpReal.filter((x) => x.created_at >= period.since)) {
     const key = `${e.user_id}:${e.opportunity_id}`;
     const r = runs.get(key) ?? { key, user_id: e.user_id, company_id: e.company_id, opportunity_id: e.opportunity_id, first: e.created_at, last: e.created_at, maxPos: 0, total: e.total, lastPos: 0, lastLabel: e.label, lastAction: e.action, days: new Set<string>(), yes: 0, no: 0, deposited: false, withdrawn: false, reachedAccount: false, reachedDeposit: false };
     r.last = e.created_at;
@@ -425,7 +442,8 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
 
       {/* Questionnaire « Je postule » : qui en est où, et où les gens s'arrêtent */}
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-testid="guided-tracking">
-        <h2 className="font-heading text-xl font-bold text-navy">Questionnaire « Je postule » · 30 derniers jours</h2>
+        <h2 className="font-heading text-xl font-bold text-navy">Questionnaire « Je postule » · {period.long}</h2>
+        <p className="mt-1 text-xs text-slate-500">Période : choisissez 24 h, 48 h, 72 h, 7 jours ou 30 jours en haut de la page.</p>
         <p className="mt-1 text-sm text-slate-600">
           Chaque candidature ouverte dans le questionnaire : jusqu&apos;où la personne est allée, où elle s&apos;est arrêtée la dernière fois et si elle est revenue. Comptes de l&apos;équipe exclus. Suivi enregistré depuis le 10 décembre.
         </p>
@@ -441,6 +459,35 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
         <p className="mt-3 text-sm text-slate-700">
           <strong>{cameBack}</strong> candidature{cameBack > 1 ? "s" : ""} reprise{cameBack > 1 ? "s" : ""} un autre jour (la personne est revenue continuer).
         </p>
+        <div className="mt-4 overflow-x-auto" data-testid="guided-daily">
+          <h3 className="font-semibold text-navy">Jour par jour (7 derniers jours)</h3>
+          <table className="mt-2 w-full min-w-[560px] text-left text-sm">
+            <thead className="text-xs text-slate-500">
+              <tr>
+                <th className="py-1.5 pr-3">Jour</th>
+                <th className="py-1.5 pr-3">Personnes</th>
+                <th className="py-1.5 pr-3">Candidatures ouvertes</th>
+                <th className="py-1.5 pr-3">« Oui »</th>
+                <th className="py-1.5 pr-3">« Non »</th>
+                <th className="py-1.5 pr-3">« Plus tard »</th>
+                <th className="py-1.5 pr-3">Dossiers déposés</th>
+              </tr>
+            </thead>
+            <tbody>
+              {gDaily.map((r, i) => (
+                <tr key={r.d} className="border-t border-slate-100">
+                  <td className="py-1.5 pr-3 font-semibold text-navy">{i === 0 ? "Aujourd'hui" : i === 1 ? "Hier" : new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${r.d}T12:00:00Z`))}</td>
+                  <td className="py-1.5 pr-3">{r.people}</td>
+                  <td className="py-1.5 pr-3">{r.opened}</td>
+                  <td className="py-1.5 pr-3">{r.yes}</td>
+                  <td className="py-1.5 pr-3">{r.no}</td>
+                  <td className="py-1.5 pr-3">{r.later}</td>
+                  <td className="py-1.5 pr-3 font-semibold text-teal-700">{r.deposited}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {stuckList.length > 0 && (
           <div className="mt-4">
             <h3 className="font-semibold text-navy">Où les gens s&apos;arrêtent (sans activité depuis au moins 1 jour)</h3>
