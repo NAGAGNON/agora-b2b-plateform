@@ -665,7 +665,8 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
   const sentSince = async (since: string, kinds: "AUTO" | "NEED" | "NOT_NEED" | "ALL") => {
     let q = db.from("outreach_recipients").select("id, campaign:outreach_campaigns!inner(kind)", { count: "exact", head: true }).eq("status", "SENT").gte("sent_at", since);
     if (kinds === "AUTO" || kinds === "NEED") q = q.eq("campaign.kind", kinds);
-    else if (kinds === "NOT_NEED") q = q.neq("campaign.kind", "NEED");
+    // Relances et réponses (étapes 2 et plus) : hors plafond, ce ne sont pas de nouvelles entreprises prospectées
+    else if (kinds === "NOT_NEED") q = q.neq("campaign.kind", "NEED").eq("sequence_step", 1);
     return (await q).count ?? 0;
   };
   const hourAgo = iso(Date.now() - 3_600_000);
@@ -731,7 +732,10 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
       // Présentations « Visibilité » : service promis à une entreprise, déjà limité à son nombre quotidien
       // au moment de la mise en file. La pause de la prospection générale (quota automatique à 0) ne les bloque pas.
       // Campagnes clients : même plafond que le reste (par jour et par heure), pour un rythme doux qui protège l'adresse d'envoi
-      const room = simulate ? 25 : boost ? Math.min(25, totalRemaining, hourRemaining) : Math.min(25, need ? needRemaining : totalRemaining, need ? needHourRemaining : hourRemaining, capped ? autoRemaining : 25);
+      // Campagnes clients : le plafond ne compte que les nouvelles entreprises ; les relances partent même plafond atteint
+      const newRoom = Math.min(totalRemaining, hourRemaining);
+      const followOnly = boost && !simulate && newRoom <= 0;
+      const room = simulate ? 25 : boost ? (followOnly ? 25 : Math.min(25, newRoom)) : Math.min(25, need ? needRemaining : totalRemaining, need ? needHourRemaining : hourRemaining, capped ? autoRemaining : 25);
       if (room <= 0) {
         if (!simulate && (need && !boost ? needHourRemaining : hourRemaining) <= 0) {
           result.stopped = "limite horaire";
@@ -746,7 +750,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
       if (boost && !simulate && !boostSendingHours()) break;
       let pick = db.from("outreach_recipients").select("id").eq("campaign_id", c.id).in("status", ["PENDING", "QUEUED"]);
       // Quota de nouvelles entreprises atteint : seules les relances et les réponses partent encore
-      if (boost && boostRemaining <= 0) pick = pick.gt("sequence_step", 1);
+      if (boost && (boostRemaining <= 0 || followOnly)) pick = pick.gt("sequence_step", 1);
       const { data: batch } = await pick.order("priority", { ascending: false }).order("score", { ascending: false }).limit(boost ? Math.min(room, BOOST_TURN - turn) : room);
       if (!batch?.length) {
         finished.add(c.id);
@@ -854,7 +858,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
           if (need && !boost) {
             needRemaining--;
             needHourRemaining--;
-          } else {
+          } else if (!boost || b.recipient.sequence_step === 1) {
             totalRemaining--;
             hourRemaining--;
           }

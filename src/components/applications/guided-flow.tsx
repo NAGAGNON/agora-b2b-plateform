@@ -217,7 +217,7 @@ export function GuidedFlow({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col bg-navy/40 backdrop-blur-md"
+      className="fixed inset-0 z-[60] flex flex-col bg-navy/55 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-label="Ma candidature, question par question"
@@ -229,14 +229,14 @@ export function GuidedFlow({
         </p>
         <div className="flex min-w-[220px] flex-1 items-center gap-3 sm:max-w-md">
           <span
-            className="shrink-0 text-xs font-semibold text-slate-500"
+            className="shrink-0 text-sm font-bold text-navy"
             data-testid="guided-count"
           >
             Question {pos + 1} sur {questions.length}
           </span>
-          <span className="h-2 flex-1 rounded-full bg-slate-200">
+          <span className="h-3 flex-1 rounded-full bg-slate-200">
             <span
-              className="block h-2 rounded-full bg-teal-500 transition-all"
+              className="block h-3 rounded-full bg-gradient-to-r from-teal to-electric transition-all"
               style={{ width: `${Math.max(4, percent)}%` }}
             />
           </span>

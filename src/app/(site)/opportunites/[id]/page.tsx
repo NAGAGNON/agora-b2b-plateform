@@ -571,11 +571,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       part="main"
                     />
                     {source?.original_url && (
-                      <p className="mt-3 text-center text-sm">
-                        <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-slate-500 underline hover:text-navy" data-testid="official-link">
-                          Voir l&apos;annonce officielle <ExternalLink className="size-3.5" aria-hidden />
-                        </a>
-                      </p>
+                      <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy" data-testid="official-link">
+                        Voir l&apos;annonce officielle <ExternalLink className="size-4" aria-hidden />
+                      </a>
                     )}
                   </>
                 ) : source?.original_url ? (
@@ -685,11 +683,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       declined={prompt?.data?.answer === "NOT_FOR_ME"}
                     />
                     {source?.original_url && (
-                      <p className="mt-3 text-center text-sm">
-                        <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-slate-500 underline hover:text-navy" data-testid="official-link">
-                          Voir l&apos;annonce officielle <ExternalLink className="size-3.5" aria-hidden />
-                        </a>
-                      </p>
+                      <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy" data-testid="official-link">
+                        Voir l&apos;annonce officielle <ExternalLink className="size-4" aria-hidden />
+                      </a>
                     )}
                   </>
                 ) : source?.original_url ? (

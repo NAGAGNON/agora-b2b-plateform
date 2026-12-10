@@ -321,7 +321,7 @@ export function CompatibilityCard({
         <p className={cn("mt-1 inline-flex rounded-full px-2.5 py-0.5 text-sm font-bold ring-1", tone.chip)}>{c.levelLabel}</p>
         <p className="mt-1.5 text-xs text-slate-600">
           Une note que nous donnons à cette offre pour votre entreprise : plus elle est haute, plus elle correspond à votre métier, votre zone et vos certifications.{" "}
-          <a href="#detail-note" className="font-semibold text-teal-700 underline">Voir le détail</a>
+          <a href="#detail-note" onClick={() => { const d = document.getElementById("detail-note"); if (d instanceof HTMLDetailsElement) d.open = true; }} className="font-semibold text-teal-700 underline">Voir le détail</a>
         </p>
       </div>
     </div>
@@ -333,8 +333,8 @@ export function CompatibilityCard({
         {actions && <div>{actions}</div>}
         {scoreBox}
       </div>
-      <section id="detail-note" className={cn("mt-6 scroll-mt-24 overflow-hidden rounded-2xl bg-white shadow-sm ring-1", tone.ring)} data-testid="compat-details" aria-label="Le détail de votre note">
-        <p className="border-b border-slate-100 px-4 pt-4 pb-3 font-heading font-bold text-navy sm:px-5">Le détail de votre note ({c.score ?? "?"}/100)</p>
+      <details id="detail-note" className={cn("mt-6 scroll-mt-24 overflow-hidden rounded-2xl bg-white shadow-sm ring-1", tone.ring)} data-testid="compat-details" aria-label="Le détail de votre note">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 font-heading font-bold text-navy sm:px-5 [&::-webkit-details-marker]:hidden">Le détail de votre note ({c.score ?? "?"}/100)<span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Voir le détail ▾</span></summary>
         {locked ? (
           <div className="space-y-3 p-3">
             <Gate c={c} />
@@ -349,7 +349,7 @@ export function CompatibilityCard({
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 sm:px-5">
           Note de correspondance, pas une chance de gagner ni une garantie d&apos;éligibilité. Le règlement de la consultation fait foi.
         </p>
-      </section>
+      </details>
       {footer && <div className="mt-5">{footer}</div>}
     </>
   );
