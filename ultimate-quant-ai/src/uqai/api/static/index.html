@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULTIMATE QUANT AI — supervision</title>
+<style>
+  :root { color-scheme: light; --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --grid:#e7e7e7; --axis:#c2c2c2; --ring:rgba(11,11,11,.10);
+          --s1:#257de0; --s2:#f47230; --up:#257de0; --down:#ec4647; --good:#006c10; --warn:#8a5a00; --bad:#b3262a; --wash:rgba(37,125,224,.10); --hover:rgba(11,11,11,.05); }
+  :root[data-theme="dark"] { color-scheme: dark; --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+          --s1:#338ced; --s2:#e76624; --up:#338ced; --down:#eb6263; --good:#53c556; --warn:#fbb315; --bad:#ef6a6b; --wash:rgba(51,140,237,.14); --hover:rgba(255,255,255,.06); }
+  @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { color-scheme: dark; --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030; --axis:#474747;
+          --ring:rgba(255,255,255,.10); --s1:#338ced; --s2:#e76624; --up:#338ced; --down:#eb6263; --good:#53c556; --warn:#fbb315; --bad:#ef6a6b; --wash:rgba(51,140,237,.14); --hover:rgba(255,255,255,.06); } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--surface); border-bottom:1px solid var(--grid); padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+  h1 { font-size:15px; margin:0; letter-spacing:.02em; }
+  .badge { display:inline-flex; gap:6px; align-items:center; padding:3px 10px; border-radius:999px; border:1px solid var(--ring); font-weight:600; font-size:13px; background:var(--surface); }
+  .badge.mode { font-size:14px; padding:4px 14px; letter-spacing:.04em; }
+  .badge.real { background:var(--bad); color:#fff; border-color:transparent; }
+  .badge.paper { background:var(--wash); }
+  .spacer { flex:1; }
+  button, select, input { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--axis); border-radius:6px; padding:6px 12px; }
+  button { cursor:pointer; } button:hover { background:var(--hover); } button:disabled { opacity:.5; cursor:not-allowed; }
+  button.danger { background:var(--bad); color:#fff; border-color:transparent; font-weight:700; }
+  button.primary { border-color:var(--s1); font-weight:600; }
+  nav { display:flex; gap:2px; padding:8px 16px 0; overflow-x:auto; border-bottom:1px solid var(--grid); background:var(--surface); }
+  nav button { border:0; border-bottom:3px solid transparent; border-radius:0; padding:8px 12px; background:none; white-space:nowrap; color:var(--ink2); }
+  nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--s1); font-weight:600; }
+  main { padding:16px; max-width:1280px; margin:0 auto; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+  .card { background:var(--surface); border:1px solid var(--ring); border-radius:10px; padding:12px 14px; }
+  .card h2 { font-size:13px; margin:0 0 8px; color:var(--ink2); font-weight:600; }
+  .tile .v { font-size:24px; font-weight:600; } .tile .l { color:var(--ink2); font-size:12px; } .tile .d { font-size:12px; color:var(--ink2); }
+  .cols { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); margin-top:12px; align-items:start; }
+  .tall { max-height:70vh; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--ink2); font-weight:600; border-bottom:1px solid var(--axis); padding:5px 8px; white-space:nowrap; }
+  td { padding:5px 8px; border-bottom:1px solid var(--grid); vertical-align:top; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; }
+  .muted { color:var(--ink2); } .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  .note { border-left:3px solid var(--axis); padding:4px 10px; color:var(--ink2); margin:8px 0; }
+  .banner { padding:8px 16px; font-weight:600; } .banner.kill { background:var(--bad); color:#fff; } .banner.stale { background:var(--warn); color:#000; }
+  .bar { height:10px; background:var(--grid); border-radius:5px; position:relative; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--s1); border-radius:0 4px 4px 0; }
+  .bar.limit > i { background:var(--warn); } .bar.bad > i { background:var(--bad); }
+  svg text { fill:var(--ink2); font-size:11px; }
+  .tip { position:fixed; pointer-events:none; background:var(--surface); border:1px solid var(--axis); border-radius:6px; padding:6px 9px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,.18); display:none; z-index:20; }
+  .tip b { font-size:13px; }
+  #login { position:fixed; inset:0; background:var(--page); display:none; align-items:center; justify-content:center; z-index:50; }
+  #login form { background:var(--surface); border:1px solid var(--ring); border-radius:12px; padding:24px; width:min(420px,92vw); }
+  #login input { width:100%; margin:12px 0; }
+  .pill { font-size:11px; padding:1px 7px; border-radius:999px; border:1px solid var(--axis); white-space:nowrap; }
+  code { background:var(--hover); padding:1px 5px; border-radius:4px; }
+  @media (max-width:640px) { main { padding:10px; } .tile .v { font-size:20px; } header { position:static; gap:6px 8px; } .badge { font-size:12px; } h1 { font-size:13px; }
+    #killBtn { position:fixed; right:12px; bottom:12px; z-index:30; box-shadow:0 4px 14px rgba(0,0,0,.35); padding:10px 16px; } .cols { grid-template-columns:1fr; } }
+  @media (forced-colors: active) { .bar > i { background:Highlight; } }
+</style>
+</head>
+<body>
+<div id="login"><form id="loginForm"><h1>ULTIMATE QUANT AI</h1><p class="muted">Collez le jeton d'accès créé par <code>uqai token</code>. Il reste dans cet onglet (sessionStorage) et n'est jamais écrit sur disque.</p>
+  <input id="tok" type="password" autocomplete="off" placeholder="jeton d'accès" required><button class="primary" type="submit">Se connecter</button><p id="loginErr" class="bad"></p></form></div>
+
+<header>
+  <h1>ULTIMATE QUANT AI</h1>
+  <span id="hMode" class="badge mode">…</span>
+  <span id="hBot" class="badge">…</span>
+  <span id="hAdaptive" class="badge" title="Mode adaptatif (activité)">…</span>
+  <span id="hRisk" class="badge" title="Mode du moteur de risque">…</span>
+  <span id="hPaused" class="badge" style="display:none">⏸ entrées suspendues</span>
+  <span class="spacer"></span>
+  <button id="themeBtn" title="Basculer thème clair / sombre">Thème</button>
+  <button id="killBtn" class="danger" title="Bloque immédiatement toute nouvelle entrée (fichier d'arrêt lu par le moteur à chaque cycle)">ARRÊT D'URGENCE</button>
+</header>
+<div id="banner"></div>
+<nav id="tabs" role="tablist"></nav>
+<main id="panel"></main>
+<div id="tip" class="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(2)) { if (c == null || c === false) continue; e.append(c instanceof Node ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); for (const c of kids.flat()) if (c != null) e.append(c instanceof Node ? c : document.createTextNode(String(c))); return e; }
+const fmt = (x, d = 2) => x == null || Number.isNaN(x) ? "—" : Number(x).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const eur = x => x == null ? "—" : fmt(x, 2) + " €";
+const sgn = (x, d = 2, u = "") => x == null ? "—" : (x > 0 ? "+" : "") + fmt(x, d) + u;
+const cls = x => x > 0 ? "good" : x < 0 ? "bad" : "muted";
+const when = ms => ms ? new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" }) : "—";
+const ago = s => s == null ? "—" : s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h";
+const MODE_LABEL = { PAPER: "PAPER (simulation)", RESEARCH: "RESEARCH (aucun ordre)", LIVE_SPOT: "LIVE SPOT — ARGENT RÉEL", LIVE_DERIVATIVES: "LIVE DÉRIVÉS — ARGENT RÉEL" };
+
+let TOKEN = sessionStorage.getItem("uqai_token") || "";
+let S = {}, V = {}, TAB = "dash", SYMBOL = null, TF = "15m", CTL_MSG = null, LIVE_PHRASE = "—";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  if (r.status === 401) { showLogin("Jeton refusé."); throw new Error("401"); }
+  if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = j.detail || JSON.stringify(j); } catch (e) {} throw new Error(typeof m === "string" ? m : JSON.stringify(m)); }
+  return r.json();
+}
+const post = (p, body) => api(p, { method: "POST", body: JSON.stringify(body || {}) });
+function showLogin(msg) { $("#login").style.display = "flex"; $("#loginErr").textContent = msg || ""; }
+$("#loginForm").addEventListener("submit", async e => { e.preventDefault(); TOKEN = $("#tok").value.trim(); sessionStorage.setItem("uqai_token", TOKEN); try { await api("/api/status"); $("#login").style.display = "none"; start(); } catch (err) { if (String(err.message) !== "401") $("#loginErr").textContent = err.message; } });
+
+// ---------------------------------------------------------------- theme
+$("#themeBtn").addEventListener("click", () => { const r = document.documentElement; const dark = (r.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark"; r.dataset.theme = dark ? "light" : "dark"; render(); });
+
+// ---------------------------------------------------------------- tooltip
+const tip = $("#tip");
+function showTip(ev, lines) { tip.replaceChildren(...lines); tip.style.display = "block"; const w = tip.offsetWidth; tip.style.left = Math.min(ev.clientX + 14, innerWidth - w - 8) + "px"; tip.style.top = Math.max(ev.clientY - 10 - tip.offsetHeight, 6) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+const tl = (label, value) => h("div", null, h("b", null, value), " ", h("span", { class: "muted" }, label));
+
+// ---------------------------------------------------------------- charts
+// Charts are drawn at the container's real pixel width (never scaled), so text keeps its size and is redrawn when the window changes.
+function responsive(draw) {
+  const box = h("div", { style: "width:100%" }); let last = 0;
+  const go = () => { const w = Math.floor(box.clientWidth); if (w > 120 && w !== last) { last = w; box.replaceChildren(draw(w)); } };
+  new ResizeObserver(go).observe(box); return box;
+}
+const px = v => fmt(v, v >= 1000 ? 0 : v >= 10 ? 2 : 4);
+function lineChart(series, opts = {}) {
+  if (!series.length) return h("p", { class: "muted" }, "Pas encore de données (un point toutes les 5 minutes).");
+  return responsive(w => lineChartAt(series, w, opts));
+}
+function lineChartAt(series, w, { hgt = 240, fmtY = v => fmt(v, 2), label = "valeur" } = {}) {
+  const m = { l: 62, r: 70, t: 10, b: 24 }, xs = series.map(p => p[0]), ys = series.map(p => p[1]);
+  let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1e-9) { lo -= 1; hi += 1; } const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+  const X = t => m.l + (xs.length < 2 ? 0 : (t - xs[0]) / (xs[xs.length - 1] - xs[0]) * (w - m.l - m.r)), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (hgt - m.t - m.b);
+  const svg = sv("svg", { viewBox: `0 0 ${w} ${hgt}`, width: w, height: hgt, role: "img", "aria-label": "Courbe d'equity" });
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); svg.append(sv("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 1 }), sv("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }, fmtY(v))); }
+  const path = series.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ");
+  svg.append(sv("path", { d: path + `L${X(xs[xs.length - 1])},${hgt - m.b} L${X(xs[0])},${hgt - m.b} Z`, fill: "var(--wash)" }), sv("path", { d: path, fill: "none", stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const last = series[series.length - 1];
+  svg.append(sv("circle", { cx: X(last[0]), cy: Y(last[1]), r: 5, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }), sv("text", { x: X(last[0]) + 9, y: Y(last[1]) + 4, style: "fill:var(--ink);font-weight:600" }, fmtY(last[1])));
+  svg.append(sv("text", { x: m.l, y: hgt - 6 }, new Date(xs[0]).toLocaleDateString("fr-FR")), sv("text", { x: w - m.r, y: hgt - 6, "text-anchor": "end" }, new Date(xs[xs.length - 1]).toLocaleDateString("fr-FR")));
+  const cross = sv("line", { y1: m.t, y2: hgt - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }), dot = sv("circle", { r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+  svg.append(cross, dot);
+  const hit = sv("rect", { x: m.l, y: m.t, width: w - m.l - m.r, height: hgt - m.t - m.b, fill: "transparent", tabindex: 0 });
+  const at = ev => { const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * w; let bi = 0, bd = 1e18; xs.forEach((t, i) => { const d = Math.abs(X(t) - px); if (d < bd) { bd = d; bi = i; } }); const p = series[bi];
+    cross.setAttribute("x1", X(p[0])); cross.setAttribute("x2", X(p[0])); cross.setAttribute("visibility", "visible"); dot.setAttribute("cx", X(p[0])); dot.setAttribute("cy", Y(p[1])); dot.setAttribute("visibility", "visible");
+    showTip(ev, [tl(label, fmtY(p[1])), h("div", { class: "muted" }, when(p[0]))]); };
+  hit.addEventListener("pointermove", at); hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); });
+  svg.append(hit); return svg;
+}
+
+// Candles: blue = up, red = down (colour-blind safe); up candles are HOLLOW, down candles FILLED so direction never relies on colour alone.
+function candleChart(rows, lines = []) {
+  if (!rows.length) return h("p", { class: "muted" }, "Pas de bougies publiées pour ce marché (le bot doit tourner).");
+  return responsive(w => candleChartAt(rows, lines, w));
+}
+function candleChartAt(rows, lines, w, hgt = 360) {
+  const narrow = w < 560, m = { l: 58, r: narrow ? 8 : 112, t: 10, b: 24 }, vh = 54, ph = hgt - m.t - m.b - vh - 8;
+  let lo = Math.min(...rows.map(r => r[3])), hi = Math.max(...rows.map(r => r[2]));
+  for (const l of lines) { if (l.v) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); } } const pad = (hi - lo) * .05 || 1; lo -= pad; hi += pad;
+  const n = rows.length, bw = (w - m.l - m.r) / n, X = i => m.l + (i + .5) * bw, Y = v => m.t + (1 - (v - lo) / (hi - lo)) * ph, vmax = Math.max(...rows.map(r => r[5])) || 1;
+  const svg = sv("svg", { viewBox: `0 0 ${w} ${hgt}`, width: w, height: hgt, role: "img", "aria-label": "Graphique en chandeliers" });
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); svg.append(sv("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, stroke: "var(--grid)" }), sv("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }, px(v))); }
+  const cw = Math.max(1, Math.min(14, bw * .62));
+  rows.forEach((r, i) => { const [t, o, hh, l, c, v] = r, up = c >= o, col = up ? "var(--up)" : "var(--down)", x = X(i);
+    svg.append(sv("line", { x1: x, x2: x, y1: Y(hh), y2: Y(l), stroke: col, "stroke-width": 1.5 }),
+      sv("rect", { x: x - cw / 2, y: Math.min(Y(o), Y(c)), width: cw, height: Math.max(1.5, Math.abs(Y(o) - Y(c))), fill: up ? "var(--surface)" : col, stroke: col, "stroke-width": 1.5 }),
+      sv("rect", { x: x - cw / 2, y: m.t + ph + 8 + vh * (1 - v / vmax), width: cw, height: vh * v / vmax, fill: "var(--axis)", opacity: .7 })); });
+  for (const l of lines) { if (!l.v) continue; const y = Y(l.v); svg.append(sv("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, stroke: l.color, "stroke-width": 1.5, "stroke-dasharray": l.dash || "" }), narrow ? sv("text", { x: m.l + 4, y: y - 4, style: "fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round" }, l.name + " " + px(l.v)) : sv("text", { x: w - m.r + 6, y: y + 4, style: "fill:var(--ink)" }, l.name + " " + px(l.v))); }
+  const cross = sv("line", { y1: m.t, y2: m.t + ph, stroke: "var(--axis)", visibility: "hidden" }); svg.append(cross);
+  const hit = sv("rect", { x: m.l, y: m.t, width: w - m.l - m.r, height: hgt - m.t - m.b, fill: "transparent" });
+  hit.addEventListener("pointermove", ev => { const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * w, i = Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / bw))), r = rows[i];
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+    showTip(ev, [h("div", { class: "muted" }, when(r[0])), tl("clôture", px(r[4])), h("div", { class: "muted" }, `O ${px(r[1])}  H ${px(r[2])}  B ${px(r[3])}  V ${fmt(r[5], 1)}`)]); });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  svg.append(hit, sv("text", { x: m.l, y: hgt - 6 }, when(rows[0][0])), sv("text", { x: w - m.r, y: hgt - 6, "text-anchor": "end" }, when(rows[n - 1][0]))); return svg;
+}
+
+function hbars(rows, { fmtV = v => fmt(v, 0) } = {}) {   // single series horizontal bars: value at the tip, thin, 4px rounded data end
+  const max = Math.max(1e-9, ...rows.map(r => Math.abs(r[1])));
+  return h("div", null, rows.map(([name, v]) => h("div", { style: "display:grid;grid-template-columns:150px 1fr 60px;gap:8px;align-items:center;margin:4px 0" },
+    h("span", { class: "muted", title: name, style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, name), h("div", { class: "bar" }, h("i", { style: `width:${Math.max(2, Math.abs(v) / max * 100)}%` })), h("span", { class: "n", style: "text-align:right" }, fmtV(v)))));
+}
+
+// ---------------------------------------------------------------- building blocks
+const tile = (l, v, d, c) => h("div", { class: "card tile" }, h("div", { class: "l" }, l), h("div", { class: "v " + (c || "") }, v), d ? h("div", { class: "d" }, d) : null);
+function table(head, rows, { num = [] } = {}) {
+  return h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, head.map((x, i) => h("th", { class: num.includes(i) ? "n" : "" }, x)))),
+    h("tbody", null, rows.length ? rows.map(r => h("tr", null, r.map((c, i) => h("td", { class: num.includes(i) ? "n" : "" }, c)))) : h("tr", null, h("td", { colspan: head.length, class: "muted" }, "Aucune donnée.")))));
+}
+const status = (ok, yes, no) => h("span", { class: ok ? "good" : "bad" }, (ok ? "● " : "✖ ") + (ok ? yes : no));
+const card = (title, ...kids) => h("div", { class: "card" }, h("h2", null, title), ...kids);
+function section(...kids) { return h("div", { class: "cols" }, ...kids); }
+
+// ---------------------------------------------------------------- tabs
+const TABS = [["dash", "Tableau de bord"], ["market", "Marchés"], ["trading", "Trading"], ["strat", "Stratégies"], ["ai", "IA & apprentissage"], ["risk", "Risque"], ["bt", "Backtests"], ["journal", "Journal"], ["ctl", "Contrôle"]];
+$("#tabs").replaceChildren(...TABS.map(([k, l]) => h("button", { role: "tab", "data-k": k, "aria-selected": k === TAB, onclick: () => { TAB = k; render(); } }, l)));
+
+function headerState() {
+  const m = S.mode || "?", real = m.startsWith("LIVE");
+  const hm = $("#hMode"); hm.textContent = MODE_LABEL[m] || m; hm.className = "badge mode " + (real ? "real" : "paper");
+  const bot = S.bot || {}; $("#hBot").replaceChildren(status(bot.alive, "bot actif · cycle il y a " + ago(bot.age_s), "bot INACTIF" + (bot.age_s != null ? " (dernier cycle il y a " + ago(bot.age_s) + ")" : "")));
+  $("#hAdaptive").textContent = "adaptatif : " + (S.adaptive_mode || "—");
+  $("#hRisk").textContent = "compte " + ((S.account || {}).certain === false ? "INCERTAIN" : "réconcilié");
+  $("#hPaused").style.display = S.entries_paused ? "inline-flex" : "none";
+  const ban = $("#banner"); ban.replaceChildren();
+  if (S.kill_switch) ban.append(h("div", { class: "banner kill" }, "⛔ ARRÊT D'URGENCE ACTIF — " + S.kill_switch.reason + " (politique : " + S.kill_switch.policy + ", par " + S.kill_switch.actor + ", " + when(S.kill_switch.ts) + "). Aucune nouvelle entrée."));
+  else if (!bot.alive) ban.append(h("div", { class: "banner stale" }, "▲ Le moteur de trading ne publie plus de cycle : ces chiffres sont figés. L'arrêt d'urgence reste utilisable (il écrit un fichier lu par le moteur dès qu'il reprend)."));
+  document.title = (S.kill_switch ? "⛔ " : "") + "UQAI · " + (MODE_LABEL[m] || m);
+}
+
+async function render() {
+  headerState();
+  for (const b of $("#tabs").children) b.setAttribute("aria-selected", b.dataset.k === TAB);
+  const f = VIEWS[TAB]; const panel = $("#panel");
+  try { const node = await f(); panel.replaceChildren(node); } catch (e) { if (String(e.message) !== "401") panel.replaceChildren(h("p", { class: "bad" }, "Erreur : " + e.message)); }
+}
+
+const VIEWS = {
+  async dash() {
+    const a = S.account || {}, perf = await api("/api/performance"), eq = await api("/api/equity"), al = S.alerts || [];
+    const dayPct = a.day_start_equity ? (a.equity - a.day_start_equity) / a.day_start_equity * 100 : null;
+    const wrap = h("div");
+    wrap.append(h("div", { class: "grid" },
+      tile("Equity", eur(a.equity), "capital total valorisé"), tile("Disponible", eur(a.cash), "non engagé"), tile("Engagé", eur(a.gross_exposure), (a.positions || 0) + " position(s)"),
+      tile("PnL du jour", eur(a.equity != null && a.day_start_equity ? a.equity - a.day_start_equity : null), dayPct == null ? "" : sgn(dayPct, 2, " %"), cls(dayPct)),
+      tile("PnL 7 j (réalisé)", eur(perf.pnl_7d), "", cls(perf.pnl_7d)), tile("PnL 30 j (réalisé)", eur(perf.pnl_30d), "", cls(perf.pnl_30d)), tile("PnL global (réalisé)", eur(perf.pnl_total), perf.n_trades + " trades", cls(perf.pnl_total)),
+      tile("Drawdown", fmt(a.drawdown_pct, 2) + " %", "pic : " + eur(a.peak_equity)), tile("Frais payés", eur(perf.fees_total), "cumul"), tile("Ordres ouverts", a.open_orders ?? "—", a.certain === false ? "compte non réconcilié" : "compte réconcilié")));
+    wrap.append(section(card("Equity (échantillon toutes les 5 min)", lineChart(eq, { fmtY: v => fmt(v, 2) + " €", label: "equity" })), card("Alertes récentes", alertList(al))));
+    wrap.append(h("p", { class: "note" }, "Résultats simulés ou historiques : aucune garantie de rentabilité future. La performance n'est jamais déclarée « validée » sur un seul backtest."));
+    return wrap;
+  },
+  async market() {
+    const markets = V.markets || {}, syms = Object.keys(markets); if (!SYMBOL || !syms.includes(SYMBOL)) SYMBOL = syms[0];
+    const wrap = h("div");
+    wrap.append(h("div", { class: "grid" }, syms.map(s => { const m = markets[s]; return h("div", { class: "card", style: "cursor:pointer;" + (s === SYMBOL ? "outline:2px solid var(--s1)" : ""), onclick: () => { SYMBOL = s; render(); } },
+      h("h2", null, s), h("div", { class: "v", style: "font-size:20px;font-weight:600" }, m.price != null ? fmt(m.price, m.price < 10 ? 4 : 2) : "—"),
+      h("div", { class: "muted" }, "régime : " + (m.regime || "—") + " (" + fmt((m.regime_confidence || 0) * 100, 0) + " %)"), h("div", { class: "muted" }, "phase : " + (m.phase || "—")),
+      h("div", { class: "muted" }, `biais 4h/1h ${sgn(m.htf_bias, 2)} · 15m ${sgn(m.signal_bias, 2)} · 1m/5m ${sgn(m.micro_bias, 2)}`), h("div", { class: "muted" }, "spread " + fmt(m.spread_pct, 3) + " %"),
+      h("div", { class: "muted", title: "Carnet et transactions relevés toutes les ~60 s (pas un flux continu) ; inutilisés au-delà de 2 min" }, m.flow && m.flow.available ? `flux d'ordres : carnet ${sgn(m.flow.obi, 2)} · achats ${fmt(m.flow.buy_ratio_5m * 100, 0)} % (5 min) · âge ${fmt(m.flow.age_s, 0)} s` : "flux d'ordres : indisponible" + (m.flow && m.flow.error ? " (" + m.flow.error.slice(0, 60) + ")" : "")),
+      h("div", null, status(m.data_ok, "données OK", "données bloquantes"), m.news_blocked ? h("span", { class: "warn" }, " ▲ actualité") : null)); })));
+    if (SYMBOL) {
+      const rows = await api(`/api/candles?symbol=${encodeURIComponent(SYMBOL)}&tf=${TF}`), pos = (V.positions || []).find(p => p.symbol === SYMBOL);
+      const lines = pos ? [{ name: "entrée", v: pos.entry, color: "var(--ink2)", dash: "4 3" }, { name: "stop", v: pos.stop, color: "var(--down)" }, ...(pos.targets || []).map((t, i) => ({ name: "TP" + (i + 1), v: t, color: "var(--up)" }))] : [];
+      wrap.append(card(SYMBOL + " — bougies fermées", h("div", { class: "row" }, ["15m", "1h"].map(t => h("button", { class: t === TF ? "primary" : "", onclick: () => { TF = t; render(); } }, t)), h("span", { class: "muted" }, "creuse = haussière · pleine = baissière")), candleChart(rows, lines)));
+    }
+    wrap.append(card("Opportunités classées (score ≠ probabilité)", table(["Symbole", "Stratégie", "Sens", "TF", "Score", "RR net", "Coût (R)", "Phase", "Verdict"],
+      (V.opportunities || []).map(o => [o.symbol, o.strategy, o.direction > 0 ? "LONG" : "SHORT", o.tf, fmt(o.score, 1), fmt(o.net_rr, 2), fmt(o.cost_r, 2), o.phase, o.accepted ? h("span", { class: "good" }, "● retenue") : h("span", { class: "muted" }, "✖ " + (o.rejects[0] || ""))]), { num: [4, 5, 6] })));
+    const u = V.universe; if (u) wrap.append(card(`Scanner multi-crypto — ${u.eligible} éligibles, ${u.scanned} évalués, analysés en profondeur : ${(u.deep || []).join(", ") || "—"}`, table(["Symbole", "Intérêt (0-100)", "Phase", "Raisons", "Exclu"], (u.top || []).map(t => [t.symbol, fmt(t.score, 1), t.phase, (t.reasons || []).join(" · "), t.excluded || ""]), { num: [1] }), h("p", { class: "muted" }, "Le scanner décide où porter l'analyse, jamais d'un ordre. Les nouvelles cotations restent en quarantaine tant que l'historique est trop court.")));
+    return wrap;
+  },
+  async trading() {
+    const [orders, trades] = await Promise.all([api("/api/orders?limit=30"), api("/api/trades?limit=30")]);
+    return h("div", null,
+      card("Positions ouvertes", table(["Symbole", "Sens", "Quantité", "Entrée", "Actuel", "Stop", "Cibles", "PnL latent", "Frais", "Stratégie", "Géré"],
+        (V.positions || []).map(p => [p.symbol, p.side, fmt(p.qty, 6), fmt(p.entry, 4), fmt(p.mark, 4), p.stop != null ? fmt(p.stop, 4) : h("span", { class: "bad" }, "AUCUN"), (p.targets || []).map(t => fmt(t, 2)).join(" / "), h("span", { class: cls(p.unrealized) }, sgn(p.unrealized)), fmt(p.fees), p.strategy, p.managed ? "oui" : h("span", { class: "warn" }, "manuel (suivi seulement)")]), { num: [2, 3, 4, 5, 7, 8] })),
+      h("div", { style: "height:12px" }),
+      card("Derniers trades clôturés", table(["Sortie", "Symbole", "Stratégie", "Sens", "Entrée", "Sortie px", "PnL", "R", "Frais", "Raison", "Régime"], trades.map(t => [when(t.exit_ts), t.symbol, t.strategy, t.side, fmt(t.entry_px, 4), fmt(t.exit_px, 4), h("span", { class: cls(t.pnl) }, sgn(t.pnl)), sgn(t.r_mult), fmt(t.fees), t.exit_reason, t.regime]), { num: [4, 5, 6, 7, 8] })),
+      h("div", { style: "height:12px" }),
+      card("Derniers ordres", table(["Date", "Symbole", "Sens", "Type", "But", "Qté", "Prix", "Statut", "Rempli"], orders.map(o => [when(o.created_ts), o.symbol, o.side, o.type, o.purpose, fmt(o.qty, 6), o.price != null ? fmt(o.price, 4) : (o.stop_price != null ? "stop " + fmt(o.stop_price, 4) : "marché"), o.status, fmt(o.filled_qty, 6)]), { num: [5, 6, 8] })));
+  },
+  async strat() {
+    const rows = V.strategies || [], perf = await api("/api/performance");
+    return h("div", null, card("États de validation et budgets (le risque ne monte jamais seul après quelques gains)",
+      table(["Stratégie", "État", "Raison", "Budget paper", "Budget réel", "Trades", "R moyen", "Profit factor", "Drawdown (R)", "Portes de validation"],
+        rows.map(r => { const p = r.perf_all || {}; const ge = Object.entries(r.gates || {}), okN = ge.filter(([k, v]) => v.ok).length, miss = ge.filter(([k, v]) => !v.ok), g = h("div", { title: ge.map(([k, v]) => (v.ok ? "OK " : "manque ") + k + " — " + v.detail).join("\n") }, h("b", { class: okN === ge.length ? "good" : "" }, okN + "/" + ge.length), miss.length ? h("span", { class: "muted" }, " · manque : " + miss.map(([k]) => k).join(", ")) : null); return [r.strategy, h("span", { class: "pill" }, r.state), r.reason, fmt(r.budget_paper, 2), fmt(r.budget_live, 2), p.n ?? 0, fmt(p.mean_r, 3), fmt(p.profit_factor, 2), fmt(p.max_dd_r, 2), g]; }), { num: [3, 4, 5, 6, 7, 8] })),
+      h("div", { style: "height:12px" }),
+      section(card("Performance par stratégie (trades clôturés)", table(["Stratégie", "Trades", "PnL", "Win rate", "Expectancy R"], Object.entries(perf.by_strategy).map(([k, v]) => [k, v.trades, sgn(v.pnl), fmt(v.win_rate * 100, 0) + " %", fmt(v.expectancy_r, 2)]), { num: [1, 2, 3, 4] })),
+        card("Performance par actif", table(["Actif", "Trades", "PnL", "Win rate"], Object.entries(perf.by_symbol).map(([k, v]) => [k, v.trades, sgn(v.pnl), fmt(v.win_rate * 100, 0) + " %"]), { num: [1, 2, 3] })),
+        card("Performance par régime", table(["Régime", "Trades", "PnL", "Expectancy R"], Object.entries(perf.by_regime).map(([k, v]) => [k, v.trades, sgn(v.pnl), fmt(v.expectancy_r, 2)]), { num: [1, 2, 3] }))));
+  },
+  async ai() {
+    const [L, N] = await Promise.all([api("/api/learning"), api("/api/news")]);
+    return h("div", null,
+      section(card("Modèle de qualité des signaux (ML)", h("p", null, L.quality_model), h("p", { class: "muted" }, "Un modèle n'est utilisé qu'après validation hors échantillon, et seulement comme veto : il peut réduire une probabilité, jamais augmenter le risque.")),
+        card("Erreurs identifiées (fréquence)", L.errors.length ? hbars(L.errors.map(e => [e.kind, e.n])) : h("p", { class: "muted" }, "Aucune erreur analysée pour l'instant.")),
+        card("Cerveaux comparés (résultat net moyen en R)", table(["Cerveau", "Appels résolus", "R moyen"], L.brains.map(b => [b.brain, b.calls, fmt(b.mean_r, 3)]), { num: [1, 2] }), h("p", { class: "muted" }, "Les cerveaux qui partagent la même information ne comptent pas comme des confirmations indépendantes."))),
+      h("div", { style: "height:12px" }),
+      card("Versions & registre (candidate → challenger → champion paper → champion live par un humain)", table(["#", "Type", "Nom", "v", "Statut", "Date", "Note"], L.registry.map(r => [r.id, r.kind, r.name, r.version, h("span", { class: "pill" }, r.status), when(r.created_ts), r.note]))),
+      h("div", { style: "height:12px" }),
+      card("Hypothèses testées", table(["#", "Source", "Stratégie", "Énoncé", "Statut", "Résultat"], L.hypotheses.map(x => [x.id, x.source, x.strategy, x.statement, h("span", { class: "pill" }, x.status), String(x.result || "").slice(0, 120)]))),
+      h("div", { style: "height:12px" }),
+      card("Actualités (jamais un ordre direct : elles ne peuvent que bloquer des entrées)", table(["Publiée", "Source", "Titre", "Catégorie", "Actifs", "Fiabilité", "Impact"], N.items.map(i => [when(i.published_ts), i.source, i.title, i.category, i.assets, fmt(i.reliability, 2), fmt(i.impact, 2)]), { num: [5, 6] }),
+        N.status ? h("p", { class: "muted" }, "Calendrier chargé : " + (N.status.calendar_loaded ? "oui" : "non") + " · événements actifs : " + ((N.status.active_events || []).join(", ") || "aucun")) : null));
+  },
+  async risk() {
+    const R = await api("/api/risk"), a = S.account || {}, L = R.limits, dd = a.drawdown_pct || 0;
+    const gauge = (label, v, lim, unit = " %") => h("div", { style: "margin:8px 0" }, h("div", { class: "row", style: "justify-content:space-between;margin:0" }, h("span", null, label), h("span", { class: "muted" }, fmt(v, 2) + unit + " / limite " + fmt(lim, 2) + unit)), h("div", { class: "bar " + (v >= lim ? "bad" : v >= lim * .6 ? "limit" : "") }, h("i", { style: `width:${Math.min(100, lim ? v / lim * 100 : 0)}%` })));
+    const dayLoss = a.day_start_equity ? Math.max(0, (a.day_start_equity - a.equity) / a.day_start_equity * 100) : 0, wkLoss = a.week_start_equity ? Math.max(0, (a.week_start_equity - a.equity) / a.week_start_equity * 100) : 0;
+    return h("div", null,
+      section(card("Utilisation des limites (indépendantes de l'IA et des stratégies)", gauge("Perte du jour", dayLoss, L.daily_loss_limit_pct), gauge("Perte de la semaine", wkLoss, L.weekly_loss_limit_pct), gauge("Drawdown (arrêt à la limite)", dd, L.drawdown_halt_pct), gauge("Exposition brute / equity", a.equity ? (a.gross_exposure || 0) / a.equity * 100 : 0, L.max_gross_exposure_pct ?? 100),
+        h("p", { class: "muted" }, "Seuil de revue du drawdown : " + L.drawdown_review_pct + " % · empreinte des limites : " + R.fingerprint + " (toute modification est visible)")),
+        card("Limites en vigueur (lecture seule)", table(["Paramètre", "Valeur"], Object.entries(L).map(([k, v]) => [k, String(v)])), h("p", { class: "muted" }, "Pour les changer : éditer le fichier TOML puis redémarrer. Aucune stratégie, modèle ou apprentissage ne peut les modifier."))),
+      h("div", { style: "height:12px" }),
+      section(card("Changements de mode", table(["Date", "Type", "De", "Vers", "Raison"], R.mode_changes.map(m => [when(m.ts), m.kind, m.old, m.new, m.reason]))),
+        card("Événements de risque", table(["Date", "Niveau", "Type", "Détail"], R.events.map(e => [when(e.ts), e.level, e.kind, String(e.detail).slice(0, 160)])))),
+      h("div", { style: "height:12px" }), card("Alertes", alertList(S.alerts || [])));
+  },
+  async bt() {
+    const list = await api("/api/backtests"), wrap = h("div");
+    const d = h("input", { type: "number", value: 60, min: 7, max: 365, style: "width:90px" }), mk = h("input", { type: "number", value: .0025, step: .0005, min: 0, max: .01, style: "width:100px" }), tk = h("input", { type: "number", value: .004, step: .0005, min: 0, max: .01, style: "width:100px" }), msg = h("span", { class: "muted" });
+    wrap.append(card("Lancer un backtest sur l'historique téléchargé (`uqai backtest`)", h("div", { class: "row" }, "Jours", d, "Frais maker", mk, "Frais taker", tk,
+      h("button", { class: "primary", onclick: async () => { try { const r = await post("/api/backtests", { days: +d.value, maker_fee: +mk.value, taker_fee: +tk.value }); msg.textContent = "Lancé : " + r.name; setTimeout(render, 1500); } catch (e) { msg.textContent = e.message; msg.className = "bad"; } } }, "Lancer"), msg),
+      h("p", { class: "muted" }, "Frais, spread, slippage inclus. Le backtest est exécuté dans un processus séparé ; un résultat dans l'échantillon n'est jamais une preuve (voir walk-forward).")));
+    wrap.append(h("div", { style: "height:12px" }), card("Tests réalisés", table(["Nom", "Statut", "Début", "Trades", "Net", "Profit factor", "Drawdown", ""], list.map(b => { const m = b.summary || {}; return [b.name, b.status === "done" ? h("span", { class: "good" }, "● terminé") : b.status === "running" ? "… en cours" : h("span", { class: "bad" }, "✖ " + (b.error || b.status)), when(b.started), m.trades ?? "—", m.net_pnl != null ? sgn(m.net_pnl) : "—", fmt(m.profit_factor, 2), m.max_drawdown_pct != null ? fmt(m.max_drawdown_pct, 2) + " %" : "—", h("button", { onclick: () => showBt(b.name, detail) }, "Détails")]; }), { num: [3, 4, 5, 6] })));
+    const detail = h("div"); wrap.append(h("div", { style: "height:12px" }), detail); return wrap;
+  },
+  async journal() {
+    const sym = h("input", { placeholder: "symbole", style: "width:110px" }), act = h("select", null, ["", "LONG", "SHORT", "CLOSE", "REDUCE", "HOLD", "NO_TRADE"].map(a => h("option", { value: a }, a || "toutes actions")));
+    const out = h("div"); const load = async () => { const q = new URLSearchParams({ limit: 100 }); if (sym.value) q.set("symbol", sym.value.toUpperCase()); if (act.value) q.set("action", act.value);
+      const rows = await api("/api/decisions?" + q); out.className = "tall"; out.replaceChildren(table(["Date", "Symbole", "Action", "Stratégie", "Score", "p estimée", "Expectancy R", "Coût R", "Régime", "Justification / rejets"], rows.map(r => [when(r.ts), r.symbol, h("b", null, r.action), r.strategy, fmt(r.score, 1), fmt(r.p_est, 2), fmt(r.expectancy_r, 2), fmt(r.cost_r, 2), r.regime, h("div", null, r.justification, Array.isArray(r.rejects) && r.rejects.length ? h("div", { class: "muted" }, r.rejects.slice(0, 3).join(" | ")) : null)]), { num: [4, 5, 6, 7] })); };
+    const audit = await api("/api/audit?limit=40"); await load();
+    return h("div", null, card("Décisions (y compris NO TRADE)", h("div", { class: "row" }, sym, act, h("button", { onclick: load }, "Filtrer")), out), h("div", { style: "height:12px" }),
+      card("Journal d'audit (actions sensibles)", table(["Date", "Acteur", "Action", "Détail"], audit.map(a => [when(a.ts), a.actor, a.action, String(a.detail).slice(0, 200)]))));
+  },
+  async ctl() {
+    const wrap = h("div"), live = S.live || {}, cfg = S.config_live || {}, out = h("p", { class: CTL_MSG ? CTL_MSG.c : "muted" }, CTL_MSG ? CTL_MSG.t : "");
+    const run = async (fn, okMsg) => { try { const r = await fn(); CTL_MSG = { c: "good", t: okMsg || "OK" }; out.className = "good"; out.textContent = CTL_MSG.t; await refreshState(); render(); return r; } catch (e) { CTL_MSG = { c: "bad", t: e.message }; out.className = "bad"; out.textContent = e.message; } };
+    const reason = h("input", { placeholder: "raison (obligatoire)", style: "min-width:260px" }), pol = h("select", null, [["block_only", "bloquer les entrées seulement"], ["cancel_entries", "bloquer + annuler les ordres d'entrée en attente"], ["flatten", "bloquer + clôturer les positions"]].map(([v, l]) => h("option", { value: v }, l)));
+    const note = h("input", { placeholder: "note de remise en service", style: "min-width:260px" }), conf = h("input", { placeholder: "tapez RESET", style: "width:120px" });
+    wrap.append(
+      card("Entrées automatiques", h("p", null, "Mode actuel : ", h("b", null, MODE_LABEL[S.mode] || S.mode), ". Le mode (simulation ou réel) est choisi au lancement du bot (", h("code", null, "uqai run --mode …"), ") — jamais depuis cette page. Un passage en réel n'est jamais automatique."),
+        h("div", { class: "row" }, h("button", { onclick: () => run(() => post("/api/control/pause"), "Entrées suspendues (les positions ouvertes restent gérées).") }, "⏸ Suspendre les nouvelles entrées"), h("button", { onclick: () => run(() => post("/api/control/resume"), "Entrées reprises.") }, "▶ Reprendre"))),
+      h("div", { style: "height:12px" }),
+      card("Arrêt d'urgence (indépendant du moteur de trading)", h("p", { class: "muted" }, "Écrit un fichier d'arrêt que le moteur lit à chaque cycle et que ni une stratégie ni un modèle ne peuvent effacer. Il est actif même si ce tableau de bord se ferme. Les stops de protection déjà posés sur l'exchange restent en place."),
+        h("div", { class: "row" }, reason, pol, h("button", { class: "danger", onclick: () => { if (reason.value.length < 3) { out.className = "bad"; out.textContent = "Indiquez une raison."; return; } run(() => post("/api/control/kill", { reason: reason.value, policy: pol.value }), "Arrêt d'urgence déclenché."); } }, "DÉCLENCHER")),
+        S.kill_switch ? h("div", { class: "row" }, note, conf, h("button", { onclick: () => run(() => post("/api/control/kill/reset", { note: note.value, confirm: conf.value }), "Arrêt levé : les entrées restent suspendues tant que vous ne les reprenez pas.") }, "Lever l'arrêt")) : null),
+      h("div", { style: "height:12px" }),
+      card("Trading réel (spot)", h("p", null, "Interrupteur de configuration : ", status(cfg.spot_enabled, "activé", "désactivé"), " · Autorisation humaine : ", status(live.armed, "armée jusqu'à " + when(live.expires), "non armée")),
+        h("p", { class: "muted" }, "Conditions cumulatives : (1) interrupteur [live] spot_enabled = true dans le TOML, (2) clé API sans droit de retrait (vérifiée au démarrage), (3) bot lancé en LIVE_SPOT, (4) cette autorisation tapée par vous. Dérivés réels : indisponibles dans cette version."),
+        liveBox(run, out)),
+      out);
+    return wrap;
+  }
+};
+function liveBox(run, out) {
+  const box = h("div"), typed = h("input", { placeholder: "recopiez la phrase exacte", style: "min-width:340px" }), phrase = h("code", null, LIVE_PHRASE);
+  box.append(h("div", { class: "row" }, h("button", { onclick: async () => { const r = await run(() => post("/api/live/request", { mode: "LIVE_SPOT" }), "Phrase générée (valable 5 min)."); if (r) { LIVE_PHRASE = r.phrase; phrase.textContent = r.phrase; } } }, "1. Demander la phrase"), phrase),
+    h("div", { class: "row" }, typed, h("button", { class: "danger", onclick: () => run(() => post("/api/live/confirm", { typed: typed.value }), "Trading réel armé.") }, "2. Armer le trading réel"), h("button", { onclick: () => run(() => post("/api/live/revoke"), "Autorisation révoquée.") }, "Révoquer")));
+  return box;
+}
+async function showBt(name, into) {
+  const d = await api("/api/backtests/" + encodeURIComponent(name)), r = d.result || {}, m = r.metrics || {};
+  into.replaceChildren(card("Backtest " + name + " — " + d.status, d.error ? h("p", { class: "bad" }, d.error) : null,
+    table(["Mesure", "Valeur"], Object.entries(m).filter(([k, v]) => typeof v !== "object").map(([k, v]) => [k, typeof v === "number" ? fmt(v, 4) : String(v)])),
+    (r.caveats || []).length ? h("div", null, h("h2", null, "Limites de ce test"), (r.caveats || []).map(c => h("div", { class: "note" }, c))) : null,
+    (r.rejects || []).length ? h("div", null, h("h2", null, "Principaux rejets"), table(["Raison", "Nb"], r.rejects.map(x => [x[0], x[1]]), { num: [1] })) : null));
+}
+function alertList(al) { return al.length ? h("div", null, [...al].reverse().slice(0, 20).map(x => h("div", { style: "margin:3px 0" }, h("span", { class: x.level === "critical" || x.level === "error" ? "bad" : x.level === "warn" ? "warn" : "muted" }, (x.level === "critical" || x.level === "error" ? "✖ " : x.level === "warn" ? "▲ " : "● ") + x.level.toUpperCase() + " "), h("span", { class: "muted" }, when(x.ts) + " "), x.msg))) : h("p", { class: "muted" }, "Aucune alerte."); }
+
+// ---------------------------------------------------------------- live data
+$("#killBtn").addEventListener("click", () => { TAB = "ctl"; render(); });
+async function refreshState() { const [s, v] = await Promise.all([api("/api/status"), api("/api/view")]); S = s; V = v; headerState(); }
+async function refresh() { try { await refreshState(); await render(); } catch (e) {} }
+let ws = null, pollTimer = null;
+function connect() {
+  try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); } catch (e) { return poll(); }
+  ws.onopen = () => { ws.send(JSON.stringify({ token: TOKEN })); clearInterval(pollTimer); pollTimer = null; };
+  ws.onmessage = ev => { const d = JSON.parse(ev.data); if (d.error) return; S = d.status; V = d.view; S.alerts = d.alerts; schedule(); };
+  ws.onclose = () => { if (!pollTimer) pollTimer = setInterval(refresh, 4000); setTimeout(connect, 8000); };
+}
+// Pushed state always refreshes the header/banner; the panel is re-rendered (at most every 5 s) only on read-only tabs, so typing in a filter or a form is never wiped.
+let sched = null, lastPanel = 0;
+function schedule() { headerState(); if (sched || ["journal", "ctl", "bt", "ai"].includes(TAB) || document.hidden || Date.now() - lastPanel < 5000) return; sched = setTimeout(async () => { sched = null; lastPanel = Date.now(); await render(); }, 300); }
+function poll() { pollTimer = setInterval(refresh, 4000); }
+function start() { refresh(); connect(); }
+(async () => { if (!TOKEN) return showLogin(); try { await api("/api/status"); start(); } catch (e) {} })();
+</script>
+</body>
+</html>

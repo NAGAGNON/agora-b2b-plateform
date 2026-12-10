@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+# runtime state - never commit (may contain account data / secrets)
+/var/
+*.db
+*.db-wal
+*.db-shm
+secrets.enc
+.env
+.env.*
+!.env.example
+KILL
