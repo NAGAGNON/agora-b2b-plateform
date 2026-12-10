@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ultimate-quant-ai"
+version = "0.1.0"
+description = "ULTIMATE QUANT AI - bot de trading algorithmique personnel (usage individuel, pas un produit commercial)"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26", "pandas>=2.2", "scikit-learn>=1.4", "scipy>=1.11",
+  "httpx>=0.27", "websockets>=12", "fastapi>=0.110", "uvicorn>=0.29",
+  "cryptography>=42", "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
+
+[project.scripts]
+uqai = "uqai.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+uqai = ["api/static/*.html", "py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+markers = [
+  "network: needs real public exchange endpoints (read-only, no key, no money)",
+  "slow: longer-running statistical tests",
+]
+addopts = "-q -m 'not network'"
+filterwarnings = ["ignore::DeprecationWarning"]

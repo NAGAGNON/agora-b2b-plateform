@@ -1,0 +1,236 @@
+"""Configuration. Defaults are conservative and sized for a ~300 EUR account.
+
+`RiskLimits` is frozen and fingerprinted: it can only be changed by the operator editing the TOML
+file by hand. Nothing in `uqai.learning`, `uqai.ml`, `uqai.strategies` may import a setter for it
+(enforced by tests/test_architecture.py).
+"""
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class RiskLimits:
+    # --- per trade ---
+    risk_per_trade_pct: float = 0.25          # base risk, % of equity
+    risk_ordinary_cap_pct: float = 0.50       # ordinary ceiling
+    risk_hard_cap_pct: float = 0.75           # absolute ceiling, never exceeded in any mode
+    # --- aggregates ---
+    max_open_risk_pct: float = 1.00           # sum of money-at-risk over open positions
+    max_risk_per_asset_pct: float = 0.60
+    max_gross_exposure_pct: float = 100.0     # notional / equity (no leverage by default)
+    max_exposure_per_asset_pct: float = 50.0
+    max_positions: int = 3
+    max_leverage: float = 1.0
+    max_correlated_positions: int = 2         # positions inside one correlation cluster
+    correlation_cluster_threshold: float = 0.75
+    # --- loss limits ---
+    daily_loss_limit_pct: float = 1.50
+    weekly_loss_limit_pct: float = 4.00
+    drawdown_review_pct: float = 5.00         # -> DEFENSIVE and risk scaled down
+    drawdown_halt_pct: float = 10.00          # -> HALT, manual reset required
+    # --- data / operations ---
+    max_data_age_s: float = 90.0
+    max_spread_pct: float = 0.30
+    max_slippage_pct: float = 0.35
+    extreme_vol_atr_pct: float = 6.0          # 1h ATR as % of price above which new entries stop
+    max_consecutive_errors: int = 5
+    min_cash_buffer_pct: float = 2.0          # keep this share of equity unallocated (fees, rounding)
+    # --- cost gates (small accounts live or die here) ---
+    min_net_rr: float = 1.5                   # (reward - costs) / (risk + costs)
+    max_cost_to_reward: float = 0.35          # round-trip cost / reward distance
+    max_cost_to_risk: float = 0.60            # round-trip cost / stop distance: a stop thinner than the costs is not a stop
+    min_order_notional_eur: float = 5.0
+    min_liq_distance_mult: float = 3.0        # derivatives: liquidation must be >= this many stop distances away
+    derivatives_capital_pct: float = 20.0     # max share of equity usable as derivative margin; spot capital never covers it
+
+    def fingerprint(self) -> str:
+        return hashlib.sha256(json.dumps(dataclasses.asdict(self), sort_keys=True).encode()).hexdigest()[:16]
+
+    def validate(self) -> None:
+        if not (0 < self.risk_per_trade_pct <= self.risk_ordinary_cap_pct <= self.risk_hard_cap_pct <= 2.0):
+            raise ConfigError("risk percentages must satisfy 0 < base <= ordinary cap <= hard cap <= 2")
+        if self.max_leverage < 1 or self.max_leverage > 5:
+            raise ConfigError("max_leverage must be within [1, 5]")
+        if self.daily_loss_limit_pct <= 0 or self.drawdown_halt_pct <= self.drawdown_review_pct:
+            raise ConfigError("drawdown_halt_pct must exceed drawdown_review_pct")
+        if self.max_positions < 1:
+            raise ConfigError("max_positions must be >= 1")
+        if not (0.0 <= self.derivatives_capital_pct <= 50.0):
+            raise ConfigError("derivatives_capital_pct must be within [0, 50]")
+
+
+@dataclass
+class IndicatorParams:
+    rsi: int = 14
+    stoch_rsi: int = 14
+    stoch_k: int = 3
+    stoch_d: int = 3
+    macd_fast: int = 12
+    macd_slow: int = 26
+    macd_signal: int = 9
+    emas: tuple[int, ...] = (9, 20, 50, 100, 200)
+    smas: tuple[int, ...] = (20, 50, 200)
+    adx: int = 14
+    atr: int = 14
+    bb: int = 20
+    bb_std: float = 2.0
+    kc: int = 20
+    kc_atr: int = 10
+    kc_mult: float = 1.5
+    vol_ma: int = 20
+    donchian: int = 20
+    swing_k: int = 3                  # bars on each side to confirm a pivot
+    fvg_min_atr: float = 0.15
+    impulse_atr: float = 1.2
+
+
+@dataclass
+class UniverseConfig:
+    quote_currencies: tuple[str, ...] = ("EUR",)
+    min_quote_volume_24h: float = 500_000.0
+    max_spread_pct: float = 0.20
+    min_history_candles_1h: int = 400
+    exclude_bases: tuple[str, ...] = ("USDT", "USDC", "DAI", "EURT", "PYUSD", "USDG", "EURC", "EURQ", "TUSD", "USD1")
+    watchlist: tuple[str, ...] = ("BTC/EUR", "ETH/EUR", "SOL/EUR", "XRP/EUR", "DOGE/EUR")
+    max_deep_symbols: int = 6          # symbols that get full MTF analysis each cycle
+    max_scan_symbols: int = 40         # symbols touched by the cheap tier
+    new_listing_quarantine_days: int = 14
+
+
+@dataclass
+class CostConfig:
+    # Fee defaults = Kraken base tier. ALWAYS verify on your own account (fee schedule changes by volume).
+    maker_fee: float = 0.0025
+    taker_fee: float = 0.0040
+    default_slippage_bps: float = 4.0
+    funding_interval_h: float = 8.0
+    stop_slippage_bps: float = 12.0   # stops fill worse than limits: pessimistic by design
+
+
+@dataclass
+class AdaptiveConfig:
+    min_dwell_s: float = 1800.0
+    dd_defensive_pct: float = 5.0
+    daily_loss_defensive_frac: float = 0.6      # fraction of the daily loss limit
+    vol_extreme_pctile: float = 0.97
+    vol_high_pctile: float = 0.75
+    high_quality_score: float = 70.0
+    min_high_quality_for_high_opp: int = 3
+    min_high_quality_for_normal: int = 1
+    max_median_spread_pct: float = 0.15
+    max_avg_corr_for_high_opp: float = 0.85
+    consecutive_loss_defensive: int = 4
+    rolling_trades: int = 20
+    cost_to_move_max: float = 0.5
+
+
+@dataclass
+class ValidationConfig:
+    """Gates a strategy must pass before it can trade REAL money. Deliberately strict."""
+    min_oos_trades: int = 30
+    min_paper_trades: int = 30
+    min_net_expectancy_r: float = 0.05
+    min_profit_factor: float = 1.15
+    min_prob_positive: float = 0.80         # bootstrap P(expectancy > 0)
+    max_drawdown_r: float = 8.0
+    degrade_window: int = 20
+    degrade_expectancy_r: float = -0.15
+    explore_risk_pct: float = 0.15          # paper-only risk for PROBATION strategies
+
+
+@dataclass
+class NewsConfig:
+    blackout_before_min: int = 30
+    blackout_after_min: int = 60
+    shock_sigma: float = 6.0                # 1-min return z-score that triggers an unscheduled blackout
+    shock_blackout_min: int = 15
+    rss_feeds: tuple[str, ...] = ()
+    calendar_file: str = "config/events.yaml"
+
+
+@dataclass
+class LiveConfig:
+    spot_enabled: bool = False               # master switch for real spot orders
+    derivatives_enabled: bool = False        # real derivatives: OFF by default, extra gates
+    authorization_ttl_h: float = 72.0
+    require_keys_without_withdraw: bool = True
+    allow_derivative_leverage: bool = False
+    derivatives_jurisdiction_confirmed: bool = False   # the human states that derivatives are legal for them and their account is eligible
+
+
+@dataclass
+class RuntimeConfig:
+    data_dir: str = "var"
+    exchange: str = "kraken"
+    cycle_s: float = 60.0
+    reconcile_every_s: float = 120.0
+    entry_ttl_s: float = 120.0               # limit entries are cancelled after this
+    max_chase_bps: float = 15.0
+    starting_equity_paper: float = 300.0
+    timeframes: tuple[str, ...] = ("1m", "5m", "15m", "1h", "4h")
+    candles_per_tf: int = 400
+    order_timeout_s: float = 15.0
+    api_host: str = "127.0.0.1"
+    api_port: int = 8787
+
+
+@dataclass
+class Config:
+    risk: RiskLimits = field(default_factory=RiskLimits)
+    ind: IndicatorParams = field(default_factory=IndicatorParams)
+    universe: UniverseConfig = field(default_factory=UniverseConfig)
+    costs: CostConfig = field(default_factory=CostConfig)
+    adaptive: AdaptiveConfig = field(default_factory=AdaptiveConfig)
+    validation: ValidationConfig = field(default_factory=ValidationConfig)
+    news: NewsConfig = field(default_factory=NewsConfig)
+    live: LiveConfig = field(default_factory=LiveConfig)
+    runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
+    strategies: dict[str, dict[str, Any]] = field(default_factory=dict)
+    source: str = "defaults"
+
+    def data_path(self, *parts: str) -> Path:
+        p = Path(self.runtime.data_dir).joinpath(*parts)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+
+
+def _merge(dc: Any, data: dict[str, Any], section: str) -> Any:
+    names = {f.name: f for f in dataclasses.fields(dc)}
+    kwargs = {}
+    for k, v in data.items():
+        if k not in names:
+            raise ConfigError(f"unknown key [{section}] {k}")
+        cur = getattr(dc, k)
+        kwargs[k] = tuple(v) if isinstance(cur, tuple) else v
+    return dataclasses.replace(dc, **kwargs)
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    cfg = Config()
+    if path is None:
+        cfg.risk.validate()
+        return cfg
+    raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    sections = {"risk": "risk", "ind": "ind", "universe": "universe", "costs": "costs", "adaptive": "adaptive",
+                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime"}
+    for sec, attr in sections.items():
+        if sec in raw:
+            setattr(cfg, attr, _merge(getattr(cfg, attr), raw[sec], sec))
+    cfg.strategies = {k: dict(v) for k, v in raw.get("strategies", {}).items()}
+    unknown = set(raw) - set(sections) - {"strategies"}
+    if unknown:
+        raise ConfigError(f"unknown config sections: {sorted(unknown)}")
+    cfg.risk.validate()
+    cfg.source = str(path)
+    return cfg
