@@ -178,12 +178,22 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
   let n = 0;
   // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
   const notOlder = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  // Jamais de relance hors de la zone choisie par le client (anciens premiers e-mails d'avant le ciblage strict)
+  const { data: camp } = await db.from("outreach_campaigns").select("boost:visibility_boosts(targeting)").eq("id", campaignId).maybeSingle();
+  const deps = (((camp?.boost as { targeting?: { departments?: string[] } } | null)?.targeting?.departments) ?? []).map(String);
+  const depOf = (cp: string | null | undefined) => {
+    const c = (cp ?? "").replace(/\s/g, "");
+    if (!/^\d{5}$/.test(c) && !/^2[AB]\d{3}$/i.test(c)) return "";
+    if (c.startsWith("97") || c.startsWith("98")) return c.slice(0, 3);
+    if (c.startsWith("20")) return Number(c) < 20200 ? "2A" : "2B";
+    return c.slice(0, 2);
+  };
   for (const step of [2, 1]) {
     if (n >= max) break;
     const before = new Date(Date.now() - FOLLOW_UP_AFTER_DAYS[step] * 86_400_000).toISOString();
     const { data: due } = await db
       .from("outreach_recipients")
-      .select("id")
+      .select("id, prospect:outreach_prospects(postal_code)")
       .eq("campaign_id", campaignId)
       .eq("status", "SENT")
       .eq("sequence_step", step)
@@ -204,7 +214,8 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
       .gt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
       .in("recipient_id", due.map((d) => d.id));
     const awaySet = new Set((away ?? []).map((a) => a.recipient_id));
-    const ready = due.filter((d) => !awaySet.has(d.id));
+    const inZone = (d: (typeof due)[number]) => !deps.length || deps.includes(depOf((d.prospect as { postal_code?: string | null } | null)?.postal_code));
+    const ready = due.filter((d) => !awaySet.has(d.id) && inZone(d));
     if (!ready.length) continue;
     const { data, error } = await db
       .from("outreach_recipients")
