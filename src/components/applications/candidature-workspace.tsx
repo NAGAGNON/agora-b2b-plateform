@@ -2371,6 +2371,10 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             days={days}
             documents={documents}
             reused={reused}
+            checks={[
+              ...(brief?.certifications ?? []).map((c) => ({ ok: certStatus(c, mine) === "ok", label: `Certification demandée : ${c}. Elle n'est pas sur votre fiche entreprise : vérifiez que vous l'avez, ou que l'annonce accepte un équivalent.` })),
+              ...(brief?.site_visit && /obligatoire/i.test(brief.site_visit) ? [{ ok: false, label: `Visite obligatoire : ${brief.site_visit} Sans elle, l'offre est refusée.` }] : []),
+            ]}
             done={done}
             accountDone={doneSteps.includes(1)}
             site={site}

@@ -183,6 +183,13 @@ async function membersOnlyGate(id: string) {
   );
 }
 
+/** Accessibilité pour une petite entreprise, d'après la fiche synthèse de l'avis. */
+const ACCESS = {
+  direct: { label: "Accessible à une petite entreprise", tone: "bg-teal-50 ring-teal/30" },
+  groupement: { label: "Possible pour une petite entreprise, en s'associant à d'autres", tone: "bg-slate-50 ring-slate-200" },
+  sous_traitance: { label: "Plutôt en sous-traitance pour une petite entreprise", tone: "bg-slate-50 ring-slate-200" },
+} as const;
+
 /** Ce que veut l'acheteur, en une phrase simple, tiré de la fiche synthèse de l'avis (null si elle n'est pas encore prête). */
 async function briefSummary(id: string) {
   const b = await storedBrief(id, createAdminClient()).catch(() => null);
@@ -193,6 +200,8 @@ async function briefSummary(id: string) {
     certifications: (b?.certifications ?? []) as string[],
     capacity: (b?.capacity ?? []) as string[],
     key_dates: (b?.key_dates ?? []) as { label: string; date: string }[],
+    access: b?.access ?? null,
+    means: (b?.means ?? []) as string[],
   };
 }
 
@@ -397,9 +406,17 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     const detailPts = (brief?.details ?? []).slice(0, 4);
     const asked = [...(brief?.certifications ?? []), ...(brief?.capacity ?? [])].slice(0, 4);
     const dates = (brief?.key_dates ?? []).slice(0, 3);
+    const means = brief?.means ?? [];
+    const access = brief?.access ? ACCESS[brief.access.verdict] : null;
     const offerDetail =
-      detailPts.length || asked.length || dates.length ? (
+      detailPts.length || asked.length || dates.length || access || means.length ? (
         <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 text-[15px] text-slate-700 sm:grid-cols-2" data-testid="offer-detail">
+          {access && (
+            <div className={`rounded-xl p-3 ring-1 sm:col-span-2 ${access.tone}`} data-testid="offer-access">
+              <p className="font-semibold text-navy">{access.label}</p>
+              <p className="mt-0.5 text-sm text-slate-700">{brief!.access!.reason}</p>
+            </div>
+          )}
           {detailPts.length > 0 && (
             <div className="sm:col-span-2">
               <p className="text-xs font-bold tracking-wide text-navy uppercase">Le travail en détail</p>
@@ -410,6 +427,12 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
             <div>
               <p className="text-xs font-bold tracking-wide text-navy uppercase">Ce qu&apos;on vous demandera</p>
               <ul className="mt-1.5 list-disc space-y-1 pl-5">{asked.map((d) => <li key={d}>{d}</li>)}</ul>
+            </div>
+          )}
+          {means.length > 0 && (
+            <div className="sm:col-span-2" data-testid="offer-means">
+              <p className="text-xs font-bold tracking-wide text-navy uppercase">Moyens nécessaires (estimation)</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5">{means.map((d) => <li key={d}>{d}</li>)}</ul>
             </div>
           )}
           {dates.length > 0 && (

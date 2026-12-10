@@ -80,6 +80,36 @@ export function depositPlatform(url: string | null | undefined): DepositPlatform
 export type DepositDoc = { name: string; what: string; action?: "dc1" | "dc2" | "memoir" | "dce" | "refs" | "delegation" | "ae" | "quote" | "staff" | "equipment" | "turnover"; link?: { href: string; label: string } };
 
 /** Explication simple de chaque pièce courante (reconnue par mots-clés). */
+/**
+ * Les formulaires officiels qui bloquent le plus (DC1, DC2, acte d'engagement) : à quoi ils servent et ce
+ * qu'il faut faire, en 3 étapes simples. Affiché quand la personne répond « Non, je ne l'ai pas ».
+ */
+export const FORM_GUIDE: Partial<Record<NonNullable<DepositDoc["action"]>, { why: string; steps: string[] }>> = {
+  dc1: {
+    why: "C'est la lettre qui dit à l'acheteur « mon entreprise se porte candidate ». Elle donne votre identité, le marché (et les lots) visés, et vous y déclarez sur l'honneur ne pas être interdit de marchés publics.",
+    steps: [
+      "On reprend automatiquement votre nom, votre SIRET et votre adresse depuis votre fiche entreprise.",
+      "Vous cochez les lots auxquels vous répondez et vous vérifiez la personne qui signe.",
+      "Vous signez (signature dessinée ou initiales) et vous téléchargez le PDF, prêt à joindre.",
+    ],
+  },
+  dc2: {
+    why: "C'est la présentation de votre entreprise : forme juridique, chiffre d'affaires, effectif et principales références. L'acheteur s'en sert pour vérifier que vous avez la capacité de faire le travail.",
+    steps: [
+      "On pré-remplit tout ce qui est déjà sur votre fiche entreprise.",
+      "Vous complétez ce qui manque : chiffre d'affaires des derniers exercices, effectif, assurances. Une jeune entreprise peut indiquer « création récente ».",
+      "Vous vérifiez et vous téléchargez le PDF.",
+    ],
+  },
+  ae: {
+    why: "L'acte d'engagement, c'est le contrat : vous y écrivez votre prix et vous signez. S'il vous choisit, l'acheteur le signe à son tour et le marché commence. Sans lui, votre offre ne peut pas être retenue.",
+    steps: [
+      "Regardez d'abord dans le dossier de l'acheteur s'il fournit son propre modèle (souvent nommé « AE » ou « ATTRI1 ») : si oui, c'est celui-là qu'il faut remplir.",
+      "Sinon, on prépare le vôtre ici : il reprend les rubriques du formulaire officiel et vos informations sont déjà remplies.",
+      "Vous reportez votre prix total (le même que dans votre devis ou votre tableau de prix), vous signez et vous téléchargez.",
+    ],
+  },
+};
 const EXPLAIN: { match: RegExp; what: string; action?: DepositDoc["action"]; link?: DepositDoc["link"] }[] = [
   { match: /pouvoir|habilitation|délégation|delegation/i, what: "Utile seulement si la personne qui signe n'est pas le représentant légal (gérant, président) : ce document prouve qu'elle a le droit d'engager l'entreprise. Remplissez-le ici, il est signé par les deux personnes.", action: "delegation" },
   { match: /effectif|personnel employ|nombre de (personnes|salariés)|moyens humains/i, what: "Le nombre de personnes que vous employez (en moyenne, sur les dernières années). Remplissez-le ici en 1 minute, nous le mettons en page.", action: "staff" },

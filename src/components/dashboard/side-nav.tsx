@@ -21,6 +21,7 @@ import {
   Users,
   Megaphone,
   CalendarCheck2,
+  Handshake,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -33,6 +34,7 @@ const GROUPS = [
       { href: "/dashboard/recommandations", label: "Recommandations", icon: Sparkles },
       { href: "/dashboard/candidatures", label: "Mes candidatures", icon: ClipboardList },
       { href: "/dashboard/prospection", label: "Prospection & visibilité", icon: Megaphone },
+      { href: "/dashboard/sous-traitance", label: "Sous-traitance", icon: Handshake },
       { href: "/dashboard/disponibilites", label: "Mes disponibilités", icon: CalendarCheck2 },
       { href: "/dashboard/pipeline", label: "Pipeline", icon: KanbanSquare },
       { href: "/dashboard/favoris", label: "Favoris", icon: Heart },
