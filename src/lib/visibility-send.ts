@@ -179,6 +179,9 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
   let n = 0;
   // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
   const notOlder = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  // Relances seulement pour les premiers e-mails envoyés avec le ciblage précis (à partir du 11/12/2026) :
+  // les anciens envois, moins bien ciblés, ne sont jamais relancés (décision du 10/12).
+  const since = notOlder > SEQUENCE_SINCE ? notOlder : SEQUENCE_SINCE;
   // Jamais de relance hors de la zone choisie par le client (anciens premiers e-mails d'avant le ciblage strict)
   const { data: camp } = await db.from("outreach_campaigns").select("boost:visibility_boosts(targeting)").eq("id", campaignId).maybeSingle();
   const deps = (((camp?.boost as { targeting?: { departments?: string[] } } | null)?.targeting?.departments) ?? []).map(String);
@@ -200,6 +203,7 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
       .eq("sequence_step", step)
       .lt("sent_at", before)
       .gt("sent_at", notOlder)
+      .gt("created_at", since)
       .is("clicked_at", null)
       .is("converted_at", null)
       .is("unsubscribed_at", null)
@@ -229,6 +233,8 @@ async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<
   }
   return n;
 }
+
+const SEQUENCE_SINCE = "2026-12-10T23:00:00.000Z";
 
 /**
  * Test de deux versions d'objet (méthode lemlist). Moitié A, moitié B ; dès que chaque version a été envoyée
