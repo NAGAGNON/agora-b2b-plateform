@@ -39,7 +39,9 @@ export function ApplicationPromptCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!prompt) return null;
+  // Seule la question sur le résultat d'une réponse déjà envoyée reste ; « Cet appel d'offres vous intéresse ? » est
+  // retiré (jugé gênant par le fondateur le 10/12 : « Je postule » sur la fiche suffit)
+  if (!prompt || (prompt.kind as string) === "apply") return null;
   const close = () => {
     try {
       sessionStorage.setItem(CLOSED_KEY, "1");
