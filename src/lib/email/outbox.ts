@@ -176,10 +176,19 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
     .in("frequency", ["DAILY", "WEEKLY"]);
   let emails = 0;
   const launchOpen = founderOpen(await founderOffer(admin));
+  // Un seul e-mail d'alertes par personne et par jour : une 2e alerte attend le lendemain (rien n'est perdu,
+  // ses offres partent depuis son dernier envoi). Demande du fondateur le 10/12 : pas de rafale d'e-mails.
+  const { data: today } = await admin
+    .from("email_outbox")
+    .select("user_id")
+    .eq("template", "alert_digest")
+    .gte("created_at", new Date(now - 20 * 3_600_000).toISOString());
+  const servedToday = new Set((today ?? []).map((r) => r.user_id as string));
   for (const a of alerts ?? []) {
     const periodMs = a.frequency === "DAILY" ? 86_400_000 : 7 * 86_400_000;
     const since = a.last_sent_at ?? a.created_at;
     if (now - new Date(since).getTime() < periodMs - 60_000) continue;
+    if (servedToday.has(a.user_id)) continue;
     const user = a.users as unknown as { email: string; status: string; notify_email: boolean };
     const { data: matches } = await admin.rpc("alert_digest_matches", { p_alert_id: a.id, p_since: since });
     await admin.from("alerts").update({ last_sent_at: new Date().toISOString() }).eq("id", a.id);
@@ -223,6 +232,7 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
         unsubscribe: `/alertes/desabonnement?jeton=${a.unsubscribe_token}`,
       },
     });
+    servedToday.add(a.user_id);
     emails++;
   }
   return { alerts: alerts?.length ?? 0, emails };

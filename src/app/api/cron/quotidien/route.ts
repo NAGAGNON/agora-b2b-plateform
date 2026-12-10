@@ -127,11 +127,7 @@ async function run(req: Request) {
   // Demande d'avis à ceux qui ont déposé une candidature trouvée sur LinkProB2B (une seule fois, en semaine)
   await step("avis-apres-depot", () => requestReviewsAfterDeposit(createAdminClient()));
   // Demande d'avis, une seule fois, aux membres les plus actifs (témoignages relus avant publication)
-  await step("demandes-avis", async () => {
-    const { data, error } = await createAdminClient().rpc("process_testimonial_requests", { p_limit: 20 });
-    if (error) throw error;
-    return { demandes: data ?? 0 };
-  });
+  // Demandes d'avis aux membres actifs retirées le 10/12 (e-mail non essentiel, demande du fondateur)
   // Membres pionniers (revenus au moins 3 jours) : 3 mois de Pro offerts, une seule fois
   await step("membres-pionniers", async () => {
     const { data, error } = await createAdminClient().rpc("process_pioneer_rewards", { p_limit: 20 });
