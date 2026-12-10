@@ -97,3 +97,24 @@ def test_scenario_validation():
         FeeScenario("bad", 0.2, 0.2).validate()
     with pytest.raises(ValueError):
         FeeScenario("bad", 0.001, 0.002, target_exit="sometimes").validate()
+
+
+def test_filtering_ideas_on_the_realised_cost_manufactures_an_edge_but_the_ex_ante_cost_does_not():
+    """Regression for a look-ahead trap found in this project: target exits are cheaper (resting maker order) than stop exits, so selecting
+    `cost_r <= cap` AFTER pricing keeps winners. On a zero-edge random-walk population the realised-cost filter shows a fake gross edge; the
+    ex-ante filter (entry + a stop exit, known at entry) must not."""
+    from uqai.backtest.costmodel import apply_scenario
+    rng = np.random.default_rng(7)
+    n = 20_000
+    risk = rng.choice([0.004, 0.008, 0.012, 0.016, 0.02, 0.03], n)
+    win = rng.random(n) < 1 / 3                                              # 2R target vs 1R stop on a martingale: P(target) = 1/3, gross expectancy 0
+    df = pd.DataFrame({"ts": np.arange(n) * 900_000, "symbol": rng.choice(list("ABCD"), n), "strategy": "x", "tf": "15m", "direction": 1,
+                       "gross_r": np.where(win, 2.0, -1.0), "risk_frac": risk, "prefers_limit": True, "spread_pct": 0.05,
+                       "reason": np.where(win, "target", "stop")})
+    assert abs(df["gross_r"].mean()) < 0.05
+    p = apply_scenario(df, BASE_TIER)
+    biased = p[p["cost_r"] <= 0.6]
+    honest = p[p["cost_r_ex_ante"] <= 0.6]
+    assert biased["gross_r"].mean() > 0.10                                   # the trap: a "tradable" population that looks profitable before costs
+    assert abs(honest["gross_r"].mean()) < 0.08                              # the causal selection keeps a zero-edge population at zero
+    assert len(honest) > 1000                                                # and it still has enough ideas to be a meaningful test

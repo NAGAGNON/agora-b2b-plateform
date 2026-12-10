@@ -113,5 +113,5 @@ def build_timeframes(df5: pd.DataFrame, tfs: tuple[str, ...] = ("15m", "1h", "4h
 def load_timeframes(db: Database, exchange: str, symbol: str) -> dict[str, pd.DataFrame]:
     df5 = CandleStore(db).load(exchange, symbol, "5m")
     if len(df5) == 0:
-        raise ValueError(f"no stored 5m candles for {exchange} {symbol}: run `uqai history` first")
+        raise ValueError(f"no stored 5m candles for {exchange} {symbol}: run `uqai research prepare` (or `uqai backtest`, which downloads it) first")
     return build_timeframes(df5)

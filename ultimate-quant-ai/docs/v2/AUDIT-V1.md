@@ -10,7 +10,7 @@ la V1 sur un an de bougies historiques réelles, (3) un run paper de contrôle. 
    à jeter**, la V2 s'y ajoute sans les réécrire.
 2. La V1 refuse presque tout, et **ce n'est pas un filtre mal calibré** : sur 22 paires et un an, 28 731 idées de stratégies ont pu être mesurées jusqu'à leur
    sortie ; leur **R moyen brut est ≈ 0** (−0,14 à +0,14 R selon la stratégie) alors que le coût aller-retour vaut 0,8–1,0 % du prix, soit 0,7 à 2,3 R pour des
-   stops de 0,4–1,5 %. Les idées refusées perdent en moyenne **−2,2 R** après frais ; les 90 qui franchissent tous les filtres perdent **−1,0 R** (échantillon trop petit pour conclure).
+   stops de 0,4–1,5 %. Les idées refusées perdent en moyenne **−2,2 R** après frais ; les 90 qui franchissent tous les filtres du classement perdent **−1,0 R** ; en y ajoutant la règle « coût ≤ 60 % du stop » du Risk Engine (rejouée après coup), il en reste 44 qui perdent **−0,7 R** (échantillons trop petits pour conclure).
 3. Les raisons du refus sont structurelles : le coût dépasse le mouvement attendu (96,7 % des idées), le spot ne peut pas vendre à découvert (55 % des idées sont des shorts).
 4. Quatre des treize stratégies ne peuvent pas être testées sur des bougies (order flow, funding, open interest, liquidations) : V1 ne branchait aucune donnée pour elles.
 5. Assouplir les seuils pour faire plus de trades ferait entrer des idées qui perdent en moyenne plus de 2 R : **on ne le fait pas**. Le levier d'amélioration est ailleurs
@@ -22,7 +22,7 @@ la V1 sur un an de bougies historiques réelles, (3) un run paper de contrôle. 
   et des documents V1.
 * **Empirique** : `backtest/funnel.py` (nouveau, additif) rejoue la vraie chaîne d'analyse de la V1 sur chaque idée et, pour chaque idée, calcule la sortie
   *triple barrière* causale (entrée à l'ouverture suivante, le stop gagne les égalités à l'intérieur d'une bougie, gaps de stop, coût aller-retour retranché). Il lance le **vrai** `OpportunityRanker`,
-  puis rejoue les filtres « pas de short sur le spot », « contradiction » et « score minimal ». Il ne rejoue **pas** l'état du compte (mode adaptatif, cooldowns, slots) :
+  puis rejoue les filtres « pas de short sur le spot », « contradiction » et « score minimal ». Il ne rejoue **pas** l'état du compte (mode adaptatif, cooldowns, slots), ni l'EV de `decision.py`, ni les contrôles du Risk Engine (sauf la règle coût/stop, rejouée après coup, §3.1) :
   le nombre d'idées qui franchissent tous les filtres est donc un **majorant** de ce que la V1 aurait réellement tradé.
 * **Données** : 365 jours de bougies 5 min **Bitvavo** en EUR pour 22 paires (Kraken ne sert que 720 bougies par appel ; c'est la limite documentée en V1). Les prix sont ceux de Bitvavo,
   les règles de trading (pas, minimum d'ordre, frais publiés) celles de Kraken. L'écart de prix entre places n'est pas mesuré ici.
@@ -64,6 +64,7 @@ Source : `var/research/f_base/` (non versionné ; reproductible avec le pipeline
 | Acceptées par le `OpportunityRanker` | 361 (spot long seulement) | −1,42 |
 | Après contradiction et score minimal | 93 | −1,09 |
 | Après tous les filtres rejoués | **90** (≈ 0,3 %) | **−1,04** |
+| …puis règle du Risk Engine « coût ≤ 60 % de la distance au stop » (`risk/engine.py:204`), rejouée **après coup** | **44** | **−0,69** (brut −0,45) |
 
 Détail par stratégie (idées mesurées → idées qui franchissent tout) :
 
@@ -133,9 +134,10 @@ les moments actifs : l'univers V2 les exclut explicitement (avec la raison) au l
 * Les filtres V1 **ne sont pas trop stricts** à ces frais : les idées qu'ils retirent perdent en moyenne beaucoup plus que celles qu'ils laissent passer.
 * Le nombre de trades est bas parce qu'il n'y a **pas d'avantage brut mesuré à 15 min** au-dessus du coût, pas parce que les seuils sont mal réglés.
 * Le seul vrai verrou « d'implémentation » est « pas de short sur le spot » (55 % des idées) : il est volontaire (dérivés réels bloqués) ; les shorts sont testables en paper dérivés.
-* Un des filtres (`cost_to_reward`) compare le coût à la **récompense**, pas au **risque**. Il laisse passer des idées à fort rapport récompense/risque et coût élevé en R (`smc_ict` : coût médian 0,9 R pour les idées
-  acceptées ; sur l'ensemble des 90 idées acceptées le taux de gain brut est de 22 %). L'EV de la `decision.py` rattrape une partie du problème, mais seulement dans la mesure où la probabilité de gain est bien calibrée : c'est
-  précisément ce que la V2 vérifie hors échantillon avant d'autoriser une stratégie.
+* Le classement (`ranking.py`) compare le coût à la **récompense** (`cost_to_reward`) ; c'est le **Risk Engine** qui compare ensuite le coût au **risque** (coût ≤ 60 % de la distance au stop, `risk/engine.py:204`
+  et `execution/spot.py:36`). Cette seconde porte n'est pas rejouée par l'entonnoir : en la rejouant après coup sur les 90 survivants, 46 sont écartés (coût moyen 1,4 R) et il en reste 44. Le nombre d'idées
+  réellement tradées par la V1 est donc **encore plus bas** que « ≈ 0,3 % ». Sur l'ensemble des 28 731 idées, les 3 849 dont le coût ne dépasse pas 60 % du stop ont un R brut de +0,02 et un R net de −0,42.
+  L'EV de `decision.py` n'est pas rejouée non plus ; elle n'a de valeur que si la probabilité de gain est calibrée : c'est ce que la V2 vérifie hors échantillon avant d'autoriser une stratégie.
 * **On ne baisse aucun seuil.** Si une stratégie montre un avantage net hors échantillon sur plusieurs actifs, elle sera signalée comme *candidate* ; sinon elle reste désactivée.
 
 ## 5. Ce que la V2 ajoute (additif, sans casser la V1)

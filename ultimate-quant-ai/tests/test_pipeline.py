@@ -87,7 +87,10 @@ def test_report_reprices_the_same_ideas_under_each_fee_scenario(store, tmp_path)
     assert rep["headline_scenario"] == BASE_TIER.name
     assert set(rep["scenarios"]) == {V1_PESSIMISTIC.name, BASE_TIER.name, WHAT_IF_LOW.name}
     for sc in rep["scenarios"].values():
-        assert {"fees", "study", "assets"} <= set(sc)
+        assert {"fees", "study", "assets", "tradable", "tradable_share", "directions"} <= set(sc)
+        assert 0.0 <= sc["tradable_share"] <= 1.0
+        # the tradable view is a RESTRICTION of the full population, never a loosening
+        assert sum(r["n"] for r in sc["tradable"]) <= sum(r["n"] for r in sc["study"])
     # gross outcomes are stored once: cheaper fees can only improve the mean net R of the very same resolved ideas
     def mean_net(name):
         rows = rep["scenarios"][name]["study"]
@@ -95,3 +98,24 @@ def test_report_reprices_the_same_ideas_under_each_fee_scenario(store, tmp_path)
         n = sum(r["n"] for r in rows if r.get("n"))
         return tot / n
     assert mean_net(WHAT_IF_LOW.name) >= mean_net(BASE_TIER.name) >= mean_net(V1_PESSIMISTIC.name) - 1e-9
+
+
+def test_markdown_report_states_what_it_is_and_lists_every_scenario(store, tmp_path):
+    from uqai.backtest.pipeline import report_markdown
+    out = tmp_path / "md"
+    run_funnels(Config(), {"BTC/EUR": BTC, "ETH/EUR": ETH}, store, VENUE, ("15m",), out, jobs=2)
+    rep = build_report(load_ideas(out), (V1_PESSIMISTIC, BASE_TIER, WHAT_IF_LOW), BASE_TIER)
+    md = report_markdown(rep)
+    assert "historical candles, simulated" in md and "hypothetical" in md
+    for sc in (V1_PESSIMISTIC, BASE_TIER, WHAT_IF_LOW):
+        assert f"## Scenario `{sc.name}`" in md
+    assert "(headline)" in md and "Per asset" in md and "Tradable subset" in md and "Long vs short" in md
+    assert "NOT validated" in md                                # the best verdict is never presented as a validation
+
+
+def test_research_commands_are_registered_in_the_cli():
+    from uqai.cli import build_parser
+    ap = build_parser()
+    a = ap.parse_args(["research", "--dir", "x", "run", "--tfs", "1h,4h", "--through", "0.0005"])
+    assert (a.cmd, a.action, a.tfs, a.through, a.dir) == ("research", "run", "1h,4h", 0.0005, "x")
+    assert ap.parse_args(["research", "report"]).action == "report"

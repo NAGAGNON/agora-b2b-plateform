@@ -78,7 +78,7 @@ def select_research_universe(kraken: UniverseResult, hist: dict[str, HistoryStat
         c = Candidate(e.symbol, e.quote_volume_24h, e.spread_pct, h.active_share, h.vol_daily_pct, h.range_1h_pct,
                       (h.range_1h_pct / 100.0) / rt if rt > 0 and np.isfinite(h.range_1h_pct) else float("nan"))
         if h.days < min_days:
-            c.reasons.append(f"only {h.days:.0f} days of history (< {min_days:.0f}): recent listing, too short to validate")
+            c.reasons.append(f"only {h.days:.0f} days of history (< {min_days:.0f}): too short to validate (a recent listing, or a short download)")
         if h.active_share < min_active_share:
             c.reasons.append(f"trades in only {h.active_share:.0%} of 5-minute slots (< {min_active_share:.0%}): thin market")
         if not np.isfinite(h.vol_daily_pct) or h.vol_daily_pct < min_vol_daily_pct:

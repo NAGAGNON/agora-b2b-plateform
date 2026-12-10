@@ -126,6 +126,7 @@ class Runtime:
                  live_auth: Any = None, universe: Any = None, flow: Any = None):
         self.cfg, self.db, self.mode, self.stack, self.feed = cfg, db, mode, stack, feed
         self.flow = flow                                  # optional FlowProvider: real book + tape snapshots, refreshed once per cycle
+        self.derivs: Any = None                           # optional LiveDerivs (PAPER / RESEARCH): refreshed in the background, never awaited by the cycle
         self.symbols, self.kill, self.paper, self.news, self.learning = list(symbols), kill, paper, news, learning
         self.universe = universe                         # optional UniverseManager: widens self.symbols (the always-watched base) at run time
         self.active: list[str] = list(symbols)
@@ -231,6 +232,8 @@ class Runtime:
             self._advance_paper(now, quotes)
         if self.flow is not None:
             await self.flow.refresh(self.active[:self.flow_symbols_cap()], now)
+        if self.derivs is not None:
+            self.derivs.kick(self.active[:self.flow_symbols_cap()], now)
         await self._news_housekeeping(now)
         self._apply_operator_commands(now)
         cyc.entries_paused = bool(self.db.kv_get("control.entries_paused", False)) or self.mode is Mode.RESEARCH
@@ -462,7 +465,8 @@ class Runtime:
             "mode": self.mode.value, "ready": self.ready, "running": not self.stop_event.is_set(), "now": now,
             "health": {"cycles": self.health.cycles, "last_cycle_ts": self.health.last_cycle_ts, "consecutive_errors": self.health.consecutive_errors,
                        "last_error": self.health.last_error, "last_duration_ms": round(self.health.last_duration_ms, 1), "feed_errors": dict(self.feed.errors),
-                       "websocket": (self.feed.adapter.ws_status() if hasattr(self.feed.adapter, "ws_status") else None)},
+                       "websocket": (self.feed.adapter.ws_status() if hasattr(self.feed.adapter, "ws_status") else None),
+                       "derivs": (self.derivs.status(self.clock()) if self.derivs is not None else None)},
             "kill_switch": None if ks is None else {"reason": ks.reason, "actor": ks.actor, "policy": ks.policy, "ts": ks.ts, "corrupt": ks.corrupt},
             "entries_paused": bool(self.db.kv_get("control.entries_paused", False)),
             "adaptive_mode": self.stack.adaptive.mode.value, "active_symbols": list(self.active),

@@ -93,6 +93,8 @@ class DerivHistory:
             base = float(np.median(hist[hist > 0])) if (hist > 0).any() else 0.0
             # The endpoint publishes ONE total per bucket, not a long/short split. Both fields carry the total; the strategy decides the side from the
             # direction of the price move (a down-cascade is long liquidations, an up-cascade short liquidations), which is an inference, not data.
+            # UNITS: despite the `_usd_` in the DerivStats field names, the numbers look like base-asset quantities, not dollars (hourly medians: BTC ~0, XRP ~1.5k,
+            # DOGE ~6.5k; checked on a year of data, see docs/v2/DERIVATIVES.md). Strategies therefore only use RATIOS to the trailing baseline, never an absolute level.
             out.liq_long_usd_15m = out.liq_short_usd_15m = float(p["l_tot"][k])
             out.liq_baseline_usd_15m = base if base > 0 else None
         return out

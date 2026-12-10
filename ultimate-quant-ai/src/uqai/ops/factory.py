@@ -19,6 +19,7 @@ from ..cycle import build_stack
 from ..data.db import Database
 from ..exchanges.base import ExchangeAdapter
 from ..exchanges.kraken import KrakenAdapter
+from ..exchanges.kraken_futures import KrakenFuturesData
 from ..exchanges.kraken_ws import KrakenWs, WsOverlayAdapter
 from ..exchanges.paper import PaperExchange
 from ..exchanges.public_venues import BitvavoAdapter, CoinbaseAdapter
@@ -29,6 +30,7 @@ from ..news import EventCalendar, NewsEngine
 from ..risk.killswitch import KillSwitch
 from ..security import LiveAuthorization, Vault, install_log_redaction, register_secret
 from ..types import Instrument, MarketType, Mode
+from .derivfeed import LiveDerivs
 from .flow import FlowProvider
 from .paths import Paths, paths                       # noqa: F401 - re-exported for callers that used to import them from here
 from .runtime import MarketFeed, Runtime
@@ -144,6 +146,11 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
         await ws.start()
     flow = FlowProvider(reader, db)
     hooks: dict = {"news_blocked": news.is_blocked, "flow": flow}
+    # real funding / open interest / liquidation statistics: PAPER and RESEARCH only (read-only public data; see ops/derivfeed.py)
+    live_derivs = None
+    if not mode.is_live and cfg.runtime.use_derivs_data and getattr(getattr(data_adapter, "caps", None), "name", "") == "kraken":
+        live_derivs = LiveDerivs(KrakenFuturesData())
+        hooks["derivs"] = live_derivs
     if quality is not None:
         hooks["quality"] = quality
     stack = build_stack(cfg, db, exec_adapter, insts, mode=mode, kill=kill, clock=clock, now_ms=clock(), live_gate=live_gate, stat_source=("live" if mode.is_live else "paper"),
@@ -153,6 +160,9 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
                  adapter=exec_adapter if mode.is_live else None, live_auth=live_auth, universe=um, flow=flow)
     if ws is not None:
         rt.closers.append(ws.stop)
+    if live_derivs is not None:
+        rt.derivs = live_derivs
+        rt.closers.append(live_derivs.aclose)
     if paper is not None:
         rt.closers.append(data_adapter.aclose)
     return rt

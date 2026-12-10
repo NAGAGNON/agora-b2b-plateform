@@ -181,6 +181,7 @@ class RuntimeConfig:
     timeframes: tuple[str, ...] = ("5m", "15m", "1h", "4h")     # fetched per symbol; 15m and 1h are mandatory (see validate)
     candles_per_tf: int = 720                                    # Kraken serves at most 720 candles per call
     order_timeout_s: float = 15.0                                # HTTP timeout of the Kraken adapter (a timeout on a write = outcome UNKNOWN)
+    use_derivs_data: bool = True                # real funding / open-interest / liquidation stats (Kraken Futures public data) for PAPER / RESEARCH only
     use_websocket: bool = True                                   # Kraken public WebSocket for quotes / book / tape (REST fallback when it is stale or down)
     ws_stale_s: float = 20.0                                     # a websocket quote / book / tape older than this is never used
     api_host: str = "127.0.0.1"

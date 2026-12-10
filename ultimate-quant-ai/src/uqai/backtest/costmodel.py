@@ -42,9 +42,10 @@ class FeeScenario:
 V1_PESSIMISTIC = FeeScenario("v1_all_taker_exits", 0.0025, 0.0040, target_exit="taker", limit_entries=True)
 BASE_TIER = FeeScenario("base_tier_maker_targets", 0.0025, 0.0040, target_exit="maker")
 BASE_TIER_MARKET = FeeScenario("base_tier_market_only", 0.0025, 0.0040, target_exit="taker", limit_entries=False)
+BASE_TIER_SLIP2X = FeeScenario("base_tier_slippage_x2", 0.0025, 0.0040, target_exit="maker", slippage_bps=8.0, stop_slippage_bps=24.0)   # stress: slippage doubled
 WHAT_IF_MID = FeeScenario("what_if_0.10/0.20", 0.0010, 0.0020, target_exit="maker")
 WHAT_IF_LOW = FeeScenario("what_if_0.00/0.10", 0.0, 0.0010, target_exit="maker")
-SCENARIOS = (V1_PESSIMISTIC, BASE_TIER, BASE_TIER_MARKET, WHAT_IF_MID, WHAT_IF_LOW)
+SCENARIOS = (V1_PESSIMISTIC, BASE_TIER, BASE_TIER_MARKET, BASE_TIER_SLIP2X, WHAT_IF_MID, WHAT_IF_LOW)
 
 
 def cost_fraction(df: pd.DataFrame, sc: FeeScenario) -> pd.Series:
@@ -61,10 +62,22 @@ def cost_fraction(df: pd.DataFrame, sc: FeeScenario) -> pd.Series:
     return pd.Series(entry + exit_cost, index=df.index)
 
 
+def ex_ante_cost_fraction(df: pd.DataFrame, sc: FeeScenario) -> pd.Series:
+    """Round-trip cost an observer could compute AT ENTRY: the entry plus the CONSERVATIVE exit (a stop), whatever the trade later does.
+
+    This is what the V1 Risk Engine's cost-versus-stop rule effectively uses. The realised `cost_frac` must never be used to FILTER ideas: it is cheaper
+    for the trades that end at their target (resting maker exit), so filtering on it keeps winners and manufactures an edge out of look-ahead."""
+    return cost_fraction(df.assign(reason="stop"), sc)
+
+
 def apply_scenario(df: pd.DataFrame, sc: FeeScenario) -> pd.DataFrame:
-    """Copy of the resolved ideas with `cost_frac`, `cost_r` and `r_net_s` (net R under the scenario). Unresolved ideas are dropped."""
+    """Copy of the resolved ideas with `cost_frac`, `cost_r` and `r_net_s` (net R under the scenario). Unresolved ideas are dropped.
+
+    `cost_r` / `cost_frac` are REALISED (they depend on how the trade ended): use them to price, never to select. `cost_r_ex_ante` is known at entry and is the
+    only cost measure that may be used to restrict a population."""
     r = df.dropna(subset=["gross_r", "risk_frac"]).copy()
     r = r[r["risk_frac"] > 0]
+    r["cost_r_ex_ante"] = ex_ante_cost_fraction(r, sc) / r["risk_frac"]
     r["cost_frac"] = cost_fraction(r, sc)
     r["cost_r"] = r["cost_frac"] / r["risk_frac"]
     r["r_net_s"] = r["gross_r"] - r["cost_r"]

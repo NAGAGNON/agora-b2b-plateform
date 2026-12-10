@@ -617,6 +617,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("backup", help="sauvegarde coherente de la base")
     s.add_argument("--dest")
     s.set_defaults(fn=cmd_backup)
+    from .ops.research import add_parser as add_research
+    add_research(sub)
+
     s = sub.add_parser("restore", help="restaurer une sauvegarde (bot arrete)")
     s.add_argument("source")
     s.set_defaults(fn=cmd_restore)
