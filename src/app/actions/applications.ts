@@ -470,3 +470,15 @@ export async function markDocumentMade(opportunityId: string, doc: keyof typeof 
   await logJournal(db, cid, opportunityId, session.userId, "STEP", `Document préparé : ${DOC_LABEL[doc]}`);
   await markWorkStarted(db, cid, opportunityId);
 }
+
+/** Suivi du questionnaire guidé : étape vue, réponse, pause. Silencieux en cas d'échec (ne bloque jamais le parcours). */
+export async function logGuidedStep(opportunityId: string, action: "view" | "yes" | "no" | "later" | "away" | "deposited" | "withdraw", pos: number, total: number, label: string): Promise<void> {
+  if (!z.uuid().safeParse(opportunityId).success || !Number.isInteger(pos) || !Number.isInteger(total) || pos < 0 || total < 1 || total > 60) return;
+  if (!["view", "yes", "no", "later", "away", "deposited", "withdraw"].includes(action)) return;
+  const session = await getSession();
+  if (!session?.userId) return;
+  await createAdminClient()
+    .from("guided_progress")
+    .insert({ user_id: session.userId, company_id: session.activeCompany?.company.id ?? null, opportunity_id: opportunityId, pos, total, label: String(label).slice(0, 120), action })
+    .then(() => null, () => null);
+}

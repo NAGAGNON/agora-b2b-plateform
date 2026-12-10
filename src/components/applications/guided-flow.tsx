@@ -16,6 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { trackCta } from "@/app/actions/cta";
+import { logGuidedStep } from "@/app/actions/applications";
 import { goBackToSearch } from "@/components/applications/return-point";
 import { cn } from "@/lib/cn";
 import type { DepositDoc, DepositPlatform } from "@/lib/deposit-platforms";
@@ -140,10 +141,24 @@ export function GuidedFlow({
   const leave = (kind: "doc" | "account" | "deposit") => {
     setAway(kind);
     setBack(false);
+    logGuidedStep(id, "away", pos, questions.length, kind).catch(() => null);
     trackCta(`guided_away_${kind}`, path).catch(() => null);
   };
   const q = questions[Math.min(pos, questions.length - 1)];
   const path = `/dashboard/candidatures/${id}`;
+  const label = q.kind === "doc" ? q.doc.name : q.kind === "account" ? "Compte sur la plateforme de l'acheteur" : "Dépôt du dossier";
+  // Suivi pour l'équipe : étape vue et réponses (aucun texte saisi)
+  const log = (action: Parameters<typeof logGuidedStep>[1]) => {
+    logGuidedStep(id, action, pos, questions.length, label).catch(() => null);
+  };
+  const quit = () => {
+    log("later");
+    setLeaving(true);
+  };
+  useEffect(() => {
+    logGuidedStep(id, "view", pos, questions.length, label).catch(() => null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, pos]);
 
   useEffect(() => {
     try {
@@ -190,11 +205,13 @@ export function GuidedFlow({
     if (q.kind === "doc") onDone(20 + q.index, true);
     if (q.kind === "account") onAccountDone();
     trackCta(`guided_yes_${q.kind}`, path).catch(() => null);
+    log("yes");
     go(pos + 1);
   };
   const answerNo = () => {
     setNo(true);
     trackCta(`guided_no_${q.kind}`, path).catch(() => null);
+    log("no");
   };
 
   const step = q.kind === "doc" ? 1 : q.kind === "account" ? 2 : 3;
@@ -260,7 +277,7 @@ export function GuidedFlow({
           )}
           <button
             type="button"
-            onClick={() => setLeaving(true)}
+            onClick={quit}
             aria-label="Fermer"
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
@@ -353,6 +370,7 @@ export function GuidedFlow({
                         setAway(null);
                         if (away === "deposit") {
                           trackCta("guided_deposited", path).catch(() => null);
+                          log("deposited");
                           onDeposited();
                         } else yes();
                       }}
@@ -476,6 +494,7 @@ export function GuidedFlow({
                     type="button"
                     onClick={() => {
                       trackCta("guided_deposited", path).catch(() => null);
+                      log("deposited");
                       onDeposited();
                     }}
                     className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-teal to-electric px-5 py-4 text-lg font-bold text-navy shadow-lg shadow-teal/25"
@@ -570,7 +589,7 @@ export function GuidedFlow({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setLeaving(true)}
+                          onClick={quit}
                           className="rounded-xl bg-white px-4 py-2.5 font-semibold text-navy ring-1 ring-slate-300"
                         >
                           Pas encore, je le finis plus tard
@@ -594,7 +613,7 @@ export function GuidedFlow({
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <button
                     type="button"
-                    onClick={() => setLeaving(true)}
+                    onClick={quit}
                     className="font-semibold text-slate-500 hover:text-navy"
                     data-testid="guided-later"
                   >
@@ -602,7 +621,10 @@ export function GuidedFlow({
                   </button>
                   <button
                     type="button"
-                    onClick={onWithdraw}
+                    onClick={() => {
+                      log("withdraw");
+                      onWithdraw();
+                    }}
                     className="inline-flex items-center gap-1 font-semibold text-slate-400 hover:text-rose-700"
                   >
                     <XCircle className="size-4" aria-hidden /> Ne
