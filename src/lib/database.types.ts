@@ -1432,6 +1432,11 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"award_winner_links": {
+                  Row: { "checked_at": string,"department_code": string | null,"prospect_id": string | null,"status": string,"winner_key": string }
+                  Insert: { "checked_at"?: string,"department_code"?: string | null,"prospect_id"?: string | null,"status"?: string,"winner_key": string }
+                  Update: { "checked_at"?: string,"department_code"?: string | null,"prospect_id"?: string | null,"status"?: string,"winner_key"?: string }
+                  Relationships: []
                 },"award_optouts": {
                   Row: {
                     "created_at": string,"reason": string | null,"winner_key": string
@@ -2187,6 +2192,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: { "id": string,"email": string,"token": string,"nudges_sent": number,"sector_slug": string | null,"department_code": string | null,"region": string | null,"buyer_slug": string | null,"buyer_name": string | null }[] },
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number; "p_widen"?: number }; Returns: { "id": string,"email": string }[]
+                           },
+"award_winners_to_resolve":
+{ Args: { "p_limit": number }; Returns: { "winner_key": string; "name": string; "department_code": string | null; "wins": number }[]
                            },
 "boost_enrich_targets":
 { Args: { "p_limit": number }; Returns: { "id": string }[]

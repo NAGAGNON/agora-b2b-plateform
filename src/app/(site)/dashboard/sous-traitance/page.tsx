@@ -8,6 +8,7 @@ import { getSectorLabels } from "@/lib/queries/platform";
 import { sectorLabel } from "@/lib/constants";
 import { EmptyState } from "@/components/ui/states";
 import { ButtonLink } from "@/components/ui/button";
+import { WinnerContact } from "@/components/dashboard/winner-contact";
 
 export const metadata = { title: "Sous-traitance" };
 
@@ -62,6 +63,19 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
     });
   }
   const winners = [...byKey.values()].sort((a, b) => b.count - a.count || b.last.date.localeCompare(a.last.date)).slice(0, 40);
+  // Coordonnées publiques des titulaires (fiche SIRENE reliée, e-mail trouvé sur leur site)
+  const keys = winners.map((w) => w.key);
+  const { data: links } = keys.length ? await db.from("award_winner_links").select("winner_key, prospect_id").in("winner_key", keys).not("prospect_id", "is", null) : { data: [] };
+  const pIds = (links ?? []).map((l) => l.prospect_id!);
+  const { data: prospects } = pIds.length ? await db.from("outreach_prospects").select("id, email, website, status").in("id", pIds) : { data: [] };
+  const pById = new Map((prospects ?? []).map((p) => [p.id, p]));
+  const contactOf = new Map((links ?? []).map((l) => [l.winner_key, pById.get(l.prospect_id!)]));
+  const me = company?.name ?? "notre entreprise";
+  const mailtoFor = (w: Winner, email: string) => {
+    const subject = `Sous-traitance : ${me} pour vos chantiers`;
+    const body = `Bonjour,\n\nJ'ai vu que vous avez remporté le marché « ${w.last.title} »${w.last.buyer ? ` (${w.last.buyer})` : ""}.\n\nJe dirige ${me}. Nous pouvons prendre en charge une partie de ce chantier en sous-traitance : [décrivez en une phrase ce que vous faites, par exemple le nettoyage de fin de chantier ou l'entretien des bases-vie].\n\nSeriez-vous disponible pour un court échange cette semaine ?\n\nBien cordialement,\n${me}`;
+    return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
   const date = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
   return (
@@ -110,17 +124,22 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
                 <p className="text-xs text-slate-500">
                   {w.last.buyer ? `${w.last.buyer} · ` : ""}{date(w.last.date)}
                 </p>
+                {(() => {
+                  const c = contactOf.get(w.key);
+                  const email = c?.status === "ACTIVE" ? c.email : null;
+                  return <WinnerContact prospectId={c?.id ?? null} email={email} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />;
+                })()}
               </li>
             ))}
           </ul>
           <div className="mt-6 rounded-2xl bg-teal-50/60 p-4 text-sm text-slate-700 ring-1 ring-teal/30">
-            <p className="font-semibold text-navy">Comment les contacter ?</p>
+            <p className="font-semibold text-navy">Deux façons de les contacter</p>
             <p className="mt-1">
-              Ouvrez la fiche d&apos;une entreprise pour voir les marchés qu&apos;elle a remportés, puis présentez-vous en
-              citant un chantier précis et ce que vous pouvez prendre en charge (nettoyage de fin de chantier, entretien des
-              locaux, etc.). Vous pouvez aussi lancer une{" "}
+              <strong>Écrire moi-même</strong> : votre messagerie s&apos;ouvre avec un message prêt, qui cite le marché
+              remporté ; complétez la phrase sur ce que vous faites. <strong>LinkPro la contacte pour moi</strong> :
+              l&apos;entreprise est ajoutée à votre{" "}
               <Link href="/dashboard/visibilite" className="font-semibold text-teal-700 underline">campagne de visibilité</Link>{" "}
-              vers les entreprises du bâtiment de votre zone.
+              et reçoit votre présentation, avec les relances prévues.
             </p>
           </div>
         </>

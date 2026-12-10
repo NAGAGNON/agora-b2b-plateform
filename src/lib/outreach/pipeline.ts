@@ -987,6 +987,16 @@ export async function enrichProspects(db: Db, { campaignId = null, deadline = Da
   const rank = (p: Row) => (p.is_individual_entrepreneur ? 2 : hasEmployees(p.size_range) ? 0 : 1);
   const queue = rows.filter(searchable).sort((a, b) => rank(a) - rank(b));
   result.already_searched = rows.length - queue.length;
+  // Titulaires de marchés publics (page Sous-traitance) : leurs adresses sont cherchées en priorité
+  if (queue.length < budget && settings.enrichment_enabled) {
+    const { data: links } = await db.from("award_winner_links").select("prospect_id").eq("status", "FOUND").not("prospect_id", "is", null).order("checked_at", { ascending: false }).limit(1000);
+    const wIds = (links ?? []).map((l) => l.prospect_id!).filter((id) => !queue.some((x) => x.id === id));
+    for (const part of chunk(wIds, 200)) {
+      if (queue.length >= budget) break;
+      const { data } = await db.from("outreach_prospects").select(ENRICH_FIELDS).in("id", part).is("email", null).eq("status", "ACTIVE");
+      for (const p of data ?? []) if (searchable(p) && queue.length < budget) queue.push(p);
+    }
+  }
   // Acheteurs prioritaires des campagnes clients (raison concrète d'acheter), dans leur zone : cherchés en premier
   if (queue.length < budget && settings.enrichment_enabled) {
     const { data: targets } = await db.rpc("boost_enrich_targets", { p_limit: Math.min(budget - queue.length, 2000) });
