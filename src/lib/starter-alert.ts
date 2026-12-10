@@ -1,3 +1,4 @@
+import { mainSector } from "@/lib/sector-families";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/errors";
@@ -40,7 +41,7 @@ export async function signupCriteria(next: string | null | undefined, ref: FormD
       db.from("outreach_prospects").select("department_code, sectors").eq("id", r.prospect_id).maybeSingle(),
     ]);
     const opp = Array.isArray(link?.opportunity) ? link?.opportunity[0] : link?.opportunity;
-    const sector = opp?.sector_slug ?? p?.sectors?.[0] ?? null;
+    const sector = opp?.sector_slug ?? mainSector(p?.sectors);
     if (sector) return { sector, department: p?.department_code ?? null };
   }
   return null;

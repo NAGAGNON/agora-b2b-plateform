@@ -42,7 +42,7 @@ import {
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { formatDate } from "@/lib/format";
 import { getSectors } from "@/lib/queries/platform";
-import { groupSectors } from "@/lib/sector-families";
+import { groupSectors, mainSector } from "@/lib/sector-families";
 import { REGIONS } from "@/lib/geo";
 import { COMPANY_KIND_LABELS, COMPANY_SIZE_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/cn";
@@ -121,7 +121,7 @@ export default async function VisibilityPage(
       .single(),
     recentEmailRates(admin),
   ]);
-  const firstSector = prof?.sectors?.[0];
+  const firstSector = mainSector(prof?.sectors);
   // Département de l'entreprise (outre-mer sur 3 chiffres) : zone proposée par défaut aux nouvelles campagnes
   const pc = (co?.postal_code ?? "").trim();
   const ownDepartment = /^\d{5}$/.test(pc)

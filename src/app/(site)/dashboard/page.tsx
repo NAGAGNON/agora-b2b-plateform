@@ -1,3 +1,4 @@
+import { mainSector } from "@/lib/sector-families";
 import { ContactTeamButton } from "@/components/contact-team-button";
 import Link from "next/link";
 import { TeamCard } from "@/components/dashboard/team-card";
@@ -135,7 +136,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
       <DashboardHero
         firstName={(session.profile.full_name ?? "").trim().split(/\s+/)[0] ?? ""}
         company={{ name: company.name, logo_path: company.logo_path ?? null }}
-        sector={prof?.sectors?.[0] ?? null}
+        sector={mainSector(prof?.sectors)}
         now={nowMs()}
         chips={[
           ...(supplier && (recommended?.data?.length ?? 0) > 0 ? [{ label: "Des offres correspondent à votre activité", href: "/dashboard/recommandations" }] : []),

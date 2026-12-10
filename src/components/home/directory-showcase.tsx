@@ -7,7 +7,7 @@ import { familyPhoto, sectorFamilySlug } from "@/components/opportunities/sector
 import { directoryFamilyCounts, searchCompanies } from "@/lib/queries/companies";
 import { getSectorLabels } from "@/lib/queries/platform";
 import { sectorLabel } from "@/lib/constants";
-import { SECTOR_FAMILIES } from "@/lib/sector-families";
+import { SECTOR_FAMILIES, mainSector } from "@/lib/sector-families";
 
 /**
  * Accueil : vitrine de l'annuaire. Grands domaines de métiers en photo (avec le nombre réel
@@ -102,7 +102,7 @@ export async function DirectoryShowcase() {
             </div>
             <ul className="-mx-4 mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
               {rows.slice(0, 8).map((c, i) => {
-                const fam = sectorFamilySlug(c.sectors?.[0]);
+                const fam = sectorFamilySlug(mainSector(c.sectors));
                 return (
                   <li key={c.id} className={`w-72 shrink-0 snap-start sm:w-auto ${i >= 4 ? "hidden lg:block" : ""}`}>
                     <Link
@@ -115,13 +115,13 @@ export async function DirectoryShowcase() {
                       </span>
                       <span className="relative flex flex-1 flex-col px-5 pb-5">
                         <span className="-mt-8 mb-3 block w-fit rounded-2xl bg-white p-1 shadow-lg ring-1 ring-white/20">
-                          <CompanyLogo name={c.name} path={c.logo_path} size={52} sector={c.sectors?.[0]} />
+                          <CompanyLogo name={c.name} path={c.logo_path} size={52} sector={mainSector(c.sectors)} />
                         </span>
                         <span className="flex items-center gap-1.5 font-bold text-white group-hover:text-teal-200">
                           <span className="line-clamp-1">{c.name}</span>
                           {c.verified && <BadgeCheck className="size-4 shrink-0 text-teal-300" aria-label="Entreprise vérifiée" />}
                         </span>
-                        {c.sectors?.[0] && <span className="mt-1 line-clamp-1 text-sm text-teal-200/90">{sectorLabel(c.sectors[0], labels)}</span>}
+                        {mainSector(c.sectors) && <span className="mt-1 line-clamp-1 text-sm text-teal-200/90">{sectorLabel(mainSector(c.sectors)!, labels)}</span>}
                         {c.tagline && <span className="mt-2 line-clamp-2 text-sm text-white/65">{c.tagline}</span>}
                         {c.city && (
                           <span className="mt-auto flex items-center gap-1.5 pt-4 text-xs text-white/60">

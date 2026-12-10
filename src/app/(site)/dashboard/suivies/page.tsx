@@ -1,3 +1,4 @@
+import { mainSector } from "@/lib/sector-families";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BellRing, Megaphone, Users } from "lucide-react";
@@ -71,12 +72,12 @@ export default async function FollowsPage() {
               <li key={c.id}>
                 <Link href={`/entreprises/${c.slug}`} className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-lg hover:ring-teal/40">
                   <span aria-hidden className="relative block h-20 overflow-hidden bg-navy">
-                    <Image src={familyPhoto(sectorFamilySlug(prof(c).sectors?.[0]))} alt="" fill unoptimized sizes="33vw" className="object-cover transition duration-700 group-hover:scale-110" />
+                    <Image src={familyPhoto(sectorFamilySlug(mainSector(prof(c).sectors)))} alt="" fill unoptimized sizes="33vw" className="object-cover transition duration-700 group-hover:scale-110" />
                     <span className="absolute inset-0 bg-gradient-to-t from-navy/70 to-transparent" />
                   </span>
                   <span className="flex flex-1 flex-col px-5 pb-5">
                     <span className="-mt-7 mb-2 block w-fit rounded-2xl bg-white p-1 shadow-md ring-1 ring-slate-200">
-                      <CompanyLogo name={c.name} path={c.logo_path} size={48} sector={prof(c).sectors?.[0]} />
+                      <CompanyLogo name={c.name} path={c.logo_path} size={48} sector={mainSector(prof(c).sectors)} />
                     </span>
                     <span className="font-bold text-navy group-hover:text-teal-700">{c.name}</span>
                     {prof(c).tagline && <span className="mt-1 line-clamp-2 text-sm text-slate-600">{prof(c).tagline}</span>}
@@ -101,7 +102,7 @@ export default async function FollowsPage() {
                 return (
                   <li key={n.id}>
                     <Link href={`/opportunites/${n.id}`} className="group flex items-center gap-4 px-5 py-4 transition hover:bg-teal-50/50">
-                      {c && <CompanyLogo name={c.name} path={c.logo_path} size={40} sector={prof(c).sectors?.[0]} />}
+                      {c && <CompanyLogo name={c.name} path={c.logo_path} size={40} sector={mainSector(prof(c).sectors)} />}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-navy group-hover:text-teal-700">{n.title}</span>
                         <span className="block text-xs text-slate-500">
@@ -134,7 +135,7 @@ export default async function FollowsPage() {
             {fans.map((c) => (
               <li key={c.id}>
                 <Link href={`/entreprises/${c.slug}`} className="flex items-center gap-3 rounded-2xl bg-white py-2 pr-4 pl-2 shadow-sm ring-1 ring-slate-200 transition hover:ring-teal/40">
-                  <CompanyLogo name={c.name} path={c.logo_path} size={36} sector={prof(c).sectors?.[0]} />
+                  <CompanyLogo name={c.name} path={c.logo_path} size={36} sector={mainSector(prof(c).sectors)} />
                   <span className="text-sm font-semibold text-navy">{c.name}</span>
                 </Link>
               </li>
