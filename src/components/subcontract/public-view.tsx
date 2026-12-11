@@ -14,8 +14,8 @@ export function SubcontractHero({ eyebrow, title, accent, intro, stats, cta }: {
       <div aria-hidden className="pointer-events-none absolute -bottom-40 left-0 size-80 animate-aurora rounded-full bg-electric/25 blur-3xl" />
       <div className="container-page relative py-14 sm:py-20">
         <p className="animate-rise text-xs font-bold tracking-[0.2em] text-teal-300 uppercase">{eyebrow}</p>
-        <h1 className="mt-3 max-w-3xl animate-rise text-3xl leading-tight font-extrabold sm:text-5xl">
-          {title} <span className="bg-gradient-to-r from-teal-300 to-glow bg-clip-text text-transparent">{accent}</span>
+        <h1 className="mt-3 max-w-3xl animate-rise text-3xl text-white leading-tight font-extrabold sm:text-5xl">
+          {title} <span className="text-gradient">{accent}</span>
         </h1>
         <p className="mt-4 max-w-2xl animate-rise text-base text-white/80 sm:text-lg">{intro}</p>
         <div className="mt-7 flex flex-wrap gap-3">
