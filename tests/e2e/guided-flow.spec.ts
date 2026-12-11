@@ -43,6 +43,8 @@ test("Questionnaire guidé : une question à la fois, « Non » propose une solu
   await expect(flow).toBeVisible({ timeout: 30_000 });
   await expect(flow.getByTestId("guided-count")).toContainText("Question 1 sur");
   await expect(flow.getByTestId("guided-tip")).toBeVisible();
+  // DC1 : le formulaire pré-rempli est proposé dès la question, sans attendre un « Non »
+  await expect(flow.getByTestId("guided-prefilled")).toContainText("DC1 est déjà pré-rempli");
   // « Oui » : la pièce est cochée et on passe à la question suivante
   await flow.getByTestId("guided-yes").click();
   await expect(flow.getByTestId("guided-count")).toContainText("Question 2 sur");
