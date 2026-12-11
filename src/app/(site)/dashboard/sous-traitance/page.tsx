@@ -97,7 +97,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 animate-aurora rounded-full bg-teal/30 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-64 animate-aurora rounded-full bg-electric/25 blur-3xl" />
         <p className="relative text-xs font-bold tracking-[0.2em] text-teal-300 uppercase">{depName} · 12 derniers mois</p>
-        <h2 className="relative mt-2 max-w-xl text-2xl leading-tight font-extrabold sm:text-3xl">
+        <h2 className="relative mt-2 max-w-xl text-2xl leading-tight font-extrabold text-white sm:text-3xl">
           Des entreprises gagnent des marchés près de chez vous. <span className="text-teal-300">Travaillez avec elles.</span>
         </h2>
         <dl className="relative mt-6 grid grid-cols-3 gap-3">
