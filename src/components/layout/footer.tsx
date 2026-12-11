@@ -19,6 +19,7 @@ const COLUMNS = [
     title: "Pour vous",
     links: [
       { href: "/fournisseurs", label: "Pour les fournisseurs" },
+      { href: "/sous-traitance", label: "Sous-traitance" },
       { href: "/prospection", label: "On fait votre prospection" },
       { href: "/independants", label: "Missions freelance" },
       { href: "/demandeurs", label: "Pour les demandeurs" },

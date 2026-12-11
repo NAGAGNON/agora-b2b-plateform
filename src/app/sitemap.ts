@@ -9,6 +9,7 @@ import { GUIDES } from "@/content/guides";
 import { REGIONS } from "@/lib/geo";
 import { SPECIALTIES } from "@/lib/landing";
 import { RANKING_MIN_AWARDS, WINNER_MIN_AWARDS } from "@/lib/queries/awards";
+import { getSubcontractDepartments } from "@/lib/queries/subcontract";
 
 const MIN_INDEXABLE = 3;
 
@@ -79,6 +80,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { data: winners } = await paged((from, to) => db.rpc("top_winners", { p_limit: 10000 }).range(from, to), 10);
     for (const w of winners) if (Number(w.awards) >= WINNER_MIN_AWARDS) entries.push({ url: `${base}/titulaires/${w.winner_key}`, changeFrequency: "weekly", priority: 0.4 });
   }
+  // Sous-traitance : une page par département ayant assez d'entreprises titulaires de marchés de travaux
+  for (const d of await getSubcontractDepartments().catch(() => [])) entries.push({ url: `${base}/sous-traitance/${d.dep}`, changeFrequency: "weekly", priority: 0.5 });
   // Opportunités encore ouvertes (date limite non dépassée), un seul fichier : 50 000 adresses au plus
   const nowIso = new Date().toISOString();
   // Disponibilités en ligne des entreprises (hors démonstration)

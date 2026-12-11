@@ -49,6 +49,9 @@ async function run(req: Request) {
       return NextResponse.json({ ok: true, mode: "envoi seul", reason: "Plafond quotidien de temps de calcul atteint", send: await runSendPass(db, { budgetMs: 240_000 }) });
     }
     const complement = new URL(req.url).searchParams.get("complement") === "1";
+    // Titulaires de marchés publics (page Sous-traitance) en premier : fiche officielle (SIREN) retrouvée, pour
+    // chercher ensuite leur site, e-mail et téléphone (prioritaires dans la recherche d'adresses)
+    const winners = await resolveAwardWinners(db, { deadline: Date.now() + 90_000, limit: 400 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
     // Annuaire officiel RGE (ADEME) : e-mails publiés par les entreprises, importés en masse (une fois par semaine, reprise si interrompu)
     const rge = await importRgeContacts(db, { deadline: Date.now() + 60_000 }).catch((e) => (logServerError("rge import", e), { error: e instanceof Error ? e.message : String(e) }));
     // Entreprises RGE (bâtiment, chauffage, énergies renouvelables, études) : nouvelles entreprises joignables
@@ -58,8 +61,6 @@ async function run(req: Request) {
     const broad = settingsNow.discovery_enabled
       ? await discoverBroad(db, Date.now() + 60_000, 200).catch((e) => (logServerError("broad discovery", e), { error: e instanceof Error ? e.message : String(e) }))
       : null;
-    // Titulaires de marchés publics : fiche officielle (SIREN) retrouvée, pour chercher ensuite leur e-mail
-    const winners = await resolveAwardWinners(db, { deadline: Date.now() + 45_000, limit: 150 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
     // Besoins publiés d'abord : recherche d'adresses et envoi (quota séparé), puis la prospection habituelle
     const needs = await enrichNeedCampaigns(db, { deadline: Date.now() + 90_000 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     // Prospection générale en pause : pas de campagne complémentaire (les besoins publiés sont traités ci-dessus)
