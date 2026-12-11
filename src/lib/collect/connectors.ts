@@ -288,7 +288,9 @@ export function mapGenericRecord(r: Record<string, unknown>, config: SourceConfi
       originalUrl: url,
       publishedAt: upcoming ? null : toDate(get("published")),
       deadline: toIsoDeadline(get("deadline")),
-      departmentCode: normalizeDepartment(asArray(get("department"))[0]),
+      // Plusieurs départements (« 01|02|03|… » = tout le territoire) : pas de département unique. Le lieu est
+      // alors déduit du titre ou de l'acheteur à l'enregistrement, sinon l'offre reste nationale.
+      departmentCode: singleDepartment(get("department")),
       region: null,
       city: cleanString(get("city"), 120),
       cpv,
@@ -327,3 +329,10 @@ export const CONNECTORS: Record<string, (ctx: ConnectorContext) => Promise<Conne
   ted: collectTed,
   "ods-generic": collectGeneric,
 };
+
+/** Département unique d'un champ source, ou null s'il en contient plusieurs (« 01|02|03 », liste…). */
+export function singleDepartment(v: unknown): string | null {
+  const parts = asArray(v).flatMap((x) => String(x).split(/[|,;]/)).map((x) => normalizeDepartment(x)).filter((x): x is string => Boolean(x));
+  const uniq = [...new Set(parts)];
+  return uniq.length === 1 ? uniq[0]! : null;
+}

@@ -2,6 +2,7 @@ import { mainSector } from "@/lib/sector-families";
 import { ContactTeamButton } from "@/components/contact-team-button";
 import Link from "next/link";
 import { subcontractAnnounceActive } from "@/lib/sector-families";
+import { SubcontractAnnounce } from "@/components/dashboard/subcontract-announce";
 import { TeamCard } from "@/components/dashboard/team-card";
 import { ArrowRight, BellRing, Briefcase, Megaphone, FileStack, Handshake, Heart, Inbox, Send, Sparkles, Users } from "lucide-react";
 import { requireSession } from "@/lib/auth";
@@ -116,15 +117,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <div className="space-y-10">
       <PartnerLeadsCard companyId={company.id} />
-      {subcontractAnnounceActive() && (
-        <Notice tone="info" title="Nouveau : la sous-traitance">
-          Un marché trop gros pour vous ? Retrouvez les entreprises qui gagnent des marchés publics près de chez vous, et
-          proposez-leur vos services : les appeler, leur écrire, ou laisser LinkPro les contacter pour vous.{" "}
-          <Link href="/dashboard/sous-traitance" className="font-semibold underline" data-testid="subcontract-announce">
-            Voir les entreprises
-          </Link>
-        </Notice>
-      )}
+      {subcontractAnnounceActive() && <SubcontractAnnounce />}
       {sp.bienvenue && (
         <Notice tone="success" title="Bienvenue sur LinkProB2B !">
           Votre entreprise est créée. Complétez son profil pour apparaître dans l&apos;annuaire et recevoir des recommandations pertinentes.{" "}

@@ -13,6 +13,10 @@ import { getSectorLabels } from "@/lib/queries/platform";
 import { REGIONS } from "@/lib/geo";
 import { getOptouts, getWinnerAwards, WINNER_MIN_AWARDS } from "@/lib/queries/awards";
 import { fitTitle } from "@/lib/awards-pages";
+import { MembersTeaser } from "@/components/awards/members-teaser";
+
+/** Visiteurs non connectés : aperçu (les premiers marchés), le reste est réservé aux membres. */
+const PREVIEW = 3;
 
 const nf = new Intl.NumberFormat("fr-FR");
 
@@ -134,7 +138,8 @@ export default async function WinnerPage(props: PageProps<"/titulaires/[slug]">)
               <h2 id="contrats" className="mb-4 text-xl font-bold text-navy">
                 Les marchés remportés par {w.name}
               </h2>
-              <AwardList awards={w.awards} />
+              <AwardList awards={session ? w.awards : w.awards.slice(0, PREVIEW)} />
+              {!session && <MembersTeaser hidden={n - PREVIEW} what={`marché${n - PREVIEW > 1 ? "s" : ""}`} next={path} />}
             </section>
             <p className="text-xs text-slate-500">
               Source : avis d&apos;attribution publiés au BOAMP (données publiques). Vous représentez cette entreprise et souhaitez retirer cette page ?{" "}
@@ -166,7 +171,7 @@ export default async function WinnerPage(props: PageProps<"/titulaires/[slug]">)
               title="Recevoir les appels d'offres similaires"
               compact
             />
-            {buyers.length > 0 && (
+            {session && buyers.length > 0 && (
               <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
                 <h2 className="text-base font-bold text-navy">Ses principaux acheteurs</h2>
                 <ul className="mt-3 space-y-2 text-sm">
