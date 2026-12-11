@@ -1,12 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, Building2, CalendarDays, Handshake, Landmark, Lock, MailCheck, MapPin, Phone, Search, Trophy } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, Handshake, Lock, MailCheck, MapPin, Search, Trophy } from "lucide-react";
 import { JsonLd, breadcrumbLd } from "@/components/json-ld";
 import { DEPARTMENT_NAMES } from "@/lib/departments";
 import type { SubcontractWinner } from "@/lib/queries/subcontract";
 
-const date = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-const initials = (n: string) =>
-  n.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
 
 /** Bandeau des pages publiques Sous-traitance, dans la direction artistique LinkPro. */
 export function SubcontractHero({ eyebrow, title, accent, intro, stats, cta }: { eyebrow: string; title: string; accent: string; intro: string; stats?: { icon: "building" | "trophy" | "mail"; value: number; label: string }[]; cta: string }) {
@@ -72,51 +69,71 @@ export function SubcontractSteps() {
   );
 }
 
-/** Fiches publiques : les coordonnées sont réservées aux membres connectés. */
-export function PublicWinnerList({ winners, cta }: { winners: SubcontractWinner[]; cta: string }) {
+/**
+ * Aperçu public : on montre qu'il y a des entreprises et des marchés, sans révéler qui. Le nom des
+ * entreprises n'est jamais envoyé au navigateur (texte de remplacement flouté) ; l'objet du marché est
+ * tronqué. Tout le détail est réservé aux membres connectés.
+ */
+export function PublicWinnerTeaser({ winners, cta }: { winners: SubcontractWinner[]; cta: string }) {
+  const shown = winners.slice(0, 6);
+  const words = (t: string, n: number) => {
+    const w = t.split(/\s+/);
+    return w.length > n ? `${w.slice(0, n).join(" ")}…` : t;
+  };
   return (
-    <ul className="grid gap-4 lg:grid-cols-2" data-testid="public-subcontract-list">
-      {winners.map((w, i) => (
-        <li
-          key={w.key}
-          style={{ animationDelay: `${Math.min(i, 10) * 60}ms` }}
-          className="group flex animate-rise flex-col rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy/10 hover:ring-teal/40"
-        >
-          <div className="flex items-start gap-3">
-            <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-sm font-extrabold text-white shadow-lg shadow-teal/25 transition duration-300 group-hover:scale-105 group-hover:rotate-3">
-              {initials(w.name)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <Link href={`/titulaires/${w.key}`} className="line-clamp-2 font-bold text-navy hover:text-teal-700">{w.name}</Link>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal/25">
-                  <Trophy className="size-3" aria-hidden /> {w.count} marché{w.count > 1 ? "s" : ""} remporté{w.count > 1 ? "s" : ""}
-                </span>
-                {w.reachable && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sky px-2.5 py-0.5 text-xs font-bold text-petrol ring-1 ring-electric/20">
-                    {w.contact?.phone ? <Phone className="size-3" aria-hidden /> : <MailCheck className="size-3" aria-hidden />} Joignable
+    <div className="relative" data-testid="public-subcontract-list">
+      <ul className="grid gap-4 lg:grid-cols-2" aria-hidden>
+        {shown.map((w, i) => (
+          <li key={i} style={{ animationDelay: `${i * 70}ms` }} className="flex animate-rise flex-col rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <div className="flex items-start gap-3">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-white shadow-lg shadow-teal/25">
+                <Lock className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1 select-none">
+                <p className="font-bold text-navy blur-[6px]">{"Entreprise titulaire".slice(0, 12 + (i % 3) * 4)}</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal/25">
+                    <Trophy className="size-3" /> {w.count} marché{w.count > 1 ? "s" : ""}
                   </span>
-                )}
+                  {w.reachable && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky px-2.5 py-0.5 text-xs font-bold text-petrol ring-1 ring-electric/20">
+                      <MailCheck className="size-3" /> Joignable
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
+            <div className="mt-4 rounded-2xl bg-canvas p-3.5">
+              <p className="text-[11px] font-bold tracking-wide text-slate-400 uppercase">Dernier marché gagné</p>
+              <p className="mt-1 text-sm font-medium text-slate-700">{words(w.last.title, 4)}</p>
+              <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
+                <CalendarDays className="size-3" /> {new Date(w.last.date).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-b from-transparent via-canvas/85 to-canvas" />
+      <div className="relative -mt-24 flex justify-center px-4">
+        <div className="max-w-xl animate-pop rounded-3xl bg-gradient-to-br from-navy via-navy-700 to-petrol p-6 text-center text-white shadow-2xl shadow-navy/30 sm:p-8">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+            <Lock className="size-6 text-teal-300" aria-hidden />
+          </span>
+          <p className="mt-4 text-xl font-extrabold">{winners.length} entreprises à découvrir</p>
+          <p className="mt-2 text-sm text-white/80">
+            Leur nom, leurs marchés gagnés, leurs coordonnées et la prise de contact sont réservés aux membres. Créez votre compte gratuit en 1 minute.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/inscription" className="group inline-flex items-center gap-2 rounded-2xl bg-teal px-5 py-3 font-bold text-navy shadow-lg shadow-teal/30 transition hover:-translate-y-0.5 hover:bg-teal-400">
+              Créer mon compte gratuit <ArrowRight className="size-4 transition group-hover:translate-x-1" aria-hidden />
+            </Link>
+            <Link href={cta} className="inline-flex items-center rounded-2xl px-5 py-3 font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10">
+              J&apos;ai déjà un compte
+            </Link>
           </div>
-          <div className="mt-4 rounded-2xl bg-canvas p-3.5">
-            <p className="text-[11px] font-bold tracking-wide text-slate-400 uppercase">Dernier marché gagné</p>
-            <p className="mt-1 line-clamp-2 text-sm font-medium text-slate-700">{w.last.title}</p>
-            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-              {w.last.buyer && <span className="inline-flex items-center gap-1"><Landmark className="size-3" aria-hidden /> {w.last.buyer}</span>}
-              <span className="inline-flex items-center gap-1"><CalendarDays className="size-3" aria-hidden /> {date(w.last.date)}</span>
-            </p>
-          </div>
-          <Link
-            href={cta}
-            className="mt-4 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-navy to-petrol px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-navy/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-teal/20"
-          >
-            <Lock className="size-4 text-teal-300" aria-hidden /> Connectez-vous pour la contacter
-          </Link>
-        </li>
-      ))}
-    </ul>
+        </div>
+      </div>
+    </div>
   );
 }
 

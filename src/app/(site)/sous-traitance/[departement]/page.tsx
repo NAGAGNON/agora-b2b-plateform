@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo";
 import { DEPARTMENT_NAMES } from "@/lib/departments";
 import { SUBCONTRACT_MIN_WINNERS, getSubcontractDepartments, getSubcontractWinners } from "@/lib/queries/subcontract";
-import { DepartmentGrid, JsonLd, PublicWinnerList, SubcontractHero, SubcontractSteps, breadcrumbLd } from "@/components/subcontract/public-view";
+import { DepartmentGrid, JsonLd, PublicWinnerTeaser, SubcontractHero, SubcontractSteps, breadcrumbLd } from "@/components/subcontract/public-view";
 
 export const revalidate = 3600;
 
@@ -33,21 +33,11 @@ export default async function SubcontractDepartmentPage({ params }: Props) {
   return (
     <>
       <JsonLd data={breadcrumbLd([{ name: "Sous-traitance", path: "/sous-traitance" }, { name, path: `/sous-traitance/${dep}` }])} />
-      {winners.length > 0 && (
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-            name: `Entreprises titulaires de marchés publics de travaux en ${name}`,
-            itemListElement: winners.slice(0, 20).map((w, i) => ({ "@type": "ListItem", position: i + 1, name: w.name, url: `/titulaires/${w.key}` })),
-          }}
-        />
-      )}
       <SubcontractHero
         eyebrow={`Sous-traitance · ${name} (${dep})`}
         title={`Ils gagnent des marchés en ${name}.`}
         accent="Proposez-leur vos services."
-        intro={`Les entreprises qui ont remporté des marchés publics de travaux en ${name} ces 12 derniers mois, d'après les avis officiels. Les plus récentes et celles que vous pouvez joindre apparaissent en premier.`}
+        intro={`Les entreprises qui ont remporté des marchés publics de travaux en ${name} ces 12 derniers mois, d'après les avis officiels. Créez votre compte pour découvrir qui elles sont et leur proposer vos services.`}
         stats={[
           { icon: "building", value: winners.length, label: "entreprises" },
           { icon: "trophy", value: wins, label: "marchés gagnés" },
@@ -61,9 +51,9 @@ export default async function SubcontractDepartmentPage({ params }: Props) {
         </nav>
         {winners.length > 0 ? (
           <section aria-labelledby="titulaires">
-            <h2 id="titulaires" className="text-2xl font-extrabold text-navy">Les entreprises qui gagnent des marchés en {name}</h2>
-            <p className="mt-1 mb-5 text-sm text-slate-600">Connectez-vous pour voir leurs coordonnées, les appeler, leur écrire, ou laisser LinkPro les contacter pour vous.</p>
-            <PublicWinnerList winners={winners} cta={cta} />
+            <h2 id="titulaires" className="text-2xl font-extrabold text-navy">{winners.length} entreprises gagnent des marchés en {name}</h2>
+            <p className="mt-1 mb-5 text-sm text-slate-600">Un aperçu : le détail est réservé aux membres connectés.</p>
+            <PublicWinnerTeaser winners={winners} cta={cta} />
           </section>
         ) : (
           <p className="rounded-3xl bg-white p-6 text-slate-600 ring-1 ring-slate-200">Aucun marché de travaux attribué ces 12 derniers mois dans ce département.</p>
