@@ -10,6 +10,7 @@ import { sendDailyReportEmail } from "@/lib/daily-report-email";
 import { sendWeeklyReview } from "@/lib/weekly-review";
 import { runBoard, runBoardAlerts } from "@/lib/board";
 import { checkLaunchReadiness } from "@/lib/launch-readiness";
+import { detectReplies } from "@/lib/outreach/replies";
 
 // Rédaction du bilan complet (jusqu'à deux appels) puis envoi par e-mail
 export const maxDuration = 300;
@@ -55,9 +56,12 @@ async function run(req: Request) {
     if (comite === "alertes") {
       // Seuils du lancement payant fixés par le fondateur : alerte par e-mail quand ils sont tous atteints
       const lancement = await checkLaunchReadiness().catch((e) => (logServerError("launch readiness", e), { error: true }));
+      // Réponses aux campagnes : aussi relevées le soir et la nuit (les passages d'envoi s'arrêtent à 20 h 45),
+      // pour arrêter les relances et envoyer la page de mise en relation sans attendre le lendemain
+      const reponses = await detectReplies(createAdminClient()).catch((e) => (logServerError("outreach replies", e), { error: true }));
       const alertes = boardOn ? await runBoardAlerts() : { comite: "arrêté" };
       // Fiches synthèse : réécrites seulement à l'ouverture par un membre (plus de réécriture à l'avance)
-      return NextResponse.json({ ok: true, lancement, ...alertes });
+      return NextResponse.json({ ok: true, lancement, reponses, ...alertes });
     }
     if (comite === "matin" || comite === "soir") {
       if (!boardOn) return NextResponse.json({ ok: true, skipped: "Comité des agents arrêté (réglage board)" });

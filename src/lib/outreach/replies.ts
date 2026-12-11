@@ -182,10 +182,14 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
   if (!boost) return;
   const { data: members } = await db.from("company_members").select("user_id").eq("company_id", boost.company_id);
   const who = (prospect?.name ?? "Une entreprise").slice(0, 80);
+  // Première réponse de la campagne : on le dit au client, c'est le résultat concret de sa campagne LinkProB2B
+  const { data: campIds } = await db.from("outreach_campaigns").select("id").eq("boost_id", boost.id);
+  const { count: replyCount } = await db.from("outreach_events").select("id", { count: "exact", head: true }).eq("type", "REPLY").in("campaign_id", (campIds ?? []).map((c) => c.id));
+  const first = (replyCount ?? 0) <= 1;
   const rows = (members ?? []).map((m) => ({
     user_id: m.user_id,
     type: "campaign_reply",
-    title: negative ? `${who} a répondu : pas intéressé pour le moment` : `${who} a répondu à votre campagne`,
+    title: first ? `Première réponse à votre campagne : ${who}` : `${who} a répondu à votre campagne`,
     body: [excerpt ? `« ${excerpt.slice(0, 200)} »` : null, !negative && prospect?.email ? `Contact : ${prospect.email}.` : null, kind === "POSITIVE" ? "Nous lui avons envoyé votre page pour être mis en relation." : kind === "QUESTION" ? "Répondez-lui directement : sa réponse est aussi dans votre boîte e-mail." : null].filter(Boolean).join(" "),
     link: `/dashboard/visibilite/${boost.id}`,
   }));
@@ -193,8 +197,11 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
   // E-mail au client avec la réponse : c'est à lui de répondre (question, tarifs) ou de rappeler (intérêt)
   const { data: users } = await db.from("users").select("id, email").in("id", (members ?? []).map((m) => m.user_id));
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  const subject = kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : `${who} est intéressé(e) par votre entreprise`;
+  const subject = first
+    ? `Première réponse grâce à votre campagne LinkProB2B : ${who}`
+    : kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : `${who} est intéressé(e) par votre entreprise`;
   const lines = [
+    first ? `Bonne nouvelle : votre campagne de visibilité LinkProB2B vient d'obtenir sa première réponse.` : "",
     kind === "QUESTION" ? `${who} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.` : `${who} a répondu à votre campagne et se montre intéressé(e). Nous lui avons envoyé votre page pour la mise en relation ; le plus efficace est de l'appeler ou de lui écrire aujourd'hui.`,
     excerpt ? `Sa réponse : « ${excerpt.slice(0, 400)} »` : "",
     prospect?.email ? `Son adresse : ${prospect.email}` : "",
