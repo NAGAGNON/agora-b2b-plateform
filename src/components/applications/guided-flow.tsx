@@ -104,7 +104,10 @@ export function GuidedFlow({
   checks?: { ok: boolean; label: string }[];
 }) {
   const questions: GuidedQuestion[] = [
-    ...documents.map((doc, index) => ({ kind: "doc" as const, index, doc })),
+    // L'acte d'engagement se remplit en dernier, une fois le prix fixé : il passe après les autres pièces.
+    ...documents
+      .map((doc, index) => ({ kind: "doc" as const, index, doc }))
+      .sort((x, y) => Number(x.doc.action === "ae") - Number(y.doc.action === "ae")),
     { kind: "account" },
     { kind: "deposit" },
   ];
@@ -424,6 +427,23 @@ export function GuidedFlow({
                       </p>
                     );
                   })()}
+                  {(q.doc.action === "dc1" || q.doc.action === "dc2") && !isDone(q) && !no && (
+                    <div className="mt-3 rounded-2xl bg-teal-50 p-4 text-navy ring-1 ring-teal-200" data-testid="guided-prefilled">
+                      <p className="font-semibold">
+                        Bonne nouvelle : votre {q.doc.action === "dc1" ? "DC1" : "DC2"} est déjà pré-rempli avec votre fiche entreprise.
+                      </p>
+                      <p className="mt-1 text-sm text-slate-700">
+                        Vous n&apos;avez qu&apos;à vérifier, compléter les cases vides et signer. Quelques minutes suffisent.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => { trackCta(`guided_prefilled_${q.doc.action}`, path).catch(() => null); onForm(q.doc.action as Form); }}
+                        className="mt-3 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 font-semibold text-white"
+                      >
+                        <PenLine className="size-4" aria-hidden /> Ouvrir mon {q.doc.action === "dc1" ? "DC1" : "DC2"} pré-rempli
+                      </button>
+                    </div>
+                  )}
                   {(() => {
                     const k = docKind(q.doc.name);
                     const r = k ? reused?.[k] : undefined;
@@ -720,6 +740,23 @@ function NoDoc({
       <p className="font-semibold text-navy">
         Pas de souci, voici quoi faire :
       </p>
+      {a === "ae" && (
+        <div className="mt-1" data-testid="guided-ae-later">
+          <p className="text-sm text-slate-700">
+            C&apos;est normal à ce stade : l&apos;acte d&apos;engagement se remplit en dernier, une fois votre prix
+            fixé. Continuez, on vous le rappelle juste avant le dépôt.
+          </p>
+          <button
+            type="button"
+            onClick={onNext}
+            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white"
+            data-testid="guided-ae-continue"
+          >
+            Continuer, je le remplirai juste avant le dépôt
+          </button>
+          <p className="mt-4 text-sm font-semibold text-navy">Ou dès maintenant :</p>
+        </div>
+      )}
       {a && FORM_GUIDE[a] && (
         <div className="mt-2 rounded-xl bg-white/80 p-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="guided-form-guide">
           <p>
