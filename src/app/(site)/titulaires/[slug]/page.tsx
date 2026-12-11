@@ -118,6 +118,17 @@ export default async function WinnerPage(props: PageProps<"/titulaires/[slug]">)
                 <p className="text-sm text-slate-600">département le plus fréquent</p>
               </div>
             </section>
+            <Link
+              href={deps[0]?.value ? `/sous-traitance/${deps[0].value}` : "/sous-traitance"}
+              className="group flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-navy to-petrol p-5 text-white shadow-lg shadow-navy/20 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl"
+              data-testid="winner-subcontract-cta"
+            >
+              <span>
+                <span className="block text-xs font-bold tracking-wide text-teal-300 uppercase">Sous-traitance</span>
+                <span className="mt-1 block font-bold">Proposez vos services à {w.name} et aux entreprises qui gagnent des marchés près de chez vous</span>
+              </span>
+              <span aria-hidden className="shrink-0 text-2xl text-teal-300 transition group-hover:translate-x-1">→</span>
+            </Link>
             {years.length > 1 && (
               <p className="text-sm text-slate-600">
                 Par année : {years.map((y) => `${y.value} : ${nf.format(y.count)}`).join(" · ")}

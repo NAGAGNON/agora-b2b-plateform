@@ -3,7 +3,7 @@ import { Building2, CalendarDays, Handshake, Landmark, MailCheck, Trophy } from 
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { requireSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getOptouts } from "@/lib/queries/awards";
+import { getSubcontractWinners, type SubcontractWinner } from "@/lib/queries/subcontract";
 import { getSectorLabels } from "@/lib/queries/platform";
 import { sectorLabel } from "@/lib/constants";
 import { EmptyState } from "@/components/ui/states";
@@ -14,15 +14,7 @@ import { DEPARTMENT_NAMES } from "@/lib/departments";
 
 export const metadata = { title: "Sous-traitance" };
 
-/** Par défaut : les travaux, ceux qui sous-traitent le plus (nettoyage de chantier, second œuvre, etc.). */
-const DEFAULT_SECTORS = ["travaux-btp", "batiment-technique"];
-
-/** Il y a 12 mois, au format AAAA-MM-JJ. */
-function yearAgo() {
-  return new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-}
-
-type Winner = { key: string; name: string; count: number; last: { title: string; buyer: string | null; date: string } };
+type Winner = SubcontractWinner;
 
 /**
  * Trouver des donneurs d'ordre en sous-traitance : les entreprises qui ont remporté des marchés publics dans
@@ -50,28 +42,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
     );
   }
 
-  const since = yearAgo();
-  let q = db.from("awards").select("title, buyer_name, winners, winner_keys, published_on, sector_slug").eq("department_code", dep).gte("published_on", since).order("published_on", { ascending: false }).limit(2000);
-  q = sector ? q.eq("sector_slug", sector) : q.in("sector_slug", DEFAULT_SECTORS);
-  const [{ data: awards }, optouts] = await Promise.all([q, getOptouts()]);
-  const out = new Set(optouts);
-  const byKey = new Map<string, Winner>();
-  for (const a of awards ?? []) {
-    a.winner_keys.forEach((key, i) => {
-      if (!key || out.has(key)) return;
-      const w = byKey.get(key);
-      if (w) w.count++;
-      else byKey.set(key, { key, name: a.winners[i] ?? key, count: 1, last: { title: a.title, buyer: a.buyer_name, date: a.published_on } });
-    });
-  }
-  const winners = [...byKey.values()].sort((a, b) => b.count - a.count || b.last.date.localeCompare(a.last.date)).slice(0, 40);
-  // Coordonnées publiques des titulaires (fiche SIRENE reliée, e-mail trouvé sur leur site)
-  const keys = winners.map((w) => w.key);
-  const { data: links } = keys.length ? await db.from("award_winner_links").select("winner_key, prospect_id").in("winner_key", keys).not("prospect_id", "is", null) : { data: [] };
-  const pIds = (links ?? []).map((l) => l.prospect_id!);
-  const { data: prospects } = pIds.length ? await db.from("outreach_prospects").select("id, email, phone, website, status").in("id", pIds) : { data: [] };
-  const pById = new Map((prospects ?? []).map((p) => [p.id, p]));
-  const contactOf = new Map((links ?? []).map((l) => [l.winner_key, pById.get(l.prospect_id!)]));
+  const winners = await getSubcontractWinners(dep, sector);
   const me = company?.name ?? "notre entreprise";
   const mailtoFor = (w: Winner, email: string) => {
     const subject = `Sous-traitance : ${me} pour vos chantiers`;
@@ -80,7 +51,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
   };
   const date = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
-  const withContact = winners.filter((w) => contactOf.get(w.key)?.status === "ACTIVE" && contactOf.get(w.key)?.email).length;
+  const withContact = winners.filter((w) => w.reachable).length;
   const totalWins = winners.reduce((n, w) => n + w.count, 0);
   const depName = DEPARTMENT_NAMES[dep] ?? `département ${dep}`;
   const initials = (n: string) => n.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
@@ -128,8 +99,8 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
           </p>
           <ul className="grid gap-4 lg:grid-cols-2" data-testid="subcontract-list">
             {winners.map((w, i) => {
-              const c = contactOf.get(w.key);
-              const email = c?.status === "ACTIVE" ? c.email : null;
+              const c = w.contact;
+              const email = c?.email ?? null;
               return (
                 <li
                   key={w.key}
@@ -159,7 +130,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
                     </p>
                   </div>
                   <div className="mt-auto">
-                    <WinnerContact prospectId={c?.id ?? null} email={email} phone={c?.status === "ACTIVE" ? (c.phone ?? null) : null} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />
+                    <WinnerContact prospectId={c?.id ?? null} email={email} phone={c?.phone ?? null} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />
                   </div>
                 </li>
               );
