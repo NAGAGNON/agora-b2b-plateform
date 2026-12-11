@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Handshake } from "lucide-react";
+import { Building2, CalendarDays, Handshake, Landmark, MailCheck, Trophy } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { requireSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,6 +9,8 @@ import { sectorLabel } from "@/lib/constants";
 import { EmptyState } from "@/components/ui/states";
 import { ButtonLink } from "@/components/ui/button";
 import { WinnerContact } from "@/components/dashboard/winner-contact";
+import { SubcontractFilters } from "@/components/dashboard/subcontract-filters";
+import { DEPARTMENT_NAMES } from "@/lib/departments";
 
 export const metadata = { title: "Sous-traitance" };
 
@@ -78,29 +80,41 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
   };
   const date = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
+  const withContact = winners.filter((w) => contactOf.get(w.key)?.status === "ACTIVE" && contactOf.get(w.key)?.email).length;
+  const totalWins = winners.reduce((n, w) => n + w.count, 0);
+  const depName = DEPARTMENT_NAMES[dep] ?? `département ${dep}`;
+  const initials = (n: string) => n.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
+  const sectorsList = Object.entries(labels).sort((a, b) => a[1].localeCompare(b[1])) as [string, string][];
+
   return (
     <>
       <DashboardPageHeader
         icon={<Handshake />}
         title="Sous-traitance"
-        description="Les entreprises qui ont remporté des marchés publics près de chez vous ces 12 derniers mois. Elles ont souvent besoin de sous-traitants : proposez-leur vos services."
+        description="Les entreprises qui ont remporté des marchés publics près de chez vous. Elles cherchent souvent des sous-traitants : proposez-leur vos services."
       />
-      <form className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200" method="get">
-        <label className="text-sm font-semibold text-navy">
-          Département
-          <input name="dep" defaultValue={dep} maxLength={3} className="mt-1 block w-24 rounded-xl px-3 py-2 ring-1 ring-slate-300" />
-        </label>
-        <label className="text-sm font-semibold text-navy">
-          Métier des marchés
-          <select name="secteur" defaultValue={sector ?? ""} className="mt-1 block rounded-xl px-3 py-2 ring-1 ring-slate-300">
-            <option value="">Travaux et bâtiment</option>
-            {Object.entries(labels).sort((a, b) => a[1].localeCompare(b[1])).map(([slug, label]) => (
-              <option key={slug} value={slug}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="rounded-xl bg-navy px-4 py-2 font-semibold text-white">Afficher</button>
-      </form>
+      <section className="relative mb-6 animate-rise overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-navy-700 to-petrol p-6 text-white shadow-xl shadow-navy/20 sm:p-8">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 animate-aurora rounded-full bg-teal/30 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-64 animate-aurora rounded-full bg-electric/25 blur-3xl" />
+        <p className="relative text-xs font-bold tracking-[0.2em] text-teal-300 uppercase">{depName} · 12 derniers mois</p>
+        <h2 className="relative mt-2 max-w-xl text-2xl leading-tight font-extrabold sm:text-3xl">
+          Des entreprises gagnent des marchés près de chez vous. <span className="text-teal-300">Travaillez avec elles.</span>
+        </h2>
+        <dl className="relative mt-6 grid grid-cols-3 gap-3">
+          {[
+            { icon: Building2, value: winners.length, label: "entreprises" },
+            { icon: Trophy, value: totalWins, label: "marchés gagnés" },
+            { icon: MailCheck, value: withContact, label: "joignables" },
+          ].map(({ icon: Icon, value, label }) => (
+            <div key={label} className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur sm:p-4">
+              <Icon className="size-4 text-teal-300" aria-hidden />
+              <dd className="mt-2 text-2xl font-extrabold tabular-nums sm:text-3xl">{value}</dd>
+              <dt className="text-xs text-white/70 sm:text-sm">{label}</dt>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <SubcontractFilters dep={dep} sector={sector} sectors={sectorsList} />
       {winners.length === 0 ? (
         <EmptyState
           icon={<Handshake className="size-6" aria-hidden />}
@@ -109,38 +123,60 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
         />
       ) : (
         <>
-          <p className="mb-3 text-sm text-slate-600" data-testid="subcontract-count">
-            {winners.length} entreprise{winners.length > 1 ? "s" : ""} ·{" "}
-            {sector ? sectorLabel(sector, labels) : "travaux et bâtiment"} · département {dep}
+          <p className="mb-4 text-sm font-semibold text-slate-500" data-testid="subcontract-count">
+            {winners.length} entreprise{winners.length > 1 ? "s" : ""} · {sector ? sectorLabel(sector, labels) : "travaux et bâtiment"} · {depName}
           </p>
-          <ul className="grid gap-3 sm:grid-cols-2" data-testid="subcontract-list">
-            {winners.map((w) => (
-              <li key={w.key} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-                <Link href={`/titulaires/${w.key}`} className="font-semibold text-navy hover:underline">{w.name}</Link>
-                <p className="text-sm font-semibold text-teal-700">
-                  {w.count} marché{w.count > 1 ? "s" : ""} remporté{w.count > 1 ? "s" : ""} en 12 mois
-                </p>
-                <p className="mt-1 line-clamp-2 text-sm text-slate-600">Dernier : {w.last.title}</p>
-                <p className="text-xs text-slate-500">
-                  {w.last.buyer ? `${w.last.buyer} · ` : ""}{date(w.last.date)}
-                </p>
-                {(() => {
-                  const c = contactOf.get(w.key);
-                  const email = c?.status === "ACTIVE" ? c.email : null;
-                  return <WinnerContact prospectId={c?.id ?? null} email={email} phone={c?.status === "ACTIVE" ? (c.phone ?? null) : null} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />;
-                })()}
-              </li>
-            ))}
+          <ul className="grid gap-4 lg:grid-cols-2" data-testid="subcontract-list">
+            {winners.map((w, i) => {
+              const c = contactOf.get(w.key);
+              const email = c?.status === "ACTIVE" ? c.email : null;
+              return (
+                <li
+                  key={w.key}
+                  style={{ animationDelay: `${Math.min(i, 10) * 60}ms` }}
+                  className="group relative flex animate-rise flex-col rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy/10 hover:ring-teal/40"
+                >
+                  <div className="flex items-start gap-3">
+                    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-sm font-extrabold text-white shadow-lg shadow-teal/25 transition duration-300 group-hover:scale-105 group-hover:rotate-3">
+                      {initials(w.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/titulaires/${w.key}`} className="line-clamp-2 font-bold text-navy hover:text-teal-700">{w.name}</Link>
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal/25">
+                        <Trophy className="size-3" aria-hidden />
+                        {w.count} marché{w.count > 1 ? "s" : ""} remporté{w.count > 1 ? "s" : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-4 rounded-2xl bg-canvas p-3.5">
+                    <p className="text-[11px] font-bold tracking-wide text-slate-400 uppercase">Dernier marché gagné</p>
+                    <p className="mt-1 line-clamp-2 text-sm font-medium text-slate-700">{w.last.title}</p>
+                    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                      {w.last.buyer && (
+                        <span className="inline-flex items-center gap-1"><Landmark className="size-3" aria-hidden /> {w.last.buyer}</span>
+                      )}
+                      <span className="inline-flex items-center gap-1"><CalendarDays className="size-3" aria-hidden /> {date(w.last.date)}</span>
+                    </p>
+                  </div>
+                  <div className="mt-auto">
+                    <WinnerContact prospectId={c?.id ?? null} email={email} phone={c?.status === "ACTIVE" ? (c.phone ?? null) : null} website={c?.website ?? null} mailto={email ? mailtoFor(w, email) : null} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-          <div className="mt-6 rounded-2xl bg-teal-50/60 p-4 text-sm text-slate-700 ring-1 ring-teal/30">
-            <p className="font-semibold text-navy">Deux façons de les contacter</p>
-            <p className="mt-1">
-              <strong>Appeler</strong> ou <strong>Contacter par e-mail</strong> : votre messagerie s&apos;ouvre avec un message prêt, qui cite le marché
-              remporté ; complétez la phrase sur ce que vous faites. <strong>Envoyer en passant par LinkPro</strong> :
-              l&apos;entreprise est ajoutée à votre{" "}
-              <Link href="/dashboard/visibilite" className="font-semibold text-teal-700 underline">campagne de visibilité</Link>{" "}
-              et reçoit votre présentation, avec les relances prévues.
-            </p>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-3xl bg-white p-5 ring-1 ring-slate-200">
+              <p className="flex items-center gap-2 font-bold text-navy"><MailCheck className="size-4 text-teal-600" aria-hidden /> Vous les contactez</p>
+              <p className="mt-1 text-sm text-slate-600">« Appeler » ou « Contacter par e-mail » : votre messagerie s&apos;ouvre avec un message prêt, qui cite le marché remporté. Ajoutez une phrase sur ce que vous faites.</p>
+            </div>
+            <div className="rounded-3xl bg-gradient-to-br from-teal-50 to-sky p-5 ring-1 ring-teal/30">
+              <p className="flex items-center gap-2 font-bold text-navy"><Handshake className="size-4 text-teal-600" aria-hidden /> LinkPro les contacte pour vous</p>
+              <p className="mt-1 text-sm text-slate-600">
+                L&apos;entreprise reçoit votre présentation via votre{" "}
+                <Link href="/dashboard/visibilite" className="font-semibold text-teal-700 underline">campagne de visibilité</Link>, avec les relances prévues.
+              </p>
+            </div>
           </div>
         </>
       )}
