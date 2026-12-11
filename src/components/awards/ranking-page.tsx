@@ -6,6 +6,8 @@ import { AwardList } from "@/components/awards/award-list";
 import { AlertLeadForm } from "@/components/alert-lead-form";
 import { REGIONS } from "@/lib/geo";
 import type { AwardItem, TopWinner } from "@/lib/queries/awards";
+import { getSession } from "@/lib/auth";
+import { MembersTeaser } from "@/components/awards/members-teaser";
 
 const nf = new Intl.NumberFormat("fr-FR");
 
@@ -13,7 +15,7 @@ const nf = new Intl.NumberFormat("fr-FR");
  * Classement « qui gagne les marchés publics de [métier] en [région] » : calculé uniquement sur les avis
  * d'attribution publiés au BOAMP sur 12 mois (aucun chiffre inventé), suivi des derniers marchés attribués.
  */
-export function RankingPage({
+export async function RankingPage({
   heading,
   intro,
   crumbs,
@@ -35,6 +37,12 @@ export function RankingPage({
   links: { href: string; label: string }[];
 }) {
   const path = crumbs.at(-1)!.path;
+  // Visiteurs non connectés : aperçu du classement et des derniers marchés, le reste réservé aux membres
+  const member = Boolean(await getSession());
+  const allWinners = winners;
+  const allLatest = latest;
+  winners = member ? winners : winners.slice(0, 5);
+  latest = member ? latest : latest.slice(0, 3);
   return (
     <>
       <JsonLd data={breadcrumbLd(crumbs)} />
@@ -89,6 +97,7 @@ export function RankingPage({
                     </li>
                   ))}
                 </ol>
+                {!member && <MembersTeaser hidden={allWinners.length - winners.length} what="entreprises du classement" next={path} />}
                 <p className="mt-2 text-xs text-slate-500">Classement calculé sur les avis d&apos;attribution publiés au BOAMP (données publiques). Les entrepreneurs individuels n&apos;y figurent pas.</p>
               </section>
             )}
@@ -98,6 +107,7 @@ export function RankingPage({
                   Derniers marchés attribués
                 </h2>
                 <AwardList awards={latest} />
+                {!member && <MembersTeaser hidden={allLatest.length - latest.length} what="marchés attribués" next={path} />}
               </section>
             )}
           </div>
