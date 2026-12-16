@@ -158,4 +158,88 @@ export const GUIDES: Guide[] = [
       { heading: "Bon à savoir", bullets: ["C'est gratuit et en ligne tout de suite, pour 60 jours, prolongeable.", "Pas de téléphone ni d'e-mail dans le texte : les échanges passent par la messagerie, vous êtes prévenu par e-mail.", "Vous pouvez annoncer jusqu'à 5 disponibilités en même temps."] },
     ],
   },
+
+  {
+    slug: "appels-d-offres-micro-entreprise",
+    title: "Répondre à un appel d'offres quand on est micro-entreprise ou artisan seul",
+    description: "Oui, une micro-entreprise peut gagner des marchés publics. Lesquels viser, quelles pièces préparer, et comment se faire aider pour un premier dossier.",
+    audience: "Fournisseurs",
+    sections: [
+      { heading: "Une petite entreprise peut gagner un marché public", paragraphs: ["Aucune règle n'interdit à une micro-entreprise ou à un artisan seul de répondre. Les acheteurs publics découpent souvent leurs marchés en lots (par métier ou par zone) justement pour que les petites entreprises puissent candidater.", "Ce qui compte : que vous ayez les moyens de faire le travail demandé, dans les délais, et que votre dossier soit complet."] },
+      { heading: "Les marchés à viser en premier", bullets: ["Les marchés à procédure adaptée (MAPA) : les montants sont plus petits et les dossiers plus simples.", "Les lots proches de chez vous : l'acheteur apprécie la réactivité d'une entreprise locale.", "Les marchés de votre métier exact, plutôt que des marchés qui demandent plusieurs métiers à la fois.", "Les consultations où le prix compte beaucoup dans la note : une petite structure a souvent moins de frais."] },
+      { heading: "Les pièces à préparer une fois pour toutes", bullets: ["Un extrait Kbis ou un avis de situation au répertoire SIRENE de moins de 3 mois.", "L'attestation de vigilance URSSAF de moins de 6 mois et l'attestation de régularité fiscale.", "Votre attestation d'assurance responsabilité civile professionnelle (et décennale pour le bâtiment).", "Les formulaires DC1 et DC2 (ou le DUME), qui présentent votre entreprise.", "Quelques références : chantiers ou prestations déjà réalisés, avec photos si possible."] },
+      { heading: "Si le marché est trop gros pour vous", paragraphs: ["Deux solutions : vous associer avec d'autres entreprises (groupement), ou proposer vos services en sous-traitance à l'entreprise qui a gagné le marché. Les entreprises qui remportent des marchés publics cherchent souvent des sous-traitants près des chantiers."] },
+      { heading: "Se faire guider", paragraphs: ["Sur LinkProB2B, le bouton « Je postule » de chaque appel d'offres vous guide pièce par pièce : ce que vous avez déjà, ce qui manque, et comment l'obtenir. La recherche des offres et l'inscription sont gratuites."] },
+    ],
+    faq: [
+      { question: "Une micro-entreprise peut-elle répondre à un appel d'offres public ?", answer: "Oui. Aucune taille minimale n'est exigée par la loi. L'acheteur vérifie seulement que vous avez les capacités nécessaires pour réaliser le marché, et il peut fixer des niveaux minimaux de chiffre d'affaires ou d'expérience, indiqués dans l'avis." },
+      { question: "Faut-il un chiffre d'affaires minimum ?", answer: "Seulement si l'avis le demande. Quand c'est le cas, le niveau exigé est écrit dans le règlement de consultation. Beaucoup de petits marchés n'en demandent pas." },
+      { question: "Que faire si je n'ai pas de références ?", answer: "Présentez vos chantiers ou prestations privés, votre expérience passée de salarié dans le métier, et vos moyens (matériel, qualifications). Une entreprise récente peut être retenue si son offre est claire et complète." },
+    ],
+  },
+  {
+    slug: "dc1-dc2-acte-d-engagement",
+    title: "DC1, DC2, acte d'engagement : à quoi servent ces formulaires et comment les remplir",
+    description: "Les trois documents que l'on vous demande presque toujours dans un marché public, expliqués simplement, avec les erreurs à éviter.",
+    audience: "Fournisseurs",
+    sections: [
+      { heading: "Le DC1 : la lettre de candidature", paragraphs: ["Le DC1 dit qui candidate : votre entreprise seule ou un groupement, pour quel marché et quel lot. Vous y déclarez aussi sur l'honneur que vous n'êtes pas dans un cas d'interdiction de soumissionner (condamnations, impôts et cotisations non payés…)."] },
+      { heading: "Le DC2 : la présentation de votre entreprise", paragraphs: ["Le DC2 décrit votre entreprise : identité, forme juridique, chiffre d'affaires des dernières années, effectifs, moyens. Il sert à l'acheteur pour vérifier que vous avez la capacité de faire le travail."] },
+      { heading: "L'acte d'engagement : votre signature sur le prix", paragraphs: ["L'acte d'engagement (souvent appelé AE ou ATTRI1) est le document par lequel vous vous engagez sur votre offre et votre prix. Une fois signé par l'acheteur, il devient le contrat. Il est en général demandé au candidat retenu, parfois dès la remise de l'offre."] },
+      { heading: "Où trouver les formulaires", bullets: ["Les modèles DC1, DC2 et ATTRI1 sont disponibles gratuitement sur le site economie.gouv.fr (rubrique de la Direction des affaires juridiques).", "Certains acheteurs fournissent leur propre modèle dans le dossier de consultation : utilisez alors le leur.", "Le DUME (document unique de marché européen) peut remplacer le DC1 et le DC2."] },
+      { heading: "Les erreurs qui font écarter un dossier", bullets: ["Un formulaire non signé quand la signature est exigée.", "Le mauvais numéro de lot.", "Un chiffre d'affaires différent entre le DC2 et vos autres pièces.", "Un acte d'engagement dont le prix ne correspond pas au bordereau des prix."] },
+    ],
+    faq: [
+      { question: "Le DC1 et le DC2 sont-ils obligatoires ?", answer: "Non, ce ne sont pas des formulaires obligatoires en eux-mêmes, mais l'acheteur doit recevoir les informations qu'ils contiennent. La plupart des acheteurs les demandent, ou acceptent le DUME à la place." },
+      { question: "Faut-il une signature électronique ?", answer: "Pas toujours. Le règlement de consultation précise si une signature est exigée et sous quelle forme. Pour l'acte d'engagement du candidat retenu, une signature électronique est souvent demandée." },
+      { question: "Où télécharger le DC1 et le DC2 ?", answer: "Sur le site du ministère de l'Économie (economie.gouv.fr), gratuitement, en version Word. Vérifiez d'abord si le dossier de consultation contient un modèle propre à l'acheteur." },
+    ],
+  },
+  {
+    slug: "sous-traitance-marches-publics",
+    title: "Devenir sous-traitant sur un marché public : trouver les entreprises qui gagnent",
+    description: "Les entreprises qui remportent des marchés publics ont souvent besoin de sous-traitants. Comment les identifier, les contacter et être payé directement.",
+    audience: "Fournisseurs",
+    sections: [
+      { heading: "Pourquoi la sous-traitance est une bonne porte d'entrée", paragraphs: ["Répondre seul à un gros marché demande des moyens et des références. Travailler pour l'entreprise qui l'a gagné permet de participer au chantier sans monter un dossier complet, et de se constituer des références publiques."] },
+      { heading: "Trouver les entreprises qui gagnent des marchés", bullets: ["Les avis d'attribution sont publics : ils sont publiés au BOAMP et dans les données essentielles des marchés publics (DECP).", "Ils donnent le nom de l'entreprise retenue, l'acheteur, l'objet du marché et la date.", "Sur LinkProB2B, la page Sous-traitance regroupe ces entreprises par département, les plus récentes et les plus faciles à joindre en premier."] },
+      { heading: "Comment les contacter", bullets: ["Contactez-les juste après l'attribution : c'est le moment où elles organisent le chantier.", "Présentez un service précis lié au marché (par exemple le nettoyage de fin de chantier pour un marché de travaux).", "Donnez votre zone d'intervention, vos disponibilités et vos assurances."] },
+      { heading: "Être payé directement par l'acheteur", paragraphs: ["Pour un marché public, le sous-traitant doit être déclaré à l'acheteur et accepté par lui (formulaire DC4). Au-delà de 600 € TTC, le sous-traitant accepté est payé directement par l'acheteur public : c'est le paiement direct, une vraie sécurité."] },
+    ],
+    faq: [
+      { question: "Comment savoir quelle entreprise a gagné un marché public ?", answer: "En consultant l'avis d'attribution, publié au BOAMP pour les marchés importants, et dans les données essentielles des marchés publics. LinkProB2B regroupe ces résultats par entreprise, par métier et par département." },
+      { question: "Qu'est-ce que le formulaire DC4 ?", answer: "C'est la déclaration de sous-traitance. L'entreprise titulaire la remplit pour présenter son sous-traitant à l'acheteur, qui l'accepte et agrée ses conditions de paiement." },
+      { question: "Le sous-traitant est-il payé par l'acheteur public ?", answer: "Oui, s'il a été accepté et que le montant sous-traité dépasse 600 € TTC : il bénéficie alors du paiement direct par l'acheteur." },
+    ],
+  },
+  {
+    slug: "appels-d-offres-nettoyage",
+    title: "Appels d'offres de nettoyage : où les trouver et comment les gagner",
+    description: "Nettoyage de bureaux, de bâtiments publics, de vitres ou de fin de chantier : où sont publiés ces marchés, ce que l'acheteur regarde, et les pièces à préparer.",
+    audience: "Fournisseurs",
+    sections: [
+      { heading: "Qui achète du nettoyage", paragraphs: ["Mairies, intercommunalités, écoles, collèges et lycées, hôpitaux, offices HLM, établissements publics : le nettoyage des locaux est l'un des besoins les plus réguliers des acheteurs publics, et il revient à chaque fin de contrat (souvent tous les 1 à 4 ans)."] },
+      { heading: "Ce que l'acheteur regarde", bullets: ["Le prix, souvent calculé à partir d'un nombre d'heures ou de passages.", "Votre méthode : fréquence, organisation des équipes, produits utilisés, contrôle qualité.", "Vos moyens humains : nombre d'agents, encadrement, remplacements en cas d'absence.", "Les produits respectueux de l'environnement, de plus en plus notés."] },
+      { heading: "Les pièces à préparer", bullets: ["Les pièces administratives habituelles (Kbis, URSSAF, impôts, assurance).", "Une note méthodologique (mémoire technique) qui décrit votre organisation pour ce site.", "Le bordereau des prix ou la décomposition du prix, rempli avec soin.", "La reprise du personnel : vérifiez si la convention collective de la propreté impose de reprendre les salariés du prestataire précédent."] },
+      { heading: "Trouver les offres de votre zone", paragraphs: ["Sur LinkProB2B, la page des appels d'offres de nettoyage et propreté se filtre par région et département, et une alerte gratuite vous envoie chaque matin les nouvelles offres. La page Sous-traitance montre aussi les entreprises qui gagnent des marchés de travaux près de chez vous, à qui proposer le nettoyage de fin de chantier."] },
+    ],
+    faq: [
+      { question: "Où trouver des appels d'offres de nettoyage près de chez moi ?", answer: "Au BOAMP, sur les profils d'acheteurs des collectivités et sur LinkProB2B, qui regroupe ces annonces chaque jour par métier et par département, avec une alerte gratuite par e-mail." },
+      { question: "Faut-il reprendre le personnel du précédent prestataire ?", answer: "Souvent oui : la convention collective des entreprises de propreté prévoit, sous conditions, la reprise des salariés affectés au site. L'avis ou le dossier de consultation donne la liste du personnel concerné." },
+    ],
+  },
+  {
+    slug: "appels-d-offres-gratuits",
+    title: "Trouver des appels d'offres gratuitement : les sources fiables",
+    description: "Toutes les annonces de marchés publics sont publiques et gratuites. Voici où les lire, et comment les recevoir sans payer d'abonnement.",
+    audience: "Fournisseurs",
+    sections: [
+      { heading: "Les annonces publiques sont gratuites", paragraphs: ["Les avis de marchés publics doivent être publiés et accessibles à tous. Vous n'avez donc pas besoin de payer pour les lire : ce qui est payant, ce sont les services qui les trient, les expliquent et vous aident à répondre."] },
+      { heading: "Les sources officielles", bullets: ["Le BOAMP (boamp.fr) pour les marchés des acheteurs français.", "Le journal officiel de l'Union européenne (TED) pour les marchés les plus importants.", "Les profils d'acheteurs (plateformes de dématérialisation) où l'on télécharge les dossiers.", "Les journaux d'annonces légales pour certains marchés locaux."] },
+      { heading: "Les recevoir au même endroit", paragraphs: ["LinkProB2B rassemble chaque jour les annonces du BOAMP et de TED, les classe par métier et par département, et renvoie toujours vers l'annonce officielle. La recherche et une alerte par e-mail sont gratuites."] },
+    ],
+    faq: [
+      { question: "Existe-t-il un site gratuit pour trouver des appels d'offres ?", answer: "Oui : le BOAMP est gratuit et officiel. LinkProB2B est aussi gratuit pour rechercher les offres de votre métier et recevoir une alerte par e-mail, avec des formules payantes pour aller plus loin." },
+    ],
+  },
 ];

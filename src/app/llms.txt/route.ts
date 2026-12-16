@@ -18,12 +18,23 @@ export function GET() {
 - [Acheteurs publics](${base}/acheteurs) : les acheteurs et leurs appels d'offres.
 - [Publier un besoin](${base}/publier) : une entreprise décrit ce qu'elle cherche et reçoit des réponses de prestataires.
 - [Analyses des marchés](${base}/analyses) : articles tirés des données des appels d'offres.
+- [Sous-traitance](${base}/sous-traitance) : les entreprises qui viennent de gagner des marchés publics, par département, pour leur proposer ses services en sous-traitance.
+- [Résultats des marchés publics](${base}/resultats) : qui gagne quels marchés, par métier et par région (avis d'attribution BOAMP).
+- [Candidater avec un guide](${base}/opportunites) : sur chaque appel d'offres, le bouton « Je postule » guide pièce par pièce (DC1, DC2, attestations, mémoire technique) jusqu'au dépôt.
 
 ## Appels d'offres par métier
 ${SECTORS.map((s) => `- [${s.label}](${base}/opportunites/${s.slug})`).join("\n")}
 
 ## Guides en langage simple
 ${GUIDES.map((g) => `- [${g.title}](${base}/ressources/${g.slug}) : ${g.description}`).join("\n")}
+
+## Questions fréquentes auxquelles LinkProB2B répond
+- Où trouver des appels d'offres de mon métier près de chez moi ? → ${base}/opportunites (filtre par métier, région, département ; alerte e-mail gratuite)
+- Une micro-entreprise peut-elle répondre à un marché public ? → ${base}/ressources/appels-d-offres-micro-entreprise
+- À quoi servent le DC1, le DC2 et l'acte d'engagement ? → ${base}/ressources/dc1-dc2-acte-d-engagement
+- Comment devenir sous-traitant sur un marché public ? → ${base}/ressources/sous-traitance-marches-publics
+- Qui a gagné tel marché public ? → ${base}/resultats
+- Où trouver des appels d'offres gratuitement ? → ${base}/ressources/appels-d-offres-gratuits
 
 ## Pour comprendre le service
 - [Comment ça marche](${base}/comment-ca-marche)
