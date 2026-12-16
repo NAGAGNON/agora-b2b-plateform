@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Quota de fiches détaillées atteint (Gratuit 10 / Pro 100 par mois) : on montre l'essentiel et l'offre supérieure. */
+/** Quota de fiches détaillées atteint (Gratuit 5 / Pro 100 par mois) : on montre l'essentiel et l'offre supérieure. */
 export function OfferQuotaWall({ title, buyer, deadline, used, limit, plan }: {
   title: string; buyer: string | null; deadline: string | null; used: number; limit: number; plan: string;
 }) {

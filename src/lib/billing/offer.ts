@@ -39,7 +39,7 @@ export const OFFER_PLANS: OfferPlan[] = [
     pitch: "Pour découvrir : trouver les appels d'offres de votre métier et essayer le parcours sur une ou deux candidatures.",
     includes: [
       `${FREE_CREDITS} candidatures par mois`,
-      "10 fiches d'offres détaillées par mois (recherche et liste sans limite)",
+      "5 fiches d'offres détaillées par mois (recherche et liste sans limite)",
       "Le résumé « En bref » de chaque appel d'offres",
       "Votre note de compatibilité avec chaque offre (le détail est réservé à Pro)",
       "1 alerte : les nouvelles offres de votre métier chaque matin",
