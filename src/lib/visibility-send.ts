@@ -6,6 +6,7 @@ import { loadSettings } from "@/lib/outreach/data";
 import type { PresentedCompany } from "@/lib/outreach/data";
 import { logServerError } from "@/lib/errors";
 import { senderPerson } from "@/lib/outreach/sender-person";
+import { prettyName } from "@/lib/outreach/names";
 
 type Db = ReturnType<typeof createAdminClient>;
 /** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne (seules les relances de la séquence). */
@@ -148,7 +149,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
         reasons: ["Ciblage choisi par l'entreprise présentée"],
         status: "PENDING",
         variant: pickVariant(),
-        subject: `${co?.name ?? "Une entreprise"} pour ${nameOf.get(p.id) ?? "votre entreprise"}`.slice(0, 200),
+        subject: `${co?.name ? prettyName(co.name) : "Une entreprise"} pour ${nameOf.get(p.id) ? prettyName(nameOf.get(p.id)) : "votre entreprise"}`.slice(0, 200),
       }));
       const { error: insErr } = await db.from("outreach_recipients").upsert(rows, { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true });
       if (insErr) throw insErr;
