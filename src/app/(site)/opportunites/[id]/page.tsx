@@ -52,6 +52,7 @@ import { ShareLinks } from "@/components/share-links";
 import { cookies, headers } from "next/headers";
 import { OfferAccessGate } from "@/components/opportunities/offer-access-gate";
 import { OfferChoices } from "@/components/opportunities/offer-choices";
+import { OfficialLink } from "@/components/opportunities/official-link";
 import { PartnerNudge } from "@/components/applications/partner-nudge";
 import { CERESIO } from "@/lib/partners";
 import { logoUrl } from "@/lib/storage-urls";
@@ -603,9 +604,14 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       part="main"
                     />
                     {source?.original_url && (
-                      <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy" data-testid="official-link">
-                        Voir l&apos;annonce officielle <ExternalLink className="size-4" aria-hidden />
-                      </a>
+                      <OfficialLink
+                        opportunityId={o.id}
+                        started={Boolean(pipeline?.data)}
+                        saved={Boolean(fav?.data)}
+                        signedIn={Boolean(session)}
+                        applyHref={!session ? `/inscription?suite=${encodeURIComponent(`/opportunites/${o.id}`)}` : !session.activeCompany ? "/onboarding/entreprise" : `/dashboard/candidatures/${o.id}`}
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy"
+                      />
                     )}
                   </>
                 ) : source?.original_url ? (
@@ -715,9 +721,14 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       declined={prompt?.data?.answer === "NOT_FOR_ME"}
                     />
                     {source?.original_url && (
-                      <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy" data-testid="official-link">
-                        Voir l&apos;annonce officielle <ExternalLink className="size-4" aria-hidden />
-                      </a>
+                      <OfficialLink
+                        opportunityId={o.id}
+                        started={Boolean(pipeline?.data)}
+                        saved={Boolean(fav?.data)}
+                        signedIn={Boolean(session)}
+                        applyHref={!session ? `/inscription?suite=${encodeURIComponent(`/opportunites/${o.id}`)}` : !session.activeCompany ? "/onboarding/entreprise" : `/dashboard/candidatures/${o.id}`}
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-base font-semibold text-navy ring-2 ring-slate-300 transition hover:ring-navy"
+                      />
                     )}
                   </>
                 ) : source?.original_url ? (
