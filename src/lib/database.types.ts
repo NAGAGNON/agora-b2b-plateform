@@ -29,6 +29,12 @@ export type Database = {
                   Update: { "id"?: number,"user_id"?: string | null,"company_id"?: string | null,"conversation_id"?: string | null,"kind"?: string,"reason"?: string | null,"created_at"?: string }
                   Relationships: []
                 },
+            "linkedin_steps": {
+                  Row: { "id": string,"boost_id": string,"recipient_id": string,"stage": string,"due_at": string,"profile_url": string | null,"invited_at": string | null,"accepted_at": string | null,"messaged_at": string | null,"followed_up_at": string | null,"replied_at": string | null,"updated_by": string | null,"created_at": string,"updated_at": string }
+                  Insert: { "id"?: string,"boost_id": string,"recipient_id": string,"stage"?: string,"due_at"?: string,"profile_url"?: string | null,"invited_at"?: string | null,"accepted_at"?: string | null,"messaged_at"?: string | null,"followed_up_at"?: string | null,"replied_at"?: string | null,"updated_by"?: string | null,"created_at"?: string,"updated_at"?: string }
+                  Update: { "id"?: string,"boost_id"?: string,"recipient_id"?: string,"stage"?: string,"due_at"?: string,"profile_url"?: string | null,"invited_at"?: string | null,"accepted_at"?: string | null,"messaged_at"?: string | null,"followed_up_at"?: string | null,"replied_at"?: string | null,"updated_by"?: string | null,"created_at"?: string,"updated_at"?: string }
+                  Relationships: []
+                },
             "guided_progress": {
                   Row: { "id": number,"user_id": string,"company_id": string | null,"opportunity_id": string,"pos": number,"total": number,"label": string,"action": string,"created_at": string }
                   Insert: { "id"?: number,"user_id": string,"company_id"?: string | null,"opportunity_id": string,"pos": number,"total": number,"label": string,"action": string,"created_at"?: string }

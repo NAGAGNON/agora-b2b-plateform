@@ -27,7 +27,14 @@ export type FollowUp = {
   phone: string | null;
   viewedAt: string;
   website?: string | null;
+  /** Fiche de contexte avant un appel : activité, marchés publics gagnés (rien d'inventé) */
+  activity?: string | null;
+  awards?: number;
+  meeting?: boolean;
 };
+
+/** Entonnoir de la campagne (méthode lemlist) : de l'entreprise contactée au rendez-vous. */
+export type Funnel = { contacted: number; delivered: number; clicked: number; replied: number; introductions: number; meetings: number };
 
 export type CampaignReport = {
   presented: Presented[];
@@ -42,6 +49,7 @@ export type CampaignReport = {
   later: number;
   /** Ont répondu à l'e-mail de la campagne (hors réponses automatiques), la plus récente d'abord */
   replies?: FollowUp[];
+  funnel?: Funnel;
 };
 
 /** Tout ce que la campagne a fait, depuis son démarrage (ou depuis une date), à partir des données réelles. */
@@ -92,7 +100,7 @@ export async function campaignReport(
     prospectIds.length
       ? db
           .from("outreach_prospects")
-          .select("id, name, city, email, website")
+          .select("id, name, city, email, website, phone, naf_label, activity, public_awards_count")
           .in("id", prospectIds)
       : Promise.resolve({
           data: [] as {
@@ -101,12 +109,16 @@ export async function campaignReport(
             city: string | null;
             email: string | null;
             website: string | null;
+            phone: string | null;
+            naf_label: string | null;
+            activity: string | null;
+            public_awards_count: number | null;
           }[],
         }),
     camp && prospectIds.length
       ? db
           .from("outreach_recipients")
-          .select("prospect_id, opened_at, clicked_at, replied_at")
+          .select("prospect_id, opened_at, clicked_at, replied_at, converted_at, status")
           .eq("campaign_id", camp.id)
           .in("prospect_id", prospectIds)
       : Promise.resolve({
@@ -115,6 +127,8 @@ export async function campaignReport(
             opened_at: string | null;
             clicked_at: string | null;
             replied_at: string | null;
+            converted_at: string | null;
+            status: string;
           }[],
         }),
   ]);
@@ -171,9 +185,12 @@ export async function campaignReport(
         name: p.name ?? "Entreprise",
         city: p.city ?? null,
         email: p.email.toLowerCase(),
-        phone: null,
         viewedAt: r.clicked_at,
+        phone: p.phone ?? null,
         website: p.website ?? null,
+        activity: p.activity ?? p.naf_label ?? null,
+        awards: p.public_awards_count ?? 0,
+        meeting: Boolean(r.converted_at),
       });
   }
   followUps.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
@@ -185,9 +202,12 @@ export async function campaignReport(
         name: p.name ?? "Entreprise",
         city: p.city ?? null,
         email: p.email.toLowerCase(),
-        phone: null,
         viewedAt: r.replied_at,
+        phone: p.phone ?? null,
         website: p.website ?? null,
+        activity: p.activity ?? p.naf_label ?? null,
+        awards: p.public_awards_count ?? 0,
+        meeting: Boolean(r.converted_at),
       });
   }
   replies.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
@@ -229,6 +249,14 @@ export async function campaignReport(
     introductions: introductions ?? 0,
     later,
     replies,
+    funnel: {
+      contacted: presented.filter((p) => p.channel === "PROSPECT").length,
+      delivered: (recips ?? []).filter((r) => !["FAILED", "BOUNCED", "PENDING", "QUEUED", "SENDING", "EXCLUDED"].includes(r.status)).length,
+      clicked: (recips ?? []).filter((r) => r.clicked_at).length,
+      replied: (recips ?? []).filter((r) => r.replied_at).length,
+      introductions: introductions ?? 0,
+      meetings: (recips ?? []).filter((r) => r.converted_at).length,
+    },
   };
 }
 
@@ -282,6 +310,9 @@ export function interpret(r: CampaignReport): string[] {
     out.push(
       `${(Math.round((r.clicked / n) * 1000) / 10).toLocaleString("fr-FR")} % des entreprises présentées ont ouvert votre fiche (${r.clicked} sur ${n}).`,
     );
+  const meetings = r.funnel?.meetings ?? 0;
+  if (meetings)
+    out.push(`${meetings > 1 ? `${meetings} rendez-vous obtenus` : "Un rendez-vous obtenu"} grâce à cette campagne.`);
   if (r.followUps.length)
     out.push(
       "Les entreprises qui ont ouvert votre fiche sans écrire s'y intéressent : c'est le bon moment pour un court e-mail de votre part.",
