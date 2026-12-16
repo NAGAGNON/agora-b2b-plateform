@@ -7,6 +7,7 @@ import {
   Mail,
   Eye,
   MessageSquare,
+  Phone,
   Users,
 } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
@@ -268,6 +269,17 @@ export default async function MyCampaignPage(
                     })}{" "}
                     · <span className="break-all">{f.email}</span>
                   </p>
+                  {(f.activity || (f.awards ?? 0) > 0) && (
+                    <p className="mt-0.5 text-xs text-slate-600" data-testid="contact-context">
+                      {f.activity ? <span>{f.activity}</span> : null}
+                      {f.activity && (f.awards ?? 0) > 0 ? " · " : null}
+                      {(f.awards ?? 0) > 0 ? (
+                        <strong className="font-semibold text-teal-700">
+                          {f.awards} marché{(f.awards ?? 0) > 1 ? "s" : ""} public{(f.awards ?? 0) > 1 ? "s" : ""} gagné{(f.awards ?? 0) > 1 ? "s" : ""}
+                        </strong>
+                      ) : null}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a
@@ -298,11 +310,48 @@ export default async function MyCampaignPage(
                       Site et téléphone
                     </a>
                   ) : null}
-                  <MeetingButton boostId={b.id} email={f.email} />
+                  {f.phone ? (
+                    <a
+                      href={`tel:${f.phone.replace(/[^\d+]/g, "")}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                    >
+                      <Phone className="size-4" aria-hidden /> Appeler
+                    </a>
+                  ) : null}
+                  <MeetingButton boostId={b.id} email={f.email} done={f.meeting} />
                 </div>
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {report.funnel && report.funnel.contacted > 0 && (
+        <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200" aria-labelledby="entonnoir" data-testid="campaign-funnel">
+          <h2 id="entonnoir" className="font-heading text-lg font-extrabold text-navy">
+            Le parcours de vos prospects
+          </h2>
+          <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-6">
+            {(
+              [
+                ["Contactées", report.funnel.contacted],
+                ["E-mail reçu", report.funnel.delivered],
+                ["Ont ouvert votre fiche", report.funnel.clicked],
+                ["Vous ont répondu", report.funnel.replied],
+                ["Mises en relation", report.funnel.introductions],
+                ["Rendez-vous", report.funnel.meetings],
+              ] as const
+            ).map(([label, n], i) => (
+              <li key={label} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                <p className="font-heading text-2xl font-extrabold text-navy">{n}</p>
+                <p className="text-xs text-slate-600">{label}</p>
+                {i > 0 && report.funnel!.contacted > 0 ? (
+                  <p className="text-[11px] text-slate-500">{Math.round((n / report.funnel!.contacted) * 1000) / 10} % des contactées</p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-xs text-slate-500">Une ouverture d&apos;e-mail n&apos;est jamais comptée : seules les actions réelles le sont. Marquez vos rendez-vous avec le bouton « Rendez-vous obtenu ».</p>
         </section>
       )}
 
