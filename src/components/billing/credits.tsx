@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock, Check, Coins, Crown, Gift, History, Infinity as InfinityIcon, Lock, PartyPopper, Rocket, Search, Sparkles, X } from "lucide-react";
-import { FOUNDER_DEADLINE_DAYS, FOUNDER_MONTHS, founderDeadline, FOUNDER_PRO_HT, FREE_CREDITS, OFFER_PLANS, PRO_CREDITS, TRIAL_DAYS, YEAR_FREE_MONTHS, euros, yearlyHT, frDate, ttc, type OfferCode } from "@/lib/billing/offer";
+import { FOUNDER_MONTHS, FOUNDER_PRO_HT, FREE_CREDITS, OFFER_PLANS, PRO_CREDITS, TRIAL_DAYS, YEAR_FREE_MONTHS, euros, yearlyHT, frDate, ttc, type OfferCode } from "@/lib/billing/offer";
 import { cn } from "@/lib/cn";
 
 /**
@@ -208,8 +208,7 @@ export function OutOfCredits({ plan, renewsAt, trialEligible, founder }: { plan:
 }
 
 /** Anciens inscrits, le jour du lancement : bandeau du tableau de bord (et fenêtre une seule fois). */
-export function LegacyLaunchBanner({ until, launchedAt }: { until: string; launchedAt?: string }) {
-  const founderEnd = founderDeadline(launchedAt ?? until);
+export function LegacyLaunchBanner({ until }: { until: string; launchedAt?: string }) {
   return (
     <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-navy to-navy-900 p-5 text-white shadow-xl sm:p-7" data-testid="legacy-launch">
       <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 -z-10 size-64 animate-aurora rounded-full bg-teal/30 blur-3xl" />
@@ -218,10 +217,10 @@ export function LegacyLaunchBanner({ until, launchedAt }: { until: string; launc
           <Gift className="size-6" aria-hidden />
         </span>
         <div className="flex-1">
-          <p className="font-heading text-xl font-bold sm:text-2xl">LinkProB2B évolue : 3 jours de Pro vous sont offerts</p>
+          <p className="font-heading text-xl font-bold sm:text-2xl">LinkProB2B évolue : Pro vous est offert jusqu&apos;au {frDate(until)}</p>
           <p className="mt-2 text-sm text-slate-300">
             Votre compte, votre entreprise, vos alertes et vos candidatures sont conservés. LinkProB2B fonctionne maintenant avec des crédits : 1 crédit =
-            1 candidature commencée ; chercher et lire les offres reste gratuit.
+            1 candidature commencée. Chercher les offres reste gratuit et sans limite, avec 5 fiches détaillées par mois en Gratuit.
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             <p className="rounded-xl bg-white/10 px-3 py-2 text-sm ring-1 ring-white/15">
@@ -232,12 +231,9 @@ export function LegacyLaunchBanner({ until, launchedAt }: { until: string; launc
               <span className="block text-xs text-slate-300">Ensuite</span>
               <span className="font-bold">Gratuit, Pro ou Business</span>
             </p>
-            <p className="rounded-xl bg-violet/30 px-3 py-2 text-sm ring-1 ring-violet-300/40">
-              <span className="block text-xs text-violet-100">Membre de la première heure</span>
-              <span className="font-bold">
-                Pro à {euros(FOUNDER_PRO_HT)} HT les {FOUNDER_MONTHS} premiers mois
-              </span>
-              <span className="block text-xs text-violet-100">Offre valable jusqu&apos;au {frDate(founderEnd)}</span>
+            <p className="rounded-xl bg-white/10 px-3 py-2 text-sm ring-1 ring-white/15">
+              <span className="block text-xs text-slate-300">Tarif fondateur</span>
+              <span className="font-bold">Gardé si vous l&apos;avez pris avant le lancement</span>
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
@@ -510,7 +506,7 @@ export function ProUpgradePage({ founder, founderUntil }: { founder: boolean; fo
           )}
           {founder && (
             <p className="mt-2 rounded-lg bg-violet-50 px-2 py-1 text-center text-xs font-semibold text-violet-800 ring-1 ring-violet-200">
-              {founderUntil ? `Tarif fondateur jusqu'au ${frDate(founderUntil)}` : `Tarif fondateur pendant ${FOUNDER_DEADLINE_DAYS} jours après le lancement`}
+              {founderUntil ? `Tarif fondateur jusqu'au ${frDate(founderUntil)}` : "Tarif fondateur jusqu'au lancement de l'offre payante"}
             </p>
           )}
           <span className="btn-shine mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric font-bold text-navy shadow-lg">

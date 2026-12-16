@@ -34,17 +34,17 @@ describe("offre de lancement", () => {
     expect(daysLeft(null, t0)).toBe(0);
   });
 
-  it("annonce, rappel 7 jours avant la fin de l'essai, fin d'essai, dernier rappel", () => {
+  it("annonce, rappel au 5e jour de l'essai de l'essai, fin d'essai, dernier rappel", () => {
     expect(dueStep(offer, t0 + 3_600_000)).toBe("ANNONCE");
-    expect(dueStep(offer, t0 + 24 * DAY)).toBe("RAPPEL");
-    expect(dueStep(offer, t0 + 31 * DAY)).toBe("FIN_ESSAI");
+    expect(dueStep(offer, t0 + 5 * DAY)).toBe("RAPPEL");
+    expect(dueStep(offer, t0 + 8 * DAY)).toBe("FIN_ESSAI");
     expect(dueStep(offer, t0 + 36 * DAY)).toBe("DERNIER");
     expect(dueStep(offer, t0 + 38 * DAY)).toBeNull();
   });
 
   it("e-mails courts : essai offert, prix fondateur, places, garantie, aucune mention d'outil automatique", () => {
     const a = founderEmail("ANNONCE", ctx());
-    expect(a.subject).toBe("Camille, Pro vous est offert pendant 30 jours");
+    expect(a.subject).toBe("Camille, Pro vous est offert pendant 7 jours");
     expect(a.price).toEqual({ now: "14,50 € HT/mois", before: "29 €", detail: "les 3 premiers mois · 12 places restantes" });
     expect(a.benefits).toHaveLength(4);
     expect(a.foot).toBe("Sans engagement · arrêt en un clic · remboursé sous 30 jours si besoin");

@@ -642,7 +642,7 @@ export function BoostForm({
               {daily > 0 && !need && (
                 <li className="flex gap-2">
                   <Check className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
-                  <span>Garantie : si le nombre d&apos;entreprises prévu n&apos;est pas atteint, la campagne est prolongée gratuitement.</span>
+                  <span>Si le nombre d&apos;entreprises prévu n&apos;est pas atteint, la campagne est prolongée gratuitement. Nous ne garantissons pas de réponses ni de clients : à vous d&apos;appeler les entreprises qui consultent votre fiche.</span>
                 </li>
               )}
             </ul>

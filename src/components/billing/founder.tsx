@@ -8,7 +8,7 @@ const WINS = [
   { icon: FileSearch, title: "Chaque appel d'offres résumé en 30 secondes", text: "Dates, pièces à fournir, critères et pièges à éviter, sans lire 80 pages." },
   { icon: Zap, title: "48 h d'avance sur les autres", text: "Les besoins des entreprises arrivent chez vous en premier." },
   { icon: Star, title: "Vous passez devant", text: "Votre entreprise est proposée en tête aux clients qui publient un besoin." },
-  { icon: Bell, title: "Plus aucune offre ratée", text: "Alertes et recherches illimitées, tous vos métiers, toute la France." },
+  { icon: Bell, title: "Plus aucune offre ratée", text: "Alertes illimitées et 100 fiches d'offres par mois, tous vos métiers, toute la France." },
   { icon: History, title: "Un coup d'avance sur les acheteurs", text: "Leur historique complet : anticipez leurs prochains contrats." },
 ];
 

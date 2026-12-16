@@ -32,7 +32,8 @@ export const PLANS: PlanInfo[] = [
       "La fiche synthèse : le résumé de chaque appel d'offres",
       "1 alerte e-mail sur les nouvelles offres",
       "Publier 1 besoin et recevoir des réponses",
-      "5 recherches par jour · 20 demandes de contact par mois",
+      "5 fiches d'offres détaillées et 2 liens vers l'annonce officielle par mois (recherche sans limite)",
+      "2 candidatures guidées par mois · 3 prises de contact par mois",
     ],
     cta: "Créer mon compte gratuitement",
   },
@@ -46,11 +47,12 @@ export const PLANS: PlanInfo[] = [
       "Les nouvelles offres de votre métier chaque matin, du lundi au vendredi",
       "La fiche synthèse complète de chaque appel d'offres (PDF, Word)",
       "Les besoins des entreprises en avant-première : proposé en premier quand un client publie",
-      "Recherches, alertes et offres recommandées illimitées",
+      "Alertes et offres recommandées illimitées",
       "Le résultat de vos réponses surveillé pour vous : prévenu par e-mail dès que l'acheteur publie l'attribution, et quand c'est vous qui gagnez",
       "Le suivi de chaque réponse jusqu'à « gagné » (pipeline)",
       "L'historique complet de chaque acheteur",
-      "Une campagne de visibilité : présenté à 100 entreprises ciblées chaque mois",
+      "100 fiches d'offres détaillées par mois, liens vers l'annonce officielle sans limite",
+      "20 candidatures guidées par mois · 30 prises de contact · 1 collègue avec vous",
     ],
     cta: "Passer à Pro",
     popular: true,
@@ -62,11 +64,10 @@ export const PLANS: PlanInfo[] = [
     yearlyPriceHT: 590,
     tagline: "On prospecte pour vous chaque mois, et toute votre équipe travaille ensemble.",
     highlights: [
-      "Une campagne de prospection chaque mois : présenté à 400 entreprises que vous choisissez (métier, région, taille)",
-      "Le suivi de la campagne : qui lit, qui clique, qui vous écrit",
+      "Candidatures, fiches d'offres et liens officiels sans limite",
       "Toute votre équipe sur le même compte, avec le même suivi",
       "Tout Pro inclus : veille du matin, fiche synthèse complète, résultats surveillés, besoins en avant-première, pipeline",
-      "300 demandes de contact par mois",
+      "Prises de contact et alertes sans limite",
     ],
     cta: "Passer à Business",
   },
@@ -91,18 +92,21 @@ export const yearlyMonthlyHT = (p: PlanInfo) => Math.round((p.yearlyPriceHT / 12
 /** Tableau comparatif (true = inclus, false = non inclus, texte = limite). */
 export const COMPARISON: { label: string; values: [string | boolean, string | boolean, string | boolean] }[] = [
   { label: "Profil entreprise et annuaire", values: [true, true, true] },
-  { label: "Recherches d'opportunités", values: ["5 / jour", "Illimitées", "Illimitées"] },
+  { label: "Recherche d'opportunités", values: ["Illimitée", "Illimitée", "Illimitée"] },
+  { label: "Fiches d'offres détaillées", values: ["5 / mois", "100 / mois", "Illimitées"] },
+  { label: "Liens vers l'annonce officielle", values: ["2 / mois", "Illimités", "Illimités"] },
+  { label: "Candidatures guidées (questionnaire)", values: ["2 / mois", "20 / mois", "Illimitées"] },
   { label: "Besoins actifs publiés", values: ["1", "Illimités", "Illimités"] },
-  { label: "Demandes de contact (intérêts et réponses)", values: ["20 / mois", "100 / mois", "300 / mois"] },
+  { label: "Demandes de contact (intérêts et réponses)", values: ["3 / mois", "30 / mois", "Illimitées"] },
   { label: "Favoris", values: ["3", "Illimités", "Illimités"] },
-  { label: "Visibilité : entreprises ciblées à qui vous êtes présenté", values: ["Option payante", "100 / mois inclus", "400 / mois inclus"] },
+  { label: "Campagnes de visibilité", values: ["En option", "En option", "En option"] },
   { label: "Alertes e-mail", values: ["1", "Illimitées", "Illimitées"] },
   { label: "Messagerie avec les entreprises", values: [true, true, true] },
   { label: "Recommandations avec score de pertinence", values: [false, true, true] },
   { label: "Résultat de vos réponses surveillé et envoyé par e-mail (marchés publiés au BOAMP)", values: [false, true, true] },
   { label: "Pipeline commercial", values: [false, true, true] },
   { label: "Statistiques", values: [false, true, true] },
-  { label: "Utilisateurs", values: ["1", "1", "Illimités"] },
+  { label: "Utilisateurs", values: ["1", "2 (vous + 1 collègue)", "Illimités"] },
   { label: "Badge Business", values: [false, false, true] },
   { label: "Statistiques avancées", values: [false, false, true] },
 ];
@@ -118,8 +122,8 @@ export const LIMIT_LABEL: Record<string, string> = {
   recommendations: "recommandations",
 };
 
-/** Présentations « Visibilité » incluses chaque mois selon l'offre (au-delà : option payante). */
-export const VISIBILITY_INCLUDED: Record<PlanCode, number> = { FREE: 0, PRO: 100, BUSINESS: 400 };
+/** Présentations « Visibilité » incluses : aucune depuis le 16/12, les campagnes se vendent à part (20, 50 ou 100 entreprises par jour). */
+export const VISIBILITY_INCLUDED: Record<PlanCode, number> = { FREE: 0, PRO: 0, BUSINESS: 0 };
 
 /** Nombre maximal d'entreprises contactées par jour dans une campagne « Visibilité », selon l'offre (validé par le fondateur). */
 /** Plus de limite par formule : chaque campagne va de 20 à 100 entreprises par jour, plusieurs campagnes possibles. */

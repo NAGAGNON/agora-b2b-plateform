@@ -26,8 +26,8 @@ export const PRO_CREDITS = 20;
 export const TRIAL_DAYS = 7;
 export const FOUNDER_PRO_HT = 14.5;
 export const FOUNDER_MONTHS = 3;
-/** Offre fondateur : réservée aux anciens inscrits pendant 30 jours après le lancement (date affichée) */
-export const FOUNDER_DEADLINE_DAYS = 30;
+/** Offre fondateur : à prendre AVANT le lancement du payant (décision du 16/12). Après, tout le monde paie le prix normal. */
+export const FOUNDER_DEADLINE_DAYS = 0;
 export const founderDeadline = (launchIso: string) => new Date(new Date(launchIso).getTime() + FOUNDER_DEADLINE_DAYS * 86_400_000).toISOString();
 
 export const OFFER_PLANS: OfferPlan[] = [
@@ -45,6 +45,7 @@ export const OFFER_PLANS: OfferPlan[] = [
       "1 alerte : les nouvelles offres de votre métier chaque matin",
       "Notes et journal de suivi sans limite sur vos candidatures",
       "3 questions par mois à l'assistant de candidature",
+      "2 liens vers l'annonce officielle par mois",
       "Votre entreprise dans l'annuaire, 3 prises de contact par mois",
       "Un aperçu flouté de ce que Pro débloque",
     ],
@@ -68,7 +69,7 @@ export const OFFER_PLANS: OfferPlan[] = [
       "Offres recommandées avec un score de pertinence, historique de chaque acheteur",
       "Suivi commercial et statistiques, 30 prises de contact par mois",
       "1 collègue avec vous sur vos dossiers",
-      "Présenté à 100 entreprises ciblées chaque mois",
+      "Liens vers l'annonce officielle sans limite",
     ],
     trial: `Essai ${TRIAL_DAYS} jours avec ${PRO_CREDITS} candidatures`,
     recommended: true,
@@ -78,12 +79,12 @@ export const OFFER_PLANS: OfferPlan[] = [
     name: "Business",
     priceHT: 59,
     credits: null,
-    pitch: "Pour une équipe qui répond beaucoup, avec une prospection chaque mois.",
+    pitch: "Pour une équipe qui répond beaucoup, sans aucune limite.",
     includes: [
       "Candidatures et fiches d'offres illimitées",
       "Toute votre équipe sur les mêmes dossiers (notes, suivi partagé)",
       "Tout ce que contient Pro : fiche complète, veille du matin, assistant, résultat surveillé",
-      "Présenté à 400 entreprises que vous choisissez, avec le suivi (qui lit, qui vous écrit)",
+      "Liens vers l'annonce officielle sans limite",
       "Alertes et prises de contact illimitées",
       "Statistiques avancées et badge Business",
     ],
