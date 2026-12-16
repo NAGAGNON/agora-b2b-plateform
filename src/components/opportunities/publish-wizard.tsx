@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { clearNeedDraft, readNeedDraft } from "@/lib/need-draft";
@@ -93,6 +94,7 @@ export function PublishWizard({
   sectors,
   companyName,
   existingDocuments = [],
+  ownSectors = [],
 }: {
   values?: WizardValues;
   places: Place[];
@@ -100,7 +102,10 @@ export function PublishWizard({
   sectors: SectorOption[];
   companyName: string;
   existingDocuments?: { id: string; file_name: string }[];
+  /** Secteurs de l'entreprise qui publie : un besoin dans son propre métier est souvent une recherche de clients */
+  ownSectors?: string[];
 }) {
+  const [chosenSector, setChosenSector] = useState(values.sector_slug ?? "");
   const edit = Boolean(values.id);
   const [step, setStep] = useState(values.type ? 1 : 0);
   const [files, setFiles] = useState<File[]>([]);
@@ -265,7 +270,7 @@ export function PublishWizard({
           </Field>
           <Field label="Secteur" name="sector" error={fe?.sector} required>
             {(p) => (
-              <Select {...p} defaultValue={values.sector_slug ?? ""} required>
+              <Select {...p} defaultValue={values.sector_slug ?? ""} required onChange={(e) => setChosenSector(e.target.value)}>
                 <option value="" disabled>
                   Choisir un secteur
                 </option>
@@ -277,6 +282,25 @@ export function PublishWizard({
               </Select>
             )}
           </Field>
+          {!edit && ownSectors.includes(chosenSector) && (
+            <div data-testid="own-trade-notice" className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-teal/30">
+              <p className="font-semibold text-navy">C&apos;est votre propre métier : vous cherchez un prestataire, ou des clients ?</p>
+              <p className="mt-1">
+                Un besoin publié est envoyé aux entreprises qui réalisent ce travail : elles vous proposeront leurs services. Si vous cherchez un sous-traitant ou un partenaire, continuez.
+              </p>
+              <p className="mt-2">
+                Vous cherchez plutôt des clients ?{" "}
+                <Link href="/opportunites" className="font-semibold text-teal-700 underline">
+                  Voir les appels d&apos;offres de votre métier
+                </Link>{" "}
+                ou{" "}
+                <Link href="/disponibilites" className="font-semibold text-teal-700 underline">
+                  annoncer vos services
+                </Link>
+                .
+              </p>
+            </div>
+          )}
           <div className="grid gap-5 sm:grid-cols-3">
             <Field label="Ville" name="city" error={fe?.city} className="sm:col-span-2">
               {(p) => (

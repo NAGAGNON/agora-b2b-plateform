@@ -34,7 +34,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
   const db = await createClient();
   const [{ data: item }, { data: o }, { data: profile }, { data: co }] = await Promise.all([
     db.from("pipeline_items").select("stage, guide_done, docs_done, brief_done, draft, memoir_data, submitted_at, created_at, next_action, next_action_at, award, journey").eq("company_id", company.id).eq("opportunity_id", id).maybeSingle(),
-    db.from("opportunities").select("id, title, origin, external_buyer_name, response_deadline, city, department_code").eq("id", id).maybeSingle(),
+    db.from("opportunities").select("id, title, origin, external_buyer_name, response_deadline, city, department_code, sector_slug").eq("id", id).maybeSingle(),
     db.from("company_profiles").select("description, references_text, certifications, employees_range, founded_year").eq("company_id", company.id).maybeSingle(),
     db.from("companies").select("name, city, logo_path").eq("id", company.id).maybeSingle(),
   ]);
@@ -117,6 +117,8 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
         docsDone: (item?.docs_done ?? []).map(Number),
         briefDone: (item?.brief_done ?? []).map(Number),
         upgradeHref,
+        // Sous-traitance : entreprises qui gagnent des marchés du même métier, dans le département de l'offre
+        subcontractHref: `/dashboard/sous-traitance?${new URLSearchParams({ ...(o.department_code ? { dep: o.department_code } : {}), ...(o.sector_slug ? { secteur: o.sector_slug } : {}) }).toString()}`,
         draft: item?.draft ?? null,
         memoirData: item?.memoir_data ?? null,
         legalRep: dcInfo?.is_legal_rep ?? null,

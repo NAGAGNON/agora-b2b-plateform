@@ -76,7 +76,10 @@ export function GuidedFlow({
   findInfo,
   reused,
   checks = [],
+  subcontractHref,
 }: {
+  /** Sous-traitance filtrée sur le métier et le département de l'offre */
+  subcontractHref?: string;
   id: string;
   title: string;
   days: number | null;
@@ -664,8 +667,8 @@ export function GuidedFlow({
                 </div>
                 <p className="mt-3 text-center text-sm text-slate-500">
                   Marché trop gros pour vous ?{" "}
-                  <a href="/dashboard/sous-traitance" className="font-semibold text-teal-700 underline" data-testid="guided-subcontract">
-                    Proposez-vous en sous-traitance aux entreprises qui gagnent ces marchés
+                  <a href={subcontractHref ?? "/dashboard/sous-traitance"} className="font-semibold text-teal-700 underline" data-testid="guided-subcontract">
+                    Proposez-vous en sous-traitance aux entreprises qui gagnent ce type de marché dans ce département
                   </a>
                 </p>
               </div>

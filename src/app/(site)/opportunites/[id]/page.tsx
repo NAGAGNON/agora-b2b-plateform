@@ -417,7 +417,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
               <p className="mt-0.5 text-sm text-slate-700">{brief!.access!.reason}</p>
               {brief!.access!.verdict !== "direct" && (
                 <Link
-                  href={`/dashboard/sous-traitance${o.department_code ? `?dep=${o.department_code}` : ""}`}
+                  href={`/dashboard/sous-traitance?${new URLSearchParams({ ...(o.department_code ? { dep: o.department_code } : {}), ...(o.sector_slug ? { secteur: o.sector_slug } : {}) }).toString()}`}
                   className="mt-2 inline-block text-sm font-semibold text-teal-700 underline"
                   data-testid="offer-subcontract-link"
                 >
