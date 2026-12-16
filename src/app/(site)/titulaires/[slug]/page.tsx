@@ -15,8 +15,9 @@ import { getOptouts, getWinnerAwards, WINNER_MIN_AWARDS } from "@/lib/queries/aw
 import { fitTitle } from "@/lib/awards-pages";
 import { MembersTeaser } from "@/components/awards/members-teaser";
 
-/** Visiteurs non connectés : aperçu (les premiers marchés), le reste est réservé aux membres. */
-const PREVIEW = 3;
+/** Visiteurs non connectés (et moteurs de recherche) : les 12 derniers marchés et le résumé restent visibles ;
+ * la liste complète, les montants et les coordonnées (page Sous-traitance) sont réservés aux membres. */
+const PREVIEW = 12;
 
 const nf = new Intl.NumberFormat("fr-FR");
 
@@ -72,8 +73,18 @@ export default async function WinnerPage(props: PageProps<"/titulaires/[slug]">)
   const years = top(w.awards.map((a) => a.published_on.slice(0, 4)), 5).sort((a, b) => b.value.localeCompare(a.value));
   const path = `/titulaires/${slug}`;
   const regionSlug = mainRegion ? REGIONS.find((r) => r.name === mainRegion)?.slug : null;
+  const last = w.awards[0];
+  const lastDate = last ? new Date(last.published_on).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
+  const buyerCount = new Set(w.awards.map((a) => a.buyer_name)).size;
+  const faq = [
+    { q: `Combien de marchés publics ${w.name} a-t-elle remportés ?`, a: `${w.name} a remporté ${nf.format(n)} marché${n > 1 ? "s" : ""} public${n > 1 ? "s" : ""} publié${n > 1 ? "s" : ""} au BOAMP, auprès de ${nf.format(buyerCount)} acheteur${buyerCount > 1 ? "s" : ""} public${buyerCount > 1 ? "s" : ""}.` },
+    ...(last && lastDate ? [{ q: `Quel est le dernier marché remporté par ${w.name} ?`, a: `Le plus récent publié au BOAMP date du ${lastDate} : « ${last.title} »${last.buyer_name ? `, pour ${last.buyer_name}` : ""}.` }] : []),
+    ...(buyers.length ? [{ q: `Pour quels acheteurs publics ${w.name} travaille-t-elle ?`, a: `Principalement ${buyers.slice(0, 3).map((b) => b.value).join(", ")}.` }] : []),
+    { q: `Comment proposer mes services en sous-traitance à ${w.name} ?`, a: `Les entreprises qui gagnent des marchés cherchent souvent des sous-traitants. Sur LinkProB2B, la page Sous-traitance de votre département donne leurs coordonnées quand elles sont publiques, et permet de les contacter directement ou en passant par nous. L'inscription est gratuite.` },
+  ];
   return (
     <>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />
       <JsonLd data={breadcrumbLd([{ name: "Résultats des marchés publics", path: "/resultats" }, { name: w.name, path }])} />
       <JsonLd data={{ "@context": "https://schema.org", "@type": "Organization", name: w.name, url: `${path}` }} />
       <PageHero
@@ -141,6 +152,17 @@ export default async function WinnerPage(props: PageProps<"/titulaires/[slug]">)
               <AwardList awards={session ? w.awards : w.awards.slice(0, PREVIEW)} />
               {!session && <MembersTeaser hidden={n - PREVIEW} what={`marché${n - PREVIEW > 1 ? "s" : ""}`} next={path} />}
             </section>
+            <section aria-labelledby="faq-titulaire" className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
+              <h2 id="faq-titulaire" className="text-lg font-bold text-navy">Questions fréquentes sur {w.name}</h2>
+              <dl className="mt-3 space-y-4 text-sm text-slate-700">
+                {faq.map((f) => (
+                  <div key={f.q}>
+                    <dt className="font-semibold text-navy">{f.q}</dt>
+                    <dd className="mt-1">{f.a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
             <p className="text-xs text-slate-500">
               Source : avis d&apos;attribution publiés au BOAMP (données publiques). Vous représentez cette entreprise et souhaitez retirer cette page ?{" "}
               <Link href={`/contact?objet=retrait&page=${encodeURIComponent(path)}`} className="underline">
@@ -171,7 +193,7 @@ export default async function WinnerPage(props: PageProps<"/titulaires/[slug]">)
               title="Recevoir les appels d'offres similaires"
               compact
             />
-            {session && buyers.length > 0 && (
+            {buyers.length > 0 && (
               <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
                 <h2 className="text-base font-bold text-navy">Ses principaux acheteurs</h2>
                 <ul className="mt-3 space-y-2 text-sm">
