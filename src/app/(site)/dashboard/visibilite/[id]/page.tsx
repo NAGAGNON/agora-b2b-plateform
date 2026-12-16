@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  Download,
   Handshake,
   Mail,
   Eye,
@@ -22,6 +23,8 @@ import { PresentedByDay } from "@/components/visibility/presented-by-day";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { cn } from "@/lib/cn";
+import { presentationPreview, type PresentedCompany } from "@/lib/outreach/data";
+import { EditEmailForm } from "@/components/dashboard/boost-actions";
 
 export const metadata = { title: "Suivi de ma campagne" };
 export const dynamic = "force-dynamic";
@@ -46,6 +49,22 @@ export default async function MyCampaignPage(
     .maybeSingle();
   if (!b) notFound();
   const report = await campaignReport(createAdminClient(), b);
+  // Aperçu des e-mails tels qu'ils partent, adressés à une entreprise réellement contactée (demande de RC Services)
+  const admin = createAdminClient();
+  const { data: oc } = await admin.from("outreach_campaigns").select("id, intro_template").eq("kind", "BOOST").eq("boost_id", b.id).maybeSingle();
+  const { data: sampleRec } = oc
+    ? await admin.from("outreach_recipients").select("prospect_id").eq("campaign_id", oc.id).not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
+  const { data: sample } = sampleRec ? await admin.from("outreach_prospects").select("name, city").eq("id", sampleRec.prospect_id).maybeSingle() : { data: null };
+  // « Modifier mon e-mail » : administrateur de l'entreprise, campagne en cours
+  const canEdit = session.activeCompany.role === "COMPANY_ADMIN" && (b.status === "ACTIVE" || b.status === "PENDING");
+  let presented: Partial<PresentedCompany> = {};
+  try {
+    presented = oc?.intro_template ? (JSON.parse(oc.intro_template) as PresentedCompany) : {};
+  } catch {
+    presented = {};
+  }
+  const previews = oc?.intro_template ? presentationPreview(oc.intro_template, sample ?? { name: "Entreprise Exemple", city: null }) : [];
   // Entreprises à contacter (multicanal) : celles qui ont répondu d'abord, puis celles qui ont ouvert la fiche
   const replied = (report.replies ?? []).map((r) => ({ ...r, replied: true }));
   const contacts = [
@@ -264,6 +283,54 @@ export default async function MyCampaignPage(
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {previews.length > 0 && (
+        <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200" aria-labelledby="emails" data-testid="campaign-preview">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="emails" className="font-heading text-lg font-extrabold text-navy">
+              Vos e-mails, tels qu&apos;ils partent
+            </h2>
+            <a
+              href={`/api/visibilite/${b.id}/export`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900"
+              data-testid="campaign-export"
+            >
+              <Download className="size-4" aria-hidden /> Exporter les entreprises contactées (Excel)
+            </a>
+          </div>
+          <p className="mt-1 text-sm text-slate-600">
+            Exemple adressé à {sample?.name ? "une entreprise réellement contactée" : "une entreprise fictive"}. Une phrase ne vous convient pas ? Modifiez-la ci-dessous : les prochains e-mails partent avec votre nouveau texte.
+          </p>
+          <div className="mt-3 space-y-2">
+            {previews.map((m) => (
+              <details key={m.step} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200" open={m.step === 1}>
+                <summary className="cursor-pointer font-semibold text-navy">
+                  {m.step === 1 ? "Premier e-mail" : m.step === 2 ? "Relance (3 jours après, sans réponse)" : "Dernier message (7 jours après, sans réponse)"}
+                  <span className="font-normal text-slate-500"> · Objet : {m.subject}</span>
+                </summary>
+                <p className="mt-3 text-sm leading-6 whitespace-pre-line text-slate-800">{m.text}</p>
+              </details>
+            ))}
+          </div>
+          {canEdit && (
+            <details className="mt-3 rounded-2xl p-4 ring-1 ring-teal/40" data-testid="campaign-email-edit">
+              <summary className="cursor-pointer font-semibold text-teal-700">Modifier mon e-mail</summary>
+              <EditEmailForm
+                id={b.id}
+                title={presented.headline ?? b.ad_title ?? ""}
+                points={presented.points ?? b.ad_points ?? []}
+                text={presented.description ?? b.ad_text ?? ""}
+                signer={b.ad_signer ?? presented.person ?? ""}
+                proof={presented.proof ?? b.ad_proof ?? ""}
+                offer={presented.freebie ?? b.ad_offer ?? ""}
+              />
+            </details>
+          )}
+          <p className="mt-3 text-xs text-slate-500">
+            Le premier e-mail ne contient ni lien ni image, et nous ne suivons pas les ouvertures : c&apos;est ce qui le fait arriver en boîte de réception plutôt qu&apos;en indésirables. Nous suivons ce qui compte : visites de votre fiche, réponses et demandes de mise en relation. Une entreprise déjà contactée par une campagne ne l&apos;est jamais par une autre.
+          </p>
         </section>
       )}
 

@@ -1,3 +1,4 @@
+import { prettyName } from "@/lib/outreach/names";
 import "server-only";
 import { env } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -301,10 +302,10 @@ function buildPresentationEmail(b: RecipientBundle) {
   // Test de deux versions d'objet (méthode lemlist) : A = métier et ville, B = « Destinataire x Entreprise »
   const shortSubject =
     b.recipient.variant === 2
-      ? `${cityCase(b.prospect.name).slice(0, 40)} x ${p.name}`
+      ? `${prettyName(b.prospect.name).slice(0, 40)} x ${prettyName(p.name)}`
       : what
         ? `${what}${p.city ? ` à ${p.city}` : ""}`
-        : `${p.name}, à découvrir`;
+        : `${prettyName(p.name)}, à découvrir`;
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
     recipient: { activity: b.prospect.naf_label ?? null, city: b.prospect.city ? cityCase(b.prospect.city) : null, icebreaker: b.prospect.icebreaker, publicAwards: b.prospect.public_awards_count },
@@ -316,11 +317,11 @@ function buildPresentationEmail(b: RecipientBundle) {
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de l'entreprise ${cityCase(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${p.name} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
+    reason: `Vous recevez ce message car l'activité de l'entreprise ${prettyName(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${prettyName(p.name)} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
-  return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? (p.person ? `${p.person} | ${p.name}` : p.name).replace(/[<>"]/g, "").slice(0, 60) : undefined };
+  return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? (p.person ? `${prettyName(p.person)} | ${prettyName(p.name)}` : prettyName(p.name)).replace(/[<>"]/g, "").slice(0, 60) : undefined };
 }
 
 /** E-mail d'une campagne dédiée à un besoin (une seule annonce, action « Envoyer un message »). */
@@ -366,4 +367,39 @@ export function budgetLabel(min: number | null, max: number | null): string | nu
   if (max) return `jusqu'à ${euros(max)}`;
   if (min) return `à partir de ${euros(min)}`;
   return null;
+}
+
+/**
+ * Aperçu, pour le client, des 3 e-mails de sa campagne tels qu'ils partent (même rédaction),
+ * adressés à une entreprise réellement contactée (ou à un exemple). Rien n'est envoyé.
+ */
+export function presentationPreview(introTemplate: string, prospect: { name: string; city: string | null }): { step: 1 | 2 | 3; subject: string; text: string }[] {
+  let p: PresentedCompany;
+  try {
+    p = JSON.parse(introTemplate) as PresentedCompany;
+  } catch {
+    return [];
+  }
+  const generic = /^services aux entreprises$/i;
+  p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
+  const what = p.activities[0] ?? null;
+  const subject = (what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${prettyName(p.name)}, à découvrir`).slice(0, 70);
+  return ([1, 2, 3] as const).map((step) => {
+    const mail = renderCompanyPresentationEmail({
+      companyName: prospect.name,
+      recipient: { activity: null, city: prospect.city ? cityCase(prospect.city) : null },
+      step,
+      displayUrl: p.slug ? `${siteUrl().replace(/^https?:\/\//, "")}/entreprises/${p.slug}` : undefined,
+      subject,
+      presented: { ...p, url: p.slug ? `${siteUrl()}/entreprises/${p.slug}` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
+      replyReaches: true,
+      unsubscribeUrl: `${siteUrl()}/desinscription`,
+      pixelUrl: undefined,
+      siteUrl: siteUrl(),
+      reason: "",
+      dataSource: "",
+      sender: [],
+    });
+    return { step, subject: mail.subject, text: mail.text.split("\n--")[0].trim() };
+  });
 }
