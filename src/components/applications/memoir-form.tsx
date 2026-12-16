@@ -171,7 +171,7 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mon mémoire technique" data-testid="memoir-form">
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-navy/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mon mémoire technique" data-testid="memoir-form">
       <div className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92vh] sm:rounded-3xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>

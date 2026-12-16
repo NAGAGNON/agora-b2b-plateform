@@ -47,6 +47,12 @@ async function partnerValues(id: string | undefined): Promise<WizardValues | und
   };
 }
 
+async function ownSectorsOf(companyId: string): Promise<string[]> {
+  const db = await createClient();
+  const { data } = await db.from("company_profiles").select("sectors").eq("company_id", companyId).maybeSingle();
+  return data?.sectors ?? [];
+}
+
 export default async function PublishPage(props: { searchParams: Promise<{ partenaire?: string }> }) {
   const session = await getSession();
   if (!session || !session.activeCompany) {
@@ -156,7 +162,7 @@ export default async function PublishPage(props: { searchParams: Promise<{ parte
         <Notice tone="error">Votre entreprise est suspendue : la publication est désactivée. Contactez l&apos;équipe LinkProB2B.</Notice>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-          <PublishWizard values={await partnerValues((await props.searchParams).partenaire)} places={places} departments={departments} sectors={await getSectors()} companyName={session.activeCompany.company.name} />
+          <PublishWizard values={await partnerValues((await props.searchParams).partenaire)} places={places} departments={departments} sectors={await getSectors()} companyName={session.activeCompany.company.name} ownSectors={(await props.searchParams).partenaire ? [] : await ownSectorsOf(session.activeCompany.company.id)} />
         </div>
       )}
     </div>

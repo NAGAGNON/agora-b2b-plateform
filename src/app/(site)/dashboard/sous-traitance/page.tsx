@@ -42,7 +42,10 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
     );
   }
 
-  const winners = await getSubcontractWinners(dep, sector);
+  // Venu d'une offre précise : si personne n'a gagné ce métier dans le département, on montre tous les titulaires du département
+  const exact = await getSubcontractWinners(dep, sector);
+  const widened = Boolean(sector) && exact.length === 0;
+  const winners = widened ? await getSubcontractWinners(dep, null) : exact;
   const me = company?.name ?? "notre entreprise";
   const mailtoFor = (w: Winner, email: string) => {
     const subject = `Sous-traitance : ${me} pour vos chantiers`;
@@ -86,6 +89,11 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
         </dl>
       </section>
       <SubcontractFilters dep={dep} sector={sector} sectors={sectorsList} />
+      {widened && winners.length > 0 && (
+        <p className="mb-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200" data-testid="subcontract-widened">
+          Aucun marché de ce métier n&apos;a été attribué récemment dans ce département : voici toutes les entreprises qui y ont gagné des marchés.
+        </p>
+      )}
       {winners.length === 0 ? (
         <EmptyState
           icon={<Handshake className="size-6" aria-hidden />}

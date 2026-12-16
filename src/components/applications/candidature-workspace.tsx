@@ -129,6 +129,8 @@ export type WorkspaceData = {
   briefDone: number[];
   /** Où découvrir l'offre Pro (fiche réservée) */
   upgradeHref: string;
+  /** Sous-traitance filtrée sur le métier et le département de cette offre */
+  subcontractHref?: string;
 };
 
 const nowMs = () => Date.now();
@@ -697,6 +699,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         )}
       {!discovery && !sent && (
         <DepositPanel
+          subcontractHref={data.subcontractHref}
           reference={data.reference}
           loading={briefState === "loading"}
           title={data.title}
@@ -2135,7 +2138,7 @@ function CopyRef({ reference, title }: { reference: string | null; title: string
 }
 
 /** « Votre dépôt » : où déposer, jours restants, avancement ; le site de dépôt de l'acheteur à portée de main. */
-function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision, reused }: { reused?: Reused; onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
+function DepositPanel({ loading, reference, title, id, platform, url, days, documents, onDeposit, onDeposited, onWithdraw, onMemoir, brief, mine, done, onDone, notes, onNote, decision, reused, subcontractHref }: { subcontractHref?: string; reused?: Reused; onDeposited: () => void; onWithdraw: () => void; loading?: boolean; reference?: string | null; title?: string; decision?: React.ReactNode; id: string; platform: string | null; url: string | null; days: number | null; documents: DepositDoc[]; onDeposit: () => void; onMemoir: () => void; brief: TenderBrief | null; mine: string[]; done: number[]; onDone: (i: number, v: boolean) => void; notes: JournalEntry[]; onNote: (e: JournalEntry) => void }) {
   const site = depositPlatform(url);
   const key = `lp-deposit-steps-${id}`;
   const [dcOpen, setDcOpen] = useState<false | "dc1" | "dc2">(false);
@@ -2379,6 +2382,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             accountDone={doneSteps.includes(1)}
             site={site}
             depositHref={url ?? `/go/${id}`}
+            subcontractHref={subcontractHref}
             findInfo={
               <>
                 <CopyRef reference={reference ?? null} title={title ?? ""} />
@@ -2403,7 +2407,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
               onDeposited();
             }}
             onMemoir={() => {
-              setGuided(false);
+              // Le mémoire s'ouvre par-dessus le questionnaire : à sa fermeture, on revient à la même question
               onMemoir();
             }}
             onForm={(f) => {
