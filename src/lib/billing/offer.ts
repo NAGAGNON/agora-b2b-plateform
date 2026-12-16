@@ -39,7 +39,7 @@ export const OFFER_PLANS: OfferPlan[] = [
     pitch: "Pour découvrir : trouver les appels d'offres de votre métier et essayer le parcours sur une ou deux candidatures.",
     includes: [
       `${FREE_CREDITS} candidatures par mois`,
-      "Recherche et lecture des offres, lien vers l'annonce officielle",
+      "5 fiches d'offres détaillées par mois (recherche et liste sans limite)",
       "Le résumé « En bref » de chaque appel d'offres",
       "Votre note de compatibilité avec chaque offre (le détail est réservé à Pro)",
       "1 alerte : les nouvelles offres de votre métier chaque matin",
@@ -58,6 +58,7 @@ export const OFFER_PLANS: OfferPlan[] = [
     pitch: "Pour répondre régulièrement et mieux préparer chaque candidature.",
     includes: [
       `${PRO_CREDITS} candidatures par mois`,
+      "100 fiches d'offres détaillées par mois",
       "La fiche complète de chaque appel d'offres : conditions, pièces, critères, dates (PDF, Word)",
       "La note de compatibilité détaillée : ce qui colle, ce qui manque, et la note qui s'ajuste à vos réponses",
       "Les nouvelles offres de votre métier chaque matin, 3 alertes",
@@ -79,7 +80,7 @@ export const OFFER_PLANS: OfferPlan[] = [
     credits: null,
     pitch: "Pour une équipe qui répond beaucoup, avec une prospection chaque mois.",
     includes: [
-      "Candidatures illimitées",
+      "Candidatures et fiches d'offres illimitées",
       "Toute votre équipe sur les mêmes dossiers (notes, suivi partagé)",
       "Tout ce que contient Pro : fiche complète, veille du matin, assistant, résultat surveillé",
       "Présenté à 400 entreprises que vous choisissez, avec le suivi (qui lit, qui vous écrit)",
