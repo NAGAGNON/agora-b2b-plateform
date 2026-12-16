@@ -1438,6 +1438,11 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"decp_sirets": {
+                  Row: { "checked_at": string,"name": string | null,"nature": string | null,"siret": string }
+                  Insert: { "checked_at"?: string,"name"?: string | null,"nature"?: string | null,"siret": string }
+                  Update: { "checked_at"?: string,"name"?: string | null,"nature"?: string | null,"siret"?: string }
+                  Relationships: []
                 },"award_winner_links": {
                   Row: { "checked_at": string,"department_code": string | null,"prospect_id": string | null,"status": string,"winner_key": string }
                   Insert: { "checked_at"?: string,"department_code"?: string | null,"prospect_id"?: string | null,"status"?: string,"winner_key": string }

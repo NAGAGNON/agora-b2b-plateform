@@ -199,6 +199,12 @@ export async function setApplicationReminder(opportunityId: string, date: string
 /** « J'ai déposé ma réponse » depuis le suivi. */
 export async function markApplicationSent(opportunityId: string): Promise<Result> {
   if (!z.uuid().safeParse(opportunityId).success) return { ok: false, error: "Offre introuvable." };
+  // Dépôt déclaré seulement sur un appel d'offres externe encore ouvert (un besoin LinkPro se traite par message)
+  const { data: o } = await (await createClient()).from("opportunities").select("origin, response_deadline").eq("id", opportunityId).maybeSingle();
+  if (!o) return { ok: false, error: "Offre introuvable." };
+  if (o.origin !== "EXTERNAL") return { ok: false, error: "Cette offre est publiée sur LinkPro : répondez à l'entreprise depuis sa fiche." };
+  if (o.response_deadline && new Date(o.response_deadline).getTime() < Date.now() - 86_400_000)
+    return { ok: false, error: "La date limite de cette offre est passée : le dépôt n'est plus possible." };
   return advance(opportunityId, "RESPONSE_SENT", { submitted_at: todayParis() });
 }
 
