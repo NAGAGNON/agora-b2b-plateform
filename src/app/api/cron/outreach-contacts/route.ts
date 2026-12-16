@@ -12,6 +12,7 @@ import { cronCpuBudgetReached } from "@/lib/cron-usage";
 import { parisToday } from "@/lib/daily-report";
 import { importRgeCompanies, importRgeContacts } from "@/lib/outreach/rge-import";
 import { resolveAwardWinners } from "@/lib/outreach/award-winners";
+import { importDecp } from "@/lib/decp-import";
 
 export const maxDuration = 300;
 
@@ -51,6 +52,8 @@ async function run(req: Request) {
     const complement = new URL(req.url).searchParams.get("complement") === "1";
     // Titulaires de marchés publics (page Sous-traitance) en premier : fiche officielle (SIREN) retrouvée, pour
     // chercher ensuite leur site, e-mail et téléphone (prioritaires dans la recherche d'adresses)
+    // Marchés attribués hors BOAMP (Mégalis, PLACE…) : données essentielles de la commande publique
+    const decp = await importDecp(db, { deadline: Date.now() + 60_000 }).catch((e) => (logServerError("decp", e), { error: e instanceof Error ? e.message : String(e) }));
     const winners = await resolveAwardWinners(db, { deadline: Date.now() + 90_000, limit: 400 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
     // Annuaire officiel RGE (ADEME) : e-mails publiés par les entreprises, importés en masse (une fois par semaine, reprise si interrompu)
     const rge = await importRgeContacts(db, { deadline: Date.now() + 60_000 }).catch((e) => (logServerError("rge import", e), { error: e instanceof Error ? e.message : String(e) }));
@@ -67,7 +70,7 @@ async function run(req: Request) {
     const paused = generalProspectingPaused(settingsNow);
     const report =
       complement && !paused ? { mode: "complement" as const, ...(await runManualCampaign(db, { userId: null, budgetMs: 180_000 })) } : await runOutreachFollowUp(db, { budgetMs: 180_000 });
-    return NextResponse.json({ ok: true, rge, rgeCompanies, broad, winners, needs, ...report });
+    return NextResponse.json({ ok: true, decp, rge, rgeCompanies, broad, winners, needs, ...report });
   } catch (e) {
     logServerError("cron outreach-contacts", e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

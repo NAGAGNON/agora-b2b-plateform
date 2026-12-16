@@ -1,7 +1,7 @@
 import { reusableDocs } from "@/lib/doc-reuse";
 import { logoUrl } from "@/lib/storage-urls";
 import { readJourney } from "@/lib/journey";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -39,6 +39,9 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
     db.from("companies").select("name, city, logo_path").eq("id", company.id).maybeSingle(),
   ]);
   if (!o) notFound();
+  // Besoin publié directement sur LinkPro : pas de dossier de candidature ni de dépôt ailleurs, on répond
+  // à l'entreprise depuis sa fiche (intérêt, proposition, message)
+  if (o.origin !== "EXTERNAL") redirect(`/opportunites/${o.id}?message=1`);
   // Mesure de la consultation (aucune donnée de candidature n'est écrite)
   // Une seule consultation par membre et par offre sur 30 minutes : chaque action sur la fiche (étape cochée,
   // note, question) recharge la page, ce qui comptait plusieurs « consultations » pour une seule visite

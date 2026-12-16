@@ -17,10 +17,9 @@ const db = createClient(process.env.SUPABASE_URL!, (process.env.SUPABASE_SECRET_
 // Fiche de candidature : petit bouton discret, aucune fenêtre qui s'ouvre toute seule
 test("assistant de candidature : petit bouton, aucune invitation automatique", async ({ page }) => {
   await login(page, "fournisseur@demo.linkprob2b.test");
-  await page.goto("/dashboard/candidatures");
-  const first = page.locator('a[href^="/dashboard/candidatures/"]').first();
-  await expect(first).toBeVisible();
-  await page.goto((await first.getAttribute("href"))!);
+  // Fiche de candidature d'un appel d'offres externe (les besoins publiés sur LinkPro n'en ont pas)
+  const { data: ext } = await db.from("opportunities").select("id").eq("origin", "EXTERNAL").eq("is_demo", true).like("external_buyer_name", "%fictif%").limit(1).single();
+  await page.goto(`/dashboard/candidatures/${ext!.id}`);
   const fab = page.getByTestId("assistant-fab");
   await expect(fab).toBeVisible();
   const box = await fab.boundingBox();
@@ -37,8 +36,9 @@ test("assistant de candidature : retour au guide de dépôt après une réponse"
   const { data: user } = await db.from("users").select("id").eq("email", "fournisseur@demo.linkprob2b.test").single();
   const { data: item } = await db
     .from("pipeline_items")
-    .select("opportunity_id, company_id")
+    .select("opportunity_id, company_id, opportunities!inner(origin)")
     .eq("stage", "RESPONSE_PREPARING")
+    .eq("opportunities.origin", "EXTERNAL")
     .in("company_id", (await db.from("company_members").select("company_id").eq("user_id", user!.id)).data!.map((m) => m.company_id))
     .limit(1)
     .single();
