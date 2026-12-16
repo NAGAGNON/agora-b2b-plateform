@@ -278,6 +278,7 @@ export async function seedDemo(db: Db, opts: { password?: string } = {}): Promis
         .single(),
       "external opp",
     );
+    byTitle[e.title] = row.id;
     must(
       await db.from("opportunity_sources").insert({
         opportunity_id: row.id, source_id: source.id, external_id: e.ext, original_url: `https://example.org/demo/${e.ext}`,
@@ -315,6 +316,8 @@ export async function seedDemo(db: Db, opts: { password?: string } = {}): Promis
     { company_id: companyIds.iroise, opportunity_id: byTitle[OPPS[8].title], stage: "QUALIFIED", notes: "Vérifier les habilitations froid (démo)." },
     { company_id: companyIds.iroise, opportunity_id: byTitle[OPPS[14].title], stage: "DETECTED" },
     { company_id: companyIds.iroise, opportunity_id: byTitle[OPPS[15].title], stage: "RESPONSE_PREPARING" },
+    // Appel d'offres externe en préparation : la fiche de candidature guidée (réservée aux offres externes)
+    { company_id: companyIds.iroise, opportunity_id: byTitle[EXTERNAL[0].title], stage: "RESPONSE_PREPARING" },
     { company_id: companyIds.usinage, opportunity_id: convoyeur, stage: "RESPONSE_SENT" },
     { company_id: companyIds.cyber, opportunity_id: audit, stage: "INTERESTED" },
   ]).select("id"), "pipeline");
