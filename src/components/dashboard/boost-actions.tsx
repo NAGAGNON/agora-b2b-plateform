@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { cancelBoost, reviewBoost, reviewBoostAd, stopBoost, updateBoostAd } from "@/app/actions/visibility";
+import { cancelBoost, reviewBoost, reviewBoostAd, stopBoost, updateBoostAd, updateCampaignEmail } from "@/app/actions/visibility";
 import { AD_LIMITS } from "@/lib/visibility";
 
 export function CancelBoostButton({ id }: { id: string }) {
@@ -112,6 +112,57 @@ export function EditAdForm({ id, title, points, text }: { id: string; title: str
       {state && !state.ok && <p className="text-sm text-rose-700">{state.error}</p>}
       <button type="submit" disabled={pending} className="h-10 rounded-xl bg-navy px-4 text-sm font-semibold text-white disabled:opacity-50">
         {pending ? "Envoi…" : "Renvoyer en relecture"}
+      </button>
+    </form>
+  );
+}
+
+/** « Modifier mon e-mail » (page de suivi d'une campagne) : le texte des prochaines présentations. */
+export function EditEmailForm({ id, title, points, text, signer, proof, offer }: { id: string; title: string; points: string[]; text: string; signer: string; proof: string; offer: string }) {
+  const [state, action, pending] = useActionState(updateCampaignEmail, null);
+  const field = "w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-navy focus:border-teal focus:ring-2 focus:ring-teal/30 focus:outline-none";
+  const label = "block text-sm font-semibold text-navy";
+  const help = "mt-0.5 block text-xs font-normal text-slate-500";
+  return (
+    <form action={action} className="mt-3 space-y-4" data-testid="campaign-email-form">
+      <input type="hidden" name="id" value={id} />
+      <label className={label}>
+        Ce que vous proposez, en une phrase
+        <span className={help}>C&apos;est la phrase principale de l&apos;e-mail.</span>
+        <input name="ad_title" defaultValue={title} maxLength={AD_LIMITS.title} required minLength={5} className={`${field} mt-1 h-10`} />
+      </label>
+      <fieldset>
+        <legend className={label}>
+          Vos points forts (3 au maximum)
+          <span className={help}>Des faits simples : délais, zone, spécialité.</span>
+        </legend>
+        {[0, 1, 2].map((i) => (
+          <input key={i} name="ad_point" defaultValue={points[i] ?? ""} maxLength={AD_LIMITS.point} aria-label={`Point fort ${i + 1}`} className={`${field} mt-1 h-9`} />
+        ))}
+      </fieldset>
+      <label className={label}>
+        Présentation de votre entreprise
+        <textarea name="ad_text" defaultValue={text} maxLength={AD_LIMITS.text} rows={4} className={`${field} mt-1 py-2`} />
+      </label>
+      <label className={label}>
+        Une réalisation concrète (facultatif)
+        <span className={help}>Exemple : « Entretien de 12 copropriétés à Rennes depuis 2022 ».</span>
+        <input name="ad_proof" defaultValue={proof} maxLength={140} className={`${field} mt-1 h-10`} />
+      </label>
+      <label className={label}>
+        Ce que vous offrez au premier contact (facultatif)
+        <span className={help}>Exemple : « un devis gratuit sous 48 h ». Uniquement ce que vous pouvez tenir.</span>
+        <input name="ad_offer" defaultValue={offer} maxLength={100} className={`${field} mt-1 h-10`} />
+      </label>
+      <label className={label}>
+        Prénom et nom de la personne qui signe (facultatif)
+        <input name="ad_signer" defaultValue={signer} maxLength={60} className={`${field} mt-1 h-10`} />
+      </label>
+      <p className="text-xs text-slate-500">Pas de lien, d&apos;e-mail ni de téléphone : les entreprises vous répondent directement ou passent par LinkProB2B.</p>
+      {state && !state.ok && <p className="text-sm text-rose-700" role="alert">{state.error}</p>}
+      {state?.ok && <p className="text-sm font-semibold text-teal-700" role="status">{state.message}</p>}
+      <button type="submit" disabled={pending} className="h-10 rounded-xl bg-navy px-4 text-sm font-semibold text-white disabled:opacity-50">
+        {pending ? "Enregistrement…" : "Enregistrer mon e-mail"}
       </button>
     </form>
   );

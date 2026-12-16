@@ -244,3 +244,64 @@ export async function improveCampaignAd(input: { title: string; points: string[]
     return { ok: false, error: "L'aide à la rédaction est indisponible pour le moment." };
   }
 }
+
+/**
+ * « Modifier mon e-mail » : l'entreprise change elle-même le texte de ses présentations.
+ * Les prochains envois partent avec le nouveau texte (les e-mails déjà envoyés ne changent pas).
+ * Mêmes contrôles qu'à la création : pas de lien, pas de coordonnées, pas de majuscules.
+ */
+export async function updateCampaignEmail(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const session = await requireCompany("/dashboard/visibilite");
+  if (session.activeCompany.role !== "COMPANY_ADMIN") return { ok: false, error: "Seul un administrateur de l'entreprise peut modifier l'e-mail." };
+  if (!(await rateLimit("campaign-email-edit", 20, 3600))) return { ok: false, error: "Trop de modifications. Réessayez dans une heure." };
+  const id = String(fd.get("id") ?? "");
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: "Campagne introuvable." };
+  const clean = (v: FormDataEntryValue | null, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const ad = {
+    title: clean(fd.get("ad_title"), AD_LIMITS.title),
+    points: fd.getAll("ad_point").map((v) => clean(v, AD_LIMITS.point)).filter(Boolean).slice(0, 3),
+    text: clean(fd.get("ad_text"), AD_LIMITS.text),
+  };
+  const signer = clean(fd.get("ad_signer"), 60);
+  const proof = clean(fd.get("ad_proof"), 140).replace(/\.$/, "");
+  const offer = clean(fd.get("ad_offer"), 100).replace(/\.$/, "");
+  if (ad.title.length < 5) return { ok: false, error: "Écrivez en une phrase ce que vous proposez (5 caractères au moins)." };
+  const issues = adIssues({ ...ad, points: [...ad.points, ...(proof ? [proof] : []), ...(offer ? [offer] : []), ...(signer ? [signer] : [])] });
+  if (issues.length) return { ok: false, error: issues[0] };
+  const db = createAdminClient();
+  const companyId = session.activeCompany.company.id;
+  const { data: updated, error } = await db
+    .from("visibility_boosts")
+    .update({ ad_title: ad.title, ad_points: ad.points, ad_text: ad.text || null, ad_signer: signer || null, ad_proof: proof || null, ad_offer: offer || null, ad_status: "PENDING_REVIEW", ad_review_note: null })
+    .eq("id", id)
+    .eq("company_id", companyId)
+    .in("status", ["PENDING", "ACTIVE"])
+    .select("id, requested_by");
+  if (error || !updated?.length) return { ok: false, error: "Modification impossible : cette campagne est terminée." };
+  // Texte utilisé par les prochains envois
+  const { data: oc } = await db.from("outreach_campaigns").select("id, intro_template").eq("kind", "BOOST").eq("boost_id", id).maybeSingle();
+  if (oc?.intro_template) {
+    let p: Record<string, unknown> = {};
+    try {
+      p = JSON.parse(oc.intro_template) as Record<string, unknown>;
+    } catch {
+      p = {};
+    }
+    const { senderPerson } = await import("@/lib/outreach/sender-person");
+    const next = {
+      ...p,
+      headline: ad.title,
+      points: ad.points,
+      ...(ad.text ? { description: ad.text } : {}),
+      proof: proof || null,
+      freebie: offer || null,
+      person: senderPerson(signer, session.activeCompany.company.name) ?? (p.person as string | null | undefined) ?? null,
+    };
+    await db.from("outreach_campaigns").update({ intro_template: JSON.stringify(next), updated_at: new Date().toISOString() }).eq("id", oc.id);
+  }
+  await db.from("audit_logs").insert({ action: "visibility.email_updated", entity_type: "visibility_boost", entity_id: id, actor_user_id: session.userId });
+  revalidatePath(`/dashboard/visibilite/${id}`);
+  revalidatePath("/dashboard/visibilite");
+  revalidatePath("/admin/visibilite");
+  return { ok: true, message: "C'est enregistré : les prochains e-mails partent avec votre nouveau texte." };
+}

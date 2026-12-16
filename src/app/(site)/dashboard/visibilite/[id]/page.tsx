@@ -23,7 +23,8 @@ import { PresentedByDay } from "@/components/visibility/presented-by-day";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { cn } from "@/lib/cn";
-import { presentationPreview } from "@/lib/outreach/data";
+import { presentationPreview, type PresentedCompany } from "@/lib/outreach/data";
+import { EditEmailForm } from "@/components/dashboard/boost-actions";
 
 export const metadata = { title: "Suivi de ma campagne" };
 export const dynamic = "force-dynamic";
@@ -55,6 +56,14 @@ export default async function MyCampaignPage(
     ? await admin.from("outreach_recipients").select("prospect_id").eq("campaign_id", oc.id).not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
   const { data: sample } = sampleRec ? await admin.from("outreach_prospects").select("name, city").eq("id", sampleRec.prospect_id).maybeSingle() : { data: null };
+  // « Modifier mon e-mail » : administrateur de l'entreprise, campagne en cours
+  const canEdit = session.activeCompany.role === "COMPANY_ADMIN" && (b.status === "ACTIVE" || b.status === "PENDING");
+  let presented: Partial<PresentedCompany> = {};
+  try {
+    presented = oc?.intro_template ? (JSON.parse(oc.intro_template) as PresentedCompany) : {};
+  } catch {
+    presented = {};
+  }
   const previews = oc?.intro_template ? presentationPreview(oc.intro_template, sample ?? { name: "Entreprise Exemple", city: null }) : [];
   // Entreprises à contacter (multicanal) : celles qui ont répondu d'abord, puis celles qui ont ouvert la fiche
   const replied = (report.replies ?? []).map((r) => ({ ...r, replied: true }));
@@ -292,7 +301,7 @@ export default async function MyCampaignPage(
             </a>
           </div>
           <p className="mt-1 text-sm text-slate-600">
-            Exemple adressé à {sample?.name ? "une entreprise réellement contactée" : "une entreprise fictive"}. Une phrase ne vous convient pas ? Modifiez votre annonce ou écrivez-nous depuis la messagerie : nous la corrigeons avant les prochains envois.
+            Exemple adressé à {sample?.name ? "une entreprise réellement contactée" : "une entreprise fictive"}. Une phrase ne vous convient pas ? Modifiez-la ci-dessous : les prochains e-mails partent avec votre nouveau texte.
           </p>
           <div className="mt-3 space-y-2">
             {previews.map((m) => (
@@ -305,6 +314,20 @@ export default async function MyCampaignPage(
               </details>
             ))}
           </div>
+          {canEdit && (
+            <details className="mt-3 rounded-2xl p-4 ring-1 ring-teal/40" data-testid="campaign-email-edit">
+              <summary className="cursor-pointer font-semibold text-teal-700">Modifier mon e-mail</summary>
+              <EditEmailForm
+                id={b.id}
+                title={presented.headline ?? b.ad_title ?? ""}
+                points={presented.points ?? b.ad_points ?? []}
+                text={presented.description ?? b.ad_text ?? ""}
+                signer={b.ad_signer ?? presented.person ?? ""}
+                proof={presented.proof ?? b.ad_proof ?? ""}
+                offer={presented.freebie ?? b.ad_offer ?? ""}
+              />
+            </details>
+          )}
           <p className="mt-3 text-xs text-slate-500">
             Le premier e-mail ne contient ni lien ni image, et nous ne suivons pas les ouvertures : c&apos;est ce qui le fait arriver en boîte de réception plutôt qu&apos;en indésirables. Nous suivons ce qui compte : visites de votre fiche, réponses et demandes de mise en relation. Une entreprise déjà contactée par une campagne ne l&apos;est jamais par une autre.
           </p>
