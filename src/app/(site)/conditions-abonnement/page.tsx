@@ -144,7 +144,7 @@ export default function SubscriptionTermsPage() {
           content: (
             <p>
               L&apos;essai gratuit dure 7 jours. La carte bancaire est demandée au départ, mais aucun prélèvement n&apos;a lieu pendant l&apos;essai. Un
-              rappel est envoyé au 5e jour. L&apos;essai s&apos;arrête en un clic depuis « Mon abonnement » ; sans arrêt, l&apos;abonnement choisi
+              rappel est envoyé 3 jours avant le premier paiement. L&apos;essai s&apos;arrête en un clic depuis « Mon abonnement » ; sans arrêt, l&apos;abonnement choisi
               démarre et le premier paiement a lieu le 8e jour.
             </p>
           ),

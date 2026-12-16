@@ -270,12 +270,13 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
   const visitor = await outreachVisitor((await cookies()).get(OUTREACH_COOKIE)?.value);
   const h = await headers();
   const prefetch = Boolean(h.get("next-router-prefetch")) || h.get("purpose") === "prefetch";
-  // Quota de fiches détaillées (Gratuit 10, Pro 100, Business illimité) : actif seulement une fois l'offre payante lancée
+  // Quota de fiches détaillées (Gratuit 5, Pro 100, Business illimité) : actif seulement une fois l'offre payante lancée
   if (session && !prefetch && o.origin === "EXTERNAL") {
     const supabase = await createClient();
     const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean; used?: number; limit?: number; plan?: string } | null }> }).rpc("consume_offer_view", { p_opportunity_id: o.id });
     if (q && q.allowed === false) {
-      return <OfferQuotaWall title={o.title} buyer={o.external_buyer_name} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} />;
+      const { data: missed } = await (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month");
+      return <OfferQuotaWall title={o.title} buyer={o.external_buyer_name} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} missed={missed} />;
     }
   }
   if (!session) {
