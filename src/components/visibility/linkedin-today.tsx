@@ -1,0 +1,197 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Check, Copy, ExternalLink, Search, X } from "lucide-react";
+import { linkedinStep } from "@/app/actions/linkedin";
+import type { LinkedinItem, LinkedinStats } from "@/lib/linkedin-assist";
+
+const STAGE_LABEL: Record<LinkedinItem["stage"], string> = {
+  INVITE: "Inviter",
+  WAITING: "Invitation acceptée ?",
+  MESSAGE: "Envoyer le message",
+  FOLLOWUP: "Dernière relance",
+};
+const SIGNAL: Record<LinkedinItem["signal"], string> = {
+  replied: "Vous a répondu par e-mail",
+  clicked: "A ouvert votre fiche",
+  emailed: "A reçu votre e-mail",
+};
+
+/** LinkedIn du jour : LinkProB2B prépare tout, le client envoie depuis son compte en un clic puis coche. */
+export function LinkedinToday({ boostId, items, stats }: { boostId: string; items: LinkedinItem[]; stats: LinkedinStats }) {
+  const [hidden, setHidden] = useState<string[]>([]);
+  const visible = items.filter((i) => !hidden.includes(i.recipientId));
+  return (
+    <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200" aria-labelledby="linkedin" data-testid="linkedin-today">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="linkedin" className="font-heading text-lg font-extrabold text-navy">
+          LinkedIn du jour
+        </h2>
+        <p className="text-sm text-slate-600">
+          Invitations aujourd&apos;hui : <strong className="text-navy">{stats.invitesToday}</strong> / {stats.cap}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-slate-600">
+        Nous choisissons chaque jour les entreprises à inviter (celles qui ont ouvert votre fiche d&apos;abord) et rédigeons le message. Un clic copie le message et ouvre LinkedIn : collez, envoyez, cochez. Environ 5 minutes par jour.
+      </p>
+      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          ["Invitations envoyées", stats.invited],
+          ["Acceptées", stats.accepted],
+          ["Messages envoyés", stats.messaged],
+          ["Réponses", stats.replied],
+        ].map(([k, v]) => (
+          <div key={k as string} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <dt className="text-xs text-slate-500">{k}</dt>
+            <dd className="font-heading text-xl font-extrabold text-navy">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {visible.length === 0 ? (
+        <p className="mt-4 rounded-2xl bg-teal-50 p-4 text-sm font-semibold text-teal-800">
+          Rien à faire sur LinkedIn pour aujourd&apos;hui. Revenez demain : de nouvelles entreprises vous attendront.
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {visible.map((it) => (
+            <Task key={it.recipientId} boostId={boostId} item={it} onDone={() => setHidden((h) => [...h, it.recipientId])} />
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-slate-500">
+        LinkedIn interdit les envois automatiques : c&apos;est vous qui envoyez, depuis votre compte, ce qui protège votre profil. Une entreprise qui se désinscrit de nos e-mails disparaît aussi de cette liste.
+      </p>
+    </section>
+  );
+}
+
+function Task({ boostId, item, onDone }: { boostId: string; item: LinkedinItem; onDone: () => void }) {
+  const [pending, start] = useTransition();
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [profile, setProfile] = useState(item.profileUrl ?? "");
+  const [savedProfile, setSavedProfile] = useState(item.profileUrl);
+  const target = savedProfile ?? item.searchPeopleUrl;
+
+  const act = (action: Parameters<typeof linkedinStep>[0]["action"]) =>
+    start(async () => {
+      setError(null);
+      const res = await linkedinStep({ boostId, recipientId: item.recipientId, action });
+      if (res.ok) onDone();
+      else setError(res.error);
+    });
+  const copyAndOpen = async () => {
+    try {
+      await navigator.clipboard.writeText(item.message);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+    window.open(target, "_blank", "noopener,noreferrer");
+  };
+  const saveProfile = () =>
+    start(async () => {
+      setError(null);
+      const res = await linkedinStep({ boostId, recipientId: item.recipientId, action: "profile", profileUrl: profile });
+      if (res.ok) setSavedProfile(profile.split("?")[0] || null);
+      else setError(res.error);
+    });
+
+  const btn = "inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50";
+  return (
+    <li className="rounded-2xl p-4 ring-1 ring-slate-200" data-testid="linkedin-task">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-navy">
+            {item.company}
+            {item.city ? <span className="font-normal text-slate-500"> · {item.city}</span> : null}
+          </p>
+          <p className="text-xs text-slate-500">
+            {SIGNAL[item.signal]}
+            {item.contactName ? ` · Contact : ${item.contactName}` : ""}
+          </p>
+        </div>
+        <span className="rounded-full bg-[#0A66C2]/10 px-2.5 py-1 text-xs font-bold text-[#0A66C2]">{STAGE_LABEL[item.stage]}</span>
+      </div>
+
+      {!savedProfile && (
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <span className="self-center text-slate-600">1. Trouvez la bonne personne :</span>
+          <a href={item.searchWebUrl} target="_blank" rel="noopener noreferrer" className={`${btn} bg-white text-navy ring-1 ring-slate-300 hover:bg-slate-50`}>
+            <Search className="size-4" aria-hidden /> Dirigeants
+          </a>
+          <a href={item.searchPeopleUrl} target="_blank" rel="noopener noreferrer" className={`${btn} bg-white text-navy ring-1 ring-slate-300 hover:bg-slate-50`}>
+            <Search className="size-4" aria-hidden /> Personnes
+          </a>
+          <a href={item.searchCompanyUrl} target="_blank" rel="noopener noreferrer" className={`${btn} bg-white text-navy ring-1 ring-slate-300 hover:bg-slate-50`}>
+            <Search className="size-4" aria-hidden /> Page entreprise
+          </a>
+          <div className="flex w-full gap-2">
+            <input
+              value={profile}
+              onChange={(e) => setProfile(e.target.value)}
+              placeholder="Collez ici le lien du profil (facultatif)"
+              aria-label="Lien du profil LinkedIn"
+              className="h-9 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm"
+            />
+            <button type="button" onClick={saveProfile} disabled={pending || !profile.trim()} className={`${btn} bg-white text-navy ring-1 ring-slate-300`}>
+              Enregistrer
+            </button>
+          </div>
+        </div>
+      )}
+
+      <details className="mt-3" open={item.stage !== "WAITING"}>
+        <summary className="cursor-pointer text-sm font-semibold text-navy">{item.stage === "WAITING" ? "Message d'invitation envoyé" : "2. Votre message, prêt à envoyer"}</summary>
+        <p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm leading-6 whitespace-pre-line text-slate-800">{item.message}</p>
+      </details>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {item.stage !== "WAITING" && (
+          <button type="button" onClick={copyAndOpen} className={`${btn} bg-[#0A66C2] text-white hover:bg-[#004182]`}>
+            {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+            {copied ? "Copié : collez-le dans LinkedIn" : savedProfile ? "Copier et ouvrir le profil" : "Copier et ouvrir LinkedIn"}
+            <ExternalLink className="size-3.5" aria-hidden />
+          </button>
+        )}
+        {item.stage === "INVITE" && (
+          <button type="button" disabled={pending} onClick={() => act("invited")} className={`${btn} bg-navy text-white`}>
+            <Check className="size-4" aria-hidden /> Invitation envoyée
+          </button>
+        )}
+        {item.stage === "WAITING" && (
+          <>
+            <a href={target} target="_blank" rel="noopener noreferrer" className={`${btn} bg-white text-navy ring-1 ring-slate-300`}>
+              Vérifier sur LinkedIn <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+            <button type="button" disabled={pending} onClick={() => act("accepted")} className={`${btn} bg-navy text-white`}>
+              Oui, acceptée
+            </button>
+            <button type="button" disabled={pending} onClick={() => act("not_yet")} className={`${btn} bg-white text-navy ring-1 ring-slate-300`}>
+              Pas encore
+            </button>
+          </>
+        )}
+        {item.stage === "MESSAGE" && (
+          <button type="button" disabled={pending} onClick={() => act("messaged")} className={`${btn} bg-navy text-white`}>
+            <Check className="size-4" aria-hidden /> Message envoyé
+          </button>
+        )}
+        {item.stage === "FOLLOWUP" && (
+          <button type="button" disabled={pending} onClick={() => act("followed")} className={`${btn} bg-navy text-white`}>
+            <Check className="size-4" aria-hidden /> Relance envoyée
+          </button>
+        )}
+        {item.stage !== "INVITE" && (
+          <button type="button" disabled={pending} onClick={() => act("replied")} className={`${btn} bg-teal-600 text-white`}>
+            Elle a répondu
+          </button>
+        )}
+        <button type="button" disabled={pending} onClick={() => act("skip")} className={`${btn} text-slate-500 hover:text-navy`}>
+          <X className="size-4" aria-hidden /> Ignorer
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-rose-700" role="alert">{error}</p>}
+    </li>
+  );
+}

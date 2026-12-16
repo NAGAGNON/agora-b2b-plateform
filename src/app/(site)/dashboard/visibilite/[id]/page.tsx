@@ -25,6 +25,9 @@ import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { cn } from "@/lib/cn";
 import { presentationPreview, type PresentedCompany } from "@/lib/outreach/data";
 import { EditEmailForm } from "@/components/dashboard/boost-actions";
+import { LinkedinToday } from "@/components/visibility/linkedin-today";
+import { linkedinQueue } from "@/lib/linkedin-assist";
+import { siteUrl } from "@/lib/seo";
 
 export const metadata = { title: "Suivi de ma campagne" };
 export const dynamic = "force-dynamic";
@@ -64,6 +67,21 @@ export default async function MyCampaignPage(
   } catch {
     presented = {};
   }
+  // LinkedIn assisté : tâches du jour (campagne en cours uniquement)
+  const linkedin =
+    b.status === "ACTIVE"
+      ? await linkedinQueue(admin, b.id, oc?.id ?? null, {
+          person: presented.person ?? null,
+          company: session.activeCompany.company.name,
+          activity: presented.activities?.[0] ?? null,
+          city: presented.city ?? null,
+          headline: presented.headline ?? null,
+          points: presented.points ?? [],
+          offer: presented.freebie ?? null,
+          slug: presented.slug ?? null,
+          siteUrl: siteUrl(),
+        })
+      : null;
   const previews = oc?.intro_template ? presentationPreview(oc.intro_template, sample ?? { name: "Entreprise Exemple", city: null }) : [];
   // Entreprises à contacter (multicanal) : celles qui ont répondu d'abord, puis celles qui ont ouvert la fiche
   const replied = (report.replies ?? []).map((r) => ({ ...r, replied: true }));
@@ -285,6 +303,8 @@ export default async function MyCampaignPage(
           </ul>
         </section>
       )}
+
+      {linkedin && <LinkedinToday boostId={b.id} items={linkedin.items} stats={linkedin.stats} />}
 
       {previews.length > 0 && (
         <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200" aria-labelledby="emails" data-testid="campaign-preview">
