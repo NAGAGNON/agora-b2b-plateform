@@ -60,7 +60,7 @@ export async function submitChangedUrls() {
   const { data: departments } = await db.from("departments").select("code, slug, region");
   for (const p of landingPaths(counts, departments ?? [], prev?.landings_initial ? opps : "all")) if (!urls.includes(`${base}${p}`)) urls.push(`${base}${p}`);
   for (const p of newStatic) if (!urls.includes(`${base}${p}`)) urls.push(`${base}${p}`);
-  if (urls.length && !urls.includes(`${base}/chiffres-cles`)) urls.push(`${base}/chiffres-cles`);
+  if (opps.length && !urls.includes(`${base}/chiffres-cles`)) urls.push(`${base}/chiffres-cles`);
   if (!urls.length) return { submitted: 0 };
 
   const res = await fetch("https://api.indexnow.org/indexnow", {
