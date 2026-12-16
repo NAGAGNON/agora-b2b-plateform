@@ -84,7 +84,7 @@ export default async function ProspectionHubPage() {
           <span className="grid size-9 place-items-center rounded-xl bg-teal-50 text-teal-700" aria-hidden><Sparkles className="size-5" /></span>
           <div>
             <p className="text-sm font-bold text-navy">Formule {planName}</p>
-            <p className="text-xs text-slate-500">{free ? "Gratuit pour le moment · " : ""}de 200 à 500 entreprises / jour par campagne</p>
+            <p className="text-xs text-slate-500">{free ? "Gratuit pour le moment · " : ""}20, 50 ou 100 entreprises / jour par campagne</p>
           </div>
         </div>
       </header>

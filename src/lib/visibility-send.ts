@@ -36,7 +36,8 @@ export async function bounceRate(db: Db, campaignId: string): Promise<number> {
 }
 
 /** Méthode lemlist : peu d'e-mails, mais ciblés. Par client et par jour : 50 nouvelles entreprises au plus. */
-export const BOOST_NEW_PER_DAY = 20;
+/** Plafond par campagne et par jour (le volume choisi par le client : 20, 50 ou 100). */
+export const BOOST_NEW_PER_DAY = 100;
 
 export async function queueBoostPresentations(db: Db = createAdminClient()) {
   const settings = await loadSettings(db);

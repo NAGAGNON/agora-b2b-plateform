@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 const STEPS = [
   { icon: Target, title: "Vous choisissez votre cible", text: "Métier, région, taille : les entreprises que vous voulez comme clients." },
-  { icon: MailCheck, title: "On vous présente chaque jour", text: "De 200 à 500 entreprises de votre cible découvrent votre entreprise par e-mail, chaque jour. Jamais deux fois la même." },
+  { icon: MailCheck, title: "On vous présente chaque jour", text: "20, 50 ou 100 entreprises de votre cible découvrent votre entreprise par e-mail, chaque jour. Jamais deux fois la même." },
   { icon: Eye, title: "Vous voyez qui s'intéresse", text: "Qui a reçu l'e-mail, qui l'a lu, qui a ouvert votre fiche." },
   { icon: MessageSquareText, title: "Les réponses arrivent chez vous", text: "Les entreprises intéressées vous écrivent directement, sans avoir à créer de compte." },
 ] as const;

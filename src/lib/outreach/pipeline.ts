@@ -41,7 +41,7 @@ const startOfParisDay = () => parisDayStart(parisToday()).toISOString();
 const SEND_SAFETY_MS = 40_000;
 /** Nombre d'e-mails « Visibilité » envoyés par campagne avant de passer à la suivante (tour par tour). */
 const BOOST_TURN = 5;
-/** Méthode lemlist : par client et par jour, 50 nouvelles entreprises au plus (premier e-mail). Les relances et l'e-mail envoyé après une réponse ne sont pas comptés : ils partent toujours. */
+/** Méthode lemlist : par client et par jour, le volume choisi (20 par défaut, 100 au plus) en premier e-mail. Les relances et l'e-mail envoyé après une réponse ne sont pas comptés : ils partent toujours. */
 const BOOST_SENT_PER_DAY = 20;
 /** Heures d'envoi des campagnes de visibilité : du lundi au vendredi, de 8 h 30 à 17 h 30 (heure de Paris). */
 export function boostSendingHours(d = new Date()) {
@@ -725,7 +725,9 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
     let boostRemaining = Infinity;
     if (boost && !simulate) {
       const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "SENT").eq("sequence_step", 1).gte("sent_at", startOfDay);
-      boostRemaining = Math.max(0, BOOST_SENT_PER_DAY - (count ?? 0));
+      const { data: bd } = await db.from("visibility_boosts").select("daily_presentations").eq("id", c.boost_id!).maybeSingle();
+      const perDay = Math.min(bd?.daily_presentations || BOOST_SENT_PER_DAY, 100);
+      boostRemaining = Math.max(0, perDay - (count ?? 0));
     }
     await db.from("outreach_campaigns").update({ status: "SENDING" }).eq("id", c.id);
     while (Date.now() < deadline) {
