@@ -119,11 +119,14 @@ export function adIssues(ad: { title: string; points: string[]; text: string }):
  * Estimation honnête d'une campagne à partir des vrais résultats des derniers envois du site
  * (taux d'ouverture et de clic mesurés) : fourchette, jamais une promesse.
  */
-export function campaignEstimate(presentations: number, rates: { open: number; click: number } | null) {
+export function campaignEstimate(presentations: number, rates: { visit: number; reply: number } | null) {
   if (!rates || presentations <= 0) return null;
   const range = (r: number) => {
     const mid = presentations * r;
-    return { low: Math.max(0, Math.floor(mid * 0.8)), high: Math.max(1, Math.ceil(mid * 1.1)) };
+    return { low: Math.floor(mid * 0.7), high: Math.max(1, Math.ceil(mid * 1.3)) };
   };
-  return { opens: range(rates.open), visits: range(rates.click) };
+  return { visits: range(rates.visit), replies: range(rates.reply) };
 }
+
+/** Entreprises réellement contactées : envois du lundi au vendredi seulement. */
+export const contactedCompanies = (daily: number, duration: number) => daily * Math.round((duration * 5) / 7);

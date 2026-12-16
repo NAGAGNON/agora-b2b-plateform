@@ -24,11 +24,11 @@ describe("campagnes de visibilité", () => {
 
   it("estimation : fourchette tirée des taux réels, rien sans données", () => {
     expect(campaignEstimate(140, null)).toBeNull();
-    const e = campaignEstimate(140, { open: 0.49, click: 0.07 })!;
-    expect(e.opens.low).toBeLessThanOrEqual(69);
-    expect(e.opens.high).toBeGreaterThanOrEqual(69);
+    const e = campaignEstimate(1000, { visit: 0.01, reply: 0.002 })!;
     expect(e.visits.low).toBeLessThanOrEqual(10);
     expect(e.visits.high).toBeGreaterThanOrEqual(10);
+    expect(e.replies.low).toBeLessThanOrEqual(2);
+    expect(e.replies.high).toBeGreaterThanOrEqual(2);
   });
 
   it("l'e-mail montre l'annonce validée (titre et points forts)", () => {
