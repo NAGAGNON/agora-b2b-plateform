@@ -5,10 +5,10 @@ create table if not exists public.linkedin_steps (
   id uuid primary key default gen_random_uuid(),
   boost_id uuid not null references public.visibility_boosts (id) on delete cascade,
   recipient_id uuid not null references public.outreach_recipients (id) on delete cascade,
-  -- INVITE : invitation à envoyer ; WAITING : invitation envoyée, en attente d'acceptation ;
+  -- VISIT : profil à visiter (lendemain de l'e-mail) ; INVITE : invitation à envoyer ; WAITING : invitation envoyée, en attente d'acceptation ;
   -- MESSAGE : invitation acceptée, message à envoyer ; FOLLOWUP : relance à envoyer ;
   -- REPLIED : a répondu ; DONE : séquence terminée sans réponse ; SKIPPED : écartée par le client
-  stage text not null default 'INVITE' check (stage in ('INVITE', 'WAITING', 'MESSAGE', 'FOLLOWUP', 'REPLIED', 'DONE', 'SKIPPED')),
+  stage text not null default 'VISIT' check (stage in ('VISIT', 'INVITE', 'WAITING', 'MESSAGE', 'FOLLOWUP', 'REPLIED', 'DONE', 'SKIPPED')),
   due_at timestamptz not null default now(),
   profile_url text check (profile_url is null or profile_url ~ '^https://([a-z]{2,3}\.)?linkedin\.com/'),
   invited_at timestamptz,

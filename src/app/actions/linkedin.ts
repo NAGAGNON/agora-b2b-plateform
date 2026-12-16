@@ -12,7 +12,7 @@ const DAY = 86_400_000;
 const schema = z.object({
   boostId: z.uuid(),
   recipientId: z.uuid(),
-  action: z.enum(["invited", "accepted", "not_yet", "messaged", "followed", "replied", "skip", "profile"]),
+  action: z.enum(["visited", "connected", "meeting", "invited", "accepted", "not_yet", "messaged", "followed", "replied", "skip", "profile"]),
   profileUrl: z.string().trim().max(300).optional(),
 });
 
@@ -40,6 +40,20 @@ export async function linkedinStep(input: z.input<typeof schema>): Promise<Actio
   const nowIso = new Date(now).toISOString();
   let patch: Record<string, unknown>;
   switch (action) {
+    case "visited":
+      // Méthode lemlist : visite du profil le lendemain de l'e-mail, invitation le jour suivant
+      patch = { stage: "INVITE", due_at: at(DAY) };
+      break;
+    case "connected":
+      // Déjà en relation sur LinkedIn : message directement
+      patch = { stage: "MESSAGE", accepted_at: nowIso, due_at: nowIso };
+      break;
+    case "meeting":
+      // Rendez-vous obtenu : la séquence s'arrête partout (e-mails compris) et le résultat est compté
+      await db.from("outreach_recipients").update({ converted_at: nowIso }).eq("id", recipientId).is("converted_at", null);
+      await db.from("audit_logs").insert({ action: "visibility.meeting", entity_type: "visibility_boost", entity_id: boostId, actor_user_id: session.userId, metadata: { recipient_id: recipientId } });
+      patch = { stage: "REPLIED", replied_at: nowIso };
+      break;
     case "invited":
       // Laisser 2 jours pour accepter
       patch = { stage: "WAITING", invited_at: nowIso, due_at: at(2 * DAY) };
@@ -75,8 +89,21 @@ export async function linkedinStep(input: z.input<typeof schema>): Promise<Actio
   }
   const { error } = await db
     .from("linkedin_steps")
-    .upsert({ boost_id: boostId, recipient_id: recipientId, ...(cur ? {} : { stage: "INVITE" }), ...patch, updated_by: session.userId, updated_at: nowIso }, { onConflict: "boost_id,recipient_id" });
+    .upsert({ boost_id: boostId, recipient_id: recipientId, ...(cur ? {} : { stage: "VISIT" }), ...patch, updated_by: session.userId, updated_at: nowIso }, { onConflict: "boost_id,recipient_id" });
   if (error) return { ok: false, error: "Enregistrement impossible pour le moment." };
   revalidatePath(`/dashboard/visibilite/${boostId}`);
   return { ok: true, message: "C'est noté." };
+}
+
+/** « Rendez-vous obtenu » depuis la liste « À contacter » (entreprise repérée par son adresse e-mail). */
+export async function markMeeting(boostId: string, email: string): Promise<ActionResult> {
+  const session = await requireCompany("/dashboard/visibilite");
+  if (!z.uuid().safeParse(boostId).success || !z.email().safeParse(email).success) return { ok: false, error: "Action invalide." };
+  const db = createAdminClient();
+  const { data: boost } = await db.from("visibility_boosts").select("id").eq("id", boostId).eq("company_id", session.activeCompany.company.id).maybeSingle();
+  if (!boost) return { ok: false, error: "Campagne introuvable." };
+  const { data: camp } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", boostId).maybeSingle();
+  const { data: rec } = camp ? await db.from("outreach_recipients").select("id").eq("campaign_id", camp.id).ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(1).maybeSingle() : { data: null };
+  if (!rec) return { ok: false, error: "Entreprise introuvable dans cette campagne." };
+  return linkedinStep({ boostId, recipientId: rec.id, action: "meeting" });
 }

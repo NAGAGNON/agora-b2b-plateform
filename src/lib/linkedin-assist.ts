@@ -14,11 +14,11 @@ export const LINKEDIN_INVITES_PER_DAY = 15;
 const MAX_ITEMS = 12;
 const DAY = 86_400_000;
 
-export type LinkedinStage = "INVITE" | "WAITING" | "MESSAGE" | "FOLLOWUP" | "REPLIED" | "DONE" | "SKIPPED";
+export type LinkedinStage = "VISIT" | "INVITE" | "WAITING" | "MESSAGE" | "FOLLOWUP" | "REPLIED" | "DONE" | "SKIPPED";
 
 export type LinkedinItem = {
   recipientId: string;
-  stage: "INVITE" | "WAITING" | "MESSAGE" | "FOLLOWUP";
+  stage: "VISIT" | "INVITE" | "WAITING" | "MESSAGE" | "FOLLOWUP";
   company: string;
   city: string | null;
   contactName: string | null;
@@ -31,7 +31,7 @@ export type LinkedinItem = {
   message: string;
 };
 
-export type LinkedinStats = { invited: number; accepted: number; messaged: number; replied: number; invitesToday: number; cap: number };
+export type LinkedinStats = { meetings: number; invited: number; accepted: number; messaged: number; replied: number; invitesToday: number; cap: number };
 
 export type Sender = {
   /** Personne qui signe (sinon le nom de l'entreprise) */
@@ -57,7 +57,7 @@ export function linkedinMessage(stage: LinkedinItem["stage"], to: { company: str
   const where = from.city ? ` à ${prettyCity(from.city)}` : "";
   const them = prettyName(to.company);
   const sign = from.person ? from.person.split(" ")[0] : prettyName(from.company);
-  if (stage === "INVITE" || stage === "WAITING") {
+  if (stage === "VISIT" || stage === "INVITE" || stage === "WAITING") {
     const txt = `${hello} je suis ${me}${what ? ` (${what}${where})` : where}. Je travaille avec des entreprises comme ${them}${to.city ? ` à ${prettyCity(to.city)}` : ""} et serais ravi d'échanger avec vous ici. ${sign}`;
     return clip(txt, 300);
   }
@@ -122,6 +122,7 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
   const startMs = now - ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000;
   const invitesToday = steps.filter((s) => s.invited_at && new Date(s.invited_at).getTime() >= startMs).length;
   const stats: LinkedinStats = {
+    meetings: 0,
     invited: steps.filter((s) => s.invited_at).length,
     accepted: steps.filter((s) => s.accepted_at).length,
     messaged: steps.filter((s) => s.messaged_at).length,
@@ -130,10 +131,12 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
     cap: LINKEDIN_INVITES_PER_DAY,
   };
   if (!campaignId) return { items: [], stats };
+  const { count: meetings } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).not("converted_at", "is", null);
+  stats.meetings = meetings ?? 0;
 
   const { data: recips } = await db
     .from("outreach_recipients")
-    .select("id, prospect_id, sent_at, clicked_at, replied_at, unsubscribed_at, status")
+    .select("id, prospect_id, sent_at, clicked_at, replied_at, unsubscribed_at, converted_at, status")
     .eq("campaign_id", campaignId)
     .not("sent_at", "is", null)
     .is("unsubscribed_at", null)
@@ -143,11 +146,11 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
   const known = new Map(steps.map((s) => [s.recipient_id, s]));
 
   const due = steps
-    .filter((s) => ["INVITE", "WAITING", "MESSAGE", "FOLLOWUP"].includes(s.stage) && new Date(s.due_at).getTime() <= now && byId.has(s.recipient_id))
+    .filter((s) => ["VISIT", "INVITE", "WAITING", "MESSAGE", "FOLLOWUP"].includes(s.stage) && new Date(s.due_at).getTime() <= now && byId.has(s.recipient_id))
     .sort((a, b) => a.due_at.localeCompare(b.due_at));
   const rank = (r: { replied_at: string | null; clicked_at: string | null }) => (r.replied_at ? 3 : r.clicked_at ? 2 : 1);
   const fresh = (recips ?? [])
-    .filter((r) => !known.has(r.id) && r.status !== "BOUNCED" && (r.replied_at || r.clicked_at || now - new Date(r.sent_at as string).getTime() >= DAY))
+    .filter((r) => !known.has(r.id) && !r.converted_at && r.status !== "BOUNCED" && (r.replied_at || r.clicked_at || now - new Date(r.sent_at as string).getTime() >= DAY))
     .sort((a, b) => rank(b) - rank(a) || String(b.sent_at).localeCompare(String(a.sent_at)));
   const room = Math.max(0, LINKEDIN_INVITES_PER_DAY - invitesToday);
   const pick = [
@@ -164,7 +167,7 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
     const r = byId.get(p.id);
     const prospect = r ? pr.get(r.prospect_id as string) : null;
     if (!r || !prospect) continue;
-    const stage = (p.step?.stage ?? "INVITE") as LinkedinItem["stage"];
+    const stage = (p.step?.stage ?? "VISIT") as LinkedinItem["stage"];
     const contactName = typeof prospect.contact_name === "string" && prospect.contact_name.trim().split(/\s+/).length >= 2 ? prospect.contact_name.trim() : null;
     const to = { company: prospect.name as string, city: (prospect.city as string | null) ?? null, contactName };
     items.push({

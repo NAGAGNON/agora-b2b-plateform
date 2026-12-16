@@ -26,6 +26,7 @@ import { cn } from "@/lib/cn";
 import { presentationPreview, type PresentedCompany } from "@/lib/outreach/data";
 import { EditEmailForm } from "@/components/dashboard/boost-actions";
 import { LinkedinToday } from "@/components/visibility/linkedin-today";
+import { MeetingButton } from "@/components/visibility/meeting-button";
 import { linkedinQueue } from "@/lib/linkedin-assist";
 import { siteUrl } from "@/lib/seo";
 
@@ -297,6 +298,7 @@ export default async function MyCampaignPage(
                       Site et téléphone
                     </a>
                   ) : null}
+                  <MeetingButton boostId={b.id} email={f.email} />
                 </div>
               </li>
             ))}
