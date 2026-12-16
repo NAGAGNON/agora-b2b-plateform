@@ -18,8 +18,9 @@ export const FOUNDER_MONTHS = 3;
 const PRO = PLANS.find((p) => p.code === "PRO")!;
 export const FOUNDER_PRICE_HT = Math.round(PRO.priceHT * (100 - FOUNDER_DISCOUNT)) / 100; // 14,50 €
 export const REGULAR_PRICE_HT = PRO.priceHT;
-export const LAUNCH_TRIAL_DAYS = 30;
-export const ON_DEMAND_TRIAL_DAYS = 14;
+/** Essai Pro : 7 jours partout (décision du 16/12). */
+export const LAUNCH_TRIAL_DAYS = 7;
+export const ON_DEMAND_TRIAL_DAYS = 7;
 export const REFUND_DAYS = 30;
 
 export type FounderOffer = { enabled: boolean; launchedAt: string | null; endsAt: string | null; seats: number };

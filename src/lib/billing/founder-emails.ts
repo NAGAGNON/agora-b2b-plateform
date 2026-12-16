@@ -138,7 +138,7 @@ export function dueStep(offer: FounderOffer, now = Date.now()): FounderStep | nu
   const left = offer.endsAt ? new Date(offer.endsAt).getTime() - now : Infinity;
   if (left <= 2 * DAY) return "DERNIER";
   if (since >= LAUNCH_TRIAL_DAYS * DAY) return "FIN_ESSAI";
-  if (since >= (LAUNCH_TRIAL_DAYS - 7) * DAY) return "RAPPEL";
+  if (since >= (LAUNCH_TRIAL_DAYS - 2) * DAY) return "RAPPEL";
   return "ANNONCE";
 }
 
