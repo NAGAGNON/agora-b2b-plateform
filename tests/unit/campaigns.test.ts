@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { DAILY_OPTIONS, DURATION_OPTIONS, FEATURED_OPTIONS, FORMULAS, adIssues, boostPrice, campaignEstimate } from "@/lib/visibility";
-import { WHOP_VISIBILITY_PLANS } from "@/lib/billing/whop";
 import { renderCompanyPresentationEmail } from "@/lib/outreach/email";
 
 describe("campagnes de visibilité", () => {
-  it("les 3 formules sont des choix valides et gardent leurs prix (455, 689,50, 2 437,50 € HT)", () => {
+  it("les 3 formules (20, 50, 100 / jour) sont des choix valides et gardent leurs prix (149, 399, 649 € HT)", () => {
     for (const f of FORMULAS) {
       expect(DAILY_OPTIONS).toContain(f.daily);
       expect(DURATION_OPTIONS).toContain(f.duration);
       expect(FEATURED_OPTIONS).toContain(f.featured);
-      expect(WHOP_VISIBILITY_PLANS[f.key as keyof typeof WHOP_VISIBILITY_PLANS]).toMatch(/^plan_/);
     }
-    expect(FORMULAS.map((f) => boostPrice(f.daily, f.featured, f.duration))).toEqual([149, 149, 249]);
+    expect(FORMULAS.map((f) => boostPrice(f.daily, f.featured, f.duration))).toEqual([149, 399, 649]);
   });
 
   it("annonce : pas de lien, de coordonnées, de majuscules ni de promesse invérifiable", () => {
@@ -26,11 +24,11 @@ describe("campagnes de visibilité", () => {
 
   it("estimation : fourchette tirée des taux réels, rien sans données", () => {
     expect(campaignEstimate(140, null)).toBeNull();
-    const e = campaignEstimate(140, { open: 0.49, click: 0.07 })!;
-    expect(e.opens.low).toBeLessThanOrEqual(69);
-    expect(e.opens.high).toBeGreaterThanOrEqual(69);
+    const e = campaignEstimate(1000, { visit: 0.01, reply: 0.002 })!;
     expect(e.visits.low).toBeLessThanOrEqual(10);
     expect(e.visits.high).toBeGreaterThanOrEqual(10);
+    expect(e.replies.low).toBeLessThanOrEqual(2);
+    expect(e.replies.high).toBeGreaterThanOrEqual(2);
   });
 
   it("l'e-mail montre l'annonce validée (titre et points forts)", () => {

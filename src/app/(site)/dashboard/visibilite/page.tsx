@@ -714,30 +714,41 @@ export default async function VisibilityPage(
 }
 
 /**
- * Taux d'ouverture et de clic réels des e-mails envoyés par le site ces 30 derniers jours (veille) :
- * base de l'estimation affichée. Rien sans un volume suffisant (au moins 100 envois).
+ * Résultats réels des campagnes de visibilité des 30 derniers jours (toutes campagnes confondues) :
+ * part des entreprises contactées qui ont visité la fiche, et qui ont répondu. Base de l'estimation
+ * affichée, honnête et sans garantie. Rien tant que la méthode actuelle n'a pas assez d'envois.
  */
+/** Méthode actuelle des campagnes (ciblage resserré, 20 par jour) : point de départ de la mesure. */
+const BOOST_METHOD_SINCE = "2026-12-14T00:00:00+01:00";
+/** Pas d'estimation chiffrée avant assez d'envois avec la méthode actuelle. */
+const MIN_SENDS_FOR_ESTIMATE = 3000;
+
 async function recentEmailRates(
   db: ReturnType<typeof createAdminClient>,
-): Promise<{ open: number; click: number } | null> {
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { data: sends } = await db
-    .from("veille_sends")
-    .select("id")
+): Promise<{ visit: number; reply: number } | null> {
+  // Seulement la méthode actuelle (ciblage resserré, séquence sans lien, depuis le 14/12) : les anciens
+  // envois en volume ne disent rien de ce qu'un client peut attendre aujourd'hui
+  const since = new Date(Math.max(Date.now() - 30 * 86_400_000, Date.parse(BOOST_METHOD_SINCE))).toISOString();
+  const { data: camps } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").limit(500);
+  const cids = (camps ?? []).map((c) => c.id);
+  if (!cids.length) return null;
+  const { count: sent } = await db
+    .from("outreach_recipients")
+    .select("id", { count: "exact", head: true })
+    .in("campaign_id", cids)
+    .eq("status", "SENT")
+    .eq("sequence_step", 1)
+    .gte("sent_at", since);
+  if (!sent || sent < MIN_SENDS_FOR_ESTIMATE) return null;
+  const { data: ev } = await db
+    .from("outreach_events")
+    .select("recipient_id, type, outreach_recipients!inner(campaign_id)")
+    .in("type", ["CLICK", "REPLY"])
+    .in("outreach_recipients.campaign_id", cids)
     .gte("created_at", since)
     .limit(5000);
-  const ids = (sends ?? []).map((x) => x.id);
-  if (ids.length < 100) return null;
-  const opened = new Set<string>();
-  const clicked = new Set<string>();
-  for (let i = 0; i < ids.length; i += 500) {
-    const { data: ev } = await db
-      .from("veille_events")
-      .select("send_id, type")
-      .in("send_id", ids.slice(i, i + 500))
-      .in("type", ["OPEN", "CLICK"]);
-    for (const e of ev ?? [])
-      (e.type === "OPEN" ? opened : clicked).add(e.send_id);
-  }
-  return { open: opened.size / ids.length, click: clicked.size / ids.length };
+  const visited = new Set<string>();
+  const replied = new Set<string>();
+  for (const e of ev ?? []) if (e.recipient_id) (e.type === "CLICK" ? visited : replied).add(e.recipient_id);
+  return { visit: visited.size / sent, reply: replied.size / sent };
 }

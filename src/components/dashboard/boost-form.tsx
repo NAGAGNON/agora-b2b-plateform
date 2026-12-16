@@ -19,6 +19,7 @@ import {
   OBJECTIVES,
   adIssues,
   campaignEstimate,
+  contactedCompanies,
   boostPriceWithIncluded,
   totalPresentations,
   type Daily,
@@ -114,7 +115,7 @@ export function BoostForm({
   /** Annonce pré-remplie depuis la fiche de l'entreprise */
   adDefaults: { company: string; city: string | null; title: string; text: string; points: string[] };
   /** Taux réels d'ouverture et de clic des derniers envois du site (estimation honnête) */
-  rates: { open: number; click: number } | null;
+  rates: { visit: number; reply: number } | null;
   /** Éléments de la fiche entreprise utiles à la campagne (logo, présentation, métier, ville) */
   profileChecks?: { label: string; ok: boolean }[];
   /** Métier de l'entreprise : sert à conseiller les entreprises qui achètent ce service */
@@ -165,7 +166,7 @@ export function BoostForm({
   const { price, covered } = boostPriceWithIncluded(daily, featured, duration, includedLeft);
   const fullPrice = boostPriceWithIncluded(daily, featured, duration, 0).price;
   const formula = FORMULAS.find((f) => f.daily === daily && f.duration === duration && f.featured === featured)?.key ?? null;
-  const estimate = campaignEstimate(need ? total : Math.min(total, reach || total), rates);
+  const estimate = campaignEstimate(Math.min(contactedCompanies(daily, duration), need ? Infinity : reach || Infinity), rates);
   const issues = need ? [] : adIssues({ title: adTitle, points: adPoints.filter(Boolean), text: adText });
 
   // Audience réelle recalculée à chaque changement de ciblage
@@ -380,7 +381,7 @@ export function BoostForm({
             })}
           </div>
           <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">Ou choisissez le nombre d&apos;entreprises par jour</p>
-          <p className="mb-2 text-xs text-slate-500">De 200 à 500 entreprises contactées par jour et par campagne. Vous pouvez lancer plusieurs campagnes en même temps, avec des cibles différentes. Une même entreprise n&apos;est jamais contactée deux fois.</p>
+          <p className="mb-2 text-xs text-slate-500">20, 50 ou 100 entreprises contactées par jour et par campagne, bien ciblées plutôt que nombreuses. Vous pouvez lancer plusieurs campagnes en même temps, avec des cibles différentes. Une même entreprise n&apos;est jamais contactée deux fois.</p>
           <div role="radiogroup" aria-label="Présentations par jour" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {CHOOSABLE_DAILY.map((o) => {
               const on = daily === o;
@@ -614,18 +615,26 @@ export function BoostForm({
               {estimate && daily > 0 && (
                 <>
                   <li className="flex gap-2">
-                    <Eye className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
+                    <MousePointerClick className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
                     <span>
-                      Environ <strong className="text-white">{nf(estimate.opens.low)} à {nf(estimate.opens.high)}</strong> la liront
+                      À attendre : <strong className="text-white">{nf(estimate.visits.low)} à {nf(estimate.visits.high)}</strong> visites de votre fiche
                     </span>
                   </li>
                   <li className="flex gap-2">
-                    <MousePointerClick className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
+                    <Eye className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
                     <span>
-                      Environ <strong className="text-white">{nf(estimate.visits.low)} à {nf(estimate.visits.high)}</strong> iront voir votre fiche
+                      et <strong className="text-white">{nf(estimate.replies.low)} à {nf(estimate.replies.high)}</strong> réponse{estimate.replies.high > 1 ? "s" : ""} par e-mail
                     </span>
                   </li>
+                  <li className="rounded-xl bg-white/10 p-3 text-xs leading-relaxed text-teal-100">
+                    Pour en tirer des clients : appelez les entreprises qui ont visité votre fiche (vous les voyez ici, avec leurs coordonnées quand nous les avons) et invitez-les sur LinkedIn. Une campagne attire l&apos;attention ; c&apos;est votre relance qui transforme.
+                  </li>
                 </>
+              )}
+              {!estimate && daily > 0 && !need && (
+                <li className="rounded-xl bg-white/10 p-3 text-xs leading-relaxed text-teal-100">
+                  Vous voyez ici, jour après jour, les entreprises contactées, celles qui visitent votre fiche et celles qui répondent. Pour en tirer des clients : appelez celles qui ont visité votre fiche et invitez-les sur LinkedIn. Une campagne attire l&apos;attention ; c&apos;est votre relance qui transforme.
+                </li>
               )}
               <li className="flex gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden /> Suivi jour après jour ici même
@@ -668,7 +677,7 @@ export function BoostForm({
               {freeLaunch ? "Lancer ma campagne gratuitement" : "Lancer ma campagne"}
             </SubmitButton>
             <p className="mt-3 text-center text-xs text-slate-400">
-              {estimate ? "Estimation tirée de nos derniers envois, sans garantie de résultat. " : ""}
+              {estimate ? "Estimation tirée des résultats réels de nos campagnes des 30 derniers jours, sans garantie de résultat. " : ""}
               {need ? "Démarre tout de suite." : "Démarre tout de suite ; e-mails envoyés après la relecture de votre annonce."}
             </p>
           </div>
