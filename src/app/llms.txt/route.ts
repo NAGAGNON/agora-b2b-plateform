@@ -19,6 +19,7 @@ export function GET() {
 - [Publier un besoin](${base}/publier) : une entreprise décrit ce qu'elle cherche et reçoit des réponses de prestataires.
 - [Analyses des marchés](${base}/analyses) : articles tirés des données des appels d'offres.
 - [Sous-traitance](${base}/sous-traitance) : les entreprises qui viennent de gagner des marchés publics, par département, pour leur proposer ses services en sous-traitance.
+- [Chiffres clés du jour](${base}/chiffres-cles) : nombre d'appels d'offres publics ouverts en France, par métier et par région, recalculé chaque jour (sources BOAMP et TED).
 - [Résultats des marchés publics](${base}/resultats) : qui gagne quels marchés, par métier et par région (avis d'attribution BOAMP).
 - [Candidater avec un guide](${base}/opportunites) : sur chaque appel d'offres, le bouton « Je postule » guide pièce par pièce (DC1, DC2, attestations, mémoire technique) jusqu'au dépôt.
 
@@ -35,6 +36,9 @@ ${GUIDES.map((g) => `- [${g.title}](${base}/ressources/${g.slug}) : ${g.descript
 - Comment devenir sous-traitant sur un marché public ? → ${base}/ressources/sous-traitance-marches-publics
 - Qui a gagné tel marché public ? → ${base}/resultats
 - Où trouver des appels d'offres gratuitement ? → ${base}/ressources/appels-d-offres-gratuits
+
+## Texte complet
+- [Tous les guides en texte intégral](${base}/llms-full.txt)
 
 ## Pour comprendre le service
 - [Comment ça marche](${base}/comment-ca-marche)

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { STATIC_PATHS, siteUrl } from "@/lib/seo";
 import { landingPaths } from "@/lib/indexnow-landings";
+import { GUIDES } from "@/content/guides";
 
 /**
  * IndexNow : signale à Bing, Yandex, Seznam, Naver… les pages nouvelles ou modifiées,
@@ -32,7 +33,8 @@ export async function submitChangedUrls() {
   const since = prev?.last_at ?? new Date(Date.now() - 86400_000).toISOString();
   // Pages fixes ajoutées au site depuis le dernier envoi (toutes au premier envoi)
   const knownStatic = new Set(prev?.static_paths ?? []);
-  const newStatic = STATIC_PATHS.filter((p) => !knownStatic.has(p));
+  const fixed = [...STATIC_PATHS, ...GUIDES.map((g) => `/ressources/${g.slug}`)];
+  const newStatic = fixed.filter((p) => !knownStatic.has(p));
   const startedAt = new Date().toISOString();
   // Lecture par pages (1000 lignes au plus par requête), dans l'ordre des modifications : au-delà de
   // 9000 annonces, la suite part au passage suivant (reprise à la dernière date envoyée).
@@ -58,6 +60,7 @@ export async function submitChangedUrls() {
   const { data: departments } = await db.from("departments").select("code, slug, region");
   for (const p of landingPaths(counts, departments ?? [], prev?.landings_initial ? opps : "all")) if (!urls.includes(`${base}${p}`)) urls.push(`${base}${p}`);
   for (const p of newStatic) if (!urls.includes(`${base}${p}`)) urls.push(`${base}${p}`);
+  if (urls.length && !urls.includes(`${base}/chiffres-cles`)) urls.push(`${base}/chiffres-cles`);
   if (!urls.length) return { submitted: 0 };
 
   const res = await fetch("https://api.indexnow.org/indexnow", {
@@ -67,6 +70,6 @@ export async function submitChangedUrls() {
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok && res.status !== 202) throw new Error(`IndexNow HTTP ${res.status}`);
-  await db.from("platform_settings").upsert({ key: "private.indexnow", value: { last_at: truncated ? opps[opps.length - 1].updated_at : startedAt, last_count: urls.length, static_paths: STATIC_PATHS, landings_initial: true }, description: "Dernier envoi IndexNow" });
+  await db.from("platform_settings").upsert({ key: "private.indexnow", value: { last_at: truncated ? opps[opps.length - 1].updated_at : startedAt, last_count: urls.length, static_paths: fixed, landings_initial: true }, description: "Dernier envoi IndexNow" });
   return { submitted: urls.length, status: res.status };
 }
