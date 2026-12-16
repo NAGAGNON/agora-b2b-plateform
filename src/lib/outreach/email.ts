@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/email/escape";
+import { prettyCity, prettyName, sentenceCase } from "@/lib/outreach/names";
 import {
   button,
   callout,
@@ -301,23 +302,26 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   // aucun pixel de suivi), première phrase sur le destinataire, un seul appel à l'action, séquence en
   // 3 temps (premier contact, relance à J+3, dernier message à J+7) arrêtée dès que la personne agit.
   // Rien n'est inventé : seules la fiche de l'entreprise et l'annonce validée par l'équipe sont utilisées.
-  const p = i.presented;
+  // Noms et textes remis en forme (capitales du registre, forme juridique, texte tout en majuscules)
+  const p = {
+    ...i.presented,
+    name: prettyName(i.presented.name),
+    city: i.presented.city ? prettyCity(i.presented.city) : i.presented.city,
+    headline: i.presented.headline ? sentenceCase(i.presented.headline) : i.presented.headline,
+    tagline: i.presented.tagline ? sentenceCase(i.presented.tagline) : i.presented.tagline,
+    description: i.presented.description ? sentenceCase(i.presented.description) : i.presented.description,
+    points: (i.presented.points ?? []).map(sentenceCase),
+    proof: i.presented.proof ? sentenceCase(i.presented.proof) : i.presented.proof,
+    freebie: i.presented.freebie ? sentenceCase(i.presented.freebie) : i.presented.freebie,
+    person: i.presented.person ? prettyName(i.presented.person) : i.presented.person,
+  };
   const step = i.step ?? 1;
   const what = (p.activities[0] ?? "").toLowerCase();
-  const where = i.recipient?.city ? ` à ${i.recipient.city}` : "";
-  const cap = (n: string) =>
-    n === n.toUpperCase()
-      ? n
-          .toLowerCase()
-          .replace(
-            /(^|[\s'-])(\p{L})/gu,
-            (_, a: string, l: string) => a + l.toUpperCase(),
-          )
-      : n;
-  const esc = p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const where = i.recipient?.city ? ` à ${prettyCity(i.recipient.city)}` : "";
+  const esc = i.presented.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pitch =
     (p.headline ?? p.tagline ?? "")
-      .replace(new RegExp(`^${esc}\\s*[–:,-]\\s*`, "i"), "")
+      .replace(new RegExp(`^(${esc}|${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s*[–:,-]\\s*`, "i"), "")
       .replace(/\.$/, "")
       .trim() || null;
   const points = (p.points ?? []).slice(0, 3);
@@ -330,7 +334,7 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   const via = `Message envoyé par LinkProB2B pour le compte de ${p.name}.`;
   const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   // « l'entreprise Carrondo » (et non « Entreprise CARRONDO »), sans répéter « Entreprise » s'il est dans le nom
-  const them = `l'entreprise ${cap(i.companyName.replace(/^entreprise\s+/i, ""))}`;
+  const them = `l'entreprise ${prettyName(i.companyName.replace(/^entreprise\s+/i, ""))}`;
   const me = p.person
     ? `Je m'appelle ${p.person}, je travaille chez ${p.name}${p.city ? ` à ${p.city}` : ""}.`
     : `Je vous écris de la part de ${p.name}${p.city ? `, à ${p.city}` : ""}.`;
@@ -397,7 +401,11 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
       `Vous pouvez aussi tout simplement continuer à me répondre ici.`,
     ];
   }
-  const subject = step === 1 ? i.subject : `Re: ${i.subject}`;
+  // Objet « Client pour Destinataire » : les deux noms remis en forme (y compris les objets déjà en file)
+  const cleanSubject = i.subject.includes(" pour ")
+    ? i.subject.split(" pour ").map((part, k, all) => (k === 0 || k === all.length - 1 ? prettyName(part) : part)).join(" pour ")
+    : i.subject;
+  const subject = step === 1 ? cleanSubject : `Re: ${cleanSubject}`;
   const P = (t: string) =>
     `<p style="margin:0 0 14px">${escapeHtml(t).replace(/\n/g, "<br>")}</p>`;
   const body =
