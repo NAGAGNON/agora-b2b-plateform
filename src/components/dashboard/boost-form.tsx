@@ -14,7 +14,6 @@ import {
   DURATION_OPTIONS,
   FEATURED_OPTIONS,
   INTENSIVE_DAILY,
-  PRESENTATION_DAY_PRICE,
   AD_LIMITS,
   FORMULAS,
   OBJECTIVES,
@@ -405,7 +404,7 @@ export function BoostForm({
                 >
                   {intense && <span className="absolute -top-2 right-2 rounded-full bg-gradient-to-r from-teal to-electric px-2 py-0.5 text-[10px] font-bold text-white shadow">Intensif</span>}
                   <span className="block font-heading text-xl font-extrabold">{o === 0 ? "Aucune" : o}</span>
-                  <span className={cn("text-xs", on ? "text-slate-300" : "text-slate-500")}>{o === 0 ? "seulement « À la une »" : freeLaunch ? "par jour" : `par jour · ${formatEuros(PRESENTATION_DAY_PRICE[o])} / j`}</span>
+                  <span className={cn("text-xs", on ? "text-slate-300" : "text-slate-500")}>{o === 0 ? "seulement « À la une »" : "par jour"}</span>
                 </button>
               );
             })}

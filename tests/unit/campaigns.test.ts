@@ -11,7 +11,7 @@ describe("campagnes de visibilité", () => {
       expect(FEATURED_OPTIONS).toContain(f.featured);
       expect(WHOP_VISIBILITY_PLANS[f.key as keyof typeof WHOP_VISIBILITY_PLANS]).toMatch(/^plan_/);
     }
-    expect(FORMULAS.map((f) => boostPrice(f.daily, f.featured, f.duration))).toEqual([455, 689.5, 2437.5]);
+    expect(FORMULAS.map((f) => boostPrice(f.daily, f.featured, f.duration))).toEqual([149, 149, 249]);
   });
 
   it("annonce : pas de lien, de coordonnées, de majuscules ni de promesse invérifiable", () => {

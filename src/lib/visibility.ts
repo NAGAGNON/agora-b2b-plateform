@@ -20,8 +20,16 @@ export const INTENSIVE_DAILY: Daily = 500;
 /** Prix HT par jour d'affichage « À la une ». */
 export const FEATURED_DAY_PRICE = 1;
 
+/**
+ * Prix forfaitaires d'une campagne (décision du fondateur du 16/12, appliqués au lancement payant) :
+ * 149 € HT les 14 jours, 249 € HT le mois. Autres durées : au prorata du tarif mensuel.
+ */
+export const CAMPAIGN_PRICE_HT: Partial<Record<Duration, number>> = { 14: 149, 30: 249 };
+
 export function boostPrice(daily: Daily, featured: Featured, duration: Duration): number {
-  return Math.round((PRESENTATION_DAY_PRICE[daily] * duration + FEATURED_DAY_PRICE * featured) * 100) / 100;
+  const campaign = daily ? (CAMPAIGN_PRICE_HT[duration] ?? Math.round((249 / 30) * duration)) : 0;
+  // « À la une » inclus dans le forfait ; vendu seul au prix par jour
+  return Math.round((daily ? campaign : FEATURED_DAY_PRICE * featured) * 100) / 100;
 }
 
 /** Nombre maximal d'entreprises présentées sur toute la durée. */
