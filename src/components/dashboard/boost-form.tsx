@@ -631,6 +631,11 @@ export function BoostForm({
                   </li>
                 </>
               )}
+              {!estimate && daily > 0 && !need && (
+                <li className="rounded-xl bg-white/10 p-3 text-xs leading-relaxed text-teal-100">
+                  Vous voyez ici, jour après jour, les entreprises contactées, celles qui visitent votre fiche et celles qui répondent. Pour en tirer des clients : appelez celles qui ont visité votre fiche et invitez-les sur LinkedIn. Une campagne attire l&apos;attention ; c&apos;est votre relance qui transforme.
+                </li>
+              )}
               <li className="flex gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden /> Suivi jour après jour ici même
               </li>

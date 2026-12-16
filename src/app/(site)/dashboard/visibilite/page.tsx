@@ -716,12 +716,19 @@ export default async function VisibilityPage(
 /**
  * Résultats réels des campagnes de visibilité des 30 derniers jours (toutes campagnes confondues) :
  * part des entreprises contactées qui ont visité la fiche, et qui ont répondu. Base de l'estimation
- * affichée, honnête et sans garantie. Rien sans un volume suffisant (au moins 300 envois).
+ * affichée, honnête et sans garantie. Rien tant que la méthode actuelle n'a pas assez d'envois.
  */
+/** Méthode actuelle des campagnes (ciblage resserré, 20 par jour) : point de départ de la mesure. */
+const BOOST_METHOD_SINCE = "2026-12-14T00:00:00+01:00";
+/** Pas d'estimation chiffrée avant assez d'envois avec la méthode actuelle. */
+const MIN_SENDS_FOR_ESTIMATE = 3000;
+
 async function recentEmailRates(
   db: ReturnType<typeof createAdminClient>,
 ): Promise<{ visit: number; reply: number } | null> {
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  // Seulement la méthode actuelle (ciblage resserré, séquence sans lien, depuis le 14/12) : les anciens
+  // envois en volume ne disent rien de ce qu'un client peut attendre aujourd'hui
+  const since = new Date(Math.max(Date.now() - 30 * 86_400_000, Date.parse(BOOST_METHOD_SINCE))).toISOString();
   const { data: camps } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").limit(500);
   const cids = (camps ?? []).map((c) => c.id);
   if (!cids.length) return null;
@@ -732,7 +739,7 @@ async function recentEmailRates(
     .eq("status", "SENT")
     .eq("sequence_step", 1)
     .gte("sent_at", since);
-  if (!sent || sent < 300) return null;
+  if (!sent || sent < MIN_SENDS_FOR_ESTIMATE) return null;
   const { data: ev } = await db
     .from("outreach_events")
     .select("recipient_id, type, outreach_recipients!inner(campaign_id)")
