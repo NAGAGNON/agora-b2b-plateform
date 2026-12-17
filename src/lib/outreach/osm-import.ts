@@ -21,7 +21,40 @@ const PUBLIC_OFFICE = new Set(["government", "association", "religion", "ngo", "
 const PUBLIC_EMAIL = /(mairie|commune|ville-|cc-|agglo|departement|region|ecole|college|lycee|\.gouv\.fr|ac-[a-z]+\.fr|paroisse|diocese|asso)/i;
 const CATEGORY_KEYS = ["craft", "office", "shop", "amenity", "tourism", "industrial", "healthcare"];
 
-export type OsmRow = { n: string; e: string; s: string | null; pc: string | null; c: string | null; d: string | null; w: string | null; p: string | null };
+export type OsmRow = { n: string; e: string; s: string | null; pc: string | null; c: string | null; d: string | null; w: string | null; p: string | null; sec: string | null };
+
+/** Métier LinkPro déduit de la catégorie OpenStreetMap (sert au ciblage des campagnes). */
+const SECTOR_BY_TAG: Record<string, string> = {
+  "amenity=restaurant": "restauration-alimentation", "amenity=fast_food": "restauration-alimentation", "amenity=cafe": "restauration-alimentation",
+  "amenity=bar": "restauration-alimentation", "amenity=pub": "restauration-alimentation", "amenity=food_court": "restauration-alimentation",
+  "shop=bakery": "restauration-alimentation", "shop=butcher": "restauration-alimentation", "shop=deli": "restauration-alimentation",
+  "shop=pastry": "restauration-alimentation", "shop=chocolate": "restauration-alimentation", "shop=farm": "restauration-alimentation",
+  "shop=wine": "restauration-alimentation", "shop=alcohol": "restauration-alimentation", "shop=cheese": "restauration-alimentation",
+  "shop=supermarket": "restauration-alimentation", "shop=convenience": "restauration-alimentation", "shop=greengrocer": "restauration-alimentation",
+  "craft=winery": "restauration-alimentation", "craft=brewery": "restauration-alimentation", "craft=caterer": "restauration-alimentation",
+  "tourism=hotel": "restauration-alimentation", "tourism=guest_house": "restauration-alimentation", "tourism=camp_site": "restauration-alimentation",
+  "tourism=chalet": "restauration-alimentation", "tourism=apartment": "restauration-alimentation", "tourism=motel": "restauration-alimentation",
+  "office=insurance": "assurances-finance", "office=financial": "assurances-finance", "office=financial_advisor": "assurances-finance",
+  "office=tax_advisor": "assurances-finance", "office=accountant": "assurances-finance",
+  "office=company": "services-aux-entreprises", "office=estate_agent": "services-aux-entreprises", "office=employment_agency": "services-aux-entreprises",
+  "office=consulting": "services-aux-entreprises", "office=lawyer": "services-aux-entreprises", "office=notary": "services-aux-entreprises",
+  "office=it": "services-aux-entreprises", "office=coworking": "services-aux-entreprises", "office=property_management": "services-aux-entreprises",
+  "office=architect": "ingenierie-etudes", "office=engineer": "ingenierie-etudes", "office=surveyor": "ingenierie-etudes", "office=geodesist": "ingenierie-etudes",
+  "office=advertising_agency": "communication-evenementiel", "office=graphic_design": "communication-evenementiel", "craft=photographer": "communication-evenementiel",
+  "office=logistics": "transport-logistique", "office=moving_company": "transport-logistique", "shop=car_repair": "transport-logistique",
+  "craft=electrician": "electricite-automatisme", "craft=hvac": "batiment-technique", "craft=plumber": "batiment-technique", "craft=heating_engineer": "batiment-technique",
+  "craft=carpenter": "travaux-btp", "craft=builder": "travaux-btp", "craft=roofer": "travaux-btp", "craft=painter": "travaux-btp", "craft=tiler": "travaux-btp",
+  "craft=stonemason": "travaux-btp", "craft=plasterer": "travaux-btp", "craft=window_construction": "travaux-btp", "craft=joiner": "travaux-btp", "craft=metal_construction": "travaux-btp",
+  "craft=gardener": "espaces-verts", "craft=landscaper": "espaces-verts", "shop=garden_centre": "espaces-verts",
+  "craft=cleaning": "nettoyage-proprete", "shop=dry_cleaning": "nettoyage-proprete", "shop=laundry": "nettoyage-proprete",
+  "shop=doityourself": "fournitures-industrielles", "shop=hardware": "fournitures-industrielles", "shop=trade": "fournitures-industrielles",
+  "craft=locksmith": "securite-surete", "office=security": "securite-surete",
+};
+export function osmSector(tags: Record<string, string>): string | null {
+  if (tags.industrial) return "sous-traitance-industrielle";
+  for (const k of CATEGORY_KEYS) if (tags[k]) return SECTOR_BY_TAG[`${k}=${tags[k]}`] ?? null;
+  return null;
+}
 
 /** Transforme les éléments OpenStreetMap d'un département en fiches d'entreprise (organismes publics exclus). */
 export function osmRows(elements: { tags?: Record<string, string> }[], department: string): OsmRow[] {
@@ -48,6 +81,7 @@ export function osmRows(elements: { tags?: Record<string, string> }[], departmen
       d: departmentFromPostcode(pc) ?? department,
       w: (t.website ?? t["contact:website"])?.slice(0, 300) || null,
       p: (t.phone ?? t["contact:phone"])?.slice(0, 40) || null,
+      sec: osmSector(t),
     });
   }
   return rows;
