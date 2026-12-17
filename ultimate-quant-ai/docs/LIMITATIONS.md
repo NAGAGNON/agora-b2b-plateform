@@ -72,6 +72,7 @@ de lui confier de l'argent réel.
 * Les notifications externes (e-mail, push, n8n) n'existent pas, et aucun Prometheus/Grafana n'est livré (seul le point de
   collecte `/metrics` existe) : les alertes sont
   visibles dans le tableau de bord et la base. Si vous n'ouvrez pas le tableau de bord, personne ne vous prévient.
+  Le tableau de bord personnel en lecture seule (`uqai dashboard`, voir [DASHBOARD](DASHBOARD.md)) rend ces alertes visibles sur téléphone, mais **n'envoie aucune notification** : il faut l'ouvrir.
 
 ## 5. Écarts par rapport au cahier des charges
 

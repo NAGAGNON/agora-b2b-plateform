@@ -109,6 +109,8 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 | Sauvegarde cohérente à chaud, restauration (révoque l'autorisation live) | TESTED | |
 | Commandes opérateur : `halt-reset`, `cashflow` | TESTED | CLI uniquement (pas d'API ni de bouton). |
 | API de supervision + tableau de bord (9 onglets), jeton, bouton d'arrêt d'urgence | TESTED | Vérifié par captures d'écran automatisées (bureau et mobile), sans erreur console. |
+| **Tableau de bord personnel en lecture seule** (`uqai dashboard`, 7 pages en français, PC + téléphone, PWA installable, états direct/ancien/indisponible, explications tirées des traces, stops émulés signalés) | TESTED | 69 tests dont 3 dans Chromium ; branché sur un vrai robot paper en direct pendant quelques minutes ; **jamais ouvert sur un vrai téléphone**, accès distant (Tailscale/proxy) non essayé, pages Positions/Historique vues seulement sur données synthétiques. Détail : [DASHBOARD](DASHBOARD.md). |
+| Notifications (robot arrêté, stop déclenché, etc.) | NOT IMPLEMENTED | Architecture prévue (processus séparé en lecture seule), voir DASHBOARD §8. |
 | Lancement d'un backtest depuis l'interface | TESTED | Sous-processus isolé. |
 | Édition des paramètres depuis l'interface | PARTIAL | Lecture seule + pause/reprise/arrêt d'urgence/armement live/backtest. Les réglages se modifient dans le fichier TOML. |
 | Armement du trading réel (4 verrous, phrase à usage unique) | TESTED | Jamais exercé contre un vrai compte. |

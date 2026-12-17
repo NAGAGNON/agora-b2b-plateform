@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UQAI">
+<meta name="robots" content="noindex,nofollow">
+<title>ULTIMATE QUANT AI — Tableau de bord</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<noscript><p class="nojs">Ce tableau de bord a besoin de JavaScript.</p></noscript>
+
+<section id="login" class="login" hidden>
+  <form id="login-form" class="login-card" autocomplete="on">
+    <img src="/static/icon.svg" alt="" width="56" height="56">
+    <h1>ULTIMATE QUANT AI</h1>
+    <p class="muted">Tableau de bord personnel — lecture seule</p>
+    <label for="token">Jeton d'accès</label>
+    <input id="token" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Collez votre jeton (commande « uqai token »)">
+    <button type="submit" class="btn primary">Se connecter</button>
+    <p id="login-error" class="err" role="alert" hidden></p>
+    <p class="tiny muted">Cette interface ne peut ni acheter, ni vendre, ni activer le trading réel.</p>
+  </form>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside class="sidebar" aria-label="Navigation principale">
+    <div class="brand"><img src="/static/icon.svg" alt="" width="30" height="30"><div><b>ULTIMATE QUANT AI</b><span class="tiny muted">Tableau de bord</span></div></div>
+    <nav id="nav-side"></nav>
+    <div class="side-foot"><div id="env-side" class="env"></div><button class="btn ghost small" data-act="logout">Se déconnecter</button></div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="top-title"><h2 id="page-title">Vue générale</h2></div>
+      <div class="top-right"><span id="env-top" class="badge"></span><span id="fresh" class="pill" role="status" aria-live="polite">…</span></div>
+    </header>
+    <div id="banner" class="banner" hidden role="alert"></div>
+    <main id="view" tabindex="-1" aria-live="polite"></main>
+  </div>
+
+  <nav id="nav-bottom" class="bottom" aria-label="Navigation mobile"></nav>
+  <div id="sheet" class="sheet" hidden><div class="sheet-card"><div id="sheet-body"></div></div></div>
+</div>
+
+<div id="tip" class="tip" hidden></div>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

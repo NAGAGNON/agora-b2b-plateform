@@ -19,6 +19,7 @@ La V2 **ajoute** des capacités autour de la V1 sans modifier ses garde-fous (le
 | Test avant figé | Paper trading de 6 mois du breakout long seul : spécification hashée, exécution simulée sur carnets réels Kraken, journal complet, bilans mensuels, évaluation finale ; aucun accès aux clés ni aux ordres | TESTED (moteur) · 6 mois NOT STARTED | [FORWARD-TEST](FORWARD-TEST.md) |
 | Kraken CLI paper | Audit du CLI officiel Kraken 0.6.0 (paper spot) puis **intégration réalisée (venue simulée, stop fantôme émulé, liste blanche stricte)** ; aucun ordre réel possible | voir [KRAKEN-CLI-PAPER](KRAKEN-CLI-PAPER.md) §9 | TESTED (faux binaire + 1 essai réel) |
 | Stop de catastrophe (étude) | Étude comparative de 20 stops pour le Breakout Long figé (pourcentage, ATR, euros, plus bas 20 j, suiveur), contre la référence sans stop ; **aucune intégration**. Conclusion : incompatible avec le Risk Engine à 300 € ; aucun stop n'améliore le résultat | TESTED (étude) · intégration NOT DONE | [STOP-CATASTROPHE](STOP-CATASTROPHE.md) |
+| Tableau de bord personnel | Page web privée **en lecture seule** (`uqai dashboard`), 7 pages en français, PC + téléphone, installable (PWA), états en direct / ancien / indisponible, explications tirées des traces réelles, stops émulés signalés ; aucun ordre ni contrôle de trading possible | TESTED (69 tests dont 3 dans Chromium ; vu sur un vrai robot paper en direct ; jamais ouvert sur un vrai téléphone) | [DASHBOARD](../DASHBOARD.md) |
 
 ## Reproduire
 

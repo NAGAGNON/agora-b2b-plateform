@@ -344,6 +344,37 @@ def cmd_serve(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_dashboard(args: argparse.Namespace, cfg: Config) -> int:
+    """Tableau de bord personnel, EN LECTURE SEULE (processus separe du bot et de `uqai serve`).
+
+    Il n'importe ni le moteur d'execution, ni les connecteurs d'exchange, ni le coffre de cles."""
+    import uvicorn
+    from .api.dashboard import DEFAULT_PORT, create_dashboard_app
+    host, port = args.host or "127.0.0.1", args.port or DEFAULT_PORT
+    loopback = host in ("127.0.0.1", "localhost", "::1")
+    if not loopback and not args.allow_remote:
+        raise CliError("refus d'exposer le tableau de bord au-dela de localhost sans --allow-remote ; preferez un tunnel SSH, Tailscale ou un reverse proxy TLS")
+    tls = bool(args.ssl_certfile and args.ssl_keyfile)
+    if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
+        raise CliError("--ssl-certfile et --ssl-keyfile vont ensemble")
+    if not loopback and not (tls or args.trust_proxy):
+        raise CliError("acces distant refuse en clair : fournissez --ssl-certfile/--ssl-keyfile, ou placez un reverse proxy TLS devant et passez --trust-proxy")
+    p = paths(cfg)
+    if not p.token.exists():
+        raise CliError("aucun jeton d'acces : lancez d'abord `uqai token`")
+    allowed = ["127.0.0.1", "localhost", "::1", *(args.allowed_host or [])]
+    app = create_dashboard_app(cfg, allowed_hosts=allowed, trust_proxy=bool(args.trust_proxy))
+    scheme = "https" if tls else "http"
+    out(f"Tableau de bord sur {scheme}://{host}:{port}  (LECTURE SEULE ; jeton requis ; aucune cle d'exchange, aucun ordre possible)")
+    if not loopback and not tls:
+        out("Reverse proxy TLS suppose (--trust-proxy) : le cookie de session sera marque Secure.")
+    kw: dict[str, Any] = {}
+    if tls:
+        kw.update(ssl_certfile=args.ssl_certfile, ssl_keyfile=args.ssl_keyfile)
+    uvicorn.run(app, host=host, port=port, log_level="warning", **kw)
+    return 0
+
+
 def _kv(cfg: Config) -> tuple[Any, Any, Any]:
     return open_state(cfg)
 
@@ -577,6 +608,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int)
     s.add_argument("--allow-remote", action="store_true")
     s.set_defaults(fn=cmd_serve)
+
+    s = sub.add_parser("dashboard", help="tableau de bord personnel en LECTURE SEULE (PC + telephone, processus separe)")
+    s.add_argument("--host", help="par defaut 127.0.0.1")
+    s.add_argument("--port", type=int, help="par defaut 8788")
+    s.add_argument("--allow-remote", action="store_true", help="autoriser une adresse autre que localhost (exige TLS ou --trust-proxy)")
+    s.add_argument("--allowed-host", action="append", help="nom d'hote accepte dans l'en-tete Host (repetable), ex. mon-pc.tailnet.ts.net")
+    s.add_argument("--ssl-certfile")
+    s.add_argument("--ssl-keyfile")
+    s.add_argument("--trust-proxy", action="store_true", help="un reverse proxy TLS de confiance est devant (X-Forwarded-Proto)")
+    s.set_defaults(fn=cmd_dashboard)
 
     sub.add_parser("status", help="etat du bot (lit la base partagee)").set_defaults(fn=cmd_status)
 

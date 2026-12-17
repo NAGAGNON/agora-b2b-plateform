@@ -1,0 +1,36 @@
+# /etc/systemd/system/uqai-dashboard.service
+# Tableau de bord personnel EN LECTURE SEULE (PC + telephone). Processus separe du bot et de `uqai serve`.
+# Il ne detient aucune cle d'exchange : le coffre (secrets.enc) lui est rendu inaccessible ci-dessous.
+#
+# Acces depuis le telephone : laissez --host 127.0.0.1 et placez devant un acces TLS prive
+# (Tailscale `tailscale serve`, ou reverse proxy HTTPS), puis ajoutez --trust-proxy et
+# --allowed-host <nom-public>. Voir docs/DASHBOARD.md.
+[Unit]
+Description=ULTIMATE QUANT AI - tableau de bord (lecture seule)
+After=network-online.target
+
+[Service]
+Type=simple
+User=uqai
+Group=uqai
+WorkingDirectory=/var/lib/uqai
+Environment=UQAI_CONFIG=/var/lib/uqai/config/uqai.toml
+ExecStart=/opt/uqai/venv/bin/uqai dashboard
+Restart=on-failure
+RestartSec=10
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# ecriture necessaire uniquement pour le fichier -shm de SQLite (WAL) et dashboard_access.log
+ReadWritePaths=/var/lib/uqai
+# defense en profondeur : meme compromis, ce processus ne peut pas lire le coffre de cles
+InaccessiblePaths=/var/lib/uqai/secrets.enc
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
