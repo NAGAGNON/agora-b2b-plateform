@@ -13,6 +13,7 @@ import { parisToday } from "@/lib/daily-report";
 import { importRgeCompanies, importRgeContacts } from "@/lib/outreach/rge-import";
 import { resolveAwardWinners } from "@/lib/outreach/award-winners";
 import { importDecp } from "@/lib/decp-import";
+import { importOsmEmails } from "@/lib/outreach/osm-import";
 
 export const maxDuration = 300;
 
@@ -57,6 +58,8 @@ async function run(req: Request) {
     const winners = await resolveAwardWinners(db, { deadline: Date.now() + 90_000, limit: 400 }).catch((e) => (logServerError("award winners", e), { error: e instanceof Error ? e.message : String(e) }));
     // Annuaire officiel RGE (ADEME) : e-mails publiés par les entreprises, importés en masse (une fois par semaine, reprise si interrompu)
     const rge = await importRgeContacts(db, { deadline: Date.now() + 60_000 }).catch((e) => (logServerError("rge import", e), { error: e instanceof Error ? e.message : String(e) }));
+    // Adresses publiées par les entreprises sur OpenStreetMap (données ouvertes), quelques départements par passage
+    const osm = await importOsmEmails(db, { deadline: Date.now() + 100_000, max: 3 }).catch((e) => (logServerError("osm import", e), { error: e instanceof Error ? e.message : String(e) }));
     // Entreprises RGE (bâtiment, chauffage, énergies renouvelables, études) : nouvelles entreprises joignables
     const rgeCompanies = await importRgeCompanies(db, { deadline: Date.now() + 30_000 }).catch((e) => (logServerError("rge companies import", e), { error: e instanceof Error ? e.message : String(e) }));
     // Collecte large de la base de prospection (annuaire public des entreprises), si la découverte est activée
@@ -70,7 +73,7 @@ async function run(req: Request) {
     const paused = generalProspectingPaused(settingsNow);
     const report =
       complement && !paused ? { mode: "complement" as const, ...(await runManualCampaign(db, { userId: null, budgetMs: 180_000 })) } : await runOutreachFollowUp(db, { budgetMs: 180_000 });
-    return NextResponse.json({ ok: true, decp, rge, rgeCompanies, broad, winners, needs, ...report });
+    return NextResponse.json({ ok: true, decp, rge, rgeCompanies, osm, broad, winners, needs, ...report });
   } catch (e) {
     logServerError("cron outreach-contacts", e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

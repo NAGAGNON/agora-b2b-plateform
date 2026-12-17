@@ -1438,6 +1438,11 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"osm_import_state": {
+                  Row: { "added": number,"department_code": string,"done_at": string | null,"found": number }
+                  Insert: { "added"?: number,"department_code": string,"done_at"?: string | null,"found"?: number }
+                  Update: { "added"?: number,"department_code"?: string,"done_at"?: string | null,"found"?: number }
+                  Relationships: []
                 },"decp_sirets": {
                   Row: { "checked_at": string,"name": string | null,"nature": string | null,"siret": string }
                   Insert: { "checked_at"?: string,"name"?: string | null,"nature"?: string | null,"siret": string }
@@ -1832,6 +1837,7 @@ isOneToOne: false
             }
           }
           Functions: {
+"import_osm_prospects": { Args: { "batch": Json }; Returns: Json },
             "admin_evolution":
 { Args: { "p_since": string; "p_step": string }; Returns: { "bucket": string; "inscriptions": number; "entreprises": number; "visites": number; "actifs": number; "revenants": number; "candidatures": number; "messages": number; "revenus_cents": number }[]
                            },
