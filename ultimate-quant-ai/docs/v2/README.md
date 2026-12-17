@@ -15,6 +15,7 @@ La V2 **ajoute** des capacités autour de la V1 sans modifier ses garde-fous (le
 | Dérivés | Funding, open interest, liquidations réels (Kraken Futures, public) ; flux paper en tâche de fond | TESTED (lecture) · réel BLOCKED | [DERIVATIVES](DERIVATIVES.md) |
 | Temps réel | WebSocket Kraken public (carnet vérifié, repli REST) | TESTED (en direct, courte durée) | [REALTIME-WS](REALTIME-WS.md) |
 | Validation | Backtest système complet multi-actifs 300 € ; paper trading en continu avec journal de toutes les décisions | voir [RAPPORT-FINAL](RAPPORT-FINAL.md) | |
+| Horizons longs | Étude quantitative 4 h → 1 j, détentions 1 → 40 j, 30 actifs, 704 configurations, validation finale, walk-forward, régimes, coûts, marché mélangé : **aucun avantage démontré** ; une hypothèse (breakout long seul) | TESTED (recherche) · stratégie NOT IMPLEMENTED | [HORIZONS-LONGS](HORIZONS-LONGS.md) |
 
 ## Reproduire
 
@@ -24,6 +25,8 @@ uqai research prepare --top 22          # univers Kraken + téléchargement Bitv
 uqai research derivs                    # funding / OI / liquidations publics → var/research/derivs.pkl
 uqai research run --tfs 15m,1h,4h       # funnel (≈ 25 min sur 4 cœurs)
 uqai research report                    # JSON + Markdown
+uqai research longdata --top 30         # bougies 4h/8h/12h/1j natives (étude horizons longs)
+uqai research horizon --null-seeds 40   # étude des horizons longs (~4 min)
 ```
 
 Tout est lecture seule sur des API publiques ; aucune clé n'est lue ni nécessaire.

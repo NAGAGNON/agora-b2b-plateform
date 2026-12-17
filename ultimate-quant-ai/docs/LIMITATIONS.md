@@ -34,6 +34,7 @@ de lui confier de l'argent réel.
 * **1 minute non utilisé par défaut** (voir `runtime.timeframes`).
 * **Carnet d'ordres** : un instantané par cycle. Il ne voit ni les ordres annulés entre deux instants, ni la liquidité
   cachée.
+* **Horizons longs (V2)** : l'étude de 704 configurations sur 30 actifs (2019-2026) ne démontre aucun avantage après frais ; un seul cycle de marché, biais de survie des paires non éliminé, prix Bitvavo, achat seul. Voir `docs/v2/HORIZONS-LONGS.md` §4.
 * **Backtest** : pas de profondeur de carnet historique, funding non simulé, stratégies order flow / funding / OI /
   liquidations **inactives** (pas de données historiques), prix d'un autre exchange, évaluation en échantillon.
 * **Funding, open interest, liquidations** (V2 : branchés en lecture publique pour paper / recherche, voir `docs/v2/DERIVATIVES.md` ; texte V1 ci-dessous conservé pour l'historique) : aucune source de données réelle n'était branchée → 3 stratégies sur 13 ne

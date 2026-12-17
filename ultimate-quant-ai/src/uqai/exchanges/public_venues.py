@@ -132,7 +132,7 @@ class CoinbaseAdapter(ExchangeAdapter):
 
 
 class BitvavoAdapter(ExchangeAdapter):
-    INT = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h"}
+    INT = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "8h": "8h", "12h": "12h", "1d": "1d"}     # 8h/12h/1d: research only (V2 long horizons)
     caps = Capabilities(name="bitvavo", spot=True, private_api=False, ws_public=False, max_candles_per_call=1440,
                         notes="Market data only in V1: trading API not implemented; conditions d'accès à vérifier sur votre compte. "
                               "Trade aggressor semantics not verified => recent_trades() deliberately unavailable.")

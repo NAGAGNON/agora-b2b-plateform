@@ -7,7 +7,7 @@ dépôt au moment de la livraison de la V1.
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Hors réseau (toute la logique) | `python -m pytest -o addopts="-m 'not network'" -q` | **540 passés** (V2), 0 échec, 3 désélectionnés — 200 s |
+| Hors réseau (toute la logique) | `python -m pytest -o addopts="-m 'not network'" -q` | **554 passés** (V2 + horizons longs), 0 échec, 3 désélectionnés — 200 s |
 | Réseau, **lecture seule** sur les API publiques (Kraken, Coinbase, Bitvavo) | `python -m pytest tests/test_live_public.py -m network` | **3 passés** |
 | **Total collecté** | | **543 tests** (V2), ≈ 6 100 lignes de tests pour ≈ 12 600 lignes de code |
 

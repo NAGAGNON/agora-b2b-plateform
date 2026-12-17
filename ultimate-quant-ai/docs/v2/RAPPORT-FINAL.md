@@ -81,7 +81,11 @@ WebSocket Kraken public vérifié ; garde-fous de recherche contre le biais d'an
 7. Paper : quelques heures seulement ; 0 transaction ; aucune statistique de paper.
 8. Aucun test contre un vrai compte Kraken ; image Docker non construite ici ; systemd non éprouvé.
 
-## 8. Pistes à étudier (en paper, jamais forcées)
+## 8. Suite : l'étude des horizons longs a été faite
+
+La piste « horizons plus longs » est traitée dans [HORIZONS-LONGS](HORIZONS-LONGS.md) : 704 configurations, 30 actifs, 4 h → 1 jour, détentions de 1 à 40 jours, validation finale, walk-forward, régimes, coûts, marché mélangé. **Verdict : aucun avantage démontré après frais** ; une seule hypothèse (breakout long seul, détention ≥ 3 jours) reste ouverte, avec un p corrigé de 0,57 pour la meilleure configuration et un walk-forward à p = 0,077. Le texte ci-dessous est celui de la V2 initiale.
+
+## 8 bis. Pistes à étudier (en paper, jamais forcées)
 
 Horizons plus longs (4 h et plus) avec peu de trades ; frais plus bas par palier de volume ; données supplémentaires (carnet historique enregistré maison, funding en position réelle sur perpétuels si éligible) ;
 vérification du palier de frais réel avec une clé en lecture seule (`uqai check --private`). Aucune de ces pistes n'est démontrée.

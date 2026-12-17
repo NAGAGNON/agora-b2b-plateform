@@ -13,6 +13,7 @@ import argparse
 import asyncio
 import dataclasses
 import json
+import time
 import pickle
 from pathlib import Path
 from typing import Any
@@ -118,6 +119,44 @@ async def _instruments(syms: list[str], cfg: Config, taker: float, maker: float)
     return {s: dataclasses.replace(spot[s], maker_fee=maker, taker_fee=taker) for s in syms}
 
 
+LONG_TFS = {"4h": 14_400_000, "8h": 28_800_000, "12h": 43_200_000, "1d": 86_400_000}
+
+
+async def _longdata(args: argparse.Namespace, cfg: Config) -> int:
+    """Native 4h/8h/12h/1d candles (as far back as the venue goes) for the most liquid Kraken EUR pairs that also trade on Bitvavo. Read-only, public."""
+    import pickle
+    from ..scanner import build_universe
+    d = _dir(args)
+    (d / "long").mkdir(exist_ok=True)
+    kraken, venue = public_adapter("kraken"), public_adapter("bitvavo")
+    try:
+        insts, tickers = await kraken.instruments(), await kraken.tickers()
+        uni = build_universe(insts, tickers, dataclasses.replace(cfg.universe, min_quote_volume_24h=0.0, max_spread_pct=5.0))
+        have = {m.symbol for m in await venue.instruments()}
+        ranked = [e for e in sorted(uni.included, key=lambda e: -e.quote_volume_24h) if e.symbol.split("/")[0] not in EXCLUDED_BASES and e.symbol in have]
+        chosen = [e.symbol for e in ranked[: args.top]]
+        now = int(time.time() * 1000)
+        out: dict[str, dict[str, Any]] = {}
+        meta: dict[str, Any] = {}
+        for sym in chosen:
+            out[sym], meta[sym] = {}, {}
+            for tf, step in LONG_TFS.items():
+                end = now - now % step                                   # only COMPLETE bars: the one still forming is excluded
+                df = await venue.candles_range(sym, tf, 0, end)
+                df = df[df.index.as_unit("ms").asi8 < end]
+                out[sym][tf] = df
+                if tf == "1d" and len(df):
+                    full = (int(df.index.as_unit("ms").asi8[-1]) - int(df.index.as_unit("ms").asi8[0])) // step + 1
+                    meta[sym] = {"first": str(df.index[0].date()), "last": str(df.index[-1].date()), "bars_1d": len(df), "missing_1d_share": round(1 - len(df) / full, 4)}
+            print(f"{sym}: {meta[sym]}", flush=True)
+        (d / "long" / "candles.pkl").write_bytes(pickle.dumps(out))
+        (d / "long" / "meta.json").write_text(json.dumps({"downloaded_ms": now, "venue": "bitvavo", "symbols": chosen, "meta": meta}, indent=1))
+    finally:
+        await kraken.aclose()
+        await venue.aclose()
+    return 0
+
+
 def _run(args: argparse.Namespace, cfg: Config) -> int:
     d = _dir(args)
     syms = _selected(d)
@@ -133,6 +172,25 @@ def _run(args: argparse.Namespace, cfg: Config) -> int:
     for k, v in errors.items():
         print(f"ERROR {k}: {v}")
     return 1 if errors else 0
+
+
+def _horizon(args: argparse.Namespace, cfg: Config) -> int:
+    from ..backtest.horizon_study import StudyConfig, run_study, write_study
+    d = _dir(args) / "long"
+    src = d / "candles.pkl"
+    if not src.exists():
+        raise CliError(f"{src} missing: run `uqai research longdata` first")
+    candles = pickle.loads(src.read_bytes())
+    sc = StudyConfig(null_seeds=args.null_seeds, robustness=not args.quick, boot_b=args.boot, workers=args.jobs, dev_end=args.dev_end)
+    st = run_study(candles, sc, log=lambda m: print(m, flush=True))
+    write_study(st, d / "study")
+    R = st.report
+    a = R["screening"]["alpha"]
+    print(f"configs {R['screening']['n_configs']} | best dev t {a['best_t']:.2f} (FWER p {a['best_p_fwer']:.2f}) | FWER<5%: {a['fwer_below_5pct']} | BH<10%: {a['bh_below_10pct']}")
+    w = R["walk_forward"]
+    print(f"walk-forward alpha {w['alpha_bp_per_day']:.2f} bp/day, t {w['t']:.2f}, p {w['p_block_bootstrap']:.3f} (random picks {w['random_picks_alpha_bp']:.2f})")
+    print(f"report: {d / 'study' / 'report.json'}")
+    return 0
 
 
 def _report(args: argparse.Namespace, cfg: Config) -> int:
@@ -155,6 +213,10 @@ def cmd_research(args: argparse.Namespace, cfg: Config) -> int:
             return asyncio.run(_prepare(args, cfg))
         if args.action == "derivs":
             return asyncio.run(_derivs(args, cfg))
+        if args.action == "longdata":
+            return asyncio.run(_longdata(args, cfg))
+        if args.action == "horizon":
+            return _horizon(args, cfg)
         if args.action == "run":
             return _run(args, cfg)
         if args.action == "report":
@@ -174,6 +236,14 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--top", type=int, default=22, help="nombre de paires les plus liquides a telecharger")
     p.add_argument("--max-symbols", type=int, default=14, help="taille maximale de l'univers retenu")
     rs.add_parser("derivs", help="funding / open interest / liquidations reels (Kraken Futures, public)").add_argument("--days", type=int, default=365)
+    ld = rs.add_parser("longdata", help="bougies 4h/8h/12h/1d natives sur tout l'historique (etude horizons longs)")
+    ld.add_argument("--top", type=int, default=30)
+    hz_ = rs.add_parser("horizon", help="etude quantitative horizons 4h..1j (grille, holdout, walk-forward, regimes, couts, marche aleatoire)")
+    hz_.add_argument("--null-seeds", type=int, default=0, help="nombre de marches melangees pour mesurer le taux de faux positifs (0 = sauter)")
+    hz_.add_argument("--quick", action="store_true", help="sans balayage des couts, stops et cohortes")
+    hz_.add_argument("--boot", type=int, default=2000)
+    hz_.add_argument("--jobs", type=int, default=4)
+    hz_.add_argument("--dev-end", default="2024-07-01", help="debut de la fenetre de validation finale (tout ce qui precede sert au developpement)")
     r = rs.add_parser("run", help="tables d'idees par paire et horizon (long)")
     r.add_argument("--venue", default="bitvavo")
     r.add_argument("--tfs", default="15m,1h,4h")
