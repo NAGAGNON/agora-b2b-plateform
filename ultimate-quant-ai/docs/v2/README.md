@@ -17,6 +17,7 @@ La V2 **ajoute** des capacités autour de la V1 sans modifier ses garde-fous (le
 | Validation | Backtest système complet multi-actifs 300 € ; paper trading en continu avec journal de toutes les décisions | voir [RAPPORT-FINAL](RAPPORT-FINAL.md) | |
 | Horizons longs | Étude quantitative 4 h → 1 j, détentions 1 → 40 j, 30 actifs, 704 configurations, validation finale, walk-forward, régimes, coûts, marché mélangé : **aucun avantage démontré** ; une hypothèse (breakout long seul) | TESTED (recherche) · stratégie NOT IMPLEMENTED | [HORIZONS-LONGS](HORIZONS-LONGS.md) |
 | Test avant figé | Paper trading de 6 mois du breakout long seul : spécification hashée, exécution simulée sur carnets réels Kraken, journal complet, bilans mensuels, évaluation finale ; aucun accès aux clés ni aux ordres | TESTED (moteur) · 6 mois NOT STARTED | [FORWARD-TEST](FORWARD-TEST.md) |
+| Kraken CLI paper | Audit de compatibilité du CLI officiel Kraken 0.6.0 (paper spot) et architecture d'intégration proposée ; **audit seulement, aucun code d'intégration** | voir [KRAKEN-CLI-PAPER](KRAKEN-CLI-PAPER.md) | AUDIT |
 
 ## Reproduire
 
