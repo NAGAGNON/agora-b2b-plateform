@@ -212,6 +212,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
   const totalCount = Math.max(b.all.length, realCounts?.total ?? 0);
   const openCount = Math.max(b.open.length, realCounts?.open ?? 0);
   const sectorList = mainSectors.map((k) => sectors[k].toLowerCase()).join(", ");
+  const awardedWinners = [...new Set(awarded.flatMap((a) => a.winners))].slice(0, 3);
   const faq: { q: string; a: string }[] = [
     {
       q: `Combien d'appels d'offres ${b.name} a-t-il publiés ?`,
@@ -222,6 +223,13 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
       : []),
     ...(avgWindow
       ? [{ q: `Combien de temps faut-il pour répondre à ${b.name} ?`, a: `En moyenne, ${b.name} laisse ${avgWindow} jours entre la publication de l'annonce et la date limite de réponse.${nextDeadline ? ` La prochaine date limite est le ${formatDate(nextDeadline)}.` : ""}` }]
+      : []),
+    {
+      q: `Comment répondre aux appels d'offres de ${b.name} ?`,
+      a: `Lisez d'abord l'annonce et le règlement de consultation, qui listent les pièces demandées. Le dossier contient en général le DC1 (lettre de candidature), le DC2 (présentation de l'entreprise) ou le DUME, les attestations fiscales et sociales, un mémoire technique et votre offre de prix. Il se dépose en ligne sur la plateforme indiquée dans l'annonce, avant la date limite${avgWindow ? ` (${b.name} laisse en moyenne ${avgWindow} jours pour répondre)` : ""}. Sur LinkProB2B, le bouton « Je postule » vous guide pièce par pièce.`,
+    },
+    ...(awardedWinners.length
+      ? [{ q: `Quelles entreprises remportent les marchés de ${b.name} ?`, a: `D'après les derniers avis d'attribution publiés au BOAMP, ${b.name} a notamment retenu ${awardedWinners.join(", ")}. Ces entreprises peuvent aussi rechercher des sous-traitants.` }]
       : []),
     {
       q: `Comment être prévenu des prochains appels d'offres de ${b.name} ?`,

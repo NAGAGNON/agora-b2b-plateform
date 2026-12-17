@@ -6,6 +6,7 @@ import { showDemoData } from "@/lib/queries/platform";
 import { regionBySlug } from "@/lib/geo";
 import { buyerSlug } from "@/lib/buyer-slug";
 import { landingSubject, type Landing } from "@/lib/landing";
+import { SECTOR_GUIDES } from "@/content/sector-guides";
 
 const DAY = 86_400_000;
 
@@ -62,7 +63,14 @@ export async function LandingInsights({ landing }: { landing: Landing }) {
   ]
     .filter(Boolean)
     .join(" ");
+  const guide = typeof f.secteur === "string" ? SECTOR_GUIDES[f.secteur] : undefined;
   const faq = [
+    ...(guide
+      ? [
+          { question: `Qui publie des appels d'offres « ${label} » ?`, answer: guide.buyers },
+          { question: `Quels documents sont souvent demandés pour un marché « ${label} » ?`, answer: `En plus du DC1, du DC2 (ou du DUME) et des attestations fiscales et sociales, les acheteurs demandent souvent : ${guide.asked.map((a) => a.charAt(0).toLowerCase() + a.slice(1)).join(" ; ")}. La liste exacte figure toujours dans le règlement de consultation.` },
+        ]
+      : []),
     {
       question: `Combien d'appels d'offres « ${label} » sont ouverts en ce moment ?`,
       answer: summary,
@@ -85,6 +93,42 @@ export async function LandingInsights({ landing }: { landing: Landing }) {
     },
   ];
   return (
+    <>
+    {guide && (
+      <section aria-labelledby="guide-metier" className="mt-12 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8" data-testid="sector-guide">
+        <h2 id="guide-metier" className="font-heading text-xl font-bold text-navy">
+          Répondre aux appels d&apos;offres « {label} »
+        </h2>
+        <div className="mt-4 grid gap-6 md:grid-cols-3">
+          <div>
+            <h3 className="font-bold text-navy">Qui achète</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-700">{guide.buyers}</p>
+          </div>
+          <div>
+            <h3 className="font-bold text-navy">Ce qui est souvent demandé</h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {guide.asked.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="font-bold text-navy">Nos conseils</h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {guide.tips.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <p className="mt-5 text-sm text-slate-600">
+          Les exigences exactes sont dans l&apos;avis de chaque marché. Sur chaque offre, le bouton « Je postule » vous guide pièce par pièce.{" "}
+          <Link href="/ressources/dc1-dc2-acte-d-engagement" className="font-semibold text-teal-800 hover:underline">
+            Le DC1, le DC2 et l&apos;acte d&apos;engagement expliqués
+          </Link>
+        </p>
+      </section>
+    )}
     <section aria-labelledby="reperes" className="mt-12 grid gap-6 lg:grid-cols-2" data-testid="landing-insights">
       <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
         <h2 id="reperes" className="font-heading text-xl font-bold text-navy">
@@ -153,5 +197,6 @@ export async function LandingInsights({ landing }: { landing: Landing }) {
       </div>
       <JsonLd data={faqLd(faq)} />
     </section>
+    </>
   );
 }

@@ -87,11 +87,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Disponibilités en ligne des entreprises (hors démonstration)
   const { data: offers } = await db.from("service_offers").select("id, updated_at").eq("status", "PUBLISHED").eq("is_demo", false).gt("expires_at", nowIso).limit(2000);
   for (const o of offers ?? []) entries.push({ url: `${base}/disponibilites/${o.id}`, lastModified: new Date(o.updated_at), changeFrequency: "weekly", priority: 0.4 });
+  const soonIso = new Date(Date.now() + 3 * 86_400_000).toISOString();
   const [{ data: opps }, { data: companies }, { data: sectorRows }, { data: deptRows }, { data: articles }, { data: counts }] = await Promise.all([
     paged(
       (from, to) =>
         db.from("opportunities").select("id, updated_at, title, external_buyer_name, published_at").eq("status", "PUBLISHED").eq("visibility", "PUBLIC").eq("is_demo", false)
-          .or(`response_deadline.is.null,response_deadline.gt.${nowIso}`)
+          // Offres qui ferment dans moins de 3 jours : retirées du plan, Google n'aurait pas le temps de les montrer
+          .or(`response_deadline.is.null,response_deadline.gt.${soonIso}`)
           .order("published_at", { ascending: false }).range(from, to),
       40,
     ),
