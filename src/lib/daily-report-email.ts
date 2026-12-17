@@ -81,6 +81,16 @@ export function renderDailyReportEmail(row: ReportRow, { socialPost = null, grow
     parts.push(muted(row.error ?? "Analyse indisponible : chiffres détaillés ci-dessous."));
   }
 
+  const unsub = f.alerte_desinscriptions_campagnes_clients ?? [];
+  if (unsub.length) {
+    parts.push(
+      `<div style="margin:14px 0;padding:12px 14px;border:1px solid #FCA5A5;background:#FEF2F2;border-radius:10px"><p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#B91C1C">Alerte désinscriptions : campagnes clients au-dessus de 2 %</p>` +
+        unsub.map((u) => `<p style="margin:2px 0;font-size:14px;color:#7F1D1D"><strong>${e(u.client)}</strong> : ${n(u.desinscriptions)} désinscriptions pour ${n(u.envoyes)} e-mails (${String(u.taux_pourcent).replace(".", ",")} %)</p>`).join("") +
+        `<p style="margin:6px 0 0;font-size:13px;color:#7F1D1D">Au-delà de 2 %, Gmail et Outlook peuvent classer nos e-mails en indésirables. À faire : réduire les envois de ces clients et resserrer leur ciblage.</p></div>`,
+    );
+    lines.push("ALERTE désinscriptions (campagnes clients au-dessus de 2 %) :", ...unsub.map((u) => `- ${u.client} : ${u.desinscriptions} pour ${u.envoyes} e-mails (${u.taux_pourcent} %)`), "");
+  }
+
   const gai = f.google_articles_inscriptions ?? {
     visites_depuis_google: { aujourdhui: 0, hier: 0, sept_derniers_jours: 0, pages_d_arrivee_aujourdhui: [] },
     articles_publies_hier_et_aujourdhui: [],

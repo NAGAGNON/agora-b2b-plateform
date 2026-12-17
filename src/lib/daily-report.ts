@@ -259,6 +259,38 @@ async function clientReturns(
   return out;
 }
 
+/** Seuil d'alerte : au-delà, les messageries (Gmail, Outlook) risquent de classer nos e-mails en indésirables. */
+export const UNSUB_ALERT_RATE = 0.02;
+const UNSUB_ALERT_MIN_SENT = 100;
+
+/** Campagnes de visibilité en cours dont le taux de désinscription dépasse le seuil (depuis leur début). */
+export function unsubAlerts(rows: { client: string; envoyes: number; desinscriptions: number }[]) {
+  return rows
+    .filter((r) => r.envoyes >= UNSUB_ALERT_MIN_SENT && r.desinscriptions / r.envoyes > UNSUB_ALERT_RATE)
+    .map((r) => ({ ...r, taux_pourcent: Math.round((r.desinscriptions / r.envoyes) * 1000) / 10 }))
+    .sort((a, b) => b.taux_pourcent - a.taux_pourcent);
+}
+
+async function clientUnsubscribes(db: ReturnType<typeof createAdminClient>) {
+  const { data: boosts } = await db
+    .from("visibility_boosts")
+    .select("id, companies(name)")
+    .eq("target", "COMPANY")
+    .eq("status", "ACTIVE");
+  const rows: { client: string; envoyes: number; desinscriptions: number }[] = [];
+  for (const b of boosts ?? []) {
+    const { data: camps } = await db.from("outreach_campaigns").select("id").eq("boost_id", b.id);
+    const ids = (camps ?? []).map((c) => c.id);
+    if (!ids.length) continue;
+    const [{ count: sent }, { count: unsub }] = await Promise.all([
+      db.from("outreach_recipients").select("id", { count: "exact", head: true }).in("campaign_id", ids).not("sent_at", "is", null),
+      db.from("outreach_events").select("id", { count: "exact", head: true }).in("campaign_id", ids).eq("type", "UNSUBSCRIBE"),
+    ]);
+    rows.push({ client: (b.companies as { name?: string } | null)?.name ?? "Client", envoyes: sent ?? 0, desinscriptions: unsub ?? 0 });
+  }
+  return unsubAlerts(rows);
+}
+
 export async function buildDailyFacts(now = new Date()) {
   const db = createAdminClient();
   const day = ymd(now);
@@ -498,6 +530,7 @@ export async function buildDailyFacts(now = new Date()) {
   });
 
   // Campagnes de visibilité : retours obtenus par chaque client (réponses, mises en relation, fiches ouvertes) sur 24 h
+  const alertesDesinscriptions = await clientUnsubscribes(db).catch(() => []);
   const retoursClients = await clientReturns(db, yStart.toISOString()).catch(
     (e) => {
       logServerError("daily report client returns", e);
@@ -510,6 +543,8 @@ export async function buildDailyFacts(now = new Date()) {
     heure_du_bilan: hm(now),
     besoins_publies: besoins,
     retours_campagnes_clients: retoursClients,
+    // Seuil de 2 % : au-delà, réduire les envois de ce client et resserrer son ciblage
+    alerte_desinscriptions_campagnes_clients: alertesDesinscriptions,
     fidelite: rr
       ? {
           inscrits_revenus_sous_7_jours: rr.returned7,
