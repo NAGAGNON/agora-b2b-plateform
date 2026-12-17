@@ -2,6 +2,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEPARTMENT_NAMES } from "@/lib/departments";
 import { departmentFromPostcode } from "@/lib/geo";
+import { USER_AGENT } from "@/lib/outreach/enrich";
+import { logServerError } from "@/lib/errors";
 
 /**
  * Adresses e-mail publiées par les entreprises elles-mêmes sur OpenStreetMap (données ouvertes, ODbL),
@@ -10,8 +12,8 @@ import { departmentFromPostcode } from "@/lib/geo";
  */
 type Db = ReturnType<typeof createAdminClient>;
 const ENDPOINTS = [
-  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
 ];
 const REFRESH_DAYS = 30;
@@ -89,18 +91,24 @@ export function osmRows(elements: { tags?: Record<string, string> }[], departmen
 
 async function overpass(department: string, deadline: number): Promise<{ tags?: Record<string, string> }[] | null> {
   const q = `[out:json][timeout:90];area["boundary"="administrative"]["admin_level"="6"]["ref:INSEE"="${department}"]->.a;(nwr["email"](area.a);nwr["contact:email"](area.a););out tags;`;
+  const failures: string[] = [];
   for (const url of ENDPOINTS) {
     const left = deadline - Date.now();
     if (left < 20_000) return null;
     try {
-      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(Math.min(left, 110_000)) });
-      if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) continue;
+      // Les serveurs Overpass refusent les requêtes sans identification (User-Agent)
+      const res = await fetch(url, { method: "POST", headers: { "User-Agent": USER_AGENT, Accept: "application/json" }, body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(Math.min(left, 110_000)) });
+      if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) {
+        failures.push(`${new URL(url).host} ${res.status}`);
+        continue;
+      }
       const j = (await res.json()) as { elements?: { tags?: Record<string, string> }[] };
       if (Array.isArray(j.elements)) return j.elements;
-    } catch {
-      /* point d'accès suivant */
+    } catch (e) {
+      failures.push(`${new URL(url).host} ${e instanceof Error ? e.name : "erreur"}`);
     }
   }
+  if (failures.length) logServerError("osm overpass", new Error(`Département ${department} : ${failures.join(", ")}`));
   return null;
 }
 
@@ -126,6 +134,7 @@ export async function importOsmEmails(db: Db, opts: { deadline: number; max?: nu
     }
     await db.from("osm_import_state").upsert({ department_code: d, done_at: new Date().toISOString(), found: rows.length, added });
     out.push({ department: d, found: rows.length, added });
+    await new Promise((r) => setTimeout(r, 5_000));
   }
   return out;
 }
