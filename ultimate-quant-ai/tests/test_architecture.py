@@ -154,3 +154,8 @@ def test_no_secret_shaped_literals_in_the_source():
     pat = re.compile(r"""(?i)(api[_-]?(key|secret)|token|passw(or)?d|private[_-]?key)\s*[:=]\s*["'][A-Za-z0-9+/=_\-]{24,}["']""")
     hits = [f"{f.relative_to(ROOT)}:{i}" for f in list(SRC.rglob("*.py")) + list(SRC.rglob("*.html")) for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if pat.search(line)]
     assert not hits, f"possible hard-coded secret: {hits}"
+
+
+def test_the_forward_test_depends_only_on_the_study_code():
+    assert_only("forward", {"backtest"})
+    assert_none_of("forward", {"exchanges", "execution", "security", "risk", "ops", "api", "cycle"})

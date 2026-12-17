@@ -10,7 +10,7 @@
 |---|---|
 | Les horizons longs offrent-ils un avantage ? | **Pas en général.** Sur 704 configurations, la médiane de l'alpha est **négative à chaque timeframe** (4 h −2,6 · 8 h −2,4 · 12 h −2,2 · 1 j −1,3 pb/jour sur la période de développement). Ce qui compte n'est pas la taille de la bougie mais **la durée de détention** : en dessous de 3 jours, l'alpha médian de chaque famille est négatif ou quasi nul (breakout : −1,4 pb/j à 1 jour, +1,0 à 2 jours, +3,4 à 3 jours). |
 | Une configuration passe-t-elle la correction des tests multiples ? | **Non.** 0 sur 704 (FWER < 5 %), 0 (Benjamini-Hochberg < 10 %). Le meilleur : `8h\|breakout\|N=20\|H40d`, t = 2,60, **p corrigé = 0,57**. 34 configurations ont un p brut < 5 %, contre 35 attendues par hasard. |
-| Y a-t-il un signal quelque part ? | **Un indice, pas une preuve** : la famille *breakout* (cassure d'un plus haut sur 20 ou 55 barres, achat seul, détention ≥ 3 jours). |
+| Y a-t-il un signal quelque part ? | **Un indice, pas une preuve** : la famille *breakout* (cassure d'un plus haut sur 20 ou 55 jours, achat seul, détention ≥ 3 jours). |
 | Quelle stratégie est rentable ? | **Aucune démontrée.** Le breakout simulé gagne de l'argent en absolu, mais surtout parce que le marché a monté (2019-2024). Son vrai apport est de **moins perdre en marché baissier**, pas de gagner plus. |
 | À abandonner | mean reversion, pullback, momentum temporel, momentum cross-sectionnel, swing, et toute détention ≤ 2 jours. |
 | À approfondir | breakout long seul, détention 3 à 20 jours, bougies 4 h–8 h. À ce stade c'est une **hypothèse**, pas une stratégie validée. |
@@ -152,7 +152,7 @@ Moyenne des 72 configurations breakout ≥ 3 j, coût de base (rendement histori
 ## 5. Recommandation
 
 * **Zéro euro en réel.** Aucun résultat ne justifie un passage en réel et rien n'a été modifié dans ce sens (le réel exige toujours votre phrase d'autorisation à usage unique ; les dérivés réels restent bloqués).
-* **Si vous voulez poursuivre**, une seule voie : figer la spécification du breakout long seul (cassure de 20 et 55 barres, détention 5 à 20 jours, bougies 4 h–8 h, univers de la liste Kraken sans DOGE, coût de 0,5 % par côté) **avant** tout nouveau test, la faire tourner en paper avec comptage des transactions, et décider d'avance qu'on l'abandonne si l'alpha net est négatif au bout de 6 mois. Elle peut servir de **superposition de réduction du risque** (moins d'exposition en marché baissier) plutôt que de moteur de profit.
+* **Si vous voulez poursuivre**, une seule voie : figer la spécification du breakout long seul (cassure du plus haut de 20 jours (et 55 jours), détention 5 à 20 jours, bougies 4 h–8 h, univers de la liste Kraken sans DOGE, coût de 0,5 % par côté) **avant** tout nouveau test, la faire tourner en paper avec comptage des transactions, et décider d'avance qu'on l'abandonne si l'alpha net est négatif au bout de 6 mois. Elle peut servir de **superposition de réduction du risque** (moins d'exposition en marché baissier) plutôt que de moteur de profit.
 * **Abandonner** : mean reversion, pullback, momentum (temporel et cross-sectionnel), swing, et les détentions ≤ 2 jours. Ces stratégies restent **désactivées** ; rien ici ne les active dans le moteur.
 * **Ce qui changerait la conclusion** : des frais réels beaucoup plus bas (palier de volume, maker fiable), des données plus longues ou plus de cycles, ou un avantage sur un autre type de signal (données dérivées, flux d'ordres) — déjà évalués à des horizons courts dans [STUDY](STUDY.md).
 
