@@ -391,7 +391,7 @@ export async function buildDailyFacts(now = new Date()) {
     ),
     db
       .from("outreach_campaigns")
-      .select("id, kind, launched_by, status, created_at")
+      .select("id, kind, launched_by, status, created_at, boost:visibility_boosts(company:companies(name))")
       .eq("campaign_date", day)
       .order("created_at"),
     selectAll((from, to) =>
@@ -467,7 +467,7 @@ export async function buildDailyFacts(now = new Date()) {
   const { data: olderCampaigns } = olderIds.length
     ? await db
         .from("outreach_campaigns")
-        .select("id, kind, launched_by, status, created_at")
+        .select("id, kind, launched_by, status, created_at, boost:visibility_boosts(company:companies(name))")
         .in("id", olderIds)
     : { data: [] };
   const top = (values: (string | null)[], n = 6) => {
@@ -615,7 +615,9 @@ export async function buildDailyFacts(now = new Date()) {
         ...(olderCampaigns ?? []),
       ].map((c) => ({
         type:
-          c.kind === "NEED"
+          c.kind === "BOOST"
+            ? `campagne de visibilité du client ${(c.boost as { company?: { name?: string } | null } | null)?.company?.name ?? ""}`.trim()
+            : c.kind === "NEED"
             ? "besoin client"
             : c.kind === "AUTO"
               ? "automatique"
