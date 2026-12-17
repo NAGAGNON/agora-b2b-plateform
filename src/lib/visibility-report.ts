@@ -347,15 +347,6 @@ export function renderVisibilityRecap(i: {
         : n
           ? `${i.company} : ${k(n, "entreprise présentée", "entreprises présentées")}`
           : `${i.company} : le point sur votre campagne`;
-  const tiles: [string, number][] = [
-    ["Présentées", n],
-    ["Ont ouvert votre fiche", r.clicked],
-    ["Mises en relation", r.introductions],
-    ["Vous ont écrit", r.messages],
-  ];
-  const tile = ([l, v]: [string, number]) =>
-    `<td width="50%" align="center" style="padding:14px 6px;background:${C.sky};border:4px solid #ffffff;border-radius:12px"><p style="margin:0;font-size:26px;line-height:30px;font-weight:800;color:${C.navy}">${v}</p><p style="margin:4px 0 0;font-size:12px;line-height:16px;color:${C.slate}">${escapeHtml(l)}</p></td>`;
-  const tilesHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr>${tiles.slice(0, 2).map(tile).join("")}</tr><tr>${tiles.slice(2).map(tile).join("")}</tr></table>`;
   const h = (t: string) =>
     `<p style="margin:0 0 6px;font-size:15px;line-height:20px;font-weight:800;color:${C.navy}">${escapeHtml(t)}</p>`;
   const small = (t: string) =>
@@ -381,19 +372,23 @@ export function renderVisibilityRecap(i: {
         )
         .join("")}</table>`
     : "";
-  const reading = interpret(r);
-  const readingHtml = reading.length
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td style="padding:12px 14px;background:${C.soft};border-left:3px solid ${C.teal};border-radius:8px">${h("Ce qu'il faut retenir")}${reading.map((t) => `<p style="margin:0 0 6px;font-size:14px;line-height:21px;color:${C.slate}">${escapeHtml(t)}</p>`).join("")}</td></tr></table>`
-    : "";
   const period = `${i.days > 1 ? `${i.days} derniers jours` : "Aujourd'hui"}`;
   const left =
     i.daysLeft !== null && i.daysLeft > 0
       ? ` · encore ${k(i.daysLeft, "jour", "jours")} de campagne`
       : "";
+  const good = replies.length || r.introductions || r.followUps.length;
+  const lead = good
+    ? `<p style="margin:0 0 18px;font-size:16px;line-height:24px;color:${C.slate}">${escapeHtml(
+        replies.length
+          ? `${k(replies.length, "entreprise vous a répondu", "entreprises vous ont répondu")} après avoir découvert votre entreprise. Répondez-leur vite, tant que l'intérêt est là.`
+          : r.introductions
+            ? `${k(r.introductions, "entreprise demande", "entreprises demandent")} à être mise${r.introductions > 1 ? "s" : ""} en relation avec vous.`
+            : `${k(r.followUps.length, "entreprise a ouvert", "entreprises ont ouvert")} votre fiche après notre présentation. ${r.followUps.length > 1 ? "Elles s'intéressent" : "Elle s'intéresse"} sûrement à vos services : c'est le bon moment pour lui écrire un court message.`,
+      )}</p>`
+    : "";
   const body = [
-    small(`${period}${left}`),
-    tilesHtml,
-    readingHtml,
+    lead,
     replies.length
       ? h(`Vous ont répondu (${replies.length})`) +
         small(
@@ -406,10 +401,13 @@ export function renderVisibilityRecap(i: {
         small("Leurs coordonnées sont dans votre messagerie LinkProB2B.")
       : "",
     r.followUps.length
-      ? h(`À relancer : ont ouvert votre fiche (${r.followUps.length})`) +
-        small("Un e-mail court de votre part suffit.") +
+      ? h(`À contacter : ${r.followUps.length > 1 ? "ont ouvert" : "a ouvert"} votre fiche`) +
+        small("Présentez-vous en deux ou trois phrases et proposez un échange.") +
         rows(r.followUps, 10)
       : "",
+    n
+      ? `<p style="margin:8px 0 10px;font-size:13px;line-height:19px;color:${C.muted}">Votre campagne : ${escapeHtml(k(n, "entreprise présentée", "entreprises présentées"))} (${escapeHtml(period.toLowerCase())}${escapeHtml(left)})</p>`
+      : small(`${period}${left}`),
     chart,
     n
       ? h("Entreprises présentées") +
@@ -426,9 +424,11 @@ export function renderVisibilityRecap(i: {
   const html = shell({
     base,
     subject,
-    preheader: `${n} présentées · ${r.clicked} fiches ouvertes · ${r.introductions} mises en relation · ${r.messages} messages`,
+    preheader: good
+      ? "Une entreprise s'intéresse à vous : voici qui contacter."
+      : `${k(n, "entreprise présentée", "entreprises présentées")}`,
     kicker: "Campagne de visibilité",
-    title: `Bilan de ${i.company}`,
+    title: good ? `Bonne nouvelle, ${i.company}` : `Bilan de ${i.company}`,
     body,
     notes: note(
       escapeHtml(
@@ -450,14 +450,13 @@ export function renderVisibilityRecap(i: {
       : [];
   const text = [
     `Bilan de ${i.company} (${period}${left})`,
-    `Présentées : ${n} · Ont ouvert votre fiche : ${r.clicked} · Mises en relation : ${r.introductions} · Vous ont écrit : ${r.messages}`,
-    ...(reading.length ? ["", "Ce qu'il faut retenir :", ...reading] : []),
+    ...(good ? ["", lead.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'")] : []),
     ...list("Vous ont répondu", replies),
-    ...list("À relancer (ont ouvert votre fiche)", r.followUps),
+    ...list("À contacter (ont ouvert votre fiche)", r.followUps),
     ...(n
       ? [
           "",
-          "Présentées :",
+          `Votre campagne : ${k(n, "entreprise présentée", "entreprises présentées")}, dont :`,
           ...r.presented
             .slice(0, 5)
             .map((p) => `${p.name}${p.city ? ` (${p.city})` : ""}`),
