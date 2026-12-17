@@ -186,6 +186,7 @@ class RuntimeConfig:
     ws_stale_s: float = 20.0                                     # a websocket quote / book / tape older than this is never used
     api_host: str = "127.0.0.1"
     api_port: int = 8787
+    paper_venue: str = "internal"                                 # PAPER / RESEARCH only: "internal" (PaperExchange) or "kraken-cli" (official CLI paper account, see [cli_paper])
 
 
     def validate(self) -> None:
@@ -203,8 +204,47 @@ class RuntimeConfig:
             raise ConfigError("runtime.order_timeout_s must be within [2, 60] seconds")
         if not (5.0 <= self.ws_stale_s <= 120.0):
             raise ConfigError("runtime.ws_stale_s must be within [5, 120] seconds")
+        if self.paper_venue not in ("internal", "kraken-cli"):
+            raise ConfigError('runtime.paper_venue must be "internal" or "kraken-cli"')
         if self.cycle_s < 5:
             raise ConfigError("runtime.cycle_s must be >= 5 seconds (exchange rate limits)")
+
+
+@dataclass
+class CliPaperConfig:
+    """EXECUTION parameters of the Kraken CLI paper venue (runtime.paper_venue = "kraken-cli"). Nothing here is reachable by strategies, models or the
+    learning engine; the slippage in particular is set here and only here. Paper only: there is no key, no live switch and no promotion."""
+    binary: str = ""                         # absolute path of the kraken binary YOU installed (never searched on PATH)
+    binary_sha256: str = ""                  # pinned SHA-256 of that file: a different file is refused (run `sha256sum <binary>`)
+    cli_version: str = "0.6.0"               # pinned `kraken --version`
+    workspace: str = "uqai_cli_paper"        # the CLI's isolated paper account; its mode must be "paper"
+    home_dir: str = ""                       # dedicated HOME of the CLI (empty = <data_dir>/kraken_cli_home); must hold no credential
+    capital: float = 300.0
+    currency: str = "EUR"
+    maker_fee: float = 0.0025                # Kraken base tier; the real tier of your account is NOT read (that would need a key)
+    taker_fee: float = 0.0040
+    slippage_rate: float = 0.0005            # 0.05 % per side on market orders, on top of the real spread
+    call_timeout_s: float = 15.0
+    stop_slippage_bps: float = 12.0          # model price of an emulated stop that fires (same default as the internal PaperExchange)
+    max_quote_age_s: float = 90.0            # an older quote does not count as a observation: the emulated stop is then "blind"
+    safety_grace_s: float = 300.0            # blind for this long -> the position is closed in simulation (an unwatched stop protects nothing)
+
+    def validate(self) -> None:
+        if not (0.0 <= self.slippage_rate <= 0.01):
+            raise ConfigError("cli_paper.slippage_rate must be within [0, 0.01]")
+        for k in ("maker_fee", "taker_fee"):
+            if not (0.0 <= getattr(self, k) <= 0.01):
+                raise ConfigError(f"cli_paper.{k} must be within [0, 0.01]")
+        if self.capital <= 0 or self.currency != "EUR":
+            raise ConfigError("cli_paper: the simulated account is a positive capital in EUR")
+        if not (2.0 <= self.call_timeout_s <= 60.0):
+            raise ConfigError("cli_paper.call_timeout_s must be within [2, 60] seconds")
+        if not (0.0 <= self.stop_slippage_bps <= 200.0):
+            raise ConfigError("cli_paper.stop_slippage_bps must be within [0, 200]")
+        if not (10.0 <= self.max_quote_age_s <= 600.0) or not (30.0 <= self.safety_grace_s <= 3600.0):
+            raise ConfigError("cli_paper.max_quote_age_s must be within [10, 600] and safety_grace_s within [30, 3600]")
+        if not self.workspace.replace("_", "").replace("-", "").isalnum() or self.workspace == "default":
+            raise ConfigError("cli_paper.workspace must be a plain name (letters, digits, - and _), not 'default'")
 
 
 @dataclass
@@ -218,6 +258,7 @@ class Config:
     news: NewsConfig = field(default_factory=NewsConfig)
     live: LiveConfig = field(default_factory=LiveConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
+    cli_paper: CliPaperConfig = field(default_factory=CliPaperConfig)
     strategies: dict[str, dict[str, Any]] = field(default_factory=dict)
     source: str = "defaults"
 
@@ -246,7 +287,7 @@ def load_config(path: str | Path | None = None) -> Config:
         return cfg
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     sections = {"risk": "risk", "ind": "ind", "universe": "universe", "costs": "costs", "adaptive": "adaptive",
-                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime"}
+                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime", "cli_paper": "cli_paper"}
     for sec, attr in sections.items():
         if sec in raw:
             setattr(cfg, attr, _merge(getattr(cfg, attr), raw[sec], sec))
@@ -256,5 +297,6 @@ def load_config(path: str | Path | None = None) -> Config:
         raise ConfigError(f"unknown config sections: {sorted(unknown)}")
     cfg.risk.validate()
     cfg.runtime.validate()
+    cfg.cli_paper.validate()
     cfg.source = str(path)
     return cfg

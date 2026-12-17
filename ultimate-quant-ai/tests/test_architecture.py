@@ -159,3 +159,45 @@ def test_no_secret_shaped_literals_in_the_source():
 def test_the_forward_test_depends_only_on_the_study_code():
     assert_only("forward", {"backtest"})
     assert_none_of("forward", {"exchanges", "execution", "security", "risk", "ops", "api", "cycle"})
+
+
+# --------------------------------------------------------------------------------------------------- the Kraken CLI paper venue stays a simulation
+CLI_FILES = ("exchanges/cli_runner.py", "exchanges/kraken_cli_paper.py")
+
+
+def test_the_cli_paper_venue_has_no_way_to_a_real_account():
+    """No vault/secrets, no live Kraken adapter, no public-venue clients: the only thing it can run is the allowlisted paper commands of the pinned CLI."""
+    for rel in CLI_FILES:
+        imps = imports_of(SRC / rel)
+        bad = {m for m in imps if top(m) in {"security", "ops", "api", "cli", "cycle", "execution", "learning", "ml", "strategies"}
+               or m.startswith(("uqai.exchanges.kraken.", "uqai.exchanges.public_venues", "uqai.exchanges.kraken_ws"))}
+        assert not bad, f"{rel} imports {sorted(bad)}"
+        assert {top(m) for m in imps} <= {"exchanges", "config", "risk", "types"}, f"{rel}: {sorted(imps)}"
+    assert {m for m in imports_of(SRC / "exchanges/kraken_cli_paper.py") if top(m) == "risk"} <= {"uqai.risk", "uqai.risk.ghost_stop"}
+
+
+def test_only_the_composition_layer_builds_the_cli_paper_venue():
+    users = set()
+    for f in SRC.rglob("*.py"):
+        if f.relative_to(SRC).as_posix() in CLI_FILES:
+            continue
+        if any(m.startswith(("uqai.exchanges.cli_runner", "uqai.exchanges.kraken_cli_paper")) for m in imports_of(f)):
+            users.add(f.relative_to(SRC).as_posix())
+    assert users == {"ops/factory.py"}, users
+
+
+def test_only_the_runner_can_start_a_process_and_only_through_the_allowlist():
+    spawners = {f.relative_to(SRC).as_posix() for f in SRC.rglob("*.py") if "create_subprocess" in f.read_text(encoding="utf-8") or "subprocess." in f.read_text(encoding="utf-8")}
+    assert "exchanges/kraken_cli_paper.py" not in spawners and "risk/ghost_stop.py" not in spawners
+    text = (SRC / "exchanges/cli_runner.py").read_text(encoding="utf-8")
+    assert text.count("create_subprocess_exec") == 1 and "shell=True" not in text and "os.system" not in text
+
+
+def test_the_ghost_stop_rules_are_pure():
+    assert {top(m) for m in imports_of(SRC / "risk/ghost_stop.py")} <= {"types"}
+
+
+def test_the_frozen_forward_test_does_not_know_the_cli_venue():
+    for f in (SRC / "forward").rglob("*.py"):
+        assert not any("cli_runner" in m or "kraken_cli_paper" in m or "ghost_stop" in m for m in imports_of(f)), f
+    assert not any(k in {"exchanges", "risk", "ops"} for k in package_deps("forward"))

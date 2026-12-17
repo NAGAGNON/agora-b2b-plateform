@@ -83,6 +83,8 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 | Dérivés **paper** (perpétuels simulés, funding, liquidation, marge) | TESTED | Simulation. |
 | Dérivés **réels** | BLOCKED | Désactivés par défaut ; aucun connecteur d'**ordres** dérivés (seulement des données publiques) ; exige validation technique, réglementaire, statistique **et** votre autorisation. |
 | Levier > 1 | BLOCKED | Plafond `max_leverage` = 1 par défaut ; aucune augmentation automatique. |
+| Venue simulée « Kraken CLI paper » (CLI officiel 0.6.0, EUR, 300 €) derrière le même port que `PaperExchange` | TESTED | **Simulation uniquement.** Liste blanche de commandes, environnement épuré, binaire épinglé par SHA-256, refus de tout mode live. Testée avec un faux binaire et **un** essai réel ; simulateur du CLI plus simple et plus optimiste que le nôtre. Non activée par défaut (`runtime.paper_venue`). |
+| Stop-loss **émulé** (stop fantôme, `risk/ghost_stop.py`) sur cette venue | TESTED | **Pas une protection garantie** : prix échantillonnés, rien tant que le bot est arrêté ou aveugle, sortie au marché. Persistant, surveillé à chaque cycle, état BLIND explicite puis sortie de sécurité, tout journalisé. L'invariant « un stop par position » du moteur est inchangé. |
 
 ## 5. Apprentissage et validation
 

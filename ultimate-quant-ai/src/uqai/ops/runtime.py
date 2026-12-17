@@ -189,14 +189,14 @@ class Runtime:
         px.set_time(max(now, px.now_ms))
 
     def _restore_paper(self) -> None:
-        st = self.db.kv_get(PAPER_STATE_KEY)
+        st = self.db.kv_get(getattr(self.paper, "STATE_KEY", PAPER_STATE_KEY))
         if st and self.paper is not None:
             self.paper.load_state(st)
             self.alert("info", "paper exchange state restored from the last run")
 
     def _persist_paper(self) -> None:
         if self.paper is not None:
-            self.db.kv_set(PAPER_STATE_KEY, self.paper.to_state())
+            self.db.kv_set(getattr(self.paper, "STATE_KEY", PAPER_STATE_KEY), self.paper.to_state())
 
     async def stop(self, reason: str = "requested") -> None:
         """Graceful stop: persist state and release connections. Protective orders already resting on the venue are deliberately left in place."""
@@ -230,6 +230,7 @@ class Runtime:
                     self.news.observe_price(s, now, (t.bid + t.ask) / 2)
         if self.paper is not None:
             self._advance_paper(now, quotes)
+            await self._watch_emulated_stops(now)
         if self.flow is not None:
             await self.flow.refresh(self.active[:self.flow_symbols_cap()], now)
         if self.derivs is not None:
@@ -329,7 +330,8 @@ class Runtime:
     def _advance_paper(self, now: int, quotes: Mapping[str, Quote]) -> None:
         px = self.paper
         assert px is not None
-        fed: dict[str, int] = self.db.kv_get(PAPER_FED_KEY, {}) or {}
+        fed_key = getattr(px, "FED_KEY", PAPER_FED_KEY)
+        fed: dict[str, int] = self.db.kv_get(fed_key, {}) or {}
         for s in self.active:
             df = self.feed.cache.get(s, {}).get("5m")
             if df is None or len(df) == 0:
@@ -341,10 +343,27 @@ class Runtime:
                     r = df.iloc[i]
                     px.feed_candle(s, int(ms[i]), float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), float(r["volume"]), tf_ms("5m"))
                     fed[s] = int(ms[i])
-        self.db.kv_set(PAPER_FED_KEY, fed)
+        self.db.kv_set(fed_key, fed)
         px.set_time(now)
+        emulated = bool(getattr(getattr(px, "caps", None), "emulated_stops", False))
         for s, q in quotes.items():
-            px.set_quote(s, q.bid, q.ask)
+            if emulated:
+                px.set_quote(s, q.bid, q.ask, ts=q.ts)            # the real observation time: a stale quote must stay stale, it is what makes a stop "blind"
+            else:
+                px.set_quote(s, q.bid, q.ask)
+
+    async def _watch_emulated_stops(self, now: int) -> None:
+        """Venues whose protective stops are EMULATED (the Kraken CLI paper account) are watched here on EVERY cycle, with or without a new signal, and before
+        the trading cycle so that a stop exit is executed before any new entry is considered. An error here is loud: it is a protection problem."""
+        px = self.paper
+        if px is None or not hasattr(px, "monitor"):
+            return
+        try:
+            for a in await px.monitor(now):
+                self.alert("warn", f"emulated stop: {a}")
+        except Exception as e:                                                  # noqa: BLE001
+            self.alert("error", f"emulated stop monitor failed ({type(e).__name__}: {e}): protective stops are NOT being watched this cycle")
+            self.db.audit("runtime", "emulated_stop_monitor_failed", {"error": repr(e)})
 
     async def _news_housekeeping(self, now: int) -> None:
         n = self.news
@@ -475,6 +494,8 @@ class Runtime:
                         "day_start_equity": acct.day_start_equity, "week_start_equity": acct.week_start_equity, "realized_day": acct.realized_pnl_day,
                         "realized_week": acct.realized_pnl_week, "open_orders": acct.open_orders, "gross_exposure": acct.gross_exposure()},
             "live": self.live_auth.status() if self.live_auth else {"armed": False},
+            "paper_venue": (None if self.paper is None else {"venue": getattr(getattr(self.paper, "caps", None), "name", "paper"), "simulated": True,
+                                                              "protection": (self.paper.protection_report() if hasattr(self.paper, "protection_report") else None)}),
             "news": self.news.status(now) if self.news else None,
             "alerts": list(self.alerts)[-20:],
         }

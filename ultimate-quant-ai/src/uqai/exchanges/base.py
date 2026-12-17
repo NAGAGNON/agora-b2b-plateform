@@ -63,6 +63,7 @@ class Capabilities:
     ws_private: bool = False
     sandbox: bool = False
     simulated: bool = False
+    emulated_stops: bool = False          # protective stops are NOT venue-side orders: the bot watches prices and sells itself (see risk/ghost_stop.py)
     private_api: bool = False              # False => market data only (cannot trade)
     client_order_ref: str = ""             # "userref" | "cl_ord_id" | "client_order_id" | ""
     candle_timeframes: tuple[str, ...] = ("1m", "5m", "15m", "1h", "4h")

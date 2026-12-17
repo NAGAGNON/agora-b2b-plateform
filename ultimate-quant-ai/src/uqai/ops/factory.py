@@ -80,6 +80,28 @@ def _quality_hook(reg: Registry, root: Path, scope: str):
     return QualityScorer(model, deployed=True).p
 
 
+async def _cli_paper_venue(cfg: Config, instruments: list[Instrument], st_paths, data_adapter: ExchangeAdapter):
+    """The Kraken CLI paper account as the simulated venue (docs/v2/KRAKEN-CLI-PAPER.md). Fail closed: any doubt about the binary, its environment or its
+    workspace refuses the start. Nothing here reads the vault or builds a live adapter."""
+    from ..exchanges.cli_runner import CliRefused, CliRunner
+    from ..exchanges.kraken_cli_paper import KrakenCliPaperAdapter
+    c = cfg.cli_paper
+    home = Path(c.home_dir) if c.home_dir else st_paths.root / "kraken_cli_home"
+    runner = CliRunner(c.binary, c.binary_sha256, c.cli_version, home, timeout_s=c.call_timeout_s)
+    ad = KrakenCliPaperAdapter(runner, c, instruments, st_paths.root / "kraken_cli_paper.db", data=data_adapter)
+    try:
+        notes = await ad.start()
+    except CliRefused as e:
+        await ad.aclose()
+        raise StartupRefused(f"Kraken CLI paper venue refused to start: {e}") from e
+    except Exception as e:                                                      # noqa: BLE001 - a CLI that cannot even answer is a refusal, not a crash
+        await ad.aclose()
+        raise StartupRefused(f"Kraken CLI paper venue could not start: {type(e).__name__}: {e}") from e
+    for n in notes:
+        log.info("kraken-cli paper: %s", n)
+    return ad
+
+
 async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = None, symbols: list[str] | None = None, clock: Callable[[], int] | None = None,
                         scan: bool = True, db: Database | None = None, kill: KillSwitch | None = None) -> Runtime:
     if mode is Mode.BACKTEST:
@@ -87,6 +109,10 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
     if mode is Mode.LIVE_DERIVATIVES:
         raise StartupRefused("LIVE_DERIVATIVES is BLOCKED in this version: no derivatives venue adapter is implemented, and real derivatives stay disabled by policy. "
                              "Derivatives strategies can only be tested in PAPER.")
+    if cfg.runtime.paper_venue != "internal" and mode not in (Mode.PAPER, Mode.RESEARCH):
+        # checked BEFORE anything is opened: no vault, no adapter, no subprocess. The CLI paper venue has no path to a real account.
+        raise StartupRefused(f"runtime.paper_venue = {cfg.runtime.paper_venue!r} is a SIMULATION venue: it can only be used in PAPER or RESEARCH, never in {mode.value}. "
+                             "Set runtime.paper_venue = \"internal\" to start a live mode; the two cannot be combined.")
     st_paths = paths(cfg)
     if db is None or kill is None:
         db, kill, st_paths = open_state(cfg)
@@ -129,6 +155,8 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
     paper = None
     if mode is Mode.LIVE_SPOT:
         exec_adapter = data_adapter
+    elif cfg.runtime.paper_venue == "kraken-cli":
+        paper = exec_adapter = await _cli_paper_venue(cfg, list(insts.values()), st_paths, data_adapter)
     else:
         paper = exec_adapter = PaperExchange(list(insts.values()), cash=cfg.runtime.starting_equity_paper, seed=1)
 
@@ -165,4 +193,6 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
         rt.closers.append(live_derivs.aclose)
     if paper is not None:
         rt.closers.append(data_adapter.aclose)
+        if cfg.runtime.paper_venue == "kraken-cli":
+            rt.closers.append(paper.aclose)
     return rt

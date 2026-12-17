@@ -1,8 +1,8 @@
-# Kraken CLI (paper trading spot) — audit de compatibilité et architecture d'intégration
+# Kraken CLI (paper trading spot) — audit, intégration et stop fantôme
 
-> **Statut : audit seulement. Aucun code d'intégration n'a été écrit, rien n'est branché au bot, aucune stratégie n'a été modifiée.**
-> Le test avant figé (`docs/v2/FORWARD-TEST.md`) n'est pas touché et son horloge n'a pas démarré.
-
+> **Statut : intégration implémentée et testée (faux binaire + un essai avec le vrai binaire épinglé). Simulation uniquement : aucun ordre réel, aucune clé, aucun chemin vers le moteur live.**
+> Le test avant figé de 6 mois (`docs/v2/FORWARD-TEST.md`) est indépendant et n'est pas touché ; son horloge n'a pas démarré. La stratégie Breakout Long n'est pas modifiée.
+> Les sections 1 à 8 sont l'audit d'origine (conservé tel quel). La section **9** décrit ce qui a été construit après votre validation de l'option A.
 ## 1. Ce qui a été vérifié, et comment
 
 Tout ce qui suit vient de deux sources : la documentation officielle (docs.kraken.com/home/cli, `AGENTS.md` du dépôt `krakenfx/kraken-cli`) et **des essais réels** du binaire officiel, version **0.6.0**, Linux x86_64, lancé dans un `HOME` vide (aucune clé, aucune configuration préexistante), uniquement avec `--workspace` explicite sur les commandes `paper`.
@@ -62,7 +62,7 @@ Notre moteur d'exécution (`execution/engine.py`) a des invariants écrits en t�
 4. Le CLI est « expérimental » selon Kraken, et ses documents se contredisent sur le nombre de commandes (134, 151, 155, 188, 191). Il faut **épingler la version et le SHA-256** et tester le contrat à chaque mise à jour.
 5. Télémétrie : chaque requête envoie à Kraken la version du CLI, un identifiant d'installation aléatoire, la commande et « compte réel ou paper » (jamais les arguments). On la réduit avec `--no-attribution` et `KRAKEN_NO_UPDATE_CHECK=1`.
 
-## 5. Architecture d'intégration proposée
+## 5. Architecture d'intégration proposée (réalisée : voir §9)
 
 Principe : **le CLI n'est pas un nouveau moteur. C'est une « venue simulée » de plus**, derrière le même port `ExchangeAdapter` que `PaperExchange`, et seulement en modes RESEARCH/PAPER.
 
@@ -99,13 +99,13 @@ Decision → Risk Engine → Execution Engine (inchangés)
 
 **Indépendance du test avant figé.** Le paquet `forward/` ne change pas et n'importe rien du nouvel adaptateur (test d'architecture existant). Les deux tournent avec des bases de données et des workspaces **séparés** ; l'exécuteur CLI lit seulement le fichier de spec figé (empreinte vérifiée) et recalcule ses signaux avec le même code d'étude. Cela donne un second chiffre indépendant : **mêmes signaux, deux simulateurs d'exécution** (nôtre, qui parcourt le carnet réel, et celui de Kraken, qui prend le meilleur prix + slippage plat). L'écart mesuré dit si notre simulation est réaliste.
 
-## 6. Décisions à prendre (je n'avance pas sans elles)
+## 6. Décisions à prendre (tranchées : option A, 0,05 %, EUR, 300 €)
 
 1. **Les stops.** (A, recommandé) Un « stop fantôme » dans l'adaptateur : stocké chez nous, comparé à nos prix à chaque cycle, qui déclenche une vente au marché via le CLI. Il est étiqueté `emulated` dans le journal et ne reproduit pas le comportement d'un vrai stop Kraken. (B) Ne pas passer la stratégie figée par le moteur principal mais par un exécuteur mince et dédié : conforme à la spec (sortie par le temps), mais ce n'est plus « les décisions du bot ». (C) Autoriser dans le moteur une position sans stop sur plateforme, pour les seules stratégies qui le déclarent : ça touche un invariant de sécurité, donc **votre accord explicite est requis**.
 2. **Slippage du workspace.** Proposé : 0,05 % par côté en plus du vrai spread (frais 0,25 % maker / 0,40 % taker, palier de base). Réglable.
 3. **Qui installe le binaire.** Le mieux est que ce soit vous, sur votre machine, avec la vérification de signature minisign décrite par Kraken. Je n'ai qu'un essai jetable ici.
 
-## 7. Tests prévus
+## 7. Tests prévus (réalisés : voir §9.6)
 
 | # | Test | Ce qu'il prouve |
 |---|---|---|
@@ -146,3 +146,98 @@ kraken order buy BTC/EUR 0.0001 --type limit --price 1000 --validate      (sans 
 ```
 
 Sources : [documentation Kraken CLI](https://docs.kraken.com/home/cli), [guide agents (AGENTS.md)](https://raw.githubusercontent.com/krakenfx/kraken-cli/main/AGENTS.md), [dépôt krakenfx/kraken-cli](https://github.com/krakenfx/kraken-cli).
+
+## 9. L'intégration réalisée (option A : stop fantôme dans l'adaptateur)
+
+### 9.1 Ce que c'est — et ce que ce n'est pas
+
+`KrakenCliPaperAdapter` (`exchanges/kraken_cli_paper.py`) est une **venue simulée** derrière le même port `ExchangeAdapter` que `PaperExchange`. Notre moteur d'exécution, le Risk Engine et le moteur de décision ne sont ni remplacés ni modifiés. Elle s'active par `runtime.paper_venue = "kraken-cli"` (défaut : `"internal"`), **uniquement en PAPER ou RESEARCH**.
+
+| | |
+|---|---|
+| Prix | les prix réels de Kraken (lecture publique, comme avant) ; le CLI exécute au meilleur ask/bid réel du moment + 0,05 % de slippage, frais taker 0,40 % / maker 0,25 % |
+| Capital | 300 € fictifs, dans un « workspace » du CLI en `mode paper`, devise EUR |
+| Ordres | marché et limite sont envoyés au CLI ; le **stop-loss est émulé** (voir 9.2) ; take-profit et stop-limit sont **refusés** (ils n'existent pas dans ce compte paper) |
+| Journal | base SQLite dédiée `kraken_cli_paper.db` : ordres, fills, stops fantômes, **événements** et **appels au CLI** (ces deux tables sont en ajout seul : un déclencheur SQL refuse tout UPDATE/DELETE) |
+
+### 9.2 Le stop fantôme — règles (`risk/ghost_stop.py`, fonctions pures)
+
+L'invariant du moteur est **inchangé** : toute position gérée doit avoir un stop de protection « sur la venue ». L'adaptateur accepte l'ordre `STOP_LOSS` du moteur et le garde comme stop **émulé** (identifiant `G-…`, `tif = "EMULATED"`).
+
+| Exigence | Réalisation |
+|---|---|
+| Calculé et surveillé par le moteur de risque | le niveau vient du moteur (le CLI n'en sait rien) ; les règles sont dans `risk/ghost_stop.py` (package du Risk Engine : n'importe que `types`, vérifié par test) |
+| Déclenchement = sortie simulée, jamais un ordre réel | l'adaptateur exécute `paper sell` dans le compte fictif du CLI ; la liste blanche interdit toute commande hors paper |
+| Persistant, restauré après redémarrage | SQLite en écriture immédiate ; `start()` recharge les stops, journalise `STOP_RESTORED` avec la durée non surveillée ; le runtime rejoue les bougies 5 min manquées (`feed_candle`) au premier cycle |
+| Surveillé sans nouveau signal | `Runtime._watch_emulated_stops` appelle `monitor()` **à chaque cycle**, avant le cycle de trading : une sortie est exécutée avant toute nouvelle entrée |
+| Données périmées ou absentes → état explicite | quote plus vieille que `max_quote_age_s` (90 s) : stop **BLIND** (journal `STOP_BLIND`, alerte, nouvelles entrées refusées) ; aveugle depuis `safety_grace_s` (300 s) : **sortie de sécurité simulée** (`STOP_SAFETY_EXIT`) |
+| Gaps et slippage dans le prix de sortie | même règle que `PaperExchange` : bougie dont le bas ≤ stop, référence = min(ouverture, stop), prix modélisé = référence × (1 − 12 bps) ; test de cohérence au centime avec `PaperExchange` |
+| Chaque déclenchement journalisé | `STOP_ARMED`, `STOP_TRIGGERED` (source quote/candle, référence, gap, prix modélisé), `STOP_EXECUTED` (prix du CLI, écart au modèle en bps, frais), `STOP_CANCELED`, `STOP_EXEC_UNKNOWN`/`RESOLVED`, `STOP_RESTORED` |
+| Jamais présenté comme garanti | `caps.emulated_stops = True`, `guaranteed: False` dans chaque rapport, note `HONESTY` dans le journal, statut du runtime « EMULATED », `check_permissions` le dit |
+
+**Écart modèle / CLI, à connaître.** Le prix de sortie *modélisé* est celui d'un vrai stop. Le prix *rempli* est celui du CLI au moment où la sortie s'exécute. Sur une bougie dont la mèche touche le stop puis remonte, le CLI peut remplir **mieux** que le modèle (le marché a déjà rebondi) : un vrai stop aurait rempli au prix modélisé. Les deux prix sont journalisés (`cli_vs_model_bps`). Les résultats simulés sont donc légèrement **optimistes** dans ce cas.
+
+### 9.3 Isolation du réel (tout est vérifié par un test)
+
+- **Liste blanche stricte** (`exchanges/cli_runner.py`) : seules `ticker`, `workspace status|balance|create` (mode paper, EUR, nombres), `paper buy|sell|orders|history|cancel|cancel-all`. `order`, `futures`, `funding`, `withdraw`, `wallet-transfer`, `deposit`, `auth`, `earn`, `subaccount`, `workspace promote`, `paper reset`, `--mode live`, `--real-account`, `--api-key`, `--validate`… sont refusés **avant** qu'un processus existe (24 cas paramétrés). `-o json` et `--workspace` explicite sont obligatoires : aucune dépendance à l'environnement du shell.
+- **Environnement épuré** : le processus fils ne reçoit qu'un `PATH` minimal, un `HOME` dédié et les variables de proxy/CA ; jamais `KRAKEN_*`. Une variable `KRAKEN_*KEY/SECRET/OTP/TOKEN…` dans l'environnement du bot **refuse le démarrage**.
+- **`HOME` dédié sans credential** : tout fichier de type clé/secret dans ce dossier refuse le démarrage.
+- **Binaire épinglé** : chemin absolu, SHA-256 épinglé (`cli_paper.binary_sha256`), version `0.6.0` vérifiée ; un binaire modifié est refusé à chaque démarrage.
+- **Workspace** : doit déjà correspondre à la config (mode paper, EUR, capital, frais, slippage) sinon refus ; le bot n'a pas le droit de le réinitialiser. Changer le slippage = nouveau nom de workspace.
+- **Fabrique** : `paper_venue != "internal"` + mode live (ou BACKTEST) → `StartupRefused` **avant** d'ouvrir le coffre, un adaptateur ou un processus.
+- **Architecture** (`tests/test_architecture.py`) : les deux fichiers n'importent ni `security`, ni `ops`, ni l'adaptateur Kraken réel ; seul `ops/factory.py` les construit ; un seul `create_subprocess_exec` dans tout le code ; `forward/` n'en sait rien.
+
+### 9.4 Idempotence et résolution des cas ambigus
+
+Pas de référence client dans le CLI : l'adaptateur écrit l'ordre **avant** l'envoi (write-ahead, `userref` unique), note le dernier numéro de séquence du CLI, puis envoie. Après un timeout il **n'envoie jamais une deuxième fois** : il interroge `paper history` et cherche une exécution postérieure au numéro noté, même paire, même sens, même volume. Trouvée : l'ordre est enregistré ; absente : l'ordre est inconnu de la venue. Même règle pour la sortie d'un stop fantôme (testée avec un CLI qui applique puis ne répond pas).
+
+### 9.5 Configuration
+
+```toml
+[runtime]
+paper_venue = "kraken-cli"      # "internal" par défaut
+
+[cli_paper]
+binary        = "/opt/kraken/kraken"          # chemin absolu du binaire que VOUS avez installé
+binary_sha256 = "<sha256sum du binaire>"      # épinglé
+cli_version   = "0.6.0"
+workspace     = "uqai_cli_paper"
+capital       = 300.0
+currency      = "EUR"
+maker_fee     = 0.0025
+taker_fee     = 0.0040
+slippage_rate = 0.0005          # 0,05 % par côté ; réglé ICI seulement, jamais par une stratégie ou un modèle
+stop_slippage_bps = 12.0
+max_quote_age_s   = 90
+safety_grace_s    = 300
+```
+
+### 9.6 Les 14 tests prévus : état
+
+| # | Test | Fichier | État |
+|---|---|---|---|
+| 1 | Liste blanche (24 commandes interdites) | `test_kraken_cli_paper.py` | TESTED |
+| 2 | Clé dans l'environnement | idem | TESTED |
+| 3 | Credential dans le HOME dédié | idem | TESTED |
+| 4 | Fabrique en LIVE_SPOT / LIVE_DERIVATIVES / BACKTEST, aucun processus | `test_cli_paper_integration.py` | TESTED |
+| 5 | Architecture | `test_architecture.py` | TESTED |
+| 6 | Faux binaire rejouant les formes JSON réelles | `test_kraken_cli_paper.py` + `fixtures/fake_kraken_cli.py` | TESTED |
+| 7 | Timeout : aucun renvoi, résolution par séquence (appliqué / non appliqué / sortie de stop) | idem | TESTED |
+| 8 | Redémarrage : stops restaurés, soldes cohérents avec le moteur, trou de surveillance journalisé | idem + intégration | TESTED |
+| 9 | Prix et frais de remplissage = notre arithmétique | idem | TESTED |
+| 10 | Stop fantôme : déclenchement, gap, priorité, cohérence avec PaperExchange | `test_ghost_stop.py` + idem | TESTED |
+| 11 | Erreurs `validation` → rejets propres | idem | TESTED |
+| 12 | `forward/` : spec et base intactes | idem | TESTED |
+| 13 | Journal : un appel = une ligne, après arrêt brutal, ajout seul | idem | TESTED |
+| 14 | Binaire réel épinglé, cycle paper complet (réseau) | idem (`-m network`, variables `UQAI_CLI_BINARY` / `UQAI_CLI_SHA256`) | TESTED une fois avec le vrai binaire 0.6.0 |
+
+Plus : l'invariant du moteur satisfait par un stop émulé, protection bloquée → le moteur ferme la position, position « étrangère » adoptée non gérée, hook du runtime à chaque cycle, erreur de surveillance bruyante.
+
+### 9.7 Limites restantes (honnêtes)
+
+- **Le stop fantôme n'est pas une protection garantie.** Il ne voit que des prix échantillonnés (une cotation par cycle + les bougies 5 min fermées) : une mèche entre deux observations peut lui échapper ; il ne fait rien tant que le bot est arrêté, planté ou aveugle ; la sortie est au marché.
+- Le simulateur du CLI est **moins réaliste que le nôtre** (un seul niveau de carnet, pas d'exécution partielle, limites vérifiées seulement à la prochaine commande) et **optimiste** (voir 9.2). Il sert de second simulateur indépendant pour recouper, pas de preuve de rentabilité.
+- **Les signaux** : la stratégie figée du test avant (Breakout Long, sans stop) **n'est pas branchée** au moteur de décision principal. Le moteur principal, lui, exige un stop pour chaque position : y brancher le breakout exigerait un stop « de catastrophe » (un nouveau paramètre) — décision qui vous appartient, non prise ici. Le test avant de 6 mois reste son propre exécuteur simulé, indépendant.
+- Une position créée à la main dans le workspace est adoptée comme **non gérée** (comme sur la venue interne) : le bot ne lui pose pas de stop.
+- Le binaire doit être installé par vous ; la signature minisign de Kraken n'a pas été vérifiée (le SHA-256 vérifié venait du même serveur).
+- Tests faits : faux binaire (nombreux) et **un** passage avec le vrai binaire 0.6.0 sur un compte fictif. Aucun test avec un vrai compte, ce qui est voulu.

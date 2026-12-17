@@ -54,6 +54,7 @@ de lui confier de l'argent réel.
 * Le droit d'**annulation** d'une clé ne peut pas être prouvé par `check --private` sans annuler un ordre.
 * Une position achetée à la main est **suivie mais non gérée** (prix de revient inconnu, jamais vendue par le bot).
 * Une acceptation d'ordre **tardive** (après l'abandon d'un ordre `UNKNOWN`) apparaît comme une position non gérée.
+- **Kraken CLI paper (simulation)** : le stop-loss y est émulé par notre code, donc **non garanti** (voir `docs/v2/KRAKEN-CLI-PAPER.md` §9.7). Le simulateur du CLI n'a qu'un niveau de carnet, aucune exécution partielle, et peut remplir mieux qu'un vrai stop après un rebond : ses résultats sont optimistes. La stratégie Breakout Long figée n'est **pas** branchée à ce moteur (elle n'a pas de stop ; en ajouter un serait un nouveau paramètre, à décider par vous). Le binaire n'est pas vérifié par signature minisign.
 
 ## 4. Exploitation
 
