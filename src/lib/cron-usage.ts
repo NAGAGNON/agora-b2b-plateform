@@ -58,8 +58,13 @@ export async function cronCpuSummary(now = new Date()) {
   const db = createAdminClient();
   const since30 = new Date(now.getTime() - 30 * 86_400_000).toISOString();
   const start = parisDayStart(parisToday(now)).toISOString();
-  const { data } = await db.from("cron_cpu_runs").select("task, cpu_ms, wall_ms, started_at").gte("started_at", since30).limit(20000);
-  const rows = data ?? [];
+  // La base renvoie au plus 1 000 lignes par requête : lecture par pages, les plus récentes d'abord.
+  const rows: { task: string; cpu_ms: number; wall_ms: number; started_at: string }[] = [];
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data } = await db.from("cron_cpu_runs").select("task, cpu_ms, wall_ms, started_at").gte("started_at", since30).order("started_at", { ascending: false }).range(from, from + 999);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
   const today = new Map<string, { passages: number; cpu_ms: number; wall_ms: number }>();
   for (const r of rows.filter((x) => x.started_at >= start)) {
     const cur = today.get(r.task) ?? { passages: 0, cpu_ms: 0, wall_ms: 0 };
