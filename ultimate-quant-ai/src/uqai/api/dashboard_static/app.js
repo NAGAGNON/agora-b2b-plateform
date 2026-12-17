@@ -55,7 +55,7 @@ let timer = null, ticker = null, loading = false;
 async function api(path, opts = {}) {
   const r = await fetch(path, {credentials: 'same-origin', cache: 'no-store', ...opts});
   if (r.status === 401 && !path.startsWith('/auth/')) { showLogin(); throw new Error('auth'); }
-  let j = null; try { j = await r.json(); } catch (e) { /* corps vide */ }
+  let j = null; try { j = await r.json(); } catch { /* corps vide */ }
   return {status: r.status, ok: r.ok, body: j};
 }
 const get = path => api('/api/d/' + path);
@@ -273,7 +273,7 @@ function marketList(d) {
       ${i.exclusion_reason ? `<div class="note warn">Raison : ${esc(i.exclusion_reason)}</div>` : ''}${why ? `<div class="tiny muted">${why}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
-async function pageMarkets(v, d, force) {
+async function pageMarkets(v, d) {
   if (!d) return;
   const ui = S.ui.mk, cnt = d.counts;
   const chip = (k, l, n) => `<button class="chip" data-mk="${k}" aria-pressed="${ui.st === k}">${esc(l)}${n != null ? ' · ' + n : ''}</button>`;
@@ -311,7 +311,7 @@ function paintDecisions(v) {
 
 /* ------------------------------------------------------------------ page 4 : positions et transactions */
 const PERIODS = [['all', 'Tout'], ['1d', '24 h'], ['7d', '7 jours'], ['30d', '30 jours']];
-async function pagePositions(v, d, force) {
+async function pagePositions(v, d) {
   if (!d) return;
   const ui = S.ui.pos, e = d.environment;
   const banner = `<div class="stopbar ${e.key === 'live' ? 'real' : e.emulated_stops ? '' : 'sim'}">${esc(d.stop_banner)}</div>`;

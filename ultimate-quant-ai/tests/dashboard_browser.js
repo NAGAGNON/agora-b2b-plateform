@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- script Node autonome (CommonJS) lancé par pytest ; NODE_PATH ne fonctionne qu'avec require() */
 // Contrôles en navigateur réel (Chromium) du tableau de bord. Lancé par tests/test_dashboard_browser.py ; ne sert à rien seul.
 // usage : node dashboard_browser.js <base> <token> <live|stale|offline>
 const { chromium } = require('playwright');
