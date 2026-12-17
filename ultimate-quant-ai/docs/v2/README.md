@@ -18,6 +18,7 @@ La V2 **ajoute** des capacités autour de la V1 sans modifier ses garde-fous (le
 | Horizons longs | Étude quantitative 4 h → 1 j, détentions 1 → 40 j, 30 actifs, 704 configurations, validation finale, walk-forward, régimes, coûts, marché mélangé : **aucun avantage démontré** ; une hypothèse (breakout long seul) | TESTED (recherche) · stratégie NOT IMPLEMENTED | [HORIZONS-LONGS](HORIZONS-LONGS.md) |
 | Test avant figé | Paper trading de 6 mois du breakout long seul : spécification hashée, exécution simulée sur carnets réels Kraken, journal complet, bilans mensuels, évaluation finale ; aucun accès aux clés ni aux ordres | TESTED (moteur) · 6 mois NOT STARTED | [FORWARD-TEST](FORWARD-TEST.md) |
 | Kraken CLI paper | Audit du CLI officiel Kraken 0.6.0 (paper spot) puis **intégration réalisée (venue simulée, stop fantôme émulé, liste blanche stricte)** ; aucun ordre réel possible | voir [KRAKEN-CLI-PAPER](KRAKEN-CLI-PAPER.md) §9 | TESTED (faux binaire + 1 essai réel) |
+| Stop de catastrophe (étude) | Étude comparative de 20 stops pour le Breakout Long figé (pourcentage, ATR, euros, plus bas 20 j, suiveur), contre la référence sans stop ; **aucune intégration**. Conclusion : incompatible avec le Risk Engine à 300 € ; aucun stop n'améliore le résultat | TESTED (étude) · intégration NOT DONE | [STOP-CATASTROPHE](STOP-CATASTROPHE.md) |
 
 ## Reproduire
 

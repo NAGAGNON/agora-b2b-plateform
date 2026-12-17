@@ -1,0 +1,163 @@
+{
+ "setup": {
+  "spec_sha256": "93039e280b2cb81c3bb1ed6b722fb008c5d6e8047a6c64f4ec8098f3bd6b4193",
+  "assets": 29,
+  "entry_events": 3933,
+  "first_day": "2019-03-08",
+  "dev_end": "2024-07-01",
+  "last_day": "2026-12-10",
+  "dev_days": 1942,
+  "holdout_days": 893,
+  "variants": 21,
+  "pre_registered": [
+   "risk025",
+   "risk050",
+   "risk075"
+  ],
+  "cost_per_side_pct": 0.5,
+  "stop_extra_slippage_pct": 0.2,
+  "capital_eur": 300.0,
+  "slot_pct": 5.0,
+  "max_positions": 5,
+  "hold_days": 5,
+  "venue_of_the_prices": "Bitvavo EUR candles (same dataset as docs/v2/HORIZONS-LONGS.md); the stop study does not use Kraken prices"
+ },
+ "walk_forward": {
+  "folds": 10,
+  "criterion": "training net return / max(drawdown, 1 %)",
+  "picks": [
+   "atr8",
+   "atr8",
+   "range30",
+   "range30",
+   "range30",
+   "range30",
+   "range30",
+   "atr8",
+   "range30",
+   "range30"
+  ],
+  "oos_selected": {
+   "net_return_pct": -5.655827571388638,
+   "ann_pct": -1.170412476981142,
+   "sharpe": -0.03700294759161898,
+   "max_dd_pct": -29.009345933042663
+  },
+  "oos_baseline_no_stop": {
+   "net_return_pct": 0.941326878645321,
+   "ann_pct": 0.18964067798359352,
+   "sharpe": 0.0746056930734583,
+   "max_dd_pct": -23.504637067524303
+  },
+  "oos_days": 1805,
+  "random_pick_median_return_pct_per_fold": -0.4663556994272344,
+  "paired_t_selected_minus_baseline": -1.4233679457445527
+ },
+ "baseline": {
+  "full": {
+   "key": "none",
+   "label": "no stop (frozen strategy)",
+   "family": "baseline",
+   "param": 0.0,
+   "window": "full",
+   "net_return_pct": 77.54252998220923,
+   "max_dd_pct": -23.504637067524182,
+   "sharpe": 0.6679111589050963,
+   "trades": 1097,
+   "profit_factor": 1.1999002824559395,
+   "win_rate_pct": 45.21422060164084,
+   "expectancy_pct": 1.1548836924517536,
+   "stop_rate_pct": 0.0,
+   "gap_stops": 0,
+   "net_pnl_eur": 232.62758994662627,
+   "avg_exposure_pct": 9.731819599292933,
+   "worst_trade_pct": -56.94150550720414,
+   "worst_trade_eur": -13.984503608117738,
+   "worst_day_pct": -3.515512616654004,
+   "days_below_-1.5pct": 41,
+   "fees_and_costs_eur": 259.4743125002404,
+   "episodes_dd_5pct": 14,
+   "episodes_dd_10pct": 12,
+   "skipped_no_stop": 0,
+   "stop_beyond_level_mean_pct": NaN,
+   "stop_beyond_level_p95_pct": NaN
+  },
+  "dev": {
+   "key": "none",
+   "label": "no stop (frozen strategy)",
+   "family": "baseline",
+   "param": 0.0,
+   "window": "dev",
+   "net_return_pct": 75.79453324352652,
+   "max_dd_pct": -20.91935593829811,
+   "sharpe": 0.9716230595719314,
+   "trades": 697,
+   "profit_factor": 1.3347567881478108,
+   "win_rate_pct": 48.63701578192253,
+   "expectancy_pct": 1.7239694907708707,
+   "stop_rate_pct": 0.0,
+   "gap_stops": 0,
+   "net_pnl_eur": 227.6538489948736,
+   "avg_exposure_pct": 9.034951302006634,
+   "worst_trade_pct": -56.94150550720414,
+   "worst_trade_eur": -13.984503608117738,
+   "worst_day_pct": -3.389354393109967,
+   "days_below_-1.5pct": 32,
+   "fees_and_costs_eur": 161.18087595139627,
+   "episodes_dd_5pct": 14,
+   "episodes_dd_10pct": 5,
+   "skipped_no_stop": 0,
+   "stop_beyond_level_mean_pct": NaN,
+   "stop_beyond_level_p95_pct": NaN
+  },
+  "holdout": {
+   "key": "none",
+   "label": "no stop (frozen strategy)",
+   "family": "baseline",
+   "param": 0.0,
+   "window": "holdout",
+   "net_return_pct": 0.9943407832032847,
+   "max_dd_pct": -18.966637126046326,
+   "sharpe": 0.09615229268603694,
+   "trades": 400,
+   "profit_factor": 1.010283533132693,
+   "win_rate_pct": 39.25,
+   "expectancy_pct": 0.16325168888069175,
+   "stop_rate_pct": 0.0,
+   "gap_stops": 0,
+   "net_pnl_eur": 4.97374095175271,
+   "avg_exposure_pct": 11.247293544791242,
+   "worst_trade_pct": -27.594707161965417,
+   "worst_trade_eur": -7.142201920965693,
+   "worst_day_pct": -3.515512616654004,
+   "days_below_-1.5pct": 9,
+   "fees_and_costs_eur": 98.29343654884413,
+   "episodes_dd_5pct": 8,
+   "episodes_dd_10pct": 6,
+   "skipped_no_stop": 0,
+   "stop_beyond_level_mean_pct": NaN,
+   "stop_beyond_level_p95_pct": NaN
+  }
+ },
+ "buy_and_hold_equal_weight": {
+  "full": {
+   "net_return_pct": 975.0797566042813,
+   "ann_pct": 35.76746659901264,
+   "sharpe": 0.7898493720584459,
+   "max_dd_pct": -79.40116256927683
+  },
+  "dev": {
+   "net_return_pct": 1296.0187894587302,
+   "ann_pct": 64.12810737082597,
+   "sharpe": 1.0282299074613837,
+   "max_dd_pct": -79.40116256927683
+  },
+  "holdout": {
+   "net_return_pct": -22.989592638569157,
+   "ann_pct": -10.127086151045205,
+   "sharpe": 0.19480947369690493,
+   "max_dd_pct": -73.17176417882474
+  }
+ },
+ "spec_unchanged": true
+}
