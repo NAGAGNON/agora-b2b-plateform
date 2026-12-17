@@ -18,7 +18,7 @@ describe("bilan de campagne par e-mail (chaque soir en semaine)", () => {
     expect(m.subject).toBe("RC Services : 1 entreprise présentée");
     expect(m.html).toContain("Garage Martin · Rennes");
     expect(m.html).toContain("/dashboard/visibilite/x");
-    expect(m.text).toContain("Ont ouvert votre fiche : 0");
+    expect(m.text).toContain("1 entreprise présentée");
   });
 
   it("rien n'est parti : on le dit et on explique pourquoi, sans rien inventer", () => {
@@ -33,5 +33,17 @@ describe("bilan de campagne par e-mail (chaque soir en semaine)", () => {
     expect(m.subject).toBe("RC Services : 1 entreprise vous a répondu");
     expect(m.html).toContain("mailto:contact@cornier.fr");
     expect(m.text).toContain("Vous ont répondu :");
+    expect(m.html).toContain("Bonne nouvelle");
+  });
+
+  it("fiche ouverte : bonne nouvelle d'abord, qui contacter, aucun pourcentage", () => {
+    const f = { name: "Atelier Nima", city: "Annecy", email: "contact@nima.fr", phone: null, viewedAt: "2026-12-17T10:00:00Z" };
+    const presented = Array.from({ length: 459 }, (_, i) => ({ at: "2026-12-17T09:00:00Z", name: `E${i}`, city: "X", channel: "PROSPECT" as const, state: "read" as const }));
+    const m = renderVisibilityRecap({ company: "LaseRénov", days: 13, report: { presented, read: 0, clicked: 1, messages: 0, followUps: [f], introductions: 0, later: 0 }, nothing: null, daysLeft: 2, url: "u" });
+    expect(m.html).toContain("Bonne nouvelle, LaseRénov");
+    expect(m.html.indexOf("contact@nima.fr")).toBeLessThan(m.html.indexOf("459 entreprises présentées"));
+    expect(m.html).not.toMatch(/\d+,\d+ ?%/);
+    expect(m.html).not.toContain("Mises en relation");
+    expect(m.text).toContain("sûrement à vos services");
   });
 });
