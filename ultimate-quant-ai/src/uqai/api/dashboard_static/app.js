@@ -30,6 +30,7 @@ const ICONS = {
   shield: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.6-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>',
+  bell: '<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 19a2 2 0 0 0 4 0"/>',
   more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -42,6 +43,7 @@ const PAGES = [
   {id: 'positions', label: 'Positions et transactions', short: 'Positions', icon: 'wallet', ep: 'positions', render: pagePositions, every: 15},
   {id: 'risque', label: 'Gestion du risque', short: 'Risque', icon: 'shield', ep: 'risk', render: pageRisk, every: 15},
   {id: 'journal', label: 'Journal du robot', short: 'Journal', icon: 'list', ep: null, render: pageJournal, every: 0},
+  {id: 'notifications', label: 'Notifications', short: 'Alertes', icon: 'bell', ep: 'notifications', render: pageNotifications, every: 15},
   {id: 'parametres', label: 'Paramètres et connexions', short: 'Réglages', icon: 'gear', ep: 'settings', render: pageSettings, every: 30},
 ];
 const MOBILE_MAIN = ['vue', 'marches', 'decisions', 'positions'];
@@ -444,6 +446,49 @@ async function pageSettings(v, d) {
   <div class="sec">Installer sur le téléphone</div><div class="card"><p class="small">Dans le navigateur du téléphone : menu ⋮ (Android) ou bouton Partager (iPhone) → « Ajouter à l'écran d'accueil ». L'application ne conserve aucune donnée de trading hors connexion : sans réseau, elle affiche « Connexion indisponible ».</p></div>`;
 }
 
+/* ------------------------------------------------------------------ notifications (écriture limitée : préférences + demande de test, via le serveur) */
+const N_STATUS_CLS = {sent: 'green', pending: 'amber', sending: 'amber', dead: 'red', expired: 'red', uncertain: 'red', suppressed: 'grey'};
+async function post(path, body) {
+  return api(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-UQAI-Action': '1'}, body: JSON.stringify(body || {})});
+}
+async function pageNotifications(v, d) {
+  if (!d) return;
+  if (!d.available) {
+    v.innerHTML = `<div class="notice warn">Notifications non initialisées : ${esc(d.reason || 'base absente')}.</div>
+      <div class="card"><p>Pour les activer, sur la machine du robot : <code>uqai notify setup</code> puis <code>uqai notify run</code>. Guide pas à pas : <code>docs/NOTIFICATIONS.md</code>.</p></div>`;
+    return;
+  }
+  const ch = d.channel || {}, nt = d.notifier || {};
+  const chOk = !!ch.connected, ntOk = !!nt.alive;
+  const groups = {};
+  d.categories.forEach(c => { (groups[c.group_label] = groups[c.group_label] || []).push(c); });
+  const hist = d.history.map(h => `<tr><td data-l="Heure" class="num">${esc(dt(h.created_ts))}</td><td data-l="Catégorie">${esc(h.category_label)}</td>
+    <td data-l="Nature"><span class="badge ${h.kind === 'confirme' ? '' : 'amber'}">${esc(h.kind_label)}</span></td>
+    <td data-l="Message"><details><summary>${esc(h.title)}</summary><div class="small raw">${esc(h.body).replace(/\n/g, '<br>')}</div></details></td>
+    <td data-l="État"><span class="badge ${N_STATUS_CLS[h.status] || 'grey'}">${esc(h.status_label)}</span>${h.attempts > 1 ? ` <span class="muted small">${h.attempts} essais</span>` : ''}${h.ambiguous ? ' <span class="badge amber">doublon possible</span>' : ''}
+      ${h.last_error && h.status !== 'sent' ? `<div class="small muted">${esc(h.last_error)}</div>` : ''}</td></tr>`).join('');
+  const t = d.last_test;
+  v.innerHTML = `
+  ${d.problems > 0 ? `<div class="notice bad">${d.problems} notification(s) NON envoyée(s) ou incertaine(s) ces 7 derniers jours : voir l'historique ci-dessous.</div>` : ''}
+  <div class="grid cols2">
+    <div class="card"><h3>Telegram</h3><div class="rowd"><span class="dot mt6 ${chOk ? 'green' : 'red'}"></span><div><b>${chOk ? 'Connecté' : 'Non connecté'}</b>
+      <div class="small muted">${esc(ch.detail || 'état inconnu')}${ch.bot_username ? ' · bot @' + esc(ch.bot_username) : ''}${ch.recipient ? ' · destinataire ' + esc(ch.recipient) : ''}</div></div></div>
+      <div class="rowd"><span class="dot mt6 ${ntOk ? 'green' : 'red'}"></span><div><b>Processus d'envoi (uqai notify) : ${ntOk ? 'actif' : 'ARRÊTÉ ou injoignable'}</b>
+      <div class="small muted">${nt.age_s != null ? 'dernière activité il y a ' + esc(agoS(nt.age_s)) : 'jamais lancé'}${nt.paused ? ' · envois en pause (configuration Telegram à corriger)' : ''}${nt.last_error ? ' · erreur : ' + esc(nt.last_error) : ''}</div></div></div>
+      <p class="small">Seul le processus <code>uqai notify</code> parle à Telegram : ce tableau de bord ne voit jamais le jeton et n'envoie rien lui-même.</p></div>
+    <div class="card"><h3>Tester l'envoi</h3><p class="small">Demande l'envoi d'un message de test. Il n'est prouvé que lorsque vous l'avez <b>reçu sur votre téléphone</b>.</p>
+      <p><button class="btn primary" data-act="notif-test" ${ntOk ? '' : 'disabled'}>Envoyer un message de test</button></p>
+      <p id="notif-msg" class="small" role="status">${t ? `Dernier test : ${esc(dt(t.created_ts))} — ${esc(({pending: 'en attente du processus d\'envoi', queued: 'confié à Telegram, voir l\'historique', failed: 'échec'})[t.status] || t.status)}${t.note ? ' (' + esc(t.note) + ')' : ''}` : ''}</p></div>
+  </div>
+  <div class="sec">Catégories</div>
+  ${Object.entries(groups).map(([g, cs]) => `<div class="card"><h3>${esc(g)}</h3>${cs.map(c => `<label class="nrow"><input type="checkbox" data-pref="${esc(c.id)}" data-critical="${c.critical ? 1 : 0}" ${c.enabled ? 'checked' : ''}>
+    <span><b>${esc(c.label)}</b>${c.critical ? ' <span class="badge red">sécurité</span>' : ''}<span class="small muted nd">${esc(c.description)}</span></span></label>`).join('')}</div>`).join('')}
+  <p class="note">Une catégorie désactivée n'est pas envoyée, mais l'événement reste visible dans l'historique (« catégorie désactivée »).</p>
+  <div class="sec">Historique (100 derniers)</div>
+  <div class="card scroll"><table class="tbl stack"><thead><tr><th>Heure</th><th>Catégorie</th><th>Nature</th><th>Message</th><th>État</th></tr></thead><tbody>${hist || '<tr><td colspan="5" class="muted">Aucune notification pour l\'instant.</td></tr>'}</tbody></table></div>
+  <p class="note"><b>Confirmé</b> : écrit par le robot dans sa base (fill, trade, alerte). <b>Déduit</b> : conclusion tirée de l'état publié (battement de cœur figé, données inutilisables) — pas un événement confirmé.</p>`;
+}
+
 /* ------------------------------------------------------------------ événements */
 document.addEventListener('click', async ev => {
   const t = ev.target.closest('[data-go],[data-act],[data-mk],[data-ptab]'); if (!t) return;
@@ -458,6 +503,13 @@ document.addEventListener('click', async ev => {
   else if (a === 'jr-more') { await loadJournal(false); paintJournal($('#view')); }
   else if (a === 'hist-more') { S.ui.pos.offset += 50; loadHistory(); }
   else if (a === 'hist-prev') { S.ui.pos.offset = Math.max(0, S.ui.pos.offset - 50); loadHistory(); }
+  else if (a === 'notif-test') {
+    t.disabled = true;
+    const r = await post('/api/d/notifications/test');
+    const m = $('#notif-msg');
+    if (m) m.textContent = r.ok ? 'Demande enregistrée : le message arrive dans quelques secondes. Vérifiez votre téléphone.' : ('Refusé : ' + (r.body?.detail || r.status));
+    setTimeout(() => load(true), 4000);
+  }
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -475,6 +527,12 @@ document.addEventListener('change', async ev => {
   else if (t.id === 'jr-lvl') { S.ui.jr.level = t.value; await loadJournal(true); paintJournal($('#view')); }
   else if (t.id === 'jr-an') { S.ui.jr.analysis = t.checked; await loadJournal(true); paintJournal($('#view')); }
   else if (t.id === 'jr-tech') { S.ui.jr.tech = t.checked; paintJournal($('#view')); }
+  else if (t.dataset && t.dataset.pref) {
+    if (!t.checked && t.dataset.critical === '1' && !confirm('Désactiver une alerte de sécurité ? Vous ne serez plus prévenu de cet incident.')) { t.checked = true; return; }
+    const r = await post('/api/d/notifications/prefs', {category: t.dataset.pref, enabled: t.checked});
+    if (!r.ok) { t.checked = !t.checked; alert('Modification refusée : ' + (r.body?.detail || r.status)); }
+    else load(true);
+  }
 });
 document.addEventListener('pointermove', onChartMove);
 document.addEventListener('pointerleave', () => { $('#tip').hidden = true; });

@@ -211,6 +211,32 @@ class RuntimeConfig:
 
 
 @dataclass
+class NotifyConfig:
+    """Notifications (processus separe `uqai notify`). Aucun parametre de trading ici : ne touche ni au moteur, ni au Risk Engine."""
+    poll_s: float = 15.0                       # frequence de lecture de la base du robot (lecture seule)
+    report_hour: int = 21                      # heure locale du bilan quotidien
+    timezone: str = "Europe/Paris"
+    down_after_s: float = 0.0                  # 0 = automatique : max(3 x runtime.cycle_s, 180 s), comme le tableau de bord
+    stale_data_after_s: float = 180.0          # donnees inutilisables de facon continue avant d'alerter
+    connection_errors: int = 3                 # cycles du robot en echec consecutifs avant d'alerter
+    retry_schedule_s: tuple[float, ...] = (30.0, 120.0, 600.0, 3600.0, 3600.0, 3600.0)   # delais avant chaque nouvelle tentative ; au-dela : "non envoyee"
+    max_age_h: float = 6.0                     # une notification plus vieille n'est plus envoyee (elle serait trompeuse)
+    critical_max_age_h: float = 24.0
+    min_interval_s: float = 1.1                # Telegram : environ 1 message par seconde et par conversation
+    max_per_tick: int = 8
+
+    def validate(self) -> None:
+        if not (0 <= self.report_hour <= 23):
+            raise ConfigError("notify.report_hour must be within [0, 23]")
+        if not (1.0 <= self.poll_s <= 600.0):
+            raise ConfigError("notify.poll_s must be within [1, 600]")
+        if not self.retry_schedule_s or any(x < 1 for x in self.retry_schedule_s):
+            raise ConfigError("notify.retry_schedule_s must hold at least one delay >= 1 s")
+        if self.connection_errors < 1 or self.max_per_tick < 1:
+            raise ConfigError("notify.connection_errors and notify.max_per_tick must be >= 1")
+
+
+@dataclass
 class CliPaperConfig:
     """EXECUTION parameters of the Kraken CLI paper venue (runtime.paper_venue = "kraken-cli"). Nothing here is reachable by strategies, models or the
     learning engine; the slippage in particular is set here and only here. Paper only: there is no key, no live switch and no promotion."""
@@ -259,6 +285,7 @@ class Config:
     live: LiveConfig = field(default_factory=LiveConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
     cli_paper: CliPaperConfig = field(default_factory=CliPaperConfig)
+    notify: NotifyConfig = field(default_factory=NotifyConfig)
     strategies: dict[str, dict[str, Any]] = field(default_factory=dict)
     source: str = "defaults"
 
@@ -287,7 +314,7 @@ def load_config(path: str | Path | None = None) -> Config:
         return cfg
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     sections = {"risk": "risk", "ind": "ind", "universe": "universe", "costs": "costs", "adaptive": "adaptive",
-                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime", "cli_paper": "cli_paper"}
+                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime", "cli_paper": "cli_paper", "notify": "notify"}
     for sec, attr in sections.items():
         if sec in raw:
             setattr(cfg, attr, _merge(getattr(cfg, attr), raw[sec], sec))
@@ -298,5 +325,6 @@ def load_config(path: str | Path | None = None) -> Config:
     cfg.risk.validate()
     cfg.runtime.validate()
     cfg.cli_paper.validate()
+    cfg.notify.validate()
     cfg.source = str(path)
     return cfg

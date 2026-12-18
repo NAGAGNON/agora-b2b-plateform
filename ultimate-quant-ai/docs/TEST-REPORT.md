@@ -7,7 +7,7 @@ dépôt au moment de la livraison de la V1.
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Hors réseau (toute la logique) | `python -m pytest -o addopts="-m 'not network'" -q` | **745 passés** (V2 + horizons longs + test avant figé + venue Kraken CLI paper + étude du stop de catastrophe + tableau de bord dont 3 tests dans un vrai Chromium), 0 échec, 4 désélectionnés — 214 s |
+| Hors réseau (toute la logique) | `python -m pytest -o addopts="-m 'not network'" -q` | **836 passés** (V2 + horizons longs + test avant figé + venue Kraken CLI paper + étude du stop de catastrophe + tableau de bord dont 3 tests dans un vrai Chromium + notifications : ≈ 90 tests contre un **faux** Telegram ; 833 passés + 3 tests Chromium qui ne tournent que si Playwright global est visible), 0 échec, 4 désélectionnés — 214 s |
 | Réseau, **lecture seule** sur les API publiques (Kraken, Coinbase, Bitvavo) | `python -m pytest tests/test_live_public.py -m network` | **3 passés** |
 | **Total collecté** | | **543 tests** (V2), ≈ 6 100 lignes de tests pour ≈ 12 600 lignes de code |
 

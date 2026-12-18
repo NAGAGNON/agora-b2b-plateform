@@ -117,6 +117,6 @@ uqai.security (coffre) : importé seulement par api/app.py, cli.py, ops/factory.
 
 ## Non implémenté (honnêteté)
 
-Serveur Prometheus / tableaux Grafana (seul le point de collecte `/metrics` existe), notifications externes (n8n, e-mail, push), PostgreSQL / TimescaleDB / Redis, trading réel Coinbase
+Serveur Prometheus / tableaux Grafana (seul le point de collecte `/metrics` existe), notifications autres que Telegram (n8n, e-mail, push web), PostgreSQL / TimescaleDB / Redis, trading réel Coinbase
 Advanced et Bitvavo, connecteur de dérivés réels, flux WebSocket des exchanges, résumeur d'actualités par LLM. Voir
 [`FEATURE-MATRIX.md`](FEATURE-MATRIX.md).

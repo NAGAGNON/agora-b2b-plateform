@@ -375,6 +375,132 @@ def cmd_dashboard(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_notify(args: argparse.Namespace, cfg: Config) -> int:
+    """Notifications Telegram (processus separe). Ne touche ni au moteur, ni au Risk Engine, ni au coffre de cles, ni a un exchange : il LIT la base du robot et ecrit `notify.db`."""
+    import asyncio
+    import signal
+
+    from .notify import telegram as tg
+    from .notify.paths import notify_paths
+    from .notify.reader import TradingReader
+    from .notify.store import NotifyStore
+    from .notify.worker import AlreadyRunning, Notifier, acquire_lock
+    np_, tp = notify_paths(cfg), paths(cfg)
+
+    def channel_or_none() -> Any:
+        token, chat = tg.load_token(np_.token), tg.load_chat(np_.chat)
+        if not token:
+            return None
+        return tg.TelegramChannel(token, chat["chat_id"] if chat else None)
+
+    async def do_setup() -> int:
+        out("Connexion de Telegram (aucun ordre, aucun secret d'exchange : seulement des messages vers VOTRE telephone).")
+        out("1) Dans Telegram, ouvrez @BotFather, envoyez /newbot, choisissez un nom, puis copiez le jeton qu'il vous donne.")
+        token = (os.environ.get(tg.TOKEN_ENV) or getpass.getpass("2) Collez le jeton ici (il ne s'affiche pas) : ")).strip()
+        if not token:
+            raise CliError("jeton vide")
+        ch = tg.TelegramChannel(token)
+        try:
+            me = await ch.verify_token()
+            code = tg.new_pairing_code()
+            out(f"Jeton valide : le bot s'appelle @{me.get('username')}.")
+            out(f"3) Ouvrez Telegram, cherchez @{me.get('username')}, appuyez sur Demarrer, puis envoyez-lui EXACTEMENT ce code (conversation privee) :")
+            out(f"\n      {code}\n")
+            out("En attente du code (3 minutes maximum)...")
+            chat_id, name = await ch.pair(code)
+            tg.save_token(np_.token, token)
+            tg.save_chat(np_.chat, chat_id, name)
+            store = NotifyStore(np_.db)
+            store.close()
+            r = await ch.send("✅ ULTIMATE QUANT AI est relié à ce téléphone. Les notifications du robot (simulation) arriveront ici.")
+            out(f"Destinataire enregistre : {name or 'conversation privee'} ({tg.mask_chat(chat_id)}). Fichiers prives (0600) : {np_.token.name}, {np_.chat.name}.")
+            if r.ok:
+                out("Message de confirmation ACCEPTE par Telegram : verifiez qu'il est bien arrive sur votre telephone.")
+            else:
+                out(f"ATTENTION : le message de confirmation n'a pas pu etre envoye ({r.error}). Appairage enregistre, mais rien n'est prouve : lancez `uqai notify test`.")
+            out("Etape suivante : `uqai notify run` (ou le service systemd uqai-notify).")
+            return 0
+        finally:
+            await ch.aclose()
+
+    async def do_run() -> int:
+        try:
+            lock = acquire_lock(np_.lock)
+        except AlreadyRunning as e:
+            raise CliError(str(e)) from None
+        ch = channel_or_none()
+        if ch is None or ch.chat_id is None:
+            out("ATTENTION : Telegram n'est pas configure (`uqai notify setup`). Les evenements sont ranges et visibles dans le tableau de bord, mais RIEN n'est envoye.")
+            if ch is not None:
+                await ch.aclose()
+            ch = None
+        store = NotifyStore(np_.db)
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, stop.set)
+        note = Notifier(cfg, store, TradingReader(tp.db), ch)
+        out(f"Notifications actives (lecture seule de la base du robot ; sortie : {'Telegram' if ch else 'aucune'}). Ctrl+C pour arreter.")
+        try:
+            await note.run(stop)
+        finally:
+            if ch is not None:
+                await ch.aclose()
+            store.close()
+            lock.close()
+        return 0
+
+    async def do_test() -> int:
+        ch = channel_or_none()
+        if ch is None or ch.chat_id is None:
+            raise CliError("Telegram n'est pas configure : lancez `uqai notify setup`")
+        store = NotifyStore(np_.db)
+        try:
+            from .notify import render as rd
+            title, body = rd.test_message(rd.tz_of(cfg.notify.timezone), now_ms())
+            oid = store.enqueue_direct({"dedupe_key": f"test:cli:{now_ms()}", "category": "test", "kind": "confirme", "severity": "info", "title": title, "body": body, "event_ts": now_ms()}, now_ms())
+            store.mark_sending(oid)
+            r = await ch.send(f"{title}\n\n{body}")
+            if r.ok:
+                store.mark_sent(oid, now_ms(), r.remote_id)
+                out("Test ACCEPTE par Telegram. Verifiez sur votre telephone : tant que vous n'avez pas vu le message, rien n'est prouve de bout en bout.")
+                return 0
+            store.mark_final(oid, "dead", r.error)
+            out(f"Test ECHOUE : {r.error}")
+            return 1
+        finally:
+            store.close()
+            await ch.aclose()
+
+    async def do_status() -> int:
+        ch = channel_or_none()
+        if ch is None:
+            out("Telegram : non configure (`uqai notify setup`).")
+        else:
+            st = await ch.status()
+            out(f"Telegram : {'CONNECTE' if st.connected else 'NON connecte'} - {st.detail}" + (f" (bot @{st.bot_username}, destinataire {st.recipient_hint})" if st.bot_username else ""))
+            await ch.aclose()
+        if not np_.db.exists():
+            out("Base de notifications : pas encore creee.")
+            return 0
+        store = NotifyStore(np_.db)
+        try:
+            hb = store.kv_get("notifier") or {}
+            age = (now_ms() - hb["ts"]) / 1000 if hb.get("ts") else None
+            out("Processus notify : " + (f"actif (derniere lecture il y a {age:.0f} s)" if age is not None and age < 3 * cfg.notify.poll_s + 30 else "ARRETE ou injoignable"))
+            counts = {r["status"]: r["c"] for r in store.query("SELECT status, COUNT(*) c FROM outbox GROUP BY status")}
+            out("Historique : " + (", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "vide"))
+            bad = counts.get("dead", 0) + counts.get("expired", 0) + counts.get("uncertain", 0)
+            if bad:
+                out(f"ATTENTION : {bad} notification(s) NON envoyee(s) ou incertaine(s) (voir le tableau de bord, page Notifications).")
+        finally:
+            store.close()
+        return 0
+
+    fn = {"setup": do_setup, "run": do_run, "test": do_test, "status": do_status}[args.action]
+    return asyncio.run(fn())
+
+
 def _kv(cfg: Config) -> tuple[Any, Any, Any]:
     return open_state(cfg)
 
@@ -618,6 +744,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ssl-keyfile")
     s.add_argument("--trust-proxy", action="store_true", help="un reverse proxy TLS de confiance est devant (X-Forwarded-Proto)")
     s.set_defaults(fn=cmd_dashboard)
+
+    s = sub.add_parser("notify", help="notifications Telegram (processus separe, lecture seule de la base du robot)")
+    s.add_argument("action", choices=["setup", "run", "test", "status"], help="setup : relier Telegram ; run : lancer ; test : envoyer un message de test ; status : etat")
+    s.set_defaults(fn=cmd_notify)
 
     sub.add_parser("status", help="etat du bot (lit la base partagee)").set_defaults(fn=cmd_status)
 

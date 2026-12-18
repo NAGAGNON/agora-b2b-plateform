@@ -69,10 +69,11 @@ de lui confier de l'argent réel.
   tout seul.
 * **Docker** : l'image n'a pas été construite dans l'environnement de développement ; **systemd** : non lancé sur un vrai
   serveur ; **Windows** : non testé.
-* Les notifications externes (e-mail, push, n8n) n'existent pas, et aucun Prometheus/Grafana n'est livré (seul le point de
-  collecte `/metrics` existe) : les alertes sont
-  visibles dans le tableau de bord et la base. Si vous n'ouvrez pas le tableau de bord, personne ne vous prévient.
-  Le tableau de bord personnel en lecture seule (`uqai dashboard`, voir [DASHBOARD](DASHBOARD.md)) rend ces alertes visibles sur téléphone, mais **n'envoie aucune notification** : il faut l'ouvrir.
+* Seules les notifications **Telegram** existent (voir [NOTIFICATIONS](NOTIFICATIONS.md)) ; e-mail, push web et n8n n'existent pas, et aucun
+  Prometheus/Grafana n'est livré (seul le point de collecte `/metrics` existe). L'envoi Telegram n'a été testé que contre un
+  **faux serveur** : tant que vous n'avez pas reçu un vrai message, il est **non vérifié**. Si toute la machine s'éteint, aucune
+  notification ne peut partir (il faudrait un service externe de type « dead-man ping », non installé). « Robot arrêté » et
+  « données périmées » sont des déductions (battement de cœur, état des marchés), pas des faits lus directement.
 
 ## 5. Écarts par rapport au cahier des charges
 

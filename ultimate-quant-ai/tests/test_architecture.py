@@ -93,7 +93,11 @@ def test_only_the_composition_layer_and_the_cli_read_secrets():
 
 def test_the_supervision_api_never_imports_exchange_strategy_or_execution_code():
     """The API process holds no exchange key and cannot place an order: it reads the shared database and writes control flags only."""
-    assert_only("api", {"config", "data", "ops", "risk", "security", "types"})
+    assert_only("api", {"config", "data", "notify", "ops", "risk", "security", "types"})
+    notify_imports = {m for f in (SRC / "api").rglob("*.py") for m in imports_of(f) if m.startswith("uqai.notify")}
+    allowed_notify = ("uqai.notify.categories", "uqai.notify.paths", "uqai.notify.safety", "uqai.notify.store")
+    assert all(m == "uqai.notify" or m.startswith(allowed_notify) for m in notify_imports), f"the API may only use notify categories/paths/safety/store, found {notify_imports}"
+    assert not any("telegram" in m or "worker" in m or "collect" in m for m in notify_imports), "the dashboard must never reach the Telegram channel or the worker"
     api_ops = {m for f in (SRC / "api").rglob("*.py") for m in imports_of(f) if m.startswith("uqai.ops")}
     assert all(m == "uqai.ops" or m.startswith("uqai.ops.paths") for m in api_ops), f"the API may only use ops.paths, found {api_ops}"
     risk_imports = {m for f in (SRC / "api").rglob("*.py") for m in imports_of(f) if m.startswith("uqai.risk")}
@@ -201,3 +205,17 @@ def test_the_frozen_forward_test_does_not_know_the_cli_venue():
     for f in (SRC / "forward").rglob("*.py"):
         assert not any("cli_runner" in m or "kraken_cli_paper" in m or "ghost_stop" in m for m in imports_of(f)), f
     assert not any(k in {"exchanges", "risk", "ops"} for k in package_deps("forward"))
+
+
+# --------------------------------------------------------------------------------------------------- notifications : un processus separe, sans moteur, sans coffre, sans exchange
+def test_the_notification_system_cannot_reach_the_engine_the_risk_engine_exchanges_or_the_vault():
+    assert_only("notify", {"config", "ops", "notify"})
+    ops = {m for f in (SRC / "notify").rglob("*.py") for m in imports_of(f) if m.startswith("uqai.ops")}
+    assert all(m == "uqai.ops" or m.startswith("uqai.ops.paths") for m in ops), f"notify may only use ops.paths, found {ops}"
+
+
+def test_only_the_notifier_side_touches_the_telegram_token():
+    users = {str(f.relative_to(SRC)) for f in SRC.rglob("*.py") if any(m.startswith("uqai.notify.telegram") for m in imports_of(f))}
+    assert users <= {"cli.py", "notify/worker.py"}, users
+    token_files = {str(f.relative_to(SRC)) for f in SRC.rglob("*.py") if "telegram.token" in f.read_text() or "TOKEN_ENV" in f.read_text()}
+    assert token_files <= {"notify/paths.py", "notify/telegram.py", "cli.py"}, token_files

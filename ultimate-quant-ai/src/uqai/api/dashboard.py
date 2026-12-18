@@ -2,8 +2,10 @@
 
 What it can do:   read what the bot already writes into its shared SQLite database (opened with `mode=ro` + `PRAGMA query_only`) and show it.
 What it cannot:   place, cancel or modify an order; touch the kill switch, the pause flag, the risk limits or the live authorisation; open the key vault; talk to an
-                  exchange.  It registers GET routes only (plus the login/logout pair) and imports none of the engine, execution, exchange, risk-engine or security code
-                  (tests/test_dashboard.py and tests/test_architecture.py enforce it).  If this process crashes, the bot does not notice.
+                  exchange; read the Telegram token.  It registers GET routes plus the login/logout pair plus TWO notification routes (preferences, test request) whose only
+                  write target is `notify.db` -- the bot's trading database stays read-only, and SQLite itself refuses any other write on notify.db (authorizer in
+                  notify/store.py).  It imports none of the engine, execution, exchange, risk-engine or security code (tests/test_dashboard.py and
+                  tests/test_architecture.py enforce it).  If this process crashes, the bot does not notice.
 Honesty:          every payload carries `meta.freshness` (live / stale / unavailable) computed from the bot's heartbeat; an old value is never presented as current.
 Access:           a session cookie obtained with the personal access token (`uqai token`), HttpOnly + SameSite=Strict (+ Secure over HTTPS), per-IP failure lock, Host
                   allow-list, strict CSP; logins and sensitive reads are appended to `dashboard_access.log` (never the token).
@@ -33,6 +35,10 @@ from pydantic import BaseModel, Field
 from importlib import metadata as _metadata
 from ..config import Config
 from ..ops.paths import paths
+from ..notify import categories as ncat
+from ..notify.paths import notify_paths
+from ..notify.safety import scrub as nscrub
+from ..notify.store import STATUS_FR as NOTIFY_STATUS_FR, DashboardAccess, NotifyUnavailable
 from . import explain_fr as fr
 
 STATIC = Path(__file__).parent / "dashboard_static"
@@ -44,7 +50,7 @@ DEFAULT_PORT = 8788
 SESSION_COOKIE = "uqai_session"
 SESSION_TTL_S = 12 * 3600
 ACCESS_LOG_MAX = 5_000_000
-SENSITIVE = ("/api/d/journal", "/api/d/settings", "/api/d/risk")
+SENSITIVE = ("/api/d/journal", "/api/d/settings", "/api/d/risk", "/api/d/notifications")
 CRYPTO_NAMES = {
     "BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "XRP": "XRP", "DOGE": "Dogecoin", "ADA": "Cardano", "AVAX": "Avalanche", "LINK": "Chainlink", "DOT": "Polkadot",
     "LTC": "Litecoin", "TRX": "TRON", "BCH": "Bitcoin Cash", "XLM": "Stellar", "UNI": "Uniswap", "AAVE": "Aave", "ALGO": "Algorand", "NEAR": "NEAR Protocol", "HBAR": "Hedera",
@@ -59,6 +65,11 @@ HEADERS = {
 
 class LoginBody(BaseModel):
     token: str = Field(min_length=8, max_length=200)
+
+
+class PrefBody(BaseModel):
+    category: str = Field(min_length=1, max_length=40)
+    enabled: bool
 
 
 def _now() -> int:
@@ -735,6 +746,87 @@ def create_dashboard_app(cfg: Config, db_path: str | Path | None = None, allowed
         return {"meta": meta_of(st), "data": {"items": page, "next_before_ts": page[-1]["ts"] if len(ev) > limit and page else None,
                                               "kinds": ["demarrage", "arret", "analyse", "decision", "entree", "sortie", "stop", "rejet", "connexion", "donnees", "securite", "mode", "alerte", "erreur", "ordre", "autre"],
                                               "limits_note": "Les épisodes passés de données périmées ou de coupure ne sont journalisés que s'ils ont déclenché une alerte ; le robot ne tient pas d'historique dédié."}}
+
+    # ------------------------------------------------------------------ page 8: notifications (the ONLY writes: notify.db preferences + a test request)
+    nfy = DashboardAccess(notify_paths(cfg).db)
+    writes: list[float] = []
+
+    def same_origin(request: Request) -> None:
+        """Defence in depth on top of SameSite=Strict + JSON-only bodies: an explicit action header, and an Origin that is this very host when the browser sends one."""
+        if request.headers.get("x-uqai-action") != "1":
+            raise HTTPException(403, "requête non autorisée")
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1].rstrip("/") != (request.headers.get("host") or ""):
+            raise HTTPException(403, "origine refusée")
+
+    def throttle() -> None:
+        now = time.time()
+        writes[:] = [t for t in writes if now - t < 60.0]
+        if len(writes) >= 30:
+            raise HTTPException(429, "trop de modifications : attendez une minute")
+        writes.append(now)
+
+    @app.get("/api/d/notifications")
+    @guard
+    def notifications(_: str = S):
+        now = _now()
+        st = compute_state(src, cfg, now)
+        cats = [{"id": c.id, "label": c.label, "group": c.group, "group_label": ncat.GROUPS[c.group], "critical": c.critical, "description": c.description} for c in ncat.CATEGORIES]
+        base = {"available": False, "reason": None, "categories": cats, "history": [], "counts": {}, "problems": 0, "channel": None, "notifier": None, "last_test": None}
+        try:
+            hb = nfy.kv("notifier") or {}
+            enabled = nfy.enabled_map()
+            hist = nfy.query("SELECT id, category, kind, severity, title, body, event_ts, created_ts, status, attempts, last_error, sent_ts, ambiguous FROM outbox ORDER BY id DESC LIMIT 100")
+            counts = {r["status"]: r["c"] for r in nfy.query("SELECT status, COUNT(*) c FROM outbox GROUP BY status")}
+            problems = nfy.query("SELECT COUNT(*) c FROM outbox WHERE status IN ('dead','expired','uncertain') AND created_ts > ?", (now - 7 * 86_400_000,))[0]["c"]
+            test = nfy.query("SELECT id, created_ts, status, outbox_id, note FROM test_requests ORDER BY id DESC LIMIT 1")
+        except NotifyUnavailable as e:
+            base["reason"] = str(e)
+            for c in base["categories"]:
+                c["enabled"] = True
+            return {"meta": meta_of(st), "data": base}
+        for c in cats:
+            c["enabled"] = enabled.get(c["id"], True)
+        label = {c.id: c.label for c in ncat.CATEGORIES} | {ncat.TEST: "Test"}
+        for h in hist:
+            h["category_label"] = label.get(h["category"], h["category"])
+            h["kind_label"] = "confirmé" if h["kind"] == "confirme" else "déduit"
+            h["status_label"] = NOTIFY_STATUS_FR.get(h["status"], h["status"])
+            h["title"], h["body"], h["last_error"] = nscrub(h["title"]), nscrub(h["body"])[:700], nscrub(h["last_error"] or "")
+            h["ambiguous"] = bool(h["ambiguous"])
+        age = (now - int(hb["ts"])) / 1000 if hb.get("ts") else None
+        alive = age is not None and age < 3 * cfg.notify.poll_s + 30
+        notifier = {"alive": alive, "age_s": None if age is None else round(age, 1), "last_error": nscrub(str(hb.get("last_error") or "")),
+                    "paused": bool(hb.get("paused_until") and int(hb["paused_until"]) > now)}
+        data = {**base, "available": True, "categories": cats, "history": hist, "counts": counts, "problems": problems, "notifier": notifier, "channel": hb.get("channel"),
+                "last_test": (test[0] if test else None), "test_min_gap_s": nfy.MIN_TEST_GAP_MS // 1000}
+        return {"meta": meta_of(st, {"notifier_alive": alive}), "data": data}
+
+    @app.post("/api/d/notifications/prefs")
+    def notifications_pref(body: PrefBody, request: Request, ip: str = S):
+        same_origin(request)
+        if not ncat.is_known(body.category):
+            raise HTTPException(400, "catégorie inconnue")
+        throttle()
+        try:
+            nfy.set_pref(body.category, body.enabled)
+        except NotifyUnavailable as e:
+            raise HTTPException(503, str(e)) from None
+        alog(request, "notify_pref", category=body.category, enabled=body.enabled)
+        return {"ok": True, "category": body.category, "enabled": body.enabled}
+
+    @app.post("/api/d/notifications/test")
+    def notifications_test(request: Request, ip: str = S):
+        same_origin(request)
+        throttle()
+        try:
+            tid = nfy.request_test()
+        except ValueError as e:
+            raise HTTPException(429, str(e)) from None
+        except NotifyUnavailable as e:
+            raise HTTPException(503, str(e)) from None
+        alog(request, "notify_test", request_id=tid)
+        return {"ok": True, "request_id": tid, "note": "Demande enregistrée : le processus `uqai notify` enverra le message dans quelques secondes (jamais ce tableau de bord)."}
 
     # ------------------------------------------------------------------ page 7: settings and connections
     @app.get("/api/d/settings")

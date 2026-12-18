@@ -110,14 +110,14 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 | Commandes opérateur : `halt-reset`, `cashflow` | TESTED | CLI uniquement (pas d'API ni de bouton). |
 | API de supervision + tableau de bord (9 onglets), jeton, bouton d'arrêt d'urgence | TESTED | Vérifié par captures d'écran automatisées (bureau et mobile), sans erreur console. |
 | **Tableau de bord personnel en lecture seule** (`uqai dashboard`, 7 pages en français, PC + téléphone, PWA installable, états direct/ancien/indisponible, explications tirées des traces, stops émulés signalés) | TESTED | 69 tests dont 3 dans Chromium ; branché sur un vrai robot paper en direct pendant quelques minutes ; **jamais ouvert sur un vrai téléphone**, accès distant (Tailscale/proxy) non essayé, pages Positions/Historique vues seulement sur données synthétiques. Détail : [DASHBOARD](DASHBOARD.md). |
-| Notifications (robot arrêté, stop déclenché, etc.) | NOT IMPLEMENTED | Architecture prévue (processus séparé en lecture seule), voir DASHBOARD §8. |
+| Notifications Telegram (`uqai notify`, page Notifications) : 11 catégories, file d'attente, renvois, déduplication, curseurs persistants, détection d'arrêt indépendante, bilan quotidien | TESTED | Testé **contre un faux serveur Telegram uniquement** : **envoi réel NON VÉRIFIÉ** tant que vous n'avez pas reçu un vrai message. Arrêt et données périmées sont des événements *déduits*. Voir [NOTIFICATIONS](NOTIFICATIONS.md). |
 | Lancement d'un backtest depuis l'interface | TESTED | Sous-processus isolé. |
 | Édition des paramètres depuis l'interface | PARTIAL | Lecture seule + pause/reprise/arrêt d'urgence/armement live/backtest. Les réglages se modifient dans le fichier TOML. |
 | Armement du trading réel (4 verrous, phrase à usage unique) | TESTED | Jamais exercé contre un vrai compte. |
 | Alertes dans le tableau de bord et la base | TESTED | |
 | Point de collecte `/metrics` (format texte Prometheus : 11 jauges — bot vivant, âge du battement de cœur, equity, drawdown, positions, kill switch, compte certain, live armé, erreurs consécutives…) | TESTED | Protégé par le jeton (en-tête `Authorization: Bearer …`). |
 | Serveur Prometheus, tableaux Grafana, règles d'alerte | NOT IMPLEMENTED | Seul le point de collecte est fourni ; à vous de brancher un Prometheus si vous le souhaitez. |
-| Notifications externes (n8n, e-mail, push) | NOT IMPLEMENTED | Les alertes restent dans le tableau de bord et la base. |
+| Notifications push web, e-mail, n8n, Healthchecks.io | NOT IMPLEMENTED | Telegram est le seul canal ; interface `Channel` prête pour d'autres. Si toute la machine s'éteint, personne ne prévient (service externe non installé). |
 | PostgreSQL / TimescaleDB / Redis | NOT IMPLEMENTED | SQLite (ADR-2). |
 | Docker (Dockerfile, compose) | IMPLEMENTED | `docker compose config` valide ; **l'image n'a pas pu être construite** (pas de démon Docker dans l'environnement de développement). |
 | systemd (unités durcies) | IMPLEMENTED | `systemd-analyze verify` sans erreur inattendue ; non lancées sur un vrai serveur. |

@@ -214,3 +214,11 @@ ul.ko li::before{content:"✗";color:var(--red);font-weight:800}
 /* un texte long sans espace (message d'erreur, URL, charge hostile) ne doit jamais élargir la page */
 main,.card,.ev,.dec,.banner,.explain{min-width:0;overflow-wrap:anywhere}
 .raw{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.nrow{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.nrow:last-child{border-bottom:0}
+.nrow input{width:22px;height:22px;margin-top:2px;flex:none}
+.nrow .nd{display:block;margin-top:2px}
+.notice{padding:12px 14px;border-radius:12px;font-weight:600;margin:0 0 14px;border:1px solid transparent}
+.notice.bad{background:var(--red-bg);color:var(--red);border-color:var(--red)}
+.notice.warn{background:var(--amber-bg);color:var(--amber);border-color:rgba(245,185,66,.3)}

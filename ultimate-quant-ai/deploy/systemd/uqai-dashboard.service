@@ -1,5 +1,5 @@
 # /etc/systemd/system/uqai-dashboard.service
-# Tableau de bord personnel EN LECTURE SEULE (PC + telephone). Processus separe du bot et de `uqai serve`.
+# Tableau de bord personnel (PC + telephone), EN LECTURE SEULE sur la base du robot ; seule ecriture : preferences de notification dans notify.db. Processus separe du bot et de `uqai serve`.
 # Il ne detient aucune cle d'exchange : le coffre (secrets.enc) lui est rendu inaccessible ci-dessous.
 #
 # Acces depuis le telephone : laissez --host 127.0.0.1 et placez devant un acces TLS prive
@@ -26,7 +26,7 @@ ProtectHome=true
 # ecriture necessaire uniquement pour le fichier -shm de SQLite (WAL) et dashboard_access.log
 ReadWritePaths=/var/lib/uqai
 # defense en profondeur : meme compromis, ce processus ne peut pas lire le coffre de cles
-InaccessiblePaths=/var/lib/uqai/secrets.enc
+InaccessiblePaths=/var/lib/uqai/secrets.enc /var/lib/uqai/telegram.token /var/lib/uqai/telegram.json
 CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LockPersonality=true

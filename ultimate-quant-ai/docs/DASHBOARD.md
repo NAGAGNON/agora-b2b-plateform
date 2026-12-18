@@ -151,13 +151,20 @@ sudo systemctl enable --now uqai-dashboard
 
 ---
 
-## 8. Notifications (architecture prévue, non implémentée)
+## 8. Notifications (Telegram)
 
-Les notifications (robot arrêté, erreur de connexion, données périmées, nouvelle position simulée, position clôturée, stop déclenché, alerte de risque) **n'existent pas encore**. L'architecture est prévue pour ne pas toucher au moteur :
+Une page **Notifications** du tableau de bord permet d'activer ou désactiver chaque catégorie, d'envoyer un
+test, de voir l'historique et l'état de la connexion Telegram. L'envoi lui-même est fait par un **processus
+séparé**, `uqai notify run`, jamais par le tableau de bord. Tout est décrit dans
+[NOTIFICATIONS](NOTIFICATIONS.md), y compris le guide pas à pas pour créer votre bot avec BotFather.
 
-- Tous les événements concernés sont **déjà écrits dans la base** : `runtime.alerts` (alertes), `risk_events` (événements de sécurité), table des transactions (positions ouvertes/clôturées), `runtime.heartbeat` (robot arrêté).
-- Un petit processus séparé, **lecture seule**, comparerait périodiquement ces sources à ce qu'il a déjà vu et enverrait un message (n8n, Telegram, e-mail, notification push web) pour chaque nouvel événement. Il réutiliserait `Source`, `compute_state` et `alert_fr` de `uqai/api/dashboard.py`.
-- Les notifications push web (téléphone) demandent en plus des clés VAPID et un abonnement navigateur : c'est faisable mais hors périmètre de cette version.
+**Exception d'écriture, la seule** : le tableau de bord peut écrire dans `notify.db` (préférences et demandes
+de test), et nulle part ailleurs. La base de trading reste en lecture seule ; un autorisateur SQLite refuse
+toute autre écriture, et les routes d'écriture exigent session, en-tête `X-UQAI-Action`, origine identique et
+limitation de débit. Le tableau de bord n'a aucun accès au jeton Telegram.
+
+**Non vérifié** : l'envoi vers un vrai Telegram (testé uniquement contre un faux serveur). Les notifications
+push web et Healthchecks.io ne sont pas mises en place.
 
 ---
 
@@ -185,7 +192,7 @@ Les notifications (robot arrêté, erreur de connexion, données périmées, nou
 - La liste des marchés « exclus » est un **échantillon** publié par le robot, pas l'inventaire complet.
 - La courbe du capital couvre les 4 000 derniers points publiés ; le drawdown maximal affiché est calculé sur cette période. Le capital de départ vient de la configuration.
 - Sur une base créée avant l'ajout de l'information « venue », l'environnement est **déduit** (PaperExchange) et la page le précise.
-- Pas de notifications (§8), pas de comptes multiples, pas de changement de réglage depuis l'interface.
+- Pas de comptes multiples. Le seul réglage modifiable depuis l'interface est celui des catégories de notifications (§8) ; aucun réglage du robot.
 
 ---
 

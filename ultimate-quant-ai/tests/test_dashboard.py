@@ -222,11 +222,18 @@ def test_access_log_records_logins_and_sensitive_reads_but_never_the_token(env):
 
 
 # --------------------------------------------------------------------------- lecture seule
-def test_only_get_routes_exist_besides_login_and_logout(env):
+WRITE_ROUTES = {("POST", "/auth/login"), ("POST", "/auth/logout"), ("POST", "/api/d/notifications/prefs"), ("POST", "/api/d/notifications/test")}
+
+
+def test_only_get_routes_exist_besides_login_logout_and_the_two_notification_routes(env):
+    """La liste des routes d'écriture est EXACTE : tout ajout doit être décidé ici. Les deux routes de notification n'écrivent que dans notify.db (voir test_notify_dashboard)."""
+    seen = set()
     for r in env.app.routes:
         methods = getattr(r, "methods", None) or set()
         for m in methods - {"GET", "HEAD"}:
-            assert (m, r.path) in {("POST", "/auth/login"), ("POST", "/auth/logout")}, (m, r.path)
+            assert (m, r.path) in WRITE_ROUTES, (m, r.path)
+            seen.add((m, r.path))
+    assert seen == WRITE_ROUTES
 
 
 @pytest.mark.parametrize("path", GET_ROUTES)
@@ -584,7 +591,8 @@ def test_frontend_has_no_inline_style_no_eval_and_no_trading_or_control_calls():
     assert 'style="' not in js and "eval(" not in js and "new Function" not in js and "document.write" not in js
     assert "/api/control" not in js and "/api/live" not in js and "/api/backtests" not in js
     methods = re.findall(r"method:\s*'(\w+)'", js)
-    assert set(methods) == {"POST"} and len(methods) == 2                                    # uniquement connexion / déconnexion
+    assert set(methods) == {"POST"} and len(methods) == 3                                    # connexion, déconnexion, et l'unique aide post() des notifications
+    assert set(re.findall(r"post\('(/api/d/[\w/]+)'", js)) == {"/api/d/notifications/test", "/api/d/notifications/prefs"}      # rien d'autre n'est jamais posté
     assert re.findall(r"'/auth/(\w+)'", js) and set(re.findall(r"api\('/auth/(\w+)'", js)) <= {"login", "logout", "me"}
     for word in ("Acheter", "Vendre", "Retrait", "Retirer", "Activer le trading réel"):
         assert word not in js and word not in (STATIC / "index.html").read_text()
