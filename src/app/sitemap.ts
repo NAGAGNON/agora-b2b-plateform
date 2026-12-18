@@ -16,7 +16,9 @@ const MIN_INDEXABLE = 3;
 // Généré à chaque lecture (les robots le lisent quelques fois par jour) : la version mise en cache
 // pendant le build ne contenait que les pages fixes et n'était jamais régénérée (24 adresses en ligne
 // le 28/10 au lieu de plusieurs milliers).
-export const dynamic = "force-dynamic";
+// Régénéré toutes les heures en arrière-plan : les robots reçoivent la copie en cache tout de suite
+// (la génération complète prenait ~8 s à chaque lecture).
+export const revalidate = 3600;
 
 /**
  * Plan du site : pages publiques, opportunités publiées et publiques, entreprises
