@@ -5,11 +5,11 @@ tableau de bord est fermé. Tout est **simulation** : aucune notification ne par
 message dit toujours dans quel environnement le robot tourne.
 
 > **État honnête** : toute la logique est testée contre un **faux serveur Telegram** (erreurs réseau,
-> limites de débit, doublons, redémarrages). **Vérifié en réel (18/12/2026)** : l'appairage (`uqai notify
-> setup`) et le message de confirmation qu'il envoie ont fonctionné sur un vrai Telegram, et l'utilisateur a
-> confirmé l'avoir reçu sur son téléphone. **Pas encore vérifié en réel** : les notifications d'événements
-> envoyées par `uqai notify run` (test du tableau de bord, position, arrêt, bilan), les erreurs réseau
-> réelles et le comportement sur plusieurs jours.
+> limites de débit, doublons, redémarrages). **Vérifié en réel (18/12/2026, capture d'écran
+> de l'utilisateur)** : l'appairage (`uqai notify setup`), le message de confirmation, et le **message de test
+> demandé depuis le tableau de bord** puis envoyé par `uqai notify run` sont arrivés sur un vrai téléphone.
+> **Pas encore vérifié en réel** : les notifications d'événements de trading (position, stop), l'arrêt du
+> robot, le bilan quotidien, les erreurs réseau réelles et le comportement sur plusieurs jours.
 
 ---
 

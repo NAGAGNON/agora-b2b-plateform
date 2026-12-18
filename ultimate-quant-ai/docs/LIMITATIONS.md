@@ -71,7 +71,7 @@ de lui confier de l'argent réel.
   serveur ; **Windows** : non testé.
 * Seules les notifications **Telegram** existent (voir [NOTIFICATIONS](NOTIFICATIONS.md)) ; e-mail, push web et n8n n'existent pas, et aucun
   Prometheus/Grafana n'est livré (seul le point de collecte `/metrics` existe). L'envoi Telegram a été testé contre un
-  **faux serveur** ; en réel, seuls l'appairage et son message de confirmation sont vérifiés, pas encore les notifications d'événements. Si toute la machine s'éteint, aucune
+  **faux serveur** ; en réel, l'appairage, la confirmation et le message de test du tableau de bord sont vérifiés, pas encore les notifications d'événements de trading, d'arrêt ni le bilan quotidien. Si toute la machine s'éteint, aucune
   notification ne peut partir (il faudrait un service externe de type « dead-man ping », non installé). « Robot arrêté » et
   « données périmées » sont des déductions (battement de cœur, état des marchés), pas des faits lus directement.
 
