@@ -198,7 +198,7 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
     user_id: m.user_id,
     type: "campaign_reply",
     title: first ? `Première réponse à votre campagne : ${who}` : `${who} a répondu à votre campagne`,
-    body: [excerpt ? `« ${excerpt.slice(0, 200)} »` : null, !negative && prospect?.email ? `Contact : ${prospect.email}.` : null, kind === "POSITIVE" ? "Nous lui avons envoyé votre page pour être mis en relation." : kind === "QUESTION" ? "Répondez-lui directement : sa réponse est aussi dans votre boîte e-mail." : null].filter(Boolean).join(" "),
+    body: [excerpt ? `« ${excerpt.slice(0, 200)} »` : null, !negative && prospect?.email ? `Contact : ${prospect.email}.` : null, kind === "POSITIVE" ? "Nous lui avons envoyé votre page pour être mis en relation." : kind === "QUESTION" ? "Répondez-lui directement à son adresse." : null].filter(Boolean).join(" "),
     link: `/dashboard/visibilite/${boost.id}`,
   }));
   if (rows.length) await db.from("notifications").insert(rows);
@@ -214,7 +214,7 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
   const paragraphs = [
     first ? "Bonne nouvelle : votre campagne de visibilité LinkProB2B vient d'obtenir sa première réponse." : "",
     intro,
-    excerpt ? `Sa réponse : « ${excerpt.slice(0, 400)} »` : "",
+    excerpt ? `Sa réponse : « ${excerpt.slice(0, 1500)} »` : "",
     prospect?.email ? `Son adresse : ${prospect.email}` : "",
   ].filter(Boolean);
   const link = `${siteUrl()}/dashboard/visibilite/${boost.id}`;
