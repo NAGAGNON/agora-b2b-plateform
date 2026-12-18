@@ -117,6 +117,7 @@ et la CLI sont TESTED. **Aucune rentabilité n'est démontrée.** Le chemin « a
 | Alertes dans le tableau de bord et la base | TESTED | |
 | Point de collecte `/metrics` (format texte Prometheus : 11 jauges — bot vivant, âge du battement de cœur, equity, drawdown, positions, kill switch, compte certain, live armé, erreurs consécutives…) | TESTED | Protégé par le jeton (en-tête `Authorization: Bearer …`). |
 | Serveur Prometheus, tableaux Grafana, règles d'alerte | NOT IMPLEMENTED | Seul le point de collecte est fourni ; à vous de brancher un Prometheus si vous le souhaitez. |
+| Simulation parallèle « plus active » (`config/uqai_active_paper.toml` : 2 filtres de coût relâchés, dossier et port séparés, papier uniquement) | IMPLEMENTED | Configuration vérifiée par 5 tests ; **aucun résultat encore** (l'expérience n'a pas tourné). Les autres filtres (score minimal, « ne pas courir après un mouvement »…) sont dans le code et ne sont pas relâchés. Voir [ACTIVE-PAPER](ACTIVE-PAPER.md). |
 | Notifications push web, e-mail, n8n, Healthchecks.io | NOT IMPLEMENTED | Telegram est le seul canal ; interface `Channel` prête pour d'autres. Si toute la machine s'éteint, personne ne prévient (service externe non installé). |
 | PostgreSQL / TimescaleDB / Redis | NOT IMPLEMENTED | SQLite (ADR-2). |
 | Docker (Dockerfile, compose) | IMPLEMENTED | `docker compose config` valide ; **l'image n'a pas pu être construite** (pas de démon Docker dans l'environnement de développement). |

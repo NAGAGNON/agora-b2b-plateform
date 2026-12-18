@@ -1,0 +1,150 @@
+# =====================================================================================================
+# SIMULATION PARALLELE « PLUS ACTIVE » - ARGENT FICTIF UNIQUEMENT, PRE-ENREGISTREE LE 2026-12-18
+#
+# Question posee : les opportunites que le robot principal refuse pour cause de couts auraient-elles
+# gagne ou perdu ? Cette copie relache EXACTEMENT DEUX filtres de classement (net RR et part des couts
+# dans le gain) et change le dossier de donnees et le port. RIEN D'AUTRE (un test le verifie) :
+# limites de risque, stops, pertes maximales, filtre couts/stop du Risk Engine, trading reel = identiques.
+# Ces valeurs sont FIGEES pour toute la duree de l'experience : on ne les ajuste pas pour obtenir de
+# meilleurs chiffres. Verdict : on compare, apres frais, a la simulation principale (voir docs/ACTIVE-PAPER.md).
+# =====================================================================================================
+# ULTIMATE QUANT AI - configuration (one person, one account).
+# Every value below is the built-in default. Change only what you understand; the risk limits are protected:
+# strategies, models and the learning engine can never modify them, and the dashboard shows their fingerprint.
+#
+# SAFETY SWITCHES (leave off until the paper results convince you):
+#   [live] spot_enabled = false          -> real orders are impossible while this is false
+#   [live] derivatives_enabled = false   -> real derivatives are blocked in this version regardless
+
+
+[risk]
+risk_per_trade_pct = 0.25
+risk_ordinary_cap_pct = 0.5
+risk_hard_cap_pct = 0.75
+max_open_risk_pct = 1.0
+max_risk_per_asset_pct = 0.6
+max_gross_exposure_pct = 100.0
+max_exposure_per_asset_pct = 50.0
+max_positions = 3
+max_leverage = 1.0
+max_correlated_positions = 2
+correlation_cluster_threshold = 0.75
+daily_loss_limit_pct = 1.5
+weekly_loss_limit_pct = 4.0
+drawdown_review_pct = 5.0
+drawdown_halt_pct = 10.0
+max_data_age_s = 90.0
+max_spread_pct = 0.3
+max_slippage_pct = 0.35
+extreme_vol_atr_pct = 6.0
+max_consecutive_errors = 5
+min_cash_buffer_pct = 2.0
+min_net_rr = 1.0                         # EXPERIENCE : defaut 1.5
+max_cost_to_reward = 0.55                # EXPERIENCE : defaut 0.35
+max_cost_to_risk = 0.6
+min_order_notional_eur = 5.0
+min_liq_distance_mult = 3.0
+derivatives_capital_pct = 20.0
+
+[ind]
+rsi = 14
+stoch_rsi = 14
+stoch_k = 3
+stoch_d = 3
+macd_fast = 12
+macd_slow = 26
+macd_signal = 9
+emas = [9, 20, 50, 100, 200]
+smas = [20, 50, 200]
+adx = 14
+atr = 14
+bb = 20
+bb_std = 2.0
+kc = 20
+kc_atr = 10
+kc_mult = 1.5
+vol_ma = 20
+donchian = 20
+swing_k = 3
+fvg_min_atr = 0.15
+impulse_atr = 1.2
+
+[universe]
+quote_currencies = ["EUR"]
+min_quote_volume_24h = 500000.0
+max_spread_pct = 0.2
+min_history_candles_1h = 400
+exclude_bases = ["USDT", "USDC", "DAI", "EURT", "PYUSD", "USDG", "EURC", "EURQ", "TUSD", "USD1"]
+watchlist = ["BTC/EUR", "ETH/EUR", "SOL/EUR", "XRP/EUR", "DOGE/EUR"]
+max_deep_symbols = 6
+max_scan_symbols = 40
+new_listing_quarantine_days = 14
+
+[costs]
+maker_fee = 0.0025
+taker_fee = 0.004
+default_slippage_bps = 4.0
+funding_interval_h = 8.0
+stop_slippage_bps = 12.0
+
+[adaptive]
+min_dwell_s = 1800.0
+dd_defensive_pct = 5.0
+daily_loss_defensive_frac = 0.6
+vol_extreme_pctile = 0.97
+vol_high_pctile = 0.75
+high_quality_score = 70.0
+min_high_quality_for_high_opp = 3
+min_high_quality_for_normal = 1
+max_median_spread_pct = 0.15
+max_avg_corr_for_high_opp = 0.85
+consecutive_loss_defensive = 4
+rolling_trades = 20
+cost_to_move_max = 0.5
+
+[validation]
+min_oos_trades = 30
+min_paper_trades = 30
+min_net_expectancy_r = 0.05
+min_profit_factor = 1.15
+min_prob_positive = 0.8
+max_drawdown_r = 8.0
+degrade_window = 20
+degrade_expectancy_r = -0.15
+explore_risk_pct = 0.15
+
+[news]
+blackout_before_min = 30
+blackout_after_min = 60
+shock_sigma = 6.0
+shock_blackout_min = 15
+rss_feeds = []
+calendar_file = "config/events.json"
+
+[live]
+spot_enabled = false
+derivatives_enabled = false
+authorization_ttl_h = 72.0
+derivatives_jurisdiction_confirmed = false
+
+[runtime]
+data_dir = "var_active"                  # EXPERIENCE : dossier SEPARE (jamais celui du robot principal)
+exchange = "kraken"
+cycle_s = 60.0
+reconcile_every_s = 120.0
+entry_ttl_s = 120.0
+max_chase_bps = 15.0
+starting_equity_paper = 300.0
+timeframes = ["5m", "15m", "1h", "4h"]
+candles_per_tf = 720
+order_timeout_s = 15.0
+use_derivs_data = true
+use_websocket = true
+ws_stale_s = 20.0
+api_host = "127.0.0.1"
+api_port = 8797                          # EXPERIENCE : port different du robot principal
+paper_venue = "internal"
+
+# Per-strategy overrides, e.g.:
+# [strategies.trend_following]
+# enabled = true
