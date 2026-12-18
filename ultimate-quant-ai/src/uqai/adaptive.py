@@ -127,8 +127,12 @@ class AdaptiveEngine:
 
     def update(self, i: AdaptiveInputs) -> AdaptiveDecision:
         target, reasons = self.evaluate(i)
+        forced = self.cfg.forced_mode == "high_opportunity" and target is not AdaptiveMode.DEFENSIVE      # protection always wins over a pinned mode
+        if forced:
+            reasons = [f"mode HIGH_OPPORTUNITY impose par la configuration (paper) ; criteres mesures : {target.value} ({'; '.join(reasons)})"]
+            target = AdaptiveMode.HIGH_OPPORTUNITY
         prev, changed = self.mode, False
-        dwell_ok = (i.ts - self.since) / 1000.0 >= self.cfg.min_dwell_s
+        dwell_ok = (i.ts - self.since) / 1000.0 >= self.cfg.min_dwell_s or (forced and self.mode is not AdaptiveMode.DEFENSIVE)
         if target is not self.mode:
             escalate = target is AdaptiveMode.DEFENSIVE
             leaving_def = self.mode is AdaptiveMode.DEFENSIVE

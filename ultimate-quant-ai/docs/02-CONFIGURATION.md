@@ -63,6 +63,23 @@ Ces valeurs sont **chargées une fois**, copiées dans un objet immuable, et leu
 
 Calculé **uniquement** à partir de mesures (volatilité, nombre d'opportunités de qualité, spread médian, corrélation, drawdown, pertes consécutives, coût/mouvement). `min_dwell_s = 1800` empêche les va-et-vient ; chaque changement est expliqué et journalisé. HIGH_OPPORTUNITY **n'augmente jamais le risque au-delà de la base** : il ne fait qu'autoriser davantage de positions dans le budget existant.
 
+**Imposer le mode « forte opportunité » (simulation uniquement).** Par défaut, le robot démarre en CONSERVATIVE
+et ne monte qu'avec des mesures. Pour tester un robot plus actif en papier, ajoutez **sous la ligne `[adaptive]`
+déjà présente** de votre fichier (ne créez pas un deuxième `[adaptive]`) :
+
+```toml
+forced_mode = "high_opportunity"
+```
+
+Effet, par rapport à CONSERVATIVE : analyse toutes les 30 s sur 12 marchés au lieu de 120 s sur 4, jusqu'à 3
+positions au lieu de 1, risque par trade à 100 % de la base (0,25 %) au lieu de 50 %, score minimal 60 au lieu
+de 70. **Rien d'autre ne bouge** : les limites de risque, les stops et les filtres de coût restent les mêmes, et
+le mode « forte opportunité » ne baisse jamais la barre sous celle du mode NORMAL. **La protection reste
+prioritaire** : pertes, volatilité extrême, données de mauvaise qualité ou arrêt du Risk Engine font passer en
+DEFENSIVE malgré le réglage. Le journal garde la raison (« mode imposé par la configuration ») et le verdict des
+mesures. La configuration est **refusée** si le trading réel est activé (`[live]`). Le tableau de bord ne permet
+toujours pas de changer le mode : il se règle uniquement dans ce fichier.
+
 ### `[validation]` — les portes d'une stratégie avant l'argent réel
 
 | Clé | Défaut |

@@ -135,6 +135,9 @@ class AdaptiveConfig:
     consecutive_loss_defensive: int = 4
     rolling_trades: int = 20
     cost_to_move_max: float = 0.5
+    # PAPER / RESEARCH only: "high_opportunity" pins that mode instead of letting the measured criteria choose it. It never overrides
+    # DEFENSIVE (losses, extreme volatility, bad data still stop new entries) and never touches a risk limit. Refused if real orders are enabled.
+    forced_mode: str = ""
 
 
 @dataclass
@@ -322,6 +325,10 @@ def load_config(path: str | Path | None = None) -> Config:
     unknown = set(raw) - set(sections) - {"strategies"}
     if unknown:
         raise ConfigError(f"unknown config sections: {sorted(unknown)}")
+    if cfg.adaptive.forced_mode not in ("", "high_opportunity"):
+        raise ConfigError('adaptive.forced_mode must be "" or "high_opportunity"')
+    if cfg.adaptive.forced_mode and (cfg.live.spot_enabled or cfg.live.derivatives_enabled):
+        raise ConfigError("adaptive.forced_mode is for PAPER only: it cannot be combined with live.spot_enabled / live.derivatives_enabled")
     cfg.risk.validate()
     cfg.runtime.validate()
     cfg.cli_paper.validate()
