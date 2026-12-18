@@ -721,9 +721,11 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
     let boostRemaining = Infinity;
     if (boost && !simulate) {
       const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "SENT").eq("sequence_step", 1).gte("sent_at", startOfDay);
-      const { data: bd } = await db.from("visibility_boosts").select("daily_presentations").eq("id", c.boost_id!).maybeSingle();
+      const { data: bd } = await db.from("visibility_boosts").select("daily_presentations, ends_at, status").eq("id", c.boost_id!).maybeSingle();
       const perDay = Math.min(bd?.daily_presentations || BOOST_SENT_PER_DAY, 100);
-      boostRemaining = Math.max(0, perDay - (count ?? 0));
+      // Campagne terminée : plus aucune première présentation (seules les relances déjà commencées partent)
+      const ended = !bd || bd.status !== "ACTIVE" || (bd.ends_at != null && new Date(bd.ends_at).getTime() <= Date.now());
+      boostRemaining = ended ? 0 : Math.max(0, perDay - (count ?? 0));
     }
     await db.from("outreach_campaigns").update({ status: "SENDING" }).eq("id", c.id);
     while (Date.now() < deadline) {
