@@ -4,6 +4,7 @@ import { logServerError } from "@/lib/errors";
 import { reportRecipients } from "@/lib/daily-report-email";
 import { sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/seo";
+import { renderEmail } from "@/lib/email/templates";
 
 type Db = ReturnType<typeof createAdminClient>;
 type Received = { id: string; from: string; subject: string | null; created_at: string };
@@ -203,26 +204,66 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
   if (rows.length) await db.from("notifications").insert(rows);
   // E-mail au client avec la réponse : c'est à lui de répondre (question, tarifs) ou de rappeler (intérêt)
   const { data: users } = await db.from("users").select("id, email").in("id", (members ?? []).map((m) => m.user_id));
-  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const subject = first
     ? `Première réponse grâce à votre campagne LinkProB2B : ${who}`
     : kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : `${who} est intéressé(e) par votre entreprise`;
-  const lines = [
-    first ? `Bonne nouvelle : votre campagne de visibilité LinkProB2B vient d'obtenir sa première réponse.` : "",
-    kind === "QUESTION" ? `${who} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.` : `${who} a répondu à votre campagne et se montre intéressé(e). Nous lui avons envoyé votre page pour la mise en relation ; le plus efficace est de l'appeler ou de lui écrire aujourd'hui.`,
+  const intro =
+    kind === "QUESTION"
+      ? `${who} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.`
+      : `${who} a répondu à votre campagne et se montre intéressé(e). Nous lui avons envoyé votre page pour la mise en relation. Le plus efficace : l'appeler ou lui écrire aujourd'hui.`;
+  const paragraphs = [
+    first ? "Bonne nouvelle : votre campagne de visibilité LinkProB2B vient d'obtenir sa première réponse." : "",
+    intro,
     excerpt ? `Sa réponse : « ${excerpt.slice(0, 400)} »` : "",
     prospect?.email ? `Son adresse : ${prospect.email}` : "",
   ].filter(Boolean);
   const link = `${siteUrl()}/dashboard/visibilite/${boost.id}`;
+  const mail = renderEmail({
+    kicker: "Votre campagne de visibilité",
+    title: first ? "Première réponse à votre campagne" : kind === "QUESTION" ? `${who} vous pose une question` : `${who} est intéressé(e)`,
+    paragraphs,
+    cta: prospect?.email ? { label: "Lui répondre", url: `mailto:${prospect.email}` } : { label: "Voir ma campagne", url: link },
+    footer: `Votre campagne : ${link}`,
+  });
   for (const u of users ?? []) {
     if (!u.email) continue;
-    await sendEmail({
-      to: u.email,
-      subject,
-      text: [...lines, "", `Votre campagne : ${link}`, "", "L'équipe LinkProB2B"].join("\n"),
-      html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:23px;color:#0f172a">${lines.map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}${prospect?.email ? `<p><a href="mailto:${esc(prospect.email)}" style="display:inline-block;background:#0d9488;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Lui répondre</a></p>` : ""}<p style="margin:16px 0 0;color:#64748b;font-size:13px"><a href="${link}" style="color:#0d9488">Voir ma campagne</a> · L'équipe LinkProB2B</p></div>`,
-      idempotencyKey: `campaign-reply-client-${prospectId}-${campaignId}-${u.id}`,
-      important: true,
-    });
+    await sendEmail({ to: u.email, subject, text: mail.text, html: mail.html, idempotencyKey: `campaign-reply-client-${prospectId}-${campaignId}-${u.id}`, important: true });
+  }
+  // Aussi dans la messagerie LinkPro, depuis le compte de l'équipe (une conversation par entreprise cliente)
+  const msg = [...paragraphs, prospect?.email ? `Pour lui répondre : ${prospect.email}` : "", "L'équipe LinkProB2B"].filter(Boolean).join("\n\n");
+  await postTeamMessage(db, boost.company_id, (members ?? []).map((m) => m.user_id), subject, msg).catch((e) => logServerError("outreach reply message", e));
+}
+
+const TEAM_COMPANY_ID = "8357f5c1-d2a5-4f55-b419-f8fd88b6a305";
+const TEAM_USER_ID = "800d1cd0-198b-47a5-8bae-29218e3e2124";
+
+/** Message de l'équipe dans la messagerie LinkPro (conversation directe existante, sinon nouvelle). */
+async function postTeamMessage(db: Db, companyId: string, userIds: string[], subject: string, body: string) {
+  if (companyId === TEAM_COMPANY_ID) return;
+  const now = new Date().toISOString();
+  const { data: conv0 } = await db
+    .from("conversations")
+    .select("id")
+    .eq("direct", true)
+    .or(`and(buyer_company_id.eq.${TEAM_COMPANY_ID},supplier_company_id.eq.${companyId}),and(buyer_company_id.eq.${companyId},supplier_company_id.eq.${TEAM_COMPANY_ID})`)
+    .order("last_message_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  let convId = conv0?.id;
+  if (!convId) {
+    const { data: conv, error } = await db
+      .from("conversations")
+      .insert({ buyer_company_id: TEAM_COMPANY_ID, supplier_company_id: companyId, subject: subject.slice(0, 120), created_by: TEAM_USER_ID, direct: true, last_message_at: now })
+      .select("id")
+      .single();
+    if (error) throw error;
+    convId = conv.id;
+  }
+  const { error } = await db.from("messages").insert({ conversation_id: convId, sender_user_id: TEAM_USER_ID, sender_company_id: TEAM_COMPANY_ID, body });
+  if (error) throw error;
+  await db.from("conversations").update({ last_message_at: now }).eq("id", convId);
+  // L'e-mail est déjà parti : simple notification dans l'espace, sans second e-mail
+  for (const uid of userIds) {
+    await db.rpc("notify_user", { p_user_id: uid, p_type: "new_message", p_title: "Nouveau message de LinkProB2B", p_body: subject.slice(0, 140), p_link: `/dashboard/messages/${convId}`, p_send_email: false });
   }
 }
