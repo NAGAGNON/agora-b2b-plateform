@@ -5,9 +5,11 @@ tableau de bord est fermé. Tout est **simulation** : aucune notification ne par
 message dit toujours dans quel environnement le robot tourne.
 
 > **État honnête** : toute la logique est testée contre un **faux serveur Telegram** (erreurs réseau,
-> limites de débit, doublons, redémarrages). **Aucun message n'a encore été envoyé à un vrai Telegram**,
-> faute de jeton dans l'environnement de développement. Tant que vous n'avez pas *reçu* un vrai message,
-> considérez l'envoi réel comme **NON VÉRIFIÉ**.
+> limites de débit, doublons, redémarrages). **Vérifié en réel (18/12/2026)** : l'appairage (`uqai notify
+> setup`) et le message de confirmation qu'il envoie ont fonctionné sur un vrai Telegram, et l'utilisateur a
+> confirmé l'avoir reçu sur son téléphone. **Pas encore vérifié en réel** : les notifications d'événements
+> envoyées par `uqai notify run` (test du tableau de bord, position, arrêt, bilan), les erreurs réseau
+> réelles et le comportement sur plusieurs jours.
 
 ---
 

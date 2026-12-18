@@ -70,8 +70,8 @@ de lui confier de l'argent réel.
 * **Docker** : l'image n'a pas été construite dans l'environnement de développement ; **systemd** : non lancé sur un vrai
   serveur ; **Windows** : non testé.
 * Seules les notifications **Telegram** existent (voir [NOTIFICATIONS](NOTIFICATIONS.md)) ; e-mail, push web et n8n n'existent pas, et aucun
-  Prometheus/Grafana n'est livré (seul le point de collecte `/metrics` existe). L'envoi Telegram n'a été testé que contre un
-  **faux serveur** : tant que vous n'avez pas reçu un vrai message, il est **non vérifié**. Si toute la machine s'éteint, aucune
+  Prometheus/Grafana n'est livré (seul le point de collecte `/metrics` existe). L'envoi Telegram a été testé contre un
+  **faux serveur** ; en réel, seuls l'appairage et son message de confirmation sont vérifiés, pas encore les notifications d'événements. Si toute la machine s'éteint, aucune
   notification ne peut partir (il faudrait un service externe de type « dead-man ping », non installé). « Robot arrêté » et
   « données périmées » sont des déductions (battement de cœur, état des marchés), pas des faits lus directement.
 
