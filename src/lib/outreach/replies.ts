@@ -38,8 +38,15 @@ export function classifyReply(text: string): ReplyKind {
   return "QUESTION";
 }
 /** Garde la réponse elle-même (sans le message cité en dessous). */
+const ENTITIES: Record<string, string> = { nbsp: " ", lt: "<", gt: ">", amp: "&", quot: '"', apos: "'", "#39": "'" };
+const decodeEntities = (s: string) =>
+  s.replace(/&(nbsp|lt|gt|amp|quot|apos|#39);/gi, (_, k: string) => ENTITIES[k.toLowerCase()] ?? " ").replace(/&#(\d+);/g, (_, d: string) => String.fromCharCode(Number(d)));
+
 export function replyExcerpt(text: string): string {
-  const cut = text.split(/\n(?:>|le .{5,80} a [ée]crit|on .{5,80} wrote|-{2,}\s*(message d'origine|original message)|de\s*:|from\s*:)/i)[0] ?? "";
+  const clean = decodeEntities(text);
+  // Coupe l'historique cité, qu'il soit sur une nouvelle ligne ou collé à la réponse (« … ? Le 18 déc. 2026 à 08:34, X a écrit : »)
+  const cut =
+    clean.split(/\n(?:>|le .{5,80} a [ée]crit|on .{5,80} wrote|-{2,}\s*(message d'origine|original message)|de\s*:|from\s*:)|\s(?:le|on) \d{1,2}[^\n]{3,150}?(?:a [ée]crit|wrote)\s*:/i)[0] ?? "";
   return cut.replace(/\s+/g, " ").trim().slice(0, 400);
 }
 export const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] ?? from).trim().toLowerCase();

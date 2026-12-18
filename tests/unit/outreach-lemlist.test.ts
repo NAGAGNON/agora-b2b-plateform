@@ -32,6 +32,9 @@ describe("méthode lemlist", () => {
   });
   it("garde la réponse sans le message cité", () => {
     expect(replyExcerpt("Oui volontiers\n\nLe lun. 7 déc. 2026, RC Services a écrit :\n> Bonjour")).toBe("Oui volontiers");
+    // Réponse et historique collés sur une ligne, avec des codes HTML
+    expect(replyExcerpt("Bonjour, vous travaillez à 93420?&nbsp; Le 18 déc. 2026 à 08:34, Mouhamet Dosseh | atlas Nova &lt;notifications@linkprob2b.com&gt; a écrit&nbsp;: Orliac Gregoire x atlas Nova Bonjour")).toBe("Bonjour, vous travaillez à 93420?");
+    expect(replyExcerpt("Merci, c&#39;est noté &amp; transmis")).toBe("Merci, c'est noté & transmis");
   });
 });
 
