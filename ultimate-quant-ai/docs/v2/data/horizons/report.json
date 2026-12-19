@@ -1,0 +1,551 @@
+{
+ "setup": {
+  "assets": [
+   "AAVE/EUR",
+   "ADA/EUR",
+   "ALGO/EUR",
+   "AVAX/EUR",
+   "BCH/EUR",
+   "BNB/EUR",
+   "BTC/EUR",
+   "DOGE/EUR",
+   "DOT/EUR",
+   "ENA/EUR",
+   "ETH/EUR",
+   "HBAR/EUR",
+   "HYPE/EUR",
+   "INJ/EUR",
+   "LINK/EUR",
+   "LTC/EUR",
+   "NEAR/EUR",
+   "OP/EUR",
+   "PEPE/EUR",
+   "PUMP/EUR",
+   "QNT/EUR",
+   "SOL/EUR",
+   "STRK/EUR",
+   "SUI/EUR",
+   "TAO/EUR",
+   "TRX/EUR",
+   "UNI/EUR",
+   "VVV/EUR",
+   "XLM/EUR",
+   "XRP/EUR"
+  ],
+  "n_assets": 30,
+  "configs": 704,
+  "first_day": "2019-03-18",
+  "dev_end": "2024-07-01",
+  "last_day": "2026-12-10",
+  "dev_days": 1932,
+  "holdout_days": 893,
+  "cost_per_side_pct": 0.5,
+  "round_trip_pct": 1.0,
+  "trades_per_config": {
+   "min": 197,
+   "median": 1018.0,
+   "max": 9612
+  }
+ },
+ "buy_and_hold": {
+  "dev": {
+   "net_return_pct": 1059.2943734790988,
+   "ann_pct": 58.87336439649673,
+   "sharpe": 0.9868570369955353,
+   "max_dd_pct": -79.68702272470517
+  },
+  "holdout": {
+   "net_return_pct": -25.904156834725566,
+   "ann_pct": -11.533216215812791,
+   "sharpe": 0.17482419530122892,
+   "max_dd_pct": -74.32631192672909
+  }
+ },
+ "screening": {
+  "n_configs": 704,
+  "alpha": {
+   "raw_p_below_5pct": 34,
+   "expected_by_chance": 35.2,
+   "fwer_below_5pct": 0,
+   "bh_below_10pct": 0,
+   "best_t": 2.596552241326072,
+   "best_p_fwer": 0.57,
+   "best": "8h|breakout|N=20|H40d"
+  },
+  "absolute": {
+   "raw_p_below_5pct": 160,
+   "fwer_below_5pct": 0,
+   "bh_below_10pct": 0,
+   "best_t": 3.2444681129787867,
+   "best_p_fwer": 0.0935,
+   "best": "8h|breakout|N=20|H40d"
+  },
+  "note": "alpha = daily return minus the same average exposure held passively; absolute = plain net return (mostly the bull market of 2019-2024)"
+ },
+ "finalists": {
+  "n": 10,
+  "positive_holdout_alpha": 10,
+  "holdout_t_above_2": 0,
+  "all_configs_holdout": {
+   "share_alpha_positive": 0.4474431818181818,
+   "median_net_return_pct": -2.1663360622354686
+  },
+  "caveat": "the finalists are variants of one idea (the same breakout rule on different bars), not ten independent confirmations"
+ },
+ "walk_forward": {
+  "folds": 10,
+  "oos_days": 1805,
+  "alpha_bp_per_day": 2.1785030414964717,
+  "t": 1.708349430759992,
+  "p_block_bootstrap": 0.077,
+  "random_picks_alpha_bp": -1.419567763766267,
+  "random_95pct_interval_bp": [
+   -4.53105010196389,
+   1.752486479595557
+  ],
+  "share_of_random_runs_at_least_as_good": 0.0135,
+  "picks": [
+   {
+    "test_from": "2022-01-01",
+    "pick": "4h|breakout|N=55|H3d",
+    "train_t": 2.0852683717006584
+   },
+   {
+    "test_from": "2022-07-01",
+    "pick": "4h|breakout|N=55|H3d",
+    "train_t": 2.282076338164647
+   },
+   {
+    "test_from": "2023-01-01",
+    "pick": "4h|breakout|N=55|H3d",
+    "train_t": 2.3715275082765417
+   },
+   {
+    "test_from": "2023-07-01",
+    "pick": "4h|breakout|N=55|H3d",
+    "train_t": 2.1035929503408615
+   },
+   {
+    "test_from": "2024-01-01",
+    "pick": "8h|breakout|N=20|H40d",
+    "train_t": 2.180897747859445
+   },
+   {
+    "test_from": "2024-07-01",
+    "pick": "4h|breakout|N=55|H3d",
+    "train_t": 2.3726560015583624
+   },
+   {
+    "test_from": "2025-01-01",
+    "pick": "8h|breakout|N=55|H3d",
+    "train_t": 2.8133879639293617
+   },
+   {
+    "test_from": "2025-07-01",
+    "pick": "8h|breakout|N=55|H3d",
+    "train_t": 2.760705782619374
+   },
+   {
+    "test_from": "2026-01-01",
+    "pick": "8h|breakout|N=55|H3d",
+    "train_t": 2.665858350844456
+   },
+   {
+    "test_from": "2026-07-01",
+    "pick": "8h|breakout|N=55|H3d",
+    "train_t": 2.661333447409051
+   }
+  ]
+ },
+ "horizons": {
+  "median_alpha_bp_by_tf": {
+   "4h": {
+    "alpha_dev_bp": -2.61,
+    "alpha_ho_bp": -0.42
+   },
+   "8h": {
+    "alpha_dev_bp": -2.38,
+    "alpha_ho_bp": -0.39
+   },
+   "12h": {
+    "alpha_dev_bp": -2.15,
+    "alpha_ho_bp": -0.09
+   },
+   "1d": {
+    "alpha_dev_bp": -1.34,
+    "alpha_ho_bp": -0.02
+   }
+  },
+  "median_alpha_bp_by_hold": {
+   "H1d": {
+    "alpha_dev_bp": -2.25,
+    "alpha_ho_bp": -1.6
+   },
+   "H2d": {
+    "alpha_dev_bp": -2.27,
+    "alpha_ho_bp": -0.83
+   },
+   "H3d": {
+    "alpha_dev_bp": -2.12,
+    "alpha_ho_bp": -0.05
+   },
+   "H5d": {
+    "alpha_dev_bp": -2.4,
+    "alpha_ho_bp": -0.32
+   },
+   "H10d": {
+    "alpha_dev_bp": -1.11,
+    "alpha_ho_bp": -0.1
+   },
+   "H20d": {
+    "alpha_dev_bp": -2.12,
+    "alpha_ho_bp": 0.44
+   },
+   "H40d": {
+    "alpha_dev_bp": -2.4,
+    "alpha_ho_bp": 0.38
+   },
+   "sig": {
+    "alpha_dev_bp": -1.48,
+    "alpha_ho_bp": 0.64
+   }
+  }
+ },
+ "regimes": {
+  "alpha_bp_and_t_by_family": {
+   "breakout": {
+    "bull_lowvol": {
+     "alpha_bp": 4.28047471921108,
+     "t": 1.6504746191103028,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": 10.384632889256524,
+     "t": 1.7721537128383775,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": 1.1719671088802595,
+     "t": 0.5069596636844228,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": -4.642169204622987,
+     "t": -0.9787653058588177,
+     "days": 358
+    }
+   },
+   "mean_reversion": {
+    "bull_lowvol": {
+     "alpha_bp": -2.273261897699572,
+     "t": -1.1874638712868995,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": -8.16137784970258,
+     "t": -1.7833134794668162,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": -6.728059941066715,
+     "t": -1.9436313547627022,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": 5.653158490341308,
+     "t": 0.7330371109230491,
+     "days": 358
+    }
+   },
+   "momentum_ts": {
+    "bull_lowvol": {
+     "alpha_bp": -2.350160395439914,
+     "t": -1.941333418576699,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": -1.4207448968359657,
+     "t": -0.5589382470484273,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": -3.4818025023711296,
+     "t": -2.1745680393550413,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": -7.246392866674285,
+     "t": -2.317681772162951,
+     "days": 358
+    }
+   },
+   "momentum_xs": {
+    "bull_lowvol": {
+     "alpha_bp": 0.17674435280811254,
+     "t": 0.20585055953360817,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": -3.9070141072167806,
+     "t": -1.8433362640190216,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": -3.138004078882917,
+     "t": -3.808684992460789,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": -3.3636992119829037,
+     "t": -2.4230813260173543,
+     "days": 358
+    }
+   },
+   "pullback": {
+    "bull_lowvol": {
+     "alpha_bp": -1.3301667403844188,
+     "t": -0.7335248549124401,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": 2.737971271487794,
+     "t": 0.6381157484013437,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": -1.1339533344140527,
+     "t": -0.8496186629574732,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": -0.43714868728563383,
+     "t": -0.14527793621172555,
+     "days": 358
+    }
+   },
+   "swing": {
+    "bull_lowvol": {
+     "alpha_bp": 0.5074458449393693,
+     "t": 0.39619357407021755,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": -0.10025205458708895,
+     "t": -0.02725596442922406,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": -1.50315064382414,
+     "t": -1.2284567575226688,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": -0.8604804640821423,
+     "t": -0.39358050917246484,
+     "days": 358
+    }
+   },
+   "trend_following": {
+    "bull_lowvol": {
+     "alpha_bp": 1.9828332292769408,
+     "t": 1.377747467219386,
+     "days": 1103
+    },
+    "bull_highvol": {
+     "alpha_bp": 4.136354849688509,
+     "t": 1.303512528851273,
+     "days": 340
+    },
+    "bear_lowvol": {
+     "alpha_bp": 0.10540480595487048,
+     "t": 0.0617577841496888,
+     "days": 639
+    },
+    "bear_highvol": {
+     "alpha_bp": -3.0961299695907862,
+     "t": -0.9003984462365747,
+     "days": 358
+    }
+   }
+  },
+  "days": {
+   "bull_lowvol": 1103,
+   "bull_highvol": 340,
+   "bear_lowvol": 639,
+   "bear_highvol": 358
+  }
+ },
+ "regime_switch": {
+  "alpha_bp_combo": 0.8028810384507895,
+  "t_combo": 0.7706541571603399,
+  "p_combo": 0.24,
+  "alpha_bp_breakout_always": 2.045338815471389,
+  "t_breakout_always": 1.2339943276715448,
+  "p_breakout_always": 0.141,
+  "share_of_days_in_cash": 0.5578947368421052,
+  "rule": "per regime pick the family with the best TRAINING t-statistic in that regime if t>1, else cash; applied to the next 6 months",
+  "folds": [
+   {
+    "test_from": "2022-01-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "cash",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2022-07-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "cash",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2023-01-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "cash",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2023-07-01",
+    "bull_lowvol": "cash",
+    "bull_highvol": "cash",
+    "bear_lowvol": "breakout",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2024-01-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "cash",
+    "bear_lowvol": "breakout",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2024-07-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "cash",
+    "bear_lowvol": "breakout",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2025-01-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "breakout",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2025-07-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "breakout",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2026-01-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "breakout",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   },
+   {
+    "test_from": "2026-07-01",
+    "bull_lowvol": "breakout",
+    "bull_highvol": "breakout",
+    "bear_lowvol": "cash",
+    "bear_highvol": "cash"
+   }
+  ]
+ },
+ "candidate_economics": {
+  "definition": "equal-weight average of the 72 breakout configurations with a hold of 3 days or more (an ensemble, not one tradable configuration)",
+  "dev": {
+   "x1": {
+    "net_return_pct": 451.8322361993419,
+    "ann_pct": 38.08442945793118,
+    "sharpe": 1.223947107444335,
+    "max_dd_pct": -33.09120485839577
+   },
+   "x0.5": {
+    "net_return_pct": 149.32357295209462,
+    "ann_pct": 18.83869601209307,
+    "sharpe": 1.223947107444335,
+    "max_dd_pct": -17.638693222213487
+   },
+   "x0.25": {
+    "net_return_pct": 60.275223818662326,
+    "ann_pct": 9.321115465174689,
+    "sharpe": 1.223947107444335,
+    "max_dd_pct": -9.092871539885083
+   },
+   "buy_and_hold": {
+    "net_return_pct": 1059.2943734790988,
+    "ann_pct": 58.87336439649673,
+    "sharpe": 0.9868570369955353,
+    "max_dd_pct": -79.68702272470517
+   }
+  },
+  "holdout": {
+   "x1": {
+    "net_return_pct": 30.338658903776828,
+    "ann_pct": 11.438284614791039,
+    "sharpe": 0.586343685754561,
+    "max_dd_pct": -35.03107315671015
+   },
+   "x0.5": {
+    "net_return_pct": 15.993888721451132,
+    "ann_pct": 6.251937578089595,
+    "sharpe": 0.586343685754561,
+    "max_dd_pct": -18.794958900702106
+   },
+   "x0.25": {
+    "net_return_pct": 8.131432665111404,
+    "ann_pct": 3.2469758172518404,
+    "sharpe": 0.586343685754561,
+    "max_dd_pct": -9.719122489125942
+   },
+   "buy_and_hold": {
+    "net_return_pct": -25.904156834725566,
+    "ann_pct": -11.533216215812791,
+    "sharpe": 0.17482419530122892,
+    "max_dd_pct": -74.32631192672909
+   }
+  },
+  "full": {
+   "x1": {
+    "net_return_pct": 619.2507360609438,
+    "ann_pct": 29.036320307459263,
+    "sharpe": 1.0501031064198219,
+    "max_dd_pct": -35.03107315671017
+   },
+   "x0.5": {
+    "net_return_pct": 189.2001077663982,
+    "ann_pct": 14.706617236490981,
+    "sharpe": 1.0501031064198219,
+    "max_dd_pct": -18.79495890070222
+   },
+   "x0.25": {
+    "net_return_pct": 73.30789572233365,
+    "ann_pct": 7.363380158971711,
+    "sharpe": 1.0501031064198219,
+    "max_dd_pct": -9.71912248912583
+   },
+   "buy_and_hold": {
+    "net_return_pct": 758.9889407969252,
+    "ann_pct": 32.03057069876343,
+    "sharpe": 0.7536481915086931,
+    "max_dd_pct": -79.68702272470517
+   }
+  }
+ },
+ "null": {
+  "seeds": 40,
+  "max_t_mean": 1.933519435931267,
+  "max_t_p95": 3.300338925515267,
+  "real_best_t": 2.596552241326072,
+  "share_of_null_worlds_with_max_t_at_least_real": 0.2,
+  "false_fwer_discoveries": 1,
+  "false_bh_discoveries": 2,
+  "meaning": "markets with the same bars in random order (same correlation between assets, no trend or mean reversion): how often the pipeline finds something by luck"
+ }
+}

@@ -1,0 +1,11 @@
+.venv
+var
+**/__pycache__
+.pytest_cache
+*.db
+*.db-wal
+*.db-shm
+secrets.enc
+.env
+.env.*
+tests

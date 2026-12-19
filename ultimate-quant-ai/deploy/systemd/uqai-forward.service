@@ -1,0 +1,27 @@
+# /etc/systemd/system/uqai-forward.service  -  frozen 6-month paper test (simulation only: public market data, no key, no order)
+[Unit]
+Description=ULTIMATE QUANT AI - frozen forward paper test (breakout)
+After=network-online.target
+
+[Service]
+Type=simple
+User=uqai
+Group=uqai
+WorkingDirectory=/var/lib/uqai
+ExecStart=/opt/uqai/venv/bin/uqai forward --dir /var/lib/uqai/forward run
+Restart=on-failure
+RestartSec=30
+# exit code 3 = the frozen specification changed: do not restart, a human must look
+RestartPreventExitStatus=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/uqai
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
