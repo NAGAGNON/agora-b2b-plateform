@@ -11,6 +11,29 @@
 
 Tout est écrit dans le registre (`registry`) et la piste d'audit (`audit`, acteur `auto-learner`). Le rapport de la dernière passe est dans `kv autolearn_report`.
 
+## Corrections issues de l'audit (défauts A, C et D)
+
+L'audit de la boucle a montré trois défauts. Ils sont corrigés sans toucher aux stratégies, au moteur de risque, à l'exécution ni au test avant de six mois, et **sans assouplir aucun seuil statistique** : chaque règle ci-dessous ne peut que retarder ou refuser une hypothèse, ou relever la barre.
+
+**A. Les bougies après la sortie sont maintenant fournies à la revue.**
+- La revue horaire reçoit les bougies fermées que le robot a gardées en mémoire (`CandleMemory.after`) : seulement celles qui s'ouvrent **à partir** de la sortie et qui sont **entièrement écoulées** à l'instant de la revue. Une bougie ouverte avant la sortie, ou encore en cours, n'est jamais utilisée.
+- Un trade n'est revu que lorsque sa fenêtre (48 bougies de sa période) est complète. Il attend dans une liste d'attente **enregistrée dans la base** (elle survit à un redémarrage) et ne retarde jamais les trades qui peuvent déjà être revus (un trade en 4 h attend environ 8 jours, un trade en 15 min environ 12 heures).
+- Une fenêtre incomplète peut **confirmer** une erreur (le meilleur prix vu ne peut que grandir) mais ne peut jamais **innocenter** un trade : ce qui n'est pas détecté reste « inconnu ». Sans aucune donnée possible (période non gardée, marché jamais enregistré, mémoire commencée après la sortie), le trade est revu aussitôt avec les étiquettes « inconnu », jamais « aucune erreur ».
+- La décision d'entrée est toujours jugée sans les bougies d'après : le score de processus est identique avec ou sans elles.
+
+**C. La file d'hypothèses tourne équitablement.**
+- Ordre de passage : jamais testée d'abord, puis la moins récemment testée. Une hypothèse jugée « inconclusive » n'est pas revue avant 24 h.
+- Après 7 regards sans preuve suffisante, elle sort de la file avec le statut `expired` (et non `rejected` : rien n'a été démontré dans un sens ou dans l'autre).
+- L'état de la file est dans la table `hypothesis_ledger` : il survit à un redémarrage.
+
+**D. Un registre permanent empêche les hypothèses de revenir en boucle.**
+- Deux hypothèses sont **équivalentes** si elles visent la même stratégie avec le même changement (arrondi à deux décimales), quelle que soit leur origine (erreur du robot, idée importée à la main).
+- Une hypothèse rejetée, expirée ou retirée après un retour arrière ne peut être reproposée qu'après un **délai explicite de 14 jours** *et* si la stratégie a produit **au moins 30 nouveaux trades** depuis : la nouvelle tentative doit être justifiée par de nouvelles preuves. L'une des deux conditions seule ne suffit pas. La date de réexamen est écrite dans la table `hypothesis_ledger` (colonne `retest_after_ts`) ; elle n'est pas encore affichée dans le tableau de bord.
+- Un changement adopté puis retiré (retour arrière) est fermé de la même façon.
+- **Pas de cumul sans limite** : un paramètre ne peut s'écarter de plus de **2 pas** (×1,25 ou ×0,8) de la valeur par défaut de la stratégie, quels que soient les champions adoptés entre-temps ; une période ne peut reculer que d'un cran. Au-delà, l'idée est seulement notée comme observation.
+- **Tests multiples** : le niveau exigé est divisé par le nombre de tests statistiques déjà réalisés dans les 30 derniers jours (correction de Bonferroni, plafonnée à 20). Avec un seul test, rien ne change par rapport à avant. Le test de suivi en direct est corrigé de la même façon.
+- Les hypothèses écrites par une version précédente sont reprises dans le registre au démarrage : rien ne revient simplement parce que le registre est nouveau.
+
 ## Ce qu'il ne peut jamais faire
 
 - **Aucune limite de risque, aucun stop du Risk Engine, aucun kill switch, aucune clé** : le registre refuse toute modification de ces zones (`ForbiddenChange`).
@@ -56,6 +79,9 @@ Coût : environ 4 secondes de calcul par marché et par simulation sur 30 jours 
 - Seuls les paramètres que chaque stratégie déclare réglables peuvent changer. Le robot n'invente pas de nouvelle stratégie.
 - Aucune garantie que cette boucle trouve un avantage : les études précédentes n'en ont trouvé aucun après frais. Elle ne fait que mesurer et corriger sans intervention humaine.
 - Testé en simulation avec des données rejouées. Pas encore vu tourner plusieurs jours sur le vrai marché.
+- **Restent à traiter** (non corrigés par cette intervention) : les intervalles de confiance supposent des idées indépendantes alors qu'elles se chevauchent et sont corrélées entre marchés ; la fenêtre de validation recoupe la période des trades fautifs ; le test de suivi compare des idées simulées et non de vraies exécutions ; les idées refusées jugées par `uqai shadow` ne produisent encore aucune hypothèse ; les alarmes de dérive sont calculées sans rien déclencher ; une stratégie en période d'essai n'est jamais suspendue.
+- Les regards répétés sur un même challenger ne sont pas corrigés individuellement (la correction compte les tests, pas les regards successifs).
+- Le délai de 14 jours, les 30 nouveaux trades, la limite de 2 pas, les 7 regards et le plafond de 20 tests sont des choix de prudence, pas des valeurs optimisées.
 
 ## Latence
 

@@ -14,7 +14,7 @@ from typing import Any
 import pandas as pd
 
 from ..backtest.engine import WARMUP_BARS
-from ..timeframes import index_ms
+from ..timeframes import index_ms, tf_ms
 from .db import CandleStore, Database
 from .history import build_timeframes, download_5m
 
@@ -101,6 +101,22 @@ class CandleMemory:
             ms = index_ms(fr["5m"].index)
             notes["days_5m"][s] = round((int(ms[-1]) - int(ms[0])) / DAY_MS, 1)
         return out, notes
+
+    def after(self, symbol: str, tf: str, from_ts_ms: int, n_bars: int, now_ms: int) -> pd.DataFrame | None:
+        """The robot's OWN closed candles of `tf` that open at or after `from_ts_ms`, at most `n_bars`, oldest first. Used to judge an exit by what followed it.
+
+        Strict on time: a candle is returned only if it has completely elapsed at `now_ms` (so nothing from the future, and no candle still being written),
+        and never one that opened before `from_ts_ms`. Returns None, not an empty frame, when the memory cannot cover that moment at all (timeframe not kept,
+        symbol never recorded, or the memory starts after the exit): "no data" must not be mistaken for "nothing happened". Only the primary venue is read:
+        candles borrowed from another venue are never mixed into the judgement of this robot's own trades."""
+        if tf not in KEEP_TFS:
+            return None
+        first = self.db.one("SELECT MIN(ts) a FROM candles WHERE exchange=? AND symbol=? AND tf=?", (self.exchange, symbol, tf))
+        step = tf_ms(tf)
+        if not first or first["a"] is None or int(first["a"]) > int(from_ts_ms) + step:
+            return None
+        df = self.store.load(self.exchange, symbol, tf, int(from_ts_ms), int(now_ms) - step + 1)         # ts + step <= now: the candle is over
+        return df.iloc[: int(n_bars)]
 
     def coverage(self, symbols: Sequence[str]) -> list[dict[str, Any]]:
         rows = []

@@ -462,6 +462,12 @@ class Runtime:
         finally:
             self._auto_running = False
 
+    def _post_fetch(self, symbol: str, tf: str, from_ts_ms: int, n_bars: int) -> Any:
+        """Closed candles that followed a position's exit, from the robot's own memory (None when it cannot cover that moment: the review then says 'unknown')."""
+        if self.memory is None:
+            return None
+        return self.memory.after(symbol, tf, from_ts_ms, n_bars, self.clock())
+
     def _reload_champions(self, sids: Sequence[str]) -> None:
         """Rebuild the changed strategies in place (the decision engine, ranker and cycle share the same dict). Only strategy parameters; risk limits are in cfg.risk and not read here."""
         from ..learning.registry import apply_champions
@@ -475,7 +481,7 @@ class Runtime:
         if self.learning and now - self._last_learning >= 3_600_000:
             self._last_learning = now
             try:
-                reviews = self.learning.review_new_trades()
+                reviews = self.learning.review_new_trades(post_fetch=self._post_fetch)
                 if reviews:
                     self.learning.propose()
             except Exception as e:                                              # noqa: BLE001 - learning problems never touch trading

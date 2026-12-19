@@ -55,6 +55,12 @@ CREATE INDEX IF NOT EXISTS ix_reg ON registry(kind, name, status);
 CREATE TABLE IF NOT EXISTS hypotheses(id INTEGER PRIMARY KEY AUTOINCREMENT, created_ts INTEGER, source TEXT, strategy TEXT, statement TEXT, change TEXT,
     status TEXT, result TEXT, updated_ts INTEGER);
 CREATE TABLE IF NOT EXISTS errors_log(id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER, ts INTEGER, kind TEXT, strategy TEXT, regime TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS hypothesis_ledger(fingerprint TEXT PRIMARY KEY, strategy TEXT, change TEXT, kind TEXT, last_hid INTEGER, status TEXT, first_ts INTEGER,
+    last_proposed_ts INTEGER, n_proposed INTEGER DEFAULT 0, n_tests INTEGER DEFAULT 0, n_inconclusive INTEGER DEFAULT 0, last_tested_ts INTEGER,
+    next_test_ts INTEGER DEFAULT 0, closed_ts INTEGER, retest_after_ts INTEGER, trades_at_close INTEGER, note TEXT);
+CREATE INDEX IF NOT EXISTS ix_ledger_hid ON hypothesis_ledger(last_hid);
+CREATE TABLE IF NOT EXISTS hypothesis_tests(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, fingerprint TEXT, hid INTEGER, phase TEXT, verdict TEXT, alpha REAL, family INTEGER);
+CREATE INDEX IF NOT EXISTS ix_hyp_tests_ts ON hypothesis_tests(ts);
 CREATE TABLE IF NOT EXISTS arena_calls(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, symbol TEXT, brain TEXT, direction INTEGER, strength REAL,
     regime TEXT, tf TEXT, horizon_bars INTEGER, entry_px REAL, stop_px REAL, target_px REAL, cost_frac REAL, limit_entry INTEGER DEFAULT 0,
     r_net REAL, reason TEXT, resolved INTEGER DEFAULT 0, UNIQUE(symbol, brain, ts, tf));

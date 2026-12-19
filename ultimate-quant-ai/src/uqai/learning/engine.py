@@ -21,18 +21,26 @@ from ..config import Config
 from ..data.db import Database
 from ..strategies.library import build_strategies
 from ..types import Instrument
+from .ledger import ALPHA, MAX_STEPS_FROM_DEFAULT, STEP, HypothesisLedger, fingerprint, steps_from_default
 from .registry import ForbiddenChange, Registry, guard_payload, tunable_params
-from .review import ERROR_KINDS, TradeReview, review_trade
+from .review import ERROR_KINDS, POST_BARS, TradeReview, after_exit, review_trade, window_ms
 
 LAST_REVIEWED = "learning.last_trade_id"
-PostFetch = Callable[[str, int, int], "pd.DataFrame | None"]          # (symbol, from_ts_ms, n_bars) -> candles after the exit
+PENDING_REVIEWS = "learning.pending_reviews"                           # ids of trades whose post-exit window is not complete yet (persisted: a restart loses none)
+PostFetch = Callable[[str, str, int, int], "pd.DataFrame | None"]     # (symbol, tf, from_ts_ms, n_bars) -> closed candles from the exit on; None = no data can ever be had
 
 
-def _boot_diff(a: np.ndarray, b: np.ndarray, n: int = 2000, seed: int = 11) -> tuple[float, float, float]:
-    """mean(b) - mean(a) with a 95% interval (unpaired bootstrap). Returns (diff, lo95, p_positive)."""
+def _boot_diff(a: np.ndarray, b: np.ndarray, n: int | None = None, seed: int = 11, alpha: float = ALPHA) -> tuple[float, float, float]:
+    """mean(b) - mean(a) with its one-sided lower bound at level `alpha` (unpaired bootstrap). Returns (diff, lower_bound, p_positive).
+    alpha=0.025 is the original 95% interval; a smaller alpha (a family of several tests) draws more resamples so that the tail is still estimated."""
+    n = int(n or max(2000, min(40_000, round(50 / alpha))))
     rng = np.random.default_rng(seed)
-    diffs = rng.choice(b, (n, len(b)), replace=True).mean(axis=1) - rng.choice(a, (n, len(a)), replace=True).mean(axis=1)
-    return float(b.mean() - a.mean()), float(np.percentile(diffs, 2.5)), float((diffs > 0).mean())
+    parts = []
+    for done in range(0, n, 2000):                                   # chunks keep memory small; the first chunk is the historical 2000-draw computation
+        k = min(2000, n - done)
+        parts.append(rng.choice(b, (k, len(b)), replace=True).mean(axis=1) - rng.choice(a, (k, len(a)), replace=True).mean(axis=1))
+    diffs = np.concatenate(parts)
+    return float(b.mean() - a.mean()), float(np.percentile(diffs, 100 * alpha)), float((diffs > 0).mean())
 
 
 class LearningEngine:
@@ -42,27 +50,45 @@ class LearningEngine:
         self.registry = registry or Registry(db, self.clock)
         self._strategies = build_strategies(cfg.strategies)
         self.allowed = tunable_params(self._strategies)
+        self.ledger = HypothesisLedger(db, self.clock)
+        self.ledger.backfill()                                      # hypotheses written by an older version get their ledger entry: nothing returns just because the ledger is new
 
     # ------------------------------------------------------------------ 1. review
-    def review_new_trades(self, post_fetch: PostFetch | None = None) -> list[TradeReview]:
+    def review_new_trades(self, post_fetch: PostFetch | None = None, post_bars: int = POST_BARS) -> list[TradeReview]:
+        """Review the closed trades not reviewed yet. With `post_fetch`, a trade is reviewed only once the candles that followed its exit are complete (or can
+        never be had): exits are judged on what happened AFTER them, and a half-finished window would only ever say "no error". A trade that has to wait is
+        kept in a persisted pending list; it never holds back the trades that can already be reviewed."""
         last = int(self.db.kv_get(LAST_REVIEWED, 0) or 0)
+        pending = [int(x) for x in (self.db.kv_get(PENDING_REVIEWS) or [])]
         rows = self.db.query("SELECT * FROM trades WHERE id>? ORDER BY id", (last,))
+        if pending:
+            rows = self.db.query(f"SELECT * FROM trades WHERE id IN ({','.join('?' * len(pending))}) ORDER BY id", pending) + rows
+        now = self.clock()
+        still: list[int] = []
         out: list[TradeReview] = []
         for t in rows:
+            last = max(last, int(t["id"]))
             if json.loads(t.get("meta") or "{}").get("estimated"):
                 continue                                              # closed outside the bot with a guessed price: nothing reliable to learn from
             dec = self.db.one("SELECT * FROM decisions WHERE symbol=? AND strategy=? AND action IN ('LONG','SHORT') AND ts<=? ORDER BY ts DESC LIMIT 1",
                               (t["symbol"], t["strategy"], t["entry_ts"]))
             st = self._strategies.get(t["strategy"])
-            post = post_fetch(t["symbol"], int(t["exit_ts"]), 48) if post_fetch else None
+            post = None
+            if post_fetch is not None:
+                post = post_fetch(t["symbol"], str(t.get("tf") or ""), int(t["exit_ts"]), post_bars)
+                if post is not None:
+                    have = after_exit(post, int(t["exit_ts"]))
+                    if len(have if have is not None else []) < post_bars and now < int(t["exit_ts"]) + window_ms(t.get("tf"), post_bars):
+                        still.append(int(t["id"]))                      # the window after the exit is still being written: judge it when it is complete
+                        continue
             rv = review_trade(t, dec, post, unfavorable=frozenset(r.value for r in (st.unfavorable if st else ())),
-                              family_breakout=bool(st and "breakout" in st.id))
+                              family_breakout=bool(st and "breakout" in st.id), post_bars=post_bars)
             for kind in rv.errors:
                 self.db.execute("INSERT INTO errors_log(trade_id, ts, kind, strategy, regime, detail) VALUES (?,?,?,?,?,?)",
                                 (t["id"], t["exit_ts"], kind, t["strategy"], t["regime"], json.dumps({"r": rv.r_mult, "process": rv.process_score, "quadrant": rv.quadrant})))
             out.append(rv)
-            last = max(last, int(t["id"]))
         self.db.kv_set(LAST_REVIEWED, last)
+        self.db.kv_set(PENDING_REVIEWS, still)
         return out
 
     def decision_quality_summary(self, since_ts: int = 0) -> dict[str, Any]:
@@ -85,7 +111,27 @@ class LearningEngine:
         st = self._strategies[sid]
         return {**st.default_params, **self.cfg.strategies.get(sid, {})}
 
+    def _within_bounds(self, sid: str, change: dict[str, Any]) -> tuple[bool, str]:
+        """A parameter may sit at most MAX_STEPS_FROM_DEFAULT one-step changes away from the strategy's OWN default, whatever champions were adopted in
+        between: successive adoptions cannot compound. A timeframe may move at most one notch slower than the default one."""
+        st = self._strategies[sid]
+        for k, v in change.items():
+            if k == "signal_tf":
+                nxt = {"5m": "15m", "15m": "1h", "1h": "4h"}.get(st.signal_tf)
+                if v not in {st.signal_tf, nxt}:
+                    return False, f"signal_tf {v} is more than one notch from the default {st.signal_tf}"
+                continue
+            default = st.default_params.get(k)
+            if not isinstance(default, (int, float)) or isinstance(default, bool):
+                return False, f"{k} has no numeric default to measure a drift against"
+            steps = steps_from_default(float(v), float(default))
+            if steps > MAX_STEPS_FROM_DEFAULT + 0.05:                 # 0.05: the proposals are rounded to two decimals
+                return False, f"{k}={v} is {steps:.1f} steps from its default {default} (limit {MAX_STEPS_FROM_DEFAULT})"
+        return True, ""
+
     def propose(self, since_ts: int = 0, **kw: Any) -> list[int]:
+        """Turn recurring errors into hypotheses, once. An equivalent hypothesis (same strategy, same change) is proposed again only if the ledger allows it:
+        never while one is active, and after a rejection/expiry/rollback only once the explicit delay has passed AND the strategy produced new trades."""
         ids = []
         for e in self.recurring_errors(since_ts, **kw):
             sid, kind = e["strategy"], e["kind"]
@@ -94,19 +140,33 @@ class LearningEngine:
             P = self._current_params(sid)
             change: dict[str, Any] | None = None
             if kind == "stop_too_tight" and "stop_atr" in P:
-                change = {"stop_atr": round(float(P["stop_atr"]) * 1.25, 2)}
+                change = {"stop_atr": round(float(P["stop_atr"]) * STEP, 2)}
             elif kind == "late_entry" and "max_dist_atr" in P:
-                change = {"max_dist_atr": round(float(P["max_dist_atr"]) * 0.8, 2)}
+                change = {"max_dist_atr": round(float(P["max_dist_atr"]) / STEP, 2)}
             elif kind == "costs_decided_it":
                 cur = P.get("signal_tf") or self._strategies[sid].signal_tf
                 nxt = {"5m": "15m", "15m": "1h", "1h": "4h"}.get(cur)
                 change = {"signal_tf": nxt} if nxt else None
-            statement = f"{sid}: '{kind}' on {e['share']:.0%} of its trades ({e['count']}/{e['trades']}) - {ERROR_KINDS.get(kind, kind)}"
-            if self.db.one("SELECT id FROM hypotheses WHERE strategy=? AND change=? AND status IN ('proposed','testing','accepted_challenger','observation')", (sid, json.dumps(change or {"observe": kind}, sort_keys=True))):
+            note = ""
+            if change is not None:
+                if all(P.get(k) == v for k, v in change.items()):
+                    change = None                                      # already the value in force: nothing to test
+                else:
+                    ok, note = self._within_bounds(sid, change)
+                    if not ok:
+                        change = None                                  # the drift budget is spent: recorded as an observation, never as a further change
+            statement = f"{sid}: '{kind}' on {e['share']:.0%} of its trades ({e['count']}/{e['trades']}) - {ERROR_KINDS.get(kind, kind)}" + (f" [no change proposed: {note}]" if note else "")
+            body = change or {"observe": kind}
+            fp = fingerprint(sid, body)
+            allowed, _why = self.ledger.may_propose(fp, sid)
+            if not allowed or (self.ledger.get(fp) is None and self.db.one("SELECT id FROM hypotheses WHERE strategy=? AND change=? AND status IN ('proposed','testing','accepted_challenger','observation')",
+                                                                          (sid, json.dumps(body, sort_keys=True)))):
                 continue
             status = "proposed" if change else "observation"          # no tunable parameter addresses it: record, do not pretend
-            ids.append(self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
-                                       (self.clock(), "own_trades", sid, statement, json.dumps(change or {"observe": kind}, sort_keys=True), status, "{}", self.clock())))
+            hid = self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
+                                  (self.clock(), "own_trades", sid, statement, json.dumps(body, sort_keys=True), status, "{}", self.clock()))
+            self.ledger.register(fp, sid, body, kind, hid, status)
+            ids.append(hid)
         return ids
 
     # ------------------------------------------------------------------ 3. external ideas (other traders): data in, hypotheses out
@@ -118,6 +178,11 @@ class LearningEngine:
         ids = []
         for it in items:
             sid, change = it["strategy"], dict(it["change"])
+            fp = fingerprint(sid, change)
+            row = self.ledger.get(fp)
+            if row is not None and row["status"] in ("proposed", "testing", "accepted_challenger", "observation") and row["last_hid"]:
+                ids.append(int(row["last_hid"]))                  # an equivalent idea is already in the queue: one test, not two
+                continue
             try:
                 guard_payload("strategy_params", sid, change, self.allowed)
             except ForbiddenChange as e:
@@ -125,8 +190,13 @@ class LearningEngine:
                                            (self.clock(), f"external:{source or Path(path).name}", sid, it.get("statement", ""), json.dumps(change, sort_keys=True), "rejected",
                                             json.dumps({"reason": str(e)}), self.clock())))
                 continue
-            ids.append(self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
-                                       (self.clock(), f"external:{source or Path(path).name}", sid, it.get("statement", ""), json.dumps(change, sort_keys=True), "proposed", "{}", self.clock())))
+            ok, _why = self.ledger.may_propose(fp, sid)
+            if not ok and row is not None:
+                continue                                          # closed and not yet allowed back (delay / new trades): the same rule as for the robot's own ideas
+            hid = self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
+                                  (self.clock(), f"external:{source or Path(path).name}", sid, it.get("statement", ""), json.dumps(change, sort_keys=True), "proposed", "{}", self.clock()))
+            self.ledger.register(fp, sid, change, "external", hid, "proposed")
+            ids.append(hid)
         return ids
 
     # ------------------------------------------------------------------ 4. out-of-sample test of a hypothesis
@@ -147,7 +217,12 @@ class LearningEngine:
             raise ValueError("an observation has no testable change")
         sid = h["strategy"]
         guard_payload("strategy_params", sid, change, self.allowed)
+        fp = fingerprint(sid, change)
+        if self.ledger.get(fp) is None:                                       # imported by hand or written by an older version: it still gets one ledger entry
+            self.ledger.register(fp, sid, change, "unknown", hid, "testing")
+        self.ledger.set_status(fp, "testing")
         self.db.execute("UPDATE hypotheses SET status='testing', updated_ts=? WHERE id=?", (self.clock(), hid))
+        alpha, family = self.ledger.next_alpha()                              # the bar rises with the number of tests already run in the last 30 days
         base = self._signals(self.cfg, instruments, candles, sid)
         var = self._signals(self._with(sid, change), instruments, candles, sid)
         res: dict[str, Any] = {"change": change, "n_base_total": len(base), "n_var_total": len(var)}
@@ -160,24 +235,35 @@ class LearningEngine:
             if len(b) < min_n or len(v) < min_n:
                 res.update(verdict="inconclusive", reason=f"fewer than {min_n} validation ideas ({len(b)} baseline / {len(v)} variant): not enough evidence either way")
             else:
-                diff, lo, pp = _boot_diff(b, v)
-                res.update(diff_r=diff, diff_lo95=lo, p_better=pp)
+                diff, lo, pp = _boot_diff(b, v, alpha=alpha)
+                res.update(diff_r=diff, diff_lo95=lo, p_better=pp, alpha=alpha, family=family)
                 if lo > 0 and float(v.mean()) > 0:
                     res["verdict"] = "accepted"
                 else:
                     res.update(verdict="rejected", reason="not shown to beat the baseline net of costs on unseen data" if float(v.mean()) > 0 else "still negative after costs")
         status = {"accepted": "accepted_challenger", "rejected": "rejected", "inconclusive": "proposed"}[res["verdict"]]
+        inferred = "alpha" in res
+        self.ledger.record_test(fp, hid, "holdout", res["verdict"], alpha if inferred else None, family if inferred else None)
         if res["verdict"] == "accepted":
             merged = {**self.cfg.strategies.get(sid, {}), **change}
-            res["registry_id"] = self.registry.register("strategy_params", sid, merged, {k: res[k] for k in ("diff_r", "diff_lo95", "p_better", "n_base", "n_var")}, status="challenger",
+            res["registry_id"] = self.registry.register("strategy_params", sid, merged, {**{k: res[k] for k in ("diff_r", "diff_lo95", "p_better", "n_base", "n_var")},
+                                                                                        "fingerprint": fp, "hypothesis_id": hid, "alpha": alpha}, status="challenger",
                                                         note=h["statement"][:200], allowed=self.allowed)
+            self.ledger.set_status(fp, "accepted_challenger")
+        elif res["verdict"] == "rejected":
+            self.ledger.close(fp, "rejected", str(res.get("reason", ""))[:200])
+        elif self.ledger.inconclusive(fp):                                    # too many looks without enough evidence: it leaves the queue (explicitly "expired", not "rejected")
+            status = "expired"
+            res["reason"] = str(res.get("reason", "")) + f"; expired after repeated looks without enough evidence (retry allowed later, with new trades)"
+        else:
+            self.ledger.set_status(fp, "proposed")
         self.db.execute("UPDATE hypotheses SET status=?, result=?, updated_ts=? WHERE id=?", (status, json.dumps(res, default=str), self.clock(), hid))
         return res
 
     def test_pending(self, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], limit: int = 5, min_n: int = 20) -> dict[int, dict[str, Any]]:
         out = {}
-        for h in self.db.query("SELECT id FROM hypotheses WHERE status='proposed' ORDER BY id LIMIT ?", (limit,)):
-            out[h["id"]] = self.test_hypothesis(h["id"], instruments, candles, min_n=min_n)
+        for hid in self.ledger.due(limit):                                    # never-tested first, then least recently tested; an inconclusive one waits out its back-off
+            out[hid] = self.test_hypothesis(hid, instruments, candles, min_n=min_n)
         return out
 
     # ------------------------------------------------------------------ 5. forward test: challenger vs champion on data AFTER the challenger existed
@@ -195,8 +281,11 @@ class LearningEngine:
         if len(b) < min_n or len(c) < min_n:
             res.update(verdict="wait", reason=f"{len(b)}/{len(c)} ideas since the challenger was created; need {min_n} each")
             return res
-        diff, lo, pp = _boot_diff(b, c)
-        res.update(diff_r=diff, diff_lo95=lo, p_better=pp, mean_challenger=float(c.mean()))
+        metrics = row.get("metrics") or {}
+        fp, hid = str(metrics.get("fingerprint") or f"registry:{rid}"), metrics.get("hypothesis_id")
+        alpha, family = self.ledger.next_alpha()                              # the forward look is a test like the first one: same correction for the same family
+        diff, lo, pp = _boot_diff(b, c, alpha=alpha)
+        res.update(diff_r=diff, diff_lo95=lo, p_better=pp, mean_challenger=float(c.mean()), alpha=alpha, family=family)
         if lo > 0 and float(c.mean()) > 0:
             res["verdict"] = "promoted_to_paper"
             self.registry.promote_to_paper(rid, res)
@@ -205,11 +294,30 @@ class LearningEngine:
             self.registry.set_status(rid, "rejected", "worse than the champion in forward test")
         else:
             res["verdict"] = "wait"
+        self.ledger.record_test(fp, int(hid) if hid else None, "forward", res["verdict"], alpha, family)
+        if res["verdict"] == "promoted_to_paper":
+            self.ledger.close(fp, "adopted", f"registry {rid}")               # adopted: the same change is not proposed again for the explicit delay
+            if hid:
+                self.db.execute("UPDATE hypotheses SET status='adopted', updated_ts=? WHERE id=?", (self.clock(), int(hid)))
+        elif res["verdict"] == "rejected":
+            self.ledger.close(fp, "rejected", "worse than the champion in forward test")
+            if hid:
+                self.db.execute("UPDATE hypotheses SET status='rejected', updated_ts=? WHERE id=?", (self.clock(), int(hid)))
         return res
+
+    def note_rollback(self, rid: int) -> None:
+        """A champion was withdrawn because its own trades went bad: the change it carried is closed for the explicit delay (and needs new trades to come back)."""
+        row = self.registry.get(rid)
+        fp = (row.get("metrics") or {}).get("fingerprint")
+        if fp:
+            self.ledger.close(str(fp), "rolled_back", f"registry {rid} withdrawn after its own trades went bad")
+            hid = (row.get("metrics") or {}).get("hypothesis_id")
+            if hid:
+                self.db.execute("UPDATE hypotheses SET status='rejected', updated_ts=? WHERE id=?", (self.clock(), int(hid)))
 
     # ------------------------------------------------------------------ dashboard
     def summary(self) -> dict[str, Any]:
         hyp = Counter(r["status"] for r in self.db.query("SELECT status FROM hypotheses"))
         errs = {r["kind"]: r["n"] for r in self.db.query("SELECT kind, COUNT(*) n FROM errors_log GROUP BY kind ORDER BY n DESC")}
-        return {"hypotheses": dict(hyp), "errors": errs, "registry": self.registry.history()[-20:], "recurring": self.recurring_errors(),
+        return {"hypotheses": dict(hyp), "ledger": self.ledger.summary(), "errors": errs, "registry": self.registry.history()[-20:], "recurring": self.recurring_errors(),
                 "tunable": {k: sorted(v) for k, v in self.allowed.items() if len(v) > 1 or True}}

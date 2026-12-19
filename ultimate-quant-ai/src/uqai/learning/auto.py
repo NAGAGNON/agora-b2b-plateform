@@ -88,6 +88,7 @@ class AutoLearner:
                 info.update(mean_r=round(mean, 4), drift_alarm=bool(drift.get("alarm")))
                 if mean < ROLLBACK_BELOW_R:
                     restored = self.learning.registry.rollback("strategy_params", sid, "paper", actor="auto")
+                    self.learning.note_rollback(int(r["id"]))                    # the withdrawn change is closed in the ledger: it cannot come straight back
                     info.update(action="rolled_back", restored=restored)
                     changed.add(sid)
             out[sid] = info

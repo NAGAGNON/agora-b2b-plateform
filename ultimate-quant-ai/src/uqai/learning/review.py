@@ -14,6 +14,10 @@ from typing import Any, Mapping
 
 import pandas as pd
 
+from ..timeframes import index_ms
+
+POST_BARS = 48                       # how many candles after the exit are looked at to judge the exit itself
+
 ERROR_KINDS = {
     "stop_too_tight": "stopped out, then price reached the original target soon after",
     "late_entry": "loss with almost no favourable excursion: the move was probably already spent",
@@ -59,10 +63,27 @@ def _meta(decision: Mapping[str, Any] | None) -> dict[str, Any]:
     return (inp or {}).get("meta", {}) or {}
 
 
+def after_exit(post: pd.DataFrame | None, exit_ts: int) -> pd.DataFrame | None:
+    """Keep ONLY the candles that open at or after the exit, oldest first. A candle that opened before the exit contains prices the position already
+    lived through (and its high/low may predate the exit), so it can never be evidence about what happened afterwards. Frames without timestamps (a
+    plain integer index) cannot be checked here: the caller vouches for them (`CandleMemory.after` does)."""
+    if post is None:
+        return None
+    if isinstance(post.index, pd.DatetimeIndex):
+        post = post.sort_index()
+        post = post[index_ms(post.index) >= int(exit_ts)]
+    return post
+
+
+def window_ms(tf: Any, bars: int = POST_BARS) -> int:
+    return int(bars) * _tf_min(tf) * 60_000
+
+
 def review_trade(t: Mapping[str, Any], decision: Mapping[str, Any] | None = None, post: pd.DataFrame | None = None, *, unfavorable: frozenset[str] = frozenset(),
-                 family_breakout: bool = False, post_bars: int = 48) -> TradeReview:
+                 family_breakout: bool = False, post_bars: int = POST_BARS) -> TradeReview:
     """`t`: a row of the trades table. `decision`: the entry decision row (optional). `post`: candles AFTER the exit (optional; only used to judge
     exits - it is never used to judge the decision, which must stand on what was known then)."""
+    post = after_exit(post, int(t["exit_ts"]))
     r = float(t["r_mult"] or 0.0)
     reason = str(t.get("exit_reason") or "").lower()
     d = int(1 if str(t.get("side", "buy")).lower() in ("buy", "long", "1") else -1)
@@ -114,10 +135,19 @@ def review_trade(t: Mapping[str, Any], decision: Mapping[str, Any] | None = None
         ex = float(t["exit_px"])
         if len(fut):
             fav = ((fut["high"].max() - ex) if d > 0 else (ex - fut["low"].min())) / risk_u
-            if "stop" in reason and reward_r and fav >= float(reward_r) + 1.0:
+            stop_rule = "stop" in reason and bool(reward_r)
+            exit_rule = "target" not in reason and "stop" not in reason
+            if stop_rule and fav >= float(reward_r) + 1.0:
                 errs.append("stop_too_tight")                 # the idea was right; the stop was not placed where noise could not reach it
-            if "target" not in reason and "stop" not in reason and fav >= 1.5:
+            if exit_rule and fav >= 1.5:
                 errs.append("premature_exit")
+            if len(fut) < post_bars:
+                # A short window can CONFIRM an error (the best price seen can only grow with more candles) but it can never clear a trade:
+                # whatever was not detected stays unknown instead of being reported as "no error".
+                if stop_rule and "stop_too_tight" not in errs:
+                    unk.append("stop_too_tight")
+                if exit_rule and "premature_exit" not in errs:
+                    unk.append("premature_exit")
         else:
             unk += ["stop_too_tight", "premature_exit"]
 
