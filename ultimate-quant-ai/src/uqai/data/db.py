@@ -28,6 +28,11 @@ CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY AUTOINCREMENT, ts IN
     score REAL, p_est REAL, expectancy_r REAL, cost_r REAL, mode TEXT, adaptive_mode TEXT, risk_mode TEXT, regime TEXT, justification TEXT,
     invalidation TEXT, rejects TEXT, inputs TEXT, order_ids TEXT, exploratory INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ix_dec_ts ON decisions(ts);
+CREATE TABLE IF NOT EXISTS shadow_outcomes(id INTEGER PRIMARY KEY AUTOINCREMENT, signal_id INTEGER, ts INTEGER NOT NULL, bucket INTEGER, strategy TEXT, symbol TEXT,
+    direction INTEGER, tf TEXT, regime TEXT, entry REAL, stop REAL, target REAL, horizon_bars INTEGER, cost_frac REAL, limit_entry INTEGER DEFAULT 0,
+    taken INTEGER DEFAULT 0, category TEXT, reason TEXT, resolved INTEGER DEFAULT 0, filled INTEGER, r_net REAL, exit_reason TEXT, bars INTEGER, resolved_ts INTEGER,
+    UNIQUE(strategy, symbol, direction, tf, bucket));
+CREATE INDEX IF NOT EXISTS ix_shadow_open ON shadow_outcomes(resolved, symbol);
 CREATE TABLE IF NOT EXISTS signals(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, strategy TEXT, symbol TEXT, direction INTEGER, tf TEXT,
     entry REAL, stop REAL, targets TEXT, confidence REAL, brain TEXT, features TEXT, regime TEXT, outcome_r REAL, meta TEXT);
 CREATE INDEX IF NOT EXISTS ix_sig_ts ON signals(ts);

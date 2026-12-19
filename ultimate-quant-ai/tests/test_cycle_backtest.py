@@ -300,3 +300,11 @@ def test_split_span_covers_the_range_without_gaps():
     w = split_span(0, 1000, 4)
     assert w[0][0] == 0 and w[-1][1] == 1000
     assert all(w[i][1] == w[i + 1][0] for i in range(3))
+
+
+def test_backtest_judges_refused_ideas_after_costs_without_changing_a_decision(hot_run):
+    sm = hot_run.shadow
+    assert sm["ideas_recorded"] > 0 and sm["ideas_judged"] > 0
+    assert sm["refused"]["n"] > 0 and sm["by_category"]                          # refusals are explained by category, each judged on later candles
+    assert sm["taken"]["n"] <= hot_run.metrics["trades"] + 5                      # taken ideas cannot outnumber real entries by more than a few partials
+    assert "Aucun reglage" in sm["note"]

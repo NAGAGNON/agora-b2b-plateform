@@ -75,6 +75,9 @@ de lui confier de l'argent réel.
   notification ne peut partir (il faudrait un service externe de type « dead-man ping », non installé). « Robot arrêté » et
   « données périmées » sont des déductions (battement de cœur, état des marchés), pas des faits lus directement.
 
+L'apprentissage virtuel (`uqai shadow`) ne juge que des idées déjà vues par les stratégies : il ne crée pas de signaux nouveaux, ne prouve rien avec peu d'idées
+(minimum 30 par groupe) et ne change aucun réglage.
+
 ## 5. Écarts par rapport au cahier des charges
 
 SQLite au lieu de PostgreSQL/TimescaleDB/Redis ; page HTML unique au lieu de Next.js ; scikit-learn au lieu de

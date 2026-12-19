@@ -25,6 +25,7 @@ import pandas as pd
 from ..config import Config
 from ..cycle import Quote, Stack, build_stack
 from ..data.db import Database
+from ..shadow import ShadowLearner
 from ..exchanges.paper import PaperExchange
 from ..timeframes import index_ms, tf_ms
 from ..types import Instrument, MarketType, Mode
@@ -80,6 +81,7 @@ class BacktestResult:
     strategy_states: dict[str, str] = field(default_factory=dict)
     reject_reasons: dict[str, int] = field(default_factory=dict)      # why decisions were NO_TRADE (numbers masked), most common first
     n_signals: int = 0
+    shadow: dict[str, Any] = field(default_factory=dict)              # what every idea (taken or refused) would have done after costs: see uqai.shadow
 
     def r_multiples(self) -> list[float]:
         return [float(t["r_mult"] or 0.0) for t in self.trades]
@@ -204,7 +206,8 @@ class Backtester:
         metrics["open_positions_left"] = len(stack.portfolio.positions)
         caveats = self._caveats(symbols, insts, stack)
         return BacktestResult(b.label, metrics, rows, eq_ts, eq, caveats, violations, n_steps, counts, (first_now or 0, last_now), b,
-                              {sid: stack.allocator.state(sid).value for sid in stack.strategies}, dict(reasons.most_common(15)), n_signals)
+                              {sid: stack.allocator.state(sid).value for sid in stack.strategies}, dict(reasons.most_common(15)), n_signals,
+                              ShadowLearner(db).summary())
 
     def _caveats(self, symbols: list[str], insts: Mapping[str, Instrument], stack: Stack) -> list[str]:
         b = self.bcfg

@@ -27,6 +27,7 @@ from .decision import DecisionContext, DecisionEngine
 from .exchanges.base import ExchangeAdapter
 from .execution.engine import ExecutionEngine
 from .journal import Journal
+from .shadow import ShadowLearner
 from .portfolio import ClosedTrade, Portfolio, correlated_open, correlation_matrix
 from .ranking import OpportunityRanker, RankedOpportunity
 from .risk.engine import OrderIntent, RiskEngine
@@ -78,6 +79,8 @@ class TradingCycle:
         self.engine, self.pf, self.risk = engine, portfolio, risk
         self.strategies, self.allocator, self.arena, self.adaptive = strategies, allocator, arena, adaptive
         self.decision, self.ranker, self.analyzers, self.journal = decision, ranker, analyzers, journal
+        self.shadow = ShadowLearner(db)                  # judges every idea after the fact (read-only on decisions; never engages capital)
+        self._shadow_pub = 0
         self.mode, self.stat_source, self.fixed_risk_scale = mode, stat_source, fixed_risk_scale
         self.persist, self.check_staleness = persist, check_staleness
         self.news_blocked, self.derivs, self.flow = news_blocked, derivs, flow
@@ -196,11 +199,13 @@ class TradingCycle:
         signals: dict[str, list[Signal]] = {}
         consensus: dict[str, Consensus] = {}
         items: list[tuple[Signal, MarketSnapshot, Instrument]] = []
+        costs: dict[str, float] = {}
         for s, snap in snaps.items():
             sigs = [x for st in self.strategies.values() for x in st.evaluate(snap)]
             signals[s] = sigs
             rep.n_signals += len(sigs)
             cost_frac = estimate_round_trip(self.inst[s], snap.spread_pct, self.cfg.costs).total
+            costs[s] = cost_frac
             for x in sigs:
                 self.allocator.record_signal(x.strategy_id, s, now, int(x.direction.value))
                 if self.quality is not None:
@@ -212,7 +217,12 @@ class TradingCycle:
             regime = snap.regime.primary.value
             for bv in views.values():
                 self.arena.record(now, s, bv, regime, cost_frac)
-            self.arena.resolve(s, {tf: c for tf in self.analyzers[s].frames if (c := self.analyzers[s].closed(tf, now)) is not None}, now)
+            closed = {tf: c for tf in self.analyzers[s].frames if (c := self.analyzers[s].closed(tf, now)) is not None}
+            self.arena.resolve(s, closed, now)
+            try:
+                self.shadow.resolve(s, closed, now)
+            except Exception as e:           # learning must never break trading
+                rep.notes.append(f"shadow resolve {s}: {type(e).__name__}")
             consensus[s] = self.arena.consensus(views, regime)
 
         # ---- 3. ranking and adaptive mode
@@ -288,7 +298,11 @@ class TradingCycle:
                                   order_ids=order_ids.get(d.symbol))
         for s, sigs in signals.items():
             for x in sigs:
-                self.journal.signal(x, snaps[s].regime.primary.value)
+                sid = self.journal.signal(x, snaps[s].regime.primary.value)
+                try:
+                    self.shadow.record(sid, x, snaps[s].regime.primary.value, costs.get(s, 0.0), by_sym.get(s))
+                except Exception as e:
+                    rep.notes.append(f"shadow record {s}: {type(e).__name__}")
         rep.decisions = list(by_sym.values())
 
         # ---- 8. slow loops
@@ -298,6 +312,12 @@ class TradingCycle:
                 self.db.audit("allocator", "transition", {"strategy": t.strategy, "from": t.old.value, "to": t.new.value, "reason": t.reason})
         if self.persist:
             self.db.kv_set("decision_state", self.decision.state())
+            if now - self._shadow_pub >= 600_000:
+                self._shadow_pub = now
+                try:
+                    self.shadow.publish(now)
+                except Exception as e:
+                    rep.notes.append(f"shadow publish: {type(e).__name__}")
             self.db.kv_set("allocator", self.allocator.to_dict())
         self.last_report = rep
         return rep

@@ -60,7 +60,7 @@ def test_risk_engine_depends_only_on_plain_data_and_money_math():
     assert_only("risk", {"config", "costs", "data", "derivs_math", "types"})
 
 
-@pytest.mark.parametrize("package", ["strategies", "ml", "learning", "brains", "ranking", "decision", "allocator", "adaptive", "outcomes"])
+@pytest.mark.parametrize("package", ["strategies", "ml", "learning", "brains", "ranking", "decision", "allocator", "adaptive", "outcomes", "shadow"])
 def test_nothing_that_thinks_can_reach_the_kill_switch_secrets_exchanges_or_execution(package):
     files = list((SRC / package).rglob("*.py")) if (SRC / package).is_dir() else [SRC / f"{package}.py"]
     forbidden = ("uqai.risk.killswitch", "uqai.security", "uqai.ops", "uqai.exchanges", "uqai.execution", "uqai.api")

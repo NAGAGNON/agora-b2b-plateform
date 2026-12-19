@@ -35,7 +35,7 @@ class Journal:
         return self.db.execute(
             "INSERT INTO signals(ts, strategy, symbol, direction, tf, entry, stop, targets, confidence, brain, features, regime, outcome_r, meta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (s.ts, s.strategy_id, s.symbol, int(s.direction.value), s.timeframe, s.entry_ref, s.stop, _j(list(s.targets)), s.confidence, s.brain, _j(sorted(s.features_used)),
-             regime, None, _j({"rationale": s.rationale, "invalidation": s.invalidation, "dq": s.data_quality, "tags": s.tags})))
+             regime, None, _j({"rationale": s.rationale, "invalidation": s.invalidation, "dq": s.data_quality, "tags": s.tags, "limit": s.prefers_limit})))
 
     def recent(self, limit: int = 100, symbol: str | None = None, actions: tuple[str, ...] | None = None) -> list[dict[str, Any]]:
         q, p = "SELECT * FROM decisions WHERE 1=1", []

@@ -527,6 +527,26 @@ def cmd_status(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_shadow(args: argparse.Namespace, cfg: Config) -> int:
+    """Lecture seule : ce que les idees (prises ou refusees) auraient donne apres frais, jugees sur les vraies bougies suivantes."""
+    from .shadow import ShadowLearner
+    db, _, _ = _kv(cfg)
+    try:
+        sm = ShadowLearner(db).summary()
+        out(f"Idees enregistrees : {sm['ideas_recorded']} | jugees : {sm['ideas_judged']} | sans execution possible : {sm['not_filled']} | en attente : {sm['pending']}")
+        for label, key in (("Idees PRISES", "taken"), ("Idees REFUSEES", "refused")):
+            g = sm[key]
+            out(f"{label} : n={g['n']}" + (f", R net moyen {g['mean_r']:+.2f}, reussite {g['win_rate']:.0%} -> {g['verdict']}" if g["n"] else " -> " + g["verdict"]))
+        if sm["by_category"]:
+            out("Idees refusees, par motif (R net moyen apres frais) :")
+            for k, g in sm["by_category"].items():
+                out(f"  - {k} : n={g['n']}, {g['mean_r']:+.2f} R -> {g['verdict']}")
+        out(sm["note"])
+    finally:
+        db.close()
+    return 0
+
+
 def cmd_halt_reset(args: argparse.Namespace, cfg: Config) -> int:
     """Lift a risk HALT (drawdown / error latch). The bot applies it at its next cycle. A human must confirm: this loosens a safety latch."""
     from .ops import commands
@@ -750,6 +770,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_notify)
 
     sub.add_parser("status", help="etat du bot (lit la base partagee)").set_defaults(fn=cmd_status)
+    sub.add_parser("shadow", help="apprentissage virtuel : ce que les idees refusees auraient donne apres frais (lecture seule)").set_defaults(fn=cmd_shadow)
 
     s = sub.add_parser("halt-reset", help="lever un HALT de risque (drawdown / erreurs) apres verification humaine")
     s.add_argument("--note", required=True)

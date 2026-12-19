@@ -222,3 +222,14 @@ def test_health_exit_code_follows_the_heartbeat(home):
         db.kv_set("runtime.heartbeat", {"ts": cli.now_ms() - age_s * 1000, "cycles": 3, "mode": "PAPER"})
         db.close()
         assert run(*base, "health") == expected
+
+
+def test_shadow_command_reads_only_and_reports_plainly(home, capsys):
+    base = ["--config", str(home / "config" / "uqai.toml")]
+    assert run(*base, "shadow") == 0
+    text = capsys.readouterr().out
+    assert "Idees enregistrees : 0" in text and "Aucun reglage" in text
+    from uqai.data.db import Database
+    db = Database(home / "var" / "uqai.db")
+    assert db.one("SELECT COUNT(*) AS n FROM shadow_outcomes")["n"] == 0          # reading creates nothing
+    db.close()
