@@ -136,7 +136,86 @@ export async function discoverProspects(db: Db, analyses: OpportunityAnalysis[],
  * une page de l'annuaire public par couple, chaque couple repris au plus tous les 90 jours.
  * Les adresses e-mail sont ensuite cherchées par l'enrichissement habituel (site officiel uniquement).
  */
+type Ref = Awaited<ReturnType<typeof loadReferentials>>;
+
+/** Enregistre les entreprises trouvées dans l'annuaire public (sans doublon par SIREN) ; renvoie le nombre de nouvelles. */
+async function saveDiscovered(db: Db, companies: Awaited<ReturnType<typeof discoverCompanies>>["companies"], ref: Ref) {
+  const rows = companies.map((c) => ({
+    name: c.name,
+    siren: c.siren,
+    siret: c.siret,
+    naf_code: c.naf_code,
+    city: c.city,
+    postal_code: c.postal_code,
+    department_code: c.department_code,
+    region: ref.department(c.department_code)?.region ?? null,
+    size_range: c.size_range,
+    is_individual_entrepreneur: c.is_individual_entrepreneur,
+    alt_names: c.alt_names,
+    alt_names_checked_at: new Date().toISOString(),
+    intervention_zone: "REGIONAL",
+    source: DISCOVERY_SOURCE,
+    source_ref: c.source_ref,
+  }));
+  if (!rows.length) return 0;
+  const { data, error } = await db.from("outreach_prospects").upsert(rows, { onConflict: "siren", ignoreDuplicates: true }).select("id");
+  if (error) throw error;
+  return data?.length ?? 0;
+}
+
 export async function discoverBroad(db: Db, deadline: number, maxCalls = 60) {
+  // Métiers et départements visés par les campagnes de visibilité en cours : toutes les pages de l'annuaire
+  // (pas seulement les 25 premières entreprises), revues tous les 30 jours, avant la collecte large.
+  const deep = await discoverCampaignTargets(db, deadline, Math.ceil(maxCalls / 2)).catch((e) => (logServerError("campaign discovery", e), { calls: 0, added: 0, errors: 1 }));
+  const broad = await discoverAllPairs(db, deadline, Math.max(0, maxCalls - deep.calls));
+  return { calls: deep.calls + broad.calls, added: deep.added + broad.added, errors: deep.errors + broad.errors, campagnes: deep };
+}
+
+/** Clé de suivi des passages « toutes les pages » (distincte de la collecte large, même table). */
+const DEEP_SUFFIX = "#toutes-pages";
+
+async function discoverCampaignTargets(db: Db, deadline: number, maxCalls: number) {
+  const { data: boosts } = await db.from("visibility_boosts").select("targeting, company:companies(postal_code)").eq("target", "COMPANY").eq("status", "ACTIVE");
+  const pairs = new Set<string>();
+  for (const b of boosts ?? []) {
+    const t = (b.targeting ?? {}) as { nafs?: string[]; departments?: string[] };
+    const company = (Array.isArray(b.company) ? b.company[0] : b.company) as { postal_code?: string | null } | null;
+    const home = company?.postal_code ? (company.postal_code.startsWith("97") ? company.postal_code.slice(0, 3) : company.postal_code.slice(0, 2)) : null;
+    const depts = t.departments?.length ? t.departments : home ? [home] : [];
+    for (const n of t.nafs ?? []) for (const d of depts) if (/^\d{2}\.\d{2}[A-Z]$/.test(n)) pairs.add(`${n}|${d}`);
+  }
+  const result = { calls: 0, added: 0, errors: 0, paires: pairs.size };
+  if (!pairs.size) return result;
+  const since = new Date(Date.now() - 30 * DAY).toISOString();
+  const { data: runs } = await db.from("outreach_discovery_runs").select("naf_code, department_code").like("naf_code", `%${DEEP_SUFFIX}`).is("error", null).gte("ran_at", since);
+  const fresh = new Set((runs ?? []).map((r) => `${r.naf_code.replace(DEEP_SUFFIX, "")}|${r.department_code}`));
+  const ref = await loadReferentials(db);
+  for (const key of [...pairs].filter((k) => !fresh.has(k))) {
+    const [naf, dept] = key.split("|");
+    let page = 1;
+    let total = 1;
+    let fetched = 0;
+    try {
+      do {
+        if (result.calls >= maxCalls || Date.now() > deadline) return result;
+        result.calls++;
+        const { companies, totalPages } = await discoverCompanies(naf, dept, { page });
+        total = Math.min(totalPages, 40);
+        fetched += companies.length;
+        result.added += await saveDiscovered(db, companies, ref);
+        page++;
+        await new Promise((r) => setTimeout(r, 200));
+      } while (page <= total);
+      await db.from("outreach_discovery_runs").upsert({ naf_code: naf + DEEP_SUFFIX, department_code: dept, fetched, error: null, ran_at: new Date().toISOString() }, { onConflict: "naf_code,department_code" });
+    } catch (e) {
+      result.errors++;
+      if (e instanceof Error && /429/.test(e.message)) break;
+    }
+  }
+  return result;
+}
+
+async function discoverAllPairs(db: Db, deadline: number, maxCalls: number) {
   const { data: depts } = await db.from("departments").select("code").order("code");
   const nafs = [...new Set(Object.values(SECTOR_PROFILES).flatMap((p) => p.naf))];
   const pairs: [string, string][] = [];
@@ -160,28 +239,8 @@ async function runDiscoveryPairs(db: Db, pairs: [string, string][], deadline: nu
     result.calls++;
     try {
       const { companies } = await discoverCompanies(naf, dept);
-      const rows = companies.map((c) => ({
-        name: c.name,
-        siren: c.siren,
-        siret: c.siret,
-        naf_code: c.naf_code,
-        city: c.city,
-        postal_code: c.postal_code,
-        department_code: c.department_code,
-        region: ref.department(c.department_code)?.region ?? null,
-        size_range: c.size_range,
-        is_individual_entrepreneur: c.is_individual_entrepreneur,
-        alt_names: c.alt_names,
-        alt_names_checked_at: new Date().toISOString(),
-        intervention_zone: "REGIONAL",
-        source: DISCOVERY_SOURCE,
-        source_ref: c.source_ref,
-      }));
-      if (rows.length) {
-        const { data, error } = await db.from("outreach_prospects").upsert(rows, { onConflict: "siren", ignoreDuplicates: true }).select("id");
-        if (error) throw error;
-        result.added += data?.length ?? 0;
-      }
+      const rows = companies;
+      result.added += await saveDiscovered(db, companies, ref);
       await db.from("outreach_discovery_runs").upsert({ naf_code: naf, department_code: dept, fetched: rows.length, error: null, ran_at: new Date().toISOString() }, { onConflict: "naf_code,department_code" });
     } catch (e) {
       result.errors++;
