@@ -405,7 +405,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
   // Offre externe (appel d'offres BOAMP, TED…) : l'essentiel en un coup d'œil et un seul bouton,
   // « En savoir plus », qui ouvre la fiche de candidature (conditions, pièces, dépôt et annonce officielle).
   if (external) {
-    const guided = isOpen && !o.is_demo;
+    // Projet à venir (avis de pré-information) : pas encore d'appel d'offres, donc rien à déposer.
+    const upcoming = ((o.keywords as string[] | null) ?? []).includes("projet à venir");
+    const guided = isOpen && !o.is_demo && !upcoming;
     // Fiche synthèse rédigée : sa phrase « ce que veut l'acheteur ». Sinon, phrase claire tirée de l'avis
     // (le résumé de collecte « Acheteur — Marché de services » ne disait rien du besoin), et la fiche est
     // préparée en arrière-plan pour les membres connectés, pour les visites suivantes.
@@ -626,6 +628,12 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                   </>
                 ) : source?.original_url ? (
                   <>
+                    {upcoming && (
+                      <p className="mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="upcoming-project">
+                        <strong>Projet à venir :</strong> l&apos;appel d&apos;offres n&apos;est pas encore publié, il n&apos;y a donc rien à déposer pour l&apos;instant.
+                        Ajoutez-le à vos favoris ou créez une alerte : vous serez prévenu dès sa publication.
+                      </p>
+                    )}
                     <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className={buttonClasses({ full: true, size: "lg" })}>
                       Consulter l&apos;opportunité originale <ExternalLink className="size-4" aria-hidden />
                     </a>
@@ -743,6 +751,12 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                   </>
                 ) : source?.original_url ? (
                   <>
+                    {upcoming && (
+                      <p className="mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="upcoming-project">
+                        <strong>Projet à venir :</strong> l&apos;appel d&apos;offres n&apos;est pas encore publié, il n&apos;y a donc rien à déposer pour l&apos;instant.
+                        Ajoutez-le à vos favoris ou créez une alerte : vous serez prévenu dès sa publication.
+                      </p>
+                    )}
                     <a href={`/go/${o.id}`} target="_blank" rel="noopener noreferrer nofollow" className={buttonClasses({ full: true, size: "lg" })}>
                       Consulter l&apos;opportunité originale <ExternalLink className="size-4" aria-hidden />
                     </a>
