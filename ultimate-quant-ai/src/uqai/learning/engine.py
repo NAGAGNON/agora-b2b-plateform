@@ -21,9 +21,11 @@ from ..config import Config
 from ..data.db import Database
 from ..strategies.library import build_strategies
 from ..types import Instrument
-from .ledger import ALPHA, MAX_STEPS_FROM_DEFAULT, STEP, HypothesisLedger, fingerprint, steps_from_default
+from .ledger import ALPHA, MAX_FORWARD_LOOKS, MAX_STEPS_FROM_DEFAULT, STEP, HypothesisLedger, fingerprint, steps_from_default
 from .registry import ForbiddenChange, Registry, guard_payload, tunable_params
 from .review import ERROR_KINDS, POST_BARS, TradeReview, after_exit, review_trade, window_ms
+from .stats import DAY_MS, block_length_ms, decide, paired_block_test, prepare
+from .watch import recent_events
 
 LAST_REVIEWED = "learning.last_trade_id"
 PENDING_REVIEWS = "learning.pending_reviews"                           # ids of trades whose post-exit window is not complete yet (persisted: a restart loses none)
@@ -163,11 +165,39 @@ class LearningEngine:
                                                                           (sid, json.dumps(body, sort_keys=True)))):
                 continue
             status = "proposed" if change else "observation"          # no tunable parameter addresses it: record, do not pretend
+            gen = self._own_generation(sid, kind, self.clock())
             hid = self.db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,?,?,?,?,?,?,?)",
-                                  (self.clock(), "own_trades", sid, statement, json.dumps(body, sort_keys=True), status, "{}", self.clock()))
+                                  (self.clock(), "own_trades", sid, statement, json.dumps(body, sort_keys=True), status,
+                                   json.dumps({"generation": gen}) if gen else "{}", self.clock()))
             self.ledger.register(fp, sid, body, kind, hid, status)
             ids.append(hid)
         return ids
+
+    def _own_generation(self, sid: str, kind: str, upto_ts: int) -> dict[str, int] | None:
+        """The period the hypothesis was GENERATED from: from the first entry to the last exit of the trades that carried this error (all the strategy's trades
+        when the kind is unknown), up to the moment the hypothesis was written. Nothing inside it may be used to judge the hypothesis."""
+        if kind and kind not in ("unknown", "external"):
+            row = self.db.one("SELECT MIN(t.entry_ts) a, MAX(t.exit_ts) b FROM errors_log e JOIN trades t ON t.id=e.trade_id WHERE e.strategy=? AND e.kind=? AND t.exit_ts<=?",
+                              (sid, kind, upto_ts))
+        else:
+            row = self.db.one("SELECT MIN(entry_ts) a, MAX(exit_ts) b FROM trades WHERE strategy=? AND exit_ts<=?", (sid, upto_ts))
+        if not row or row["a"] is None or row["b"] is None:
+            return None
+        return {"from": int(row["a"]), "to": int(row["b"])}
+
+    def _generation_of(self, h: Mapping[str, Any], fp: str) -> dict[str, int] | None:
+        """Generation window of a stored hypothesis: the one written when it was proposed; for older rows, rebuilt from the same trades. External ideas come
+        from data the robot never saw: no window."""
+        try:
+            g = (json.loads(h.get("result") or "{}") or {}).get("generation")
+        except ValueError:
+            g = None
+        if g:
+            return {"from": int(g["from"]), "to": int(g["to"])}
+        if str(h.get("source") or "").startswith("external"):
+            return None
+        row = self.ledger.get(fp)
+        return self._own_generation(str(h["strategy"]), str(row["kind"]) if row else "", int(h["created_ts"]))
 
     # ------------------------------------------------------------------ 3. external ideas (other traders): data in, hypotheses out
     def import_external(self, path: str | Path, source: str | None = None) -> list[int]:
@@ -208,6 +238,20 @@ class LearningEngine:
         over.setdefault(sid, {}).update(change)
         return dataclasses.replace(self.cfg, strategies=over)
 
+    @staticmethod
+    def _validation_slice(base: pd.DataFrame, var: pd.DataFrame, gen: dict[str, int] | None) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Keep only ideas that were NOT used to build the hypothesis.
+        * With a generation window (the trades whose errors suggested it): every idea whose life [ts, end_ts] touches that window, padded by one block on each
+          side (so that nothing that grew out of it leaks in), is removed. Older AND newer data both remain: they are unseen by the generator.
+        * Without one (an external idea, or no trade behind it): the historical rule, the first 60% of the period is ignored."""
+        if gen is not None:
+            pad = block_length_ms(base, var)
+            lo, hi = int(gen["from"]) - pad, int(gen["to"]) + pad
+            keep = lambda f: f[(f["end_ts"] < lo) | (f["ts"] > hi)].reset_index(drop=True)                  # noqa: E731
+            return keep(base), keep(var)
+        split = int(base["ts"].min() + 0.6 * (base["ts"].max() - base["ts"].min()))
+        return base[base["ts"] >= split].reset_index(drop=True), var[var["ts"] >= split].reset_index(drop=True)
+
     def test_hypothesis(self, hid: int, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], discovery_frac: float = 0.6, min_n: int = 20) -> dict[str, Any]:
         h = self.db.one("SELECT * FROM hypotheses WHERE id=?", (hid,))
         if h is None:
@@ -222,32 +266,30 @@ class LearningEngine:
             self.ledger.register(fp, sid, change, "unknown", hid, "testing")
         self.ledger.set_status(fp, "testing")
         self.db.execute("UPDATE hypotheses SET status='testing', updated_ts=? WHERE id=?", (self.clock(), hid))
-        alpha, family = self.ledger.next_alpha()                              # the bar rises with the number of tests already run in the last 30 days
+        alpha, family = self.ledger.next_alpha(fp=fp, phase="holdout")       # the bar rises with the distinct hypotheses tested in 30 days AND with the looks already taken at this one
         base = self._signals(self.cfg, instruments, candles, sid)
         var = self._signals(self._with(sid, change), instruments, candles, sid)
-        res: dict[str, Any] = {"change": change, "n_base_total": len(base), "n_var_total": len(var)}
+        gen = self._generation_of(h, fp)
+        res: dict[str, Any] = {"change": change, "n_base_total": len(base), "n_var_total": len(var), "generation": gen}
         if len(base) == 0 or len(var) == 0:
             res.update(verdict="rejected", reason="one of the variants produced no ideas")
         else:
-            split = int(base["ts"].min() + discovery_frac * (base["ts"].max() - base["ts"].min()))          # the first part is where the errors were seen: do not judge on it
-            b, v = base[base["ts"] >= split]["r_net"].to_numpy(float), var[var["ts"] >= split]["r_net"].to_numpy(float)
-            res.update(split_ts=split, n_base=len(b), n_var=len(v), mean_base=float(b.mean()) if len(b) else None, mean_var=float(v.mean()) if len(v) else None)
-            if len(b) < min_n or len(v) < min_n:
-                res.update(verdict="inconclusive", reason=f"fewer than {min_n} validation ideas ({len(b)} baseline / {len(v)} variant): not enough evidence either way")
-            else:
-                diff, lo, pp = _boot_diff(b, v, alpha=alpha)
-                res.update(diff_r=diff, diff_lo95=lo, p_better=pp, alpha=alpha, family=family)
-                if lo > 0 and float(v.mean()) > 0:
-                    res["verdict"] = "accepted"
-                else:
-                    res.update(verdict="rejected", reason="not shown to beat the baseline net of costs on unseen data" if float(v.mean()) > 0 else "still negative after costs")
+            b, v = self._validation_slice(prepare(base), prepare(var), gen)
+            res.update(n_base=len(b), n_var=len(v), mean_base=float(b["r_net"].mean()) if len(b) else None, mean_var=float(v["r_net"].mean()) if len(v) else None)
+            stats = paired_block_test(b, v, alpha)
+            verdict, reason = decide(stats, min_n)
+            res.update({k: stats.get(k) for k in ("n_blocks", "blocks_with_ideas", "block_ms", "diff_per_block", "diff_lo", "p_better", "windows", "windows_testable", "windows_all_positive",
+                                                  "per_asset_diff_r", "assets", "asset_robust", "stress", "stress_diff_r", "stress_mean_challenger", "stress_positive", "data_end_ts") if k in stats})
+            res.update(diff_r=stats.get("diff_per_idea"), diff_lo95=stats.get("diff_lo"), alpha=alpha, family=family, look=self.ledger.looks(fp, "holdout") + 1, verdict=verdict, reason=reason,
+                       method="paired time-block bootstrap + Student-t, successive windows, leave-one-asset-out, cost stress")
         status = {"accepted": "accepted_challenger", "rejected": "rejected", "inconclusive": "proposed"}[res["verdict"]]
-        inferred = "alpha" in res
+        inferred = res["verdict"] in ("accepted", "rejected") and res.get("diff_lo") is not None          # a look is spent only when an interval decided something
         self.ledger.record_test(fp, hid, "holdout", res["verdict"], alpha if inferred else None, family if inferred else None)
         if res["verdict"] == "accepted":
             merged = {**self.cfg.strategies.get(sid, {}), **change}
             res["registry_id"] = self.registry.register("strategy_params", sid, merged, {**{k: res[k] for k in ("diff_r", "diff_lo95", "p_better", "n_base", "n_var")},
-                                                                                        "fingerprint": fp, "hypothesis_id": hid, "alpha": alpha}, status="challenger",
+                                                                                        "fingerprint": fp, "hypothesis_id": hid, "alpha": alpha,
+                                                                                        "selection_data_end": res.get("data_end_ts") or self.clock()}, status="challenger",
                                                         note=h["statement"][:200], allowed=self.allowed)
             self.ledger.set_status(fp, "accepted_challenger")
         elif res["verdict"] == "rejected":
@@ -271,36 +313,47 @@ class LearningEngine:
         row = self.registry.get(rid)
         if row["status"] != "challenger" or row["kind"] != "strategy_params":
             raise ValueError("forward test applies to strategy-parameter challengers")
-        sid, since = row["name"], int(row["created_ts"])
+        sid = row["name"]
+        metrics = row.get("metrics") or {}
+        fp, hid = str(metrics.get("fingerprint") or f"registry:{rid}"), metrics.get("hypothesis_id")
+        # FINAL validation = data that did not exist when the challenger was chosen: it starts after the challenger was created AND after the last data the selection saw
+        since = max(int(row["created_ts"]), int(metrics.get("selection_data_end") or 0))
         champ = self.registry.current("strategy_params", sid, "paper")
         base_cfg = dataclasses.replace(self.cfg, strategies={**self.cfg.strategies, sid: {**self.cfg.strategies.get(sid, {}), **(champ["payload"] if champ else {})}})
         chal_cfg = dataclasses.replace(self.cfg, strategies={**self.cfg.strategies, sid: {**self.cfg.strategies.get(sid, {}), **row["payload"]}})
-        b = self._signals(base_cfg, instruments, candles, sid, start_ms=since)["r_net"].to_numpy(float)
-        c = self._signals(chal_cfg, instruments, candles, sid, start_ms=since)["r_net"].to_numpy(float)
+        b = prepare(self._signals(base_cfg, instruments, candles, sid, start_ms=since))
+        c = prepare(self._signals(chal_cfg, instruments, candles, sid, start_ms=since))
+        b, c = b[b["ts"] >= since].reset_index(drop=True), c[c["ts"] >= since].reset_index(drop=True)      # nothing from the selection period can slip in
         res: dict[str, Any] = {"since": since, "n_champion": len(b), "n_challenger": len(c)}
         if len(b) < min_n or len(c) < min_n:
             res.update(verdict="wait", reason=f"{len(b)}/{len(c)} ideas since the challenger was created; need {min_n} each")
             return res
-        metrics = row.get("metrics") or {}
-        fp, hid = str(metrics.get("fingerprint") or f"registry:{rid}"), metrics.get("hypothesis_id")
-        alpha, family = self.ledger.next_alpha()                              # the forward look is a test like the first one: same correction for the same family
-        diff, lo, pp = _boot_diff(b, c, alpha=alpha)
-        res.update(diff_r=diff, diff_lo95=lo, p_better=pp, mean_challenger=float(c.mean()), alpha=alpha, family=family)
-        if lo > 0 and float(c.mean()) > 0:
+        alpha, family = self.ledger.next_alpha(fp=fp, phase="forward")         # same family correction as the first test, and each further look at THIS challenger spends less
+        look = self.ledger.looks(fp, "forward") + 1
+        stats = paired_block_test(b, c, alpha)
+        verdict, why = decide(stats, min_n)
+        res.update(diff_r=stats.get("diff_per_idea"), diff_lo95=stats.get("diff_lo"), p_better=stats.get("p_better"), mean_challenger=stats.get("mean_challenger"),
+                   alpha=alpha, family=family, look=look, windows_testable=stats.get("windows_testable"), blocks_with_ideas=stats.get("blocks_with_ideas"),
+                   stress_positive=stats.get("stress_positive"), asset_robust=stats.get("asset_robust"), missing=stats["missing"], reason=why)
+        inferred = not stats["missing"] and stats.get("diff_lo") is not None
+        if verdict == "accepted":
             res["verdict"] = "promoted_to_paper"
             self.registry.promote_to_paper(rid, res)
-        elif diff < 0 and pp < 0.1:
+        elif inferred and float(stats["diff_per_idea"]) < 0 and float(stats["p_better"]) < 0.1:
             res["verdict"] = "rejected"
             self.registry.set_status(rid, "rejected", "worse than the champion in forward test")
+        elif inferred and look >= MAX_FORWARD_LOOKS:
+            res.update(verdict="rejected", reason=f"{look} forward looks without a demonstrable improvement: the challenger is withdrawn")
+            self.registry.set_status(rid, "rejected", res["reason"])
         else:
             res["verdict"] = "wait"
-        self.ledger.record_test(fp, int(hid) if hid else None, "forward", res["verdict"], alpha, family)
+        self.ledger.record_test(fp, int(hid) if hid else None, "forward", res["verdict"], alpha if inferred else None, family if inferred else None)
         if res["verdict"] == "promoted_to_paper":
             self.ledger.close(fp, "adopted", f"registry {rid}")               # adopted: the same change is not proposed again for the explicit delay
             if hid:
                 self.db.execute("UPDATE hypotheses SET status='adopted', updated_ts=? WHERE id=?", (self.clock(), int(hid)))
         elif res["verdict"] == "rejected":
-            self.ledger.close(fp, "rejected", "worse than the champion in forward test")
+            self.ledger.close(fp, "rejected", str(res.get("reason") or "worse than the champion in forward test")[:200])
             if hid:
                 self.db.execute("UPDATE hypotheses SET status='rejected', updated_ts=? WHERE id=?", (self.clock(), int(hid)))
         return res
@@ -319,5 +372,5 @@ class LearningEngine:
     def summary(self) -> dict[str, Any]:
         hyp = Counter(r["status"] for r in self.db.query("SELECT status FROM hypotheses"))
         errs = {r["kind"]: r["n"] for r in self.db.query("SELECT kind, COUNT(*) n FROM errors_log GROUP BY kind ORDER BY n DESC")}
-        return {"hypotheses": dict(hyp), "ledger": self.ledger.summary(), "errors": errs, "registry": self.registry.history()[-20:], "recurring": self.recurring_errors(),
+        return {"hypotheses": dict(hyp), "ledger": self.ledger.summary(), "events": recent_events(self.db, 30), "errors": errs, "registry": self.registry.history()[-20:], "recurring": self.recurring_errors(),
                 "tunable": {k: sorted(v) for k, v in self.allowed.items() if len(v) > 1 or True}}

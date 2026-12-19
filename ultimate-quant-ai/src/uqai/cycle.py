@@ -27,6 +27,7 @@ from .decision import DecisionContext, DecisionEngine
 from .exchanges.base import ExchangeAdapter
 from .execution.engine import ExecutionEngine
 from .journal import Journal
+from .learning.watch import log_event
 from .shadow import ShadowLearner
 from .portfolio import ClosedTrade, Portfolio, correlated_open, correlation_matrix
 from .ranking import OpportunityRanker, RankedOpportunity
@@ -308,8 +309,12 @@ class TradingCycle:
         # ---- 8. slow loops
         if now - self._review_ts >= 3_600_000:
             self._review_ts = now
-            for t in self.allocator.review(now):
+            evidence = {sid: self.shadow.evidence(sid, self.allocator.rec[sid].suspended_ts, now) for sid in self.allocator.suspended_from_probation()}
+            for t in self.allocator.review(now, shadow_evidence=evidence):
                 self.db.audit("allocator", "transition", {"strategy": t.strategy, "from": t.old.value, "to": t.new.value, "reason": t.reason})
+                if t.reason.startswith("probation "):                        # suspension / resumption of a probation strategy: also in the learning journal
+                    log_event(self.db, now, "strategy_suspended" if t.new.value == "SUSPENDED" else "strategy_reactivated", t.strategy,
+                              "warn" if t.new.value == "SUSPENDED" else "info", {"from": t.old.value, "to": t.new.value, "reason": t.reason, "metrics": t.metrics})
         if self.persist:
             self.db.kv_set("decision_state", self.decision.state())
             if now - self._shadow_pub >= 600_000:

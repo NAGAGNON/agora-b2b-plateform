@@ -213,9 +213,17 @@ def create_app(cfg: Config, cfg_path: str | None = None, db: Database | None = N
     async def strategies(_: str = A):
         return (db.kv_get("runtime.view") or {}).get("strategies", [])
 
+    def _safe(sql: str) -> list[dict[str, Any]]:
+        try:
+            return db.query(sql)
+        except Exception:                                    # noqa: BLE001 - a table the robot has not created yet (older database): empty, not an error
+            return []
+
     @app.get("/api/learning")
     async def learning(_: str = A):
-        return {"registry": db.query("SELECT id, kind, name, version, status, created_ts, note, metrics FROM registry ORDER BY id DESC LIMIT 60"),
+        return {"events": _safe("SELECT ts, kind, subject, severity, detail FROM learning_events ORDER BY id DESC LIMIT 60"),
+                "ledger": _safe("SELECT strategy, change, kind, status, n_proposed, n_tests, n_inconclusive, last_tested_ts, closed_ts, retest_after_ts, note FROM hypothesis_ledger ORDER BY first_ts DESC LIMIT 40"),
+                "registry": db.query("SELECT id, kind, name, version, status, created_ts, note, metrics FROM registry ORDER BY id DESC LIMIT 60"),
                 "hypotheses": db.query("SELECT * FROM hypotheses ORDER BY id DESC LIMIT 40"),
                 "errors": db.query("SELECT kind, COUNT(*) n FROM errors_log GROUP BY kind ORDER BY n DESC"),
                 "recent_errors": db.query("SELECT * FROM errors_log ORDER BY id DESC LIMIT 30"),

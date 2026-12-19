@@ -17,6 +17,7 @@ import pandas as pd
 from .data.db import Database
 from .outcomes import triple_barrier
 from .timeframes import index_ms, tf_ms
+from .learning.stats import MIN_BLOCKS, MIN_WINDOW_IDEAS, MIN_WINDOWS_TESTABLE, N_WINDOWS, block_lower_mean
 from .types import Action, Decision, Signal
 
 MIN_N = 30                     # fewer judged ideas than this: no conclusion is drawn
@@ -123,6 +124,40 @@ class ShadowLearner:
                 "by_category": grp("category", [r for r in judged if not r["taken"]]),
                 "by_strategy": grp("strategy", judged),
                 "note": "Descriptif : un resultat n'est pas une preuve. Aucun reglage n'est modifie automatiquement ; une piste doit passer la validation hors echantillon."}
+
+    def evidence(self, strategy: str, since_ts: int, now_ms: int, alpha: float = 0.025, min_days: int = 14) -> dict[str, Any]:
+        """Do the virtual ideas of `strategy`, judged AFTER `since_ts` (a suspension), justify putting it back on probation? Deliberately demanding, because virtual
+        results are not trades: enough judged ideas (MIN_N), spread over `min_days` days and MIN_BLOCKS distinct days, a positive mean net R whose cautious
+        lower bound (whole-day blocks) is above zero, and a positive mean in every one of N_WINDOWS consecutive windows that holds enough ideas (at least two
+        must). Anything less returns ok=False with the unmet conditions listed. The result only ever allows a return to PROBATION (paper, small risk)."""
+        rows = self.db.query("SELECT ts, r_net FROM shadow_outcomes WHERE strategy=? AND resolved=1 AND filled=1 AND r_net IS NOT NULL AND ts>=? ORDER BY ts", (strategy, int(since_ts)))
+        ts = np.array([int(r["ts"]) for r in rows], np.int64)
+        r = np.array([float(x["r_net"]) for x in rows])
+        out: dict[str, Any] = {"ok": False, "n": len(rows), "reasons": []}
+        if len(rows) < MIN_N:
+            out["reasons"].append(f"{len(rows)}/{MIN_N} virtual ideas judged since the suspension")
+            return out
+        span_days = (int(ts.max()) - int(ts.min())) / 86_400_000
+        st = block_lower_mean(r, ts, alpha)
+        out.update(mean=st["mean"], lo=st["lo"], blocks=st["blocks"], span_days=round(span_days, 1))
+        if span_days < min_days:
+            out["reasons"].append(f"only {span_days:.1f} days of ideas (need {min_days})")
+        if st["blocks"] < MIN_BLOCKS:
+            out["reasons"].append(f"ideas on {st['blocks']} distinct days (need {MIN_BLOCKS})")
+        if not (st["lo"] is not None and st["lo"] > 0):
+            out["reasons"].append(f"lower bound {st['lo']:+.3f} R is not above zero")
+        edges = np.linspace(int(ts.min()), int(ts.max()) + 1, N_WINDOWS + 1)
+        wins = []
+        for w in range(N_WINDOWS):
+            m = (ts >= edges[w]) & (ts < edges[w + 1])
+            wins.append({"n": int(m.sum()), "mean": float(r[m].mean()) if m.any() else None, "testable": int(m.sum()) >= MIN_WINDOW_IDEAS})
+        out["windows"] = wins
+        testable = [w for w in wins if w["testable"]]
+        if len(testable) < MIN_WINDOWS_TESTABLE or any(w["mean"] <= 0 for w in testable):
+            out["reasons"].append("not positive in every successive window (or too few windows hold enough ideas)")
+        out["ok"] = not out["reasons"]
+        out["summary"] = f"{len(rows)} virtual ideas over {span_days:.0f} days average {st['mean']:+.2f}R net of costs (lower bound {st['lo']:+.2f}R), positive in every window"
+        return out
 
     def publish(self, now_ms: int) -> None:
         self.db.kv_set("shadow_summary", {"ts": now_ms, **self.summary()})

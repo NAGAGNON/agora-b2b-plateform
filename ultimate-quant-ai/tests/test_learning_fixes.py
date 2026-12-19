@@ -12,6 +12,7 @@ import dataclasses
 import json
 
 import numpy as np
+from tests.learning_fakes import ideas, start_of
 import pandas as pd
 import pytest
 
@@ -281,12 +282,12 @@ def _tight_engine(now):
     return db, eng
 
 
-def _fake_by(eng, key, base_mean, var_mean, n=60, seed=0):
+def _fake_by(eng, key, base_mean, var_mean, n=150, seed=0):
     rng = np.random.default_rng(seed)
 
     def f(cfg, instruments, candles, sid, start_ms=None):
         mean = var_mean if cfg.strategies.get(sid, {}).get(key) else base_mean
-        return pd.DataFrame({"ts": np.arange(n) * HOUR + T0, "r_net": rng.normal(mean, 0.6, n)})
+        return ideas(n, mean, rng, start_of(start_ms, T0))
     eng._signals = f
 
 
@@ -424,8 +425,8 @@ def _accept_with_family(prior_tests):
 def test_the_same_evidence_is_accepted_alone_and_refused_in_a_large_family_of_tests():
     alone = _accept_with_family(0)
     crowded = _accept_with_family(25)
-    assert alone["verdict"] == "accepted" and alone["family"] == 1 and alone["alpha"] == pytest.approx(L.ALPHA)
-    assert crowded["verdict"] == "rejected" and crowded["family"] == L.MAX_FAMILY and crowded["alpha"] == pytest.approx(L.ALPHA / L.MAX_FAMILY)
+    assert alone["verdict"] == "accepted" and alone["family"] == 1 and alone["alpha"] == pytest.approx(L.look_alpha(L.ALPHA, 1))
+    assert crowded["verdict"] == "rejected" and crowded["family"] == L.MAX_FAMILY and crowded["alpha"] == pytest.approx(L.look_alpha(L.ALPHA / L.MAX_FAMILY, 1))
 
 
 def test_old_tests_and_looks_without_an_inference_do_not_count_in_the_family():
@@ -444,7 +445,7 @@ def test_the_forward_look_is_corrected_for_the_same_family():
     rid = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.0}, status="challenger", allowed=eng.allowed)
     _fake_by(eng, "stop_atr", 0.0, 0.15)
     out = eng.forward_test(rid, {}, {}, min_n=30)
-    assert out["alpha"] == pytest.approx(L.ALPHA / L.MAX_FAMILY) and out["verdict"] == "wait"
+    assert out["alpha"] == pytest.approx(L.look_alpha(L.ALPHA / L.MAX_FAMILY, 1)) and out["verdict"] == "wait"
 
 
 def test_audit_scenario_an_adopted_change_is_recorded_and_a_rollback_closes_it():
@@ -498,7 +499,7 @@ def test_the_ledger_is_permanent_and_survives_a_restart(tmp_path):
     assert db2.one("SELECT status, n_tests FROM hypothesis_ledger")["status"] == "rejected" and eng2.ledger.family_size(now[0]) == 1
     eng2.review_new_trades()
     assert eng2.propose() == []                                                  # still refused after the restart
-    assert eng2.summary()["ledger"]["tests_in_window"] == 1
+    assert eng2.summary()["ledger"]["hypotheses_tested_in_window"] == 1
 
 
 # ================================================================================================ nothing was loosened

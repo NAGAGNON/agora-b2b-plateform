@@ -22,12 +22,14 @@ from collections.abc import Callable
 from typing import Any
 
 from ..data.db import Database
+from .stats import look_alpha
 
 DAY_MS = 86_400_000
 ALPHA = 0.025                              # one-sided level of the original test (lower bound of a 95% interval); with a family of one test nothing changes
 FAMILY_WINDOW_MS = 30 * DAY_MS             # tests older than this no longer count in the family
 MAX_FAMILY = 20                            # beyond this the bar stays at ALPHA / 20 (still stricter than before); keeps the bootstrap computable
 INCONCLUSIVE_BACKOFF_MS = DAY_MS           # a hypothesis without enough evidence is looked at again no sooner than this
+MAX_FORWARD_LOOKS = 7                      # inference looks at ONE challenger in the forward test; after that it is withdrawn (its error budget is spent)
 MAX_INCONCLUSIVE = 7                       # after this many "not enough evidence" looks it leaves the queue (status "expired", not "rejected")
 REJECT_COOLDOWN_MS = 14 * DAY_MS           # explicit minimum delay before a closed hypothesis may be proposed again ...
 RETRY_MIN_NEW_TRADES = 30                  # ... AND the strategy must have produced this many new trades since (the retry has to be justified by new evidence)
@@ -62,14 +64,27 @@ class HypothesisLedger:
         return int(self.db.one("SELECT COUNT(*) n FROM trades WHERE strategy=?", (strategy,))["n"])
 
     def family_size(self, now: int | None = None) -> int:
-        """Statistical tests that produced an inference in the trailing window."""
+        """DISTINCT hypotheses that produced an inference in the trailing window. Repeated looks at the same hypothesis are not new hypotheses: they are
+        corrected one by one (see `next_alpha`), so that a challenger that simply waits for more data does not raise the bar for every other idea."""
         now = self.clock() if now is None else now
-        return int(self.db.one("SELECT COUNT(*) n FROM hypothesis_tests WHERE ts>=? AND alpha IS NOT NULL", (now - FAMILY_WINDOW_MS,))["n"])
+        return int(self.db.one("SELECT COUNT(DISTINCT fingerprint) n FROM hypothesis_tests WHERE ts>=? AND alpha IS NOT NULL", (now - FAMILY_WINDOW_MS,))["n"])
 
-    def next_alpha(self, now: int | None = None) -> tuple[float, int]:
-        """Level the NEXT test must meet: Bonferroni over the family (the tests already run in the window plus this one), capped at MAX_FAMILY."""
-        m = min(self.family_size(now) + 1, MAX_FAMILY)
-        return ALPHA / m, m
+    def looks(self, fp: str, phase: str) -> int:
+        """Inference looks already taken at this hypothesis in this phase ('holdout' or 'forward'), whatever their age: a retry after a rejection is one more look."""
+        return int(self.db.one("SELECT COUNT(*) n FROM hypothesis_tests WHERE fingerprint=? AND phase=? AND alpha IS NOT NULL", (fp, phase))["n"])
+
+    def next_alpha(self, now: int | None = None, fp: str | None = None, phase: str = "holdout") -> tuple[float, int]:
+        """Level the NEXT test must meet.
+        * family: Bonferroni over the distinct hypotheses tested in the window (this one included), capped at MAX_FAMILY;
+        * with `fp`, repeated looks: the k-th look at the same hypothesis in the same phase gets 1/(k(k+1)) of the family level, so all its looks together
+          spend that level once (no 'look until it passes')."""
+        now = self.clock() if now is None else now
+        seen = fp is not None and self.db.one("SELECT 1 x FROM hypothesis_tests WHERE fingerprint=? AND ts>=? AND alpha IS NOT NULL", (fp, now - FAMILY_WINDOW_MS)) is not None
+        m = min(self.family_size(now) + (0 if seen else 1), MAX_FAMILY)
+        a = ALPHA / m
+        if fp is not None:
+            a = look_alpha(a, self.looks(fp, phase) + 1)
+        return a, m
 
     # ------------------------------------------------------------------ the queue
     def due(self, limit: int, now: int | None = None) -> list[int]:
@@ -170,7 +185,7 @@ class HypothesisLedger:
     def summary(self) -> dict[str, Any]:
         rows = self.db.query("SELECT status, COUNT(*) n FROM hypothesis_ledger GROUP BY status")
         nxt, fam = self.next_alpha()
-        return {"equivalent_hypotheses": {r["status"]: r["n"] for r in rows}, "tests_in_window": self.family_size(), "next_test_level": nxt, "family_if_tested_now": fam,
+        return {"equivalent_hypotheses": {r["status"]: r["n"] for r in rows}, "hypotheses_tested_in_window": self.family_size(), "next_test_level": nxt, "family_if_tested_now": fam,
                 "waiting_for_retry": [{"strategy": r["strategy"], "change": r["change"], "status": r["status"], "retry_not_before": r["retest_after_ts"]}
                                       for r in self.db.query("SELECT strategy, change, status, retest_after_ts FROM hypothesis_ledger WHERE status IN ('rejected','expired','rolled_back','adopted') ORDER BY retest_after_ts LIMIT 20")]}
 

@@ -31,7 +31,7 @@ def test_the_autonomous_learner_exists_in_paper_only():
 def test_a_challenger_that_beats_the_champion_on_unseen_data_is_adopted_without_a_human():
     db, eng = seeded_engine()
     rid = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.0}, status="challenger", allowed=ALLOWED)
-    fake_signals(eng, 0.0, 0.7, n=60)
+    fake_signals(eng, 0.0, 0.7)
     rep = AutoLearner(eng, db, eng.clock).step({}, {})
     assert rep["changed"] == ["trend_following"] and rep["forward"][str(rid)]["verdict"] == "promoted_to_paper"
     assert eng.registry.current("strategy_params", "trend_following", "paper")["id"] == rid
@@ -143,7 +143,7 @@ async def test_the_running_robot_adopts_a_champion_and_reloads_its_strategy_in_p
     rt.learning = LearningEngine(bot.db, bot.cfg, Registry(bot.db, lambda: bot.rd.now), lambda: bot.rd.now)
     await bot.tick(2)
     rid = rt.learning.registry.register("strategy_params", "trend_following", {"stop_atr": 2.0}, status="challenger", allowed=ALLOWED)
-    fake_signals(rt.learning, 0.0, 0.7, n=60)
+    fake_signals(rt.learning, 0.0, 0.7)
     shared = rt.stack.strategies
     assert rt.stack.decision.strategies is shared and rt.stack.cycle.strategies is shared          # one dict: a reload reaches every engine
     before = shared["trend_following"].params["stop_atr"]
@@ -190,16 +190,16 @@ def test_the_robot_wakes_right_after_a_candle_closes_instead_of_up_to_a_minute_l
 def test_a_strategy_changes_its_parameters_at_most_once_a_week():
     db, eng = seeded_engine()
     first = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.0}, status="challenger", allowed=ALLOWED)
-    fake_signals(eng, 0.0, 0.7, n=60)
+    fake_signals(eng, 0.0, 0.7)
     al = AutoLearner(eng, db, eng.clock)
     assert al.step({}, {})["changed"] == ["trend_following"]
     second = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.4}, status="challenger", allowed=ALLOWED, parent=first)
     rep = al.step({}, {})
     assert rep["changed"] == [] and rep["forward"][str(second)]["verdict"] == "cooldown"        # the more you test, the likelier one passes by luck
     import numpy as np
-    import pandas as pd
+    from tests.learning_fakes import ideas, start_of
     rng = np.random.default_rng(1)
-    eng._signals = lambda cfg, ins, c, sid, start_ms=None: pd.DataFrame(                           # the 2.4 variant is clearly better than the current champion
-        {"ts": np.arange(60) * 3_600_000 + T0, "r_net": rng.normal(0.9 if cfg.strategies.get(sid, {}).get("stop_atr") == 2.4 else 0.1, 0.6, 60)})
+    eng._signals = lambda cfg, ins, c, sid, start_ms=None: ideas(                           # the 2.4 variant is clearly better than the current champion
+        150, 0.9 if cfg.strategies.get(sid, {}).get("stop_atr") == 2.4 else 0.1, rng, start_of(start_ms, T0))
     later = AutoLearner(eng, db, lambda: eng.clock() + 8 * 86_400_000)
     assert later.step({}, {})["changed"] == ["trend_following"]                                  # a week on, it may change again

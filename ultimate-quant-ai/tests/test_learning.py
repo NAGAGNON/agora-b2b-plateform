@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 import numpy as np
+from tests.learning_fakes import ideas, start_of
 import pandas as pd
 import pytest
 
@@ -234,25 +235,25 @@ def test_external_ideas_are_data_not_commands(tmp_path):
     assert [s["status"] for s in st] == ["proposed", "rejected", "rejected"] and st[0]["source"] == "external:someone"
 
 
-def fake_signals(eng, base_mean, var_mean, n=60, seed=0):
+def fake_signals(eng, base_mean, var_mean, n=150, seed=0):
     rng = np.random.default_rng(seed)
 
     def f(cfg, instruments, candles, sid, start_ms=None):
         mean = var_mean if cfg.strategies.get(sid, {}).get("stop_atr") else base_mean
-        return pd.DataFrame({"ts": np.arange(n) * 3_600_000 + T0, "r_net": rng.normal(mean, 0.6, n)})
+        return ideas(n, mean, rng, start_of(start_ms, T0))
     eng._signals = f
 
 
 def one_hyp(eng, db, change):
-    return db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (1,'own_trades','trend_following','x',?,'proposed','{}',1)",
-                      (json.dumps(change),))
+    return db.execute("INSERT INTO hypotheses(created_ts, source, strategy, statement, change, status, result, updated_ts) VALUES (?,'own_trades','trend_following','x',?,'proposed','{}',1)",
+                      (T0 + 99 * 3_600_000, json.dumps(change)))               # written "now" (the seeded engine's clock): its trades are the ones it was generated from
 
 
 def test_a_hypothesis_is_accepted_only_if_it_beats_the_baseline_net_of_costs_on_unseen_data():
     db, eng = seeded_engine()
     fake_signals(eng, base_mean=0.0, var_mean=0.6)
     res = eng.test_hypothesis(one_hyp(eng, db, {"stop_atr": 2.0}), {}, {})
-    assert res["verdict"] == "accepted" and res["diff_lo95"] > 0 and res["split_ts"] > T0
+    assert res["verdict"] == "accepted" and res["diff_lo95"] > 0 and res["windows_testable"] >= 2 and res["stress_positive"]
     assert eng.registry.get(res["registry_id"])["status"] == "challenger"                      # a challenger, never straight to a champion
     fake_signals(eng, base_mean=0.0, var_mean=0.02)
     rej = eng.test_hypothesis(one_hyp(eng, db, {"stop_atr": 2.0}), {}, {})
@@ -274,7 +275,7 @@ def test_a_forbidden_change_cannot_even_be_tested():
 def test_forward_test_promotes_to_paper_only_with_enough_new_evidence():
     db, eng = seeded_engine()
     rid = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.0}, status="challenger", allowed=ALLOWED)
-    fake_signals(eng, 0.0, 0.7, n=60)
+    fake_signals(eng, 0.0, 0.7)
     out = eng.forward_test(rid, {}, {})
     assert out["verdict"] == "promoted_to_paper" and eng.registry.get(rid)["status"] == "paper_champion"
     rid2 = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 3.0}, status="challenger", allowed=ALLOWED)

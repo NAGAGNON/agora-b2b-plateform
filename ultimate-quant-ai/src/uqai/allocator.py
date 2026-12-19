@@ -6,6 +6,9 @@ fees, spread, slippage, funding) expressed in R-multiples. Principles:
 * A strategy starts in PROBATION: it may only trade in PAPER, with a small exploratory risk, to collect
   evidence. It becomes VALIDATED only by passing every gate in `ValidationConfig` (out-of-sample trades,
   paper trades, net expectancy, profit factor, bootstrap probability of a positive edge, drawdown).
+* PROBATION strategies are SUSPENDED when their own paper trades prove harmful (see `probation_failure`: the thresholds are the ones that already
+  suspend a VALIDATED strategy, never new ones). A strategy suspended from probation may go back to PROBATION (never to VALIDATED) only on fresh evidence from
+  its virtual ideas (see `ShadowLearner.evidence`), after a minimum delay; every move is a Transition that the cycle journals.
 * VALIDATED strategies are SUSPENDED when a rolling window degrades. Re-validation needs FRESH evidence
   collected after the suspension - old good trades cannot reactivate it.
 * The budget multiplier is capped at 1.0 (the configured base risk). A winning streak never raises risk.
@@ -25,6 +28,7 @@ import pandas as pd
 from .config import ValidationConfig
 from .types import StrategyState
 
+REACTIVATION_MIN_DAYS = 14                 # a strategy suspended from probation waits at least this long before its virtual ideas can bring it back
 SOURCES = ("oos", "paper", "live")        # 'oos' = walk-forward out-of-sample backtest trades; in-sample results never enter here
 
 
@@ -92,6 +96,7 @@ class StrategyRecord:
     suspended_ts: int = 0
     reason: str = "new strategy: collecting evidence"
     missing: list[str] = field(default_factory=list)
+    suspended_from: str = ""                # state value the strategy was in when it was suspended ("probation" / "validated")
 
 
 class StrategyAllocator:
@@ -155,7 +160,33 @@ class StrategyAllocator:
             elif not miss and rec.state is StrategyState.DISABLED and "required data" in rec.reason:
                 self._move(sid, StrategyState.PROBATION, ts, "required data available again: back to probation (evidence kept, validation redone)")
 
-    def review(self, ts: int) -> list[Transition]:
+    def probation_failure(self, sid: str) -> tuple[str, dict[str, Any]] | None:
+        """Why a strategy in PROBATION must be suspended, or None. Judged on ITS OWN closed paper trades since it entered probation, and only with the numbers that
+        already suspend a validated strategy (`ValidationConfig`): nothing new was invented.
+          1. drawdown: the cumulative net R fell by more than `max_drawdown_r` (8 R) from its peak, whatever the number of trades;
+          2. average: at least `min_paper_trades` (30) trades AND an average net R at or below `degrade_expectancy_r` (-0.15 R);
+          3. drift: at least `min_paper_trades` trades, an average below zero AND a Page-Hinkley alarm on the stream (the results turned down, they did not just start low).
+        An average of -0.15 R over 30 trades is NOT statistically significant: suspension is the cautious, reversible direction, and re-entry needs fresh evidence."""
+        rec = self.rec[sid]
+        rs = [t.r_net for t in sorted((t for t in self.trades.get(sid, []) if t.source in ("paper", "live") and t.ts > rec.since_ts), key=lambda t: t.ts)]
+        if not rs:
+            return None
+        pf = compute_perf(rs, self.prior_mean_r, self.prior_n)
+        if pf.max_dd_r > self.vcfg.max_drawdown_r:
+            return f"drawdown {pf.max_dd_r:.1f}R above the {self.vcfg.max_drawdown_r}R limit over {pf.n} paper trades", pf.as_dict()
+        if pf.n >= self.vcfg.min_paper_trades:
+            if pf.mean_r <= self.vcfg.degrade_expectancy_r:
+                return f"{pf.n} paper trades average {pf.mean_r:+.2f}R (suspension level {self.vcfg.degrade_expectancy_r}R)", pf.as_dict()
+            from .learning.drift import concept_drift
+            d = concept_drift(rs)
+            if d["alarm"] and pf.mean_r < 0:
+                return f"{pf.n} paper trades average {pf.mean_r:+.2f}R and their results turned down (Page-Hinkley alarm at trade {d['alarm_index']})", {**pf.as_dict(), "alarm_index": d["alarm_index"]}
+        return None
+
+    def suspended_from_probation(self) -> list[str]:
+        return [sid for sid, r in self.rec.items() if r.state is StrategyState.SUSPENDED and r.suspended_from == StrategyState.PROBATION.value]
+
+    def review(self, ts: int, shadow_evidence: dict[str, dict[str, Any]] | None = None) -> list[Transition]:
         out: list[Transition] = []
         for sid, rec in self.rec.items():
             n0 = len(self.transitions)
@@ -163,6 +194,10 @@ class StrategyAllocator:
                 g = self.gates(sid)
                 if all(ok for ok, _ in g.values()):
                     self._move(sid, StrategyState.VALIDATED, ts, "all validation gates passed", {k: m for k, (_, m) in g.items()})
+                else:
+                    why = self.probation_failure(sid)
+                    if why is not None:
+                        self._move(sid, StrategyState.SUSPENDED, ts, f"probation suspended: {why[0]}", why[1])
             elif rec.state is StrategyState.VALIDATED:
                 recent = self.perf(sid, sources=("paper", "live"), last=self.vcfg.degrade_window)
                 allp = self.perf(sid, sources=SOURCES)
@@ -173,17 +208,21 @@ class StrategyAllocator:
             elif rec.state is StrategyState.SUSPENDED:
                 g = self.gates(sid, since_ts=rec.suspended_ts)           # FRESH evidence only
                 gates_needed = {k: v for k, v in g.items() if k != "oos_trades"}
+                ev = (shadow_evidence or {}).get(sid)
                 if all(ok for ok, _ in gates_needed.values()):
                     self._move(sid, StrategyState.VALIDATED, ts, "re-validated on evidence collected after the suspension", {k: m for k, (_, m) in g.items()})
+                elif (rec.suspended_from == StrategyState.PROBATION.value and ev is not None and ev.get("ok")
+                      and ts - rec.suspended_ts >= REACTIVATION_MIN_DAYS * 86_400_000):
+                    self._move(sid, StrategyState.PROBATION, ts, f"probation resumed: {ev.get('summary', 'virtual ideas positive after costs')} (back to paper probation, never straight to validated)", ev)
             out.extend(self.transitions[n0:])
         return out
 
     def _move(self, sid: str, new: StrategyState, ts: int, reason: str, metrics: dict[str, Any] | None = None) -> None:
         rec = self.rec[sid]
         self.transitions.append(Transition(ts, sid, rec.state, new, reason, metrics or {}))
-        rec.state, rec.since_ts, rec.reason = new, ts, reason
         if new is StrategyState.SUSPENDED:
-            rec.suspended_ts = ts
+            rec.suspended_ts, rec.suspended_from = ts, rec.state.value
+        rec.state, rec.since_ts, rec.reason = new, ts, reason
 
     def force_state(self, sid: str, new: StrategyState, ts: int, reason: str) -> None:
         """Operator override (audited by the caller). Cannot be called by learning/ML code (architecture test)."""
@@ -282,13 +321,13 @@ class StrategyAllocator:
         return rows
 
     def to_dict(self) -> dict[str, Any]:
-        return {"rec": {s: {"state": r.state.value, "since_ts": r.since_ts, "suspended_ts": r.suspended_ts, "reason": r.reason, "missing": r.missing} for s, r in self.rec.items()},
+        return {"rec": {s: {"state": r.state.value, "since_ts": r.since_ts, "suspended_ts": r.suspended_ts, "reason": r.reason, "missing": r.missing, "suspended_from": r.suspended_from} for s, r in self.rec.items()},
                 "trades": {s: [asdict(t) for t in ts_] for s, ts_ in self.trades.items()}}
 
     def load_dict(self, d: dict[str, Any]) -> None:
         for s, r in d.get("rec", {}).items():
             if s in self.rec:
-                self.rec[s] = StrategyRecord(StrategyState(r["state"]), r["since_ts"], r["suspended_ts"], r["reason"], r.get("missing", []))
+                self.rec[s] = StrategyRecord(StrategyState(r["state"]), r["since_ts"], r["suspended_ts"], r["reason"], r.get("missing", []), r.get("suspended_from", ""))
         for s, ts_ in d.get("trades", {}).items():
             if s in self.trades:
                 self.trades[s] = [TradeStat(**t) for t in ts_]

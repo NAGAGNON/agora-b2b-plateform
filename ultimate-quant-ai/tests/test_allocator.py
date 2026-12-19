@@ -56,7 +56,8 @@ def test_negative_edge_never_validates_even_with_many_trades():
     a = alloc()
     a.add_trades(trades("momentum", 60, BAD, "oos") + trades("momentum", 60, BAD, "paper", start=5000))
     a.review(1)
-    assert a.state("momentum") is StrategyState.PROBATION
+    assert a.state("momentum") is not StrategyState.VALIDATED                    # never validated ...
+    assert a.state("momentum") is StrategyState.SUSPENDED and a.rec["momentum"].reason.startswith("probation suspended")   # ... and, with 60 paper trades of the same sign, suspended
 
 
 def test_in_sample_results_are_refused():
