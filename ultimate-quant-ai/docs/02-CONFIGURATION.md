@@ -119,6 +119,11 @@ Toute nouvelle stratégie démarre en **PROBATION** : elle ne trade qu'en paper,
 
 Surcharges par stratégie, par exemple `enabled = false` pour en désactiver une. Seuls les paramètres que la stratégie **déclare** (`default_params`) peuvent être ajustés, y compris par l'apprentissage.
 
+**Désactiver le déclencheur « volatilité extrême » (papier uniquement).** Le mode Défensif se déclenche quand la volatilité médiane (ATR 1 h) des actifs analysés
+dépasse `vol_extreme_pctile` (0,97 par défaut) de ses 200 dernières heures. Mettre `vol_extreme_pctile = 1.01` dans `[adaptive]` supprime ce seul déclencheur :
+les autres protections restent (perte journalière, drawdown, séries de pertes, qualité des données, régimes anormaux, spread et coûts par trade). Cette valeur est
+**refusée** si `live.spot_enabled` ou `live.derivatives_enabled` est activé. Le Défensif protège contre les écarts de prix élargis : le remettre à 0.97 avant tout test réel.
+
 ## Variables d'environnement
 
 | Variable | Usage |

@@ -327,6 +327,8 @@ def load_config(path: str | Path | None = None) -> Config:
         raise ConfigError(f"unknown config sections: {sorted(unknown)}")
     if cfg.adaptive.forced_mode not in ("", "high_opportunity"):
         raise ConfigError('adaptive.forced_mode must be "" or "high_opportunity"')
+    if cfg.adaptive.vol_extreme_pctile > 1.0 and (cfg.live.spot_enabled or cfg.live.derivatives_enabled):
+        raise ConfigError("adaptive.vol_extreme_pctile above 1.0 disables the extreme-volatility protection: it is for PAPER only and cannot be combined with live.spot_enabled / live.derivatives_enabled")
     if cfg.adaptive.forced_mode and (cfg.live.spot_enabled or cfg.live.derivatives_enabled):
         raise ConfigError("adaptive.forced_mode is for PAPER only: it cannot be combined with live.spot_enabled / live.derivatives_enabled")
     cfg.risk.validate()

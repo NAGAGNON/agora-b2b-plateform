@@ -69,3 +69,12 @@ def test_config_rejects_unknown_values_and_any_combination_with_real_orders(tmp_
         load_config(_toml(tmp_path, '[adaptive]\nforced_mode = "high_opportunity"\n[live]\nspot_enabled = true\n'))
     with pytest.raises(ConfigError, match="PAPER only"):
         load_config(_toml(tmp_path, '[adaptive]\nforced_mode = "high_opportunity"\n[live]\nderivatives_enabled = true\n'))
+
+
+def test_disabling_the_volatility_trigger_is_paper_only(tmp_path):
+    cfg = load_config(_toml(tmp_path, "[adaptive]\nvol_extreme_pctile = 1.01\n"))
+    assert cfg.adaptive.vol_extreme_pctile == 1.01                                   # paper: allowed, explicit, journaled as a config value
+    for live in ("spot_enabled", "derivatives_enabled"):
+        with pytest.raises(ConfigError, match="PAPER only"):
+            load_config(_toml(tmp_path, f"[adaptive]\nvol_extreme_pctile = 1.01\n[live]\n{live} = true\n"))
+    assert load_config(_toml(tmp_path, "[adaptive]\nvol_extreme_pctile = 0.9\n[live]\nspot_enabled = true\n")).adaptive.vol_extreme_pctile == 0.9
