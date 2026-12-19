@@ -177,6 +177,8 @@ class RuntimeConfig:
     data_dir: str = "var"
     exchange: str = "kraken"
     cycle_s: float = 60.0
+    wake_on_bar_close: bool = True           # also run a cycle right after every candle closes, so a signal is seen ~1.5 s after its bar, not up to cycle_s later
+    bar_close_grace_s: float = 1.5           # the exchange needs a moment to publish the closed candle
     reconcile_every_s: float = 120.0
     entry_ttl_s: float = 120.0               # limit entries are cancelled after this
     max_chase_bps: float = 15.0
@@ -189,6 +191,8 @@ class RuntimeConfig:
     ws_stale_s: float = 20.0                                     # a websocket quote / book / tape older than this is never used
     api_host: str = "127.0.0.1"
     api_port: int = 8787
+    auto_learn: bool = True                                       # PAPER / RESEARCH only: the robot tests its own correction ideas and adopts the ones that hold up (learning/auto.py)
+    auto_learn_every_s: float = 6 * 3600.0                        # how often it does so
     paper_venue: str = "internal"                                 # PAPER / RESEARCH only: "internal" (PaperExchange) or "kraken-cli" (official CLI paper account, see [cli_paper])
 
 
@@ -207,6 +211,8 @@ class RuntimeConfig:
             raise ConfigError("runtime.order_timeout_s must be within [2, 60] seconds")
         if not (5.0 <= self.ws_stale_s <= 120.0):
             raise ConfigError("runtime.ws_stale_s must be within [5, 120] seconds")
+        if self.auto_learn_every_s < 600:
+            raise ConfigError("runtime.auto_learn_every_s must be at least 600 seconds (it runs a full re-simulation)")
         if self.paper_venue not in ("internal", "kraken-cli"):
             raise ConfigError('runtime.paper_venue must be "internal" or "kraken-cli"')
         if self.cycle_s < 5:

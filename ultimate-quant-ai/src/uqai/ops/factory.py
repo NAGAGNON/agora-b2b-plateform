@@ -162,6 +162,7 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
 
     reg = Registry(db, clock)
     scope = "live" if mode.is_live else "paper"
+    base_cfg = cfg
     cfg = apply_champions(cfg, reg, scope)
     news = NewsEngine(db, cfg.news, EventCalendar.load(cfg.news.calendar_file, cfg.news), clock, assets=sorted({insts[s].base for s in watch}))
     quality = _quality_hook(reg, st_paths.root, scope)
@@ -186,6 +187,7 @@ async def build_runtime(cfg: Config, mode: Mode, *, passphrase: str | None = Non
     um = UniverseManager(cfg.universe, cfg.ind, insts, reader, clock, watchlist=watch) if scan and cfg.universe.max_deep_symbols > 0 else None
     rt = Runtime(cfg, db, mode, stack, MarketFeed(reader, watch, tfs=cfg.runtime.timeframes, limit=cfg.runtime.candles_per_tf), watch, kill, paper=paper, news=news, learning=LearningEngine(db, cfg, reg, clock), clock=clock,
                  adapter=exec_adapter if mode.is_live else None, live_auth=live_auth, universe=um, flow=flow)
+    rt.base_cfg = base_cfg
     if ws is not None:
         rt.closers.append(ws.stop)
     if live_derivs is not None:

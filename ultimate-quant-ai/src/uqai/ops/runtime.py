@@ -28,6 +28,7 @@ from ..cycle import Quote, Stack, build_stack
 from ..data.db import Database
 from ..exchanges.base import ExchangeAdapter, Ticker
 from ..exchanges.paper import PaperExchange
+from ..learning.auto import AutoLearner
 from ..learning.engine import LearningEngine
 from ..news import NewsEngine
 from ..risk.killswitch import KillSwitch
@@ -140,6 +141,10 @@ class Runtime:
         self._last_modes: tuple[str, str] = ("", "")
         self._last_news_poll = 0
         self._last_learning = 0
+        self._last_auto = 0
+        self.base_cfg = cfg                                # config BEFORE any learned champion was applied: what a rollback falls back to
+        self.auto: AutoLearner | None = None
+        self._auto_running = False
         self._last_backup = 0
         self.ready = False
         self.preflight_notes: list[str] = []
@@ -413,6 +418,33 @@ class Runtime:
         elif not self.kill.active:
             self.db.kv_set("runtime.kill_alerted", False)
 
+    async def _auto_learn(self) -> None:
+        """Paper-only self-improvement: test the robot's own correction ideas, adopt what survives unseen data, withdraw what goes bad. Never touches a risk limit."""
+        try:
+            if self.auto is None:
+                self.auto = AutoLearner(self.learning, self.db, self.clock, scope="paper")       # raises for anything but paper
+            insts = dict(self.stack.cycle.inst)
+            candles = {s: dict(tfs) for s, tfs in self.feed.cache.items() if s in insts and all(t in tfs for t in ("5m", "15m", "1h"))}
+            if not candles:
+                return
+            report = await asyncio.to_thread(self.auto.step, insts, candles)
+            if report["changed"]:
+                self._reload_champions(report["changed"])
+                self.alert("info", f"auto-learning changed the parameters of {', '.join(report['changed'])} (paper only; see the registry)")
+        except Exception as e:                                                      # noqa: BLE001 - learning problems never touch trading
+            self.alert("warn", f"auto-learning step failed: {type(e).__name__}: {e}")
+        finally:
+            self._auto_running = False
+
+    def _reload_champions(self, sids: Sequence[str]) -> None:
+        """Rebuild the changed strategies in place (the decision engine, ranker and cycle share the same dict). Only strategy parameters; risk limits are in cfg.risk and not read here."""
+        from ..learning.registry import apply_champions
+        from ..strategies.library import build_strategies
+        fresh = build_strategies(apply_champions(self.base_cfg, self.learning.registry, "paper").strategies)
+        for sid in sids:
+            if sid in fresh and sid in self.stack.strategies:
+                self.stack.strategies[sid] = fresh[sid]
+
     async def _periodic(self, now: int) -> None:
         if self.learning and now - self._last_learning >= 3_600_000:
             self._last_learning = now
@@ -422,6 +454,11 @@ class Runtime:
                     self.learning.propose()
             except Exception as e:                                              # noqa: BLE001 - learning problems never touch trading
                 self.alert("warn", f"learning job failed: {type(e).__name__}: {e}")
+        if (self.learning and self.cfg.runtime.auto_learn and not self.mode.is_live and not self._auto_running
+                and now - self._last_auto >= self.cfg.runtime.auto_learn_every_s * 1000):
+            self._last_auto = now
+            self._auto_running = True
+            asyncio.get_running_loop().create_task(self._auto_learn())
         if now - self._last_backup >= 6 * 3_600_000:
             self._last_backup = now
             try:
@@ -460,10 +497,21 @@ class Runtime:
             if max_cycles is not None and n >= max_cycles:
                 break
             try:
-                await asyncio.wait_for(self.stop_event.wait(), timeout=max(self.cfg.runtime.cycle_s, backoff))
+                await asyncio.wait_for(self.stop_event.wait(), timeout=self._wait_s(backoff))
             except asyncio.TimeoutError:
                 pass
         await self.stop("loop ended")
+
+    def _wait_s(self, backoff: float) -> float:
+        """Seconds to sleep before the next cycle: the regular period, cut short so a cycle also runs just after the fastest timeframe's next candle closes."""
+        base = max(self.cfg.runtime.cycle_s, backoff)
+        rt = self.cfg.runtime
+        if backoff > 0 or not rt.wake_on_bar_close:
+            return base
+        fastest = min(tf_ms(t) for t in rt.timeframes)
+        now = self.clock()
+        to_close = ((now // fastest + 1) * fastest + int(rt.bar_close_grace_s * 1000) - now) / 1000.0
+        return min(base, max(1.0, to_close))
 
     # ------------------------------------------------------------------ views for the API / CLI
     def view(self, now: int) -> dict[str, Any]:
