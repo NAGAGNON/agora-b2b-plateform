@@ -2213,7 +2213,11 @@ isOneToOne: false
 "award_winners_to_resolve":
 { Args: { "p_limit": number }; Returns: { "winner_key": string; "name": string; "department_code": string | null; "wins": number }[]
                            },
-"boost_enrich_targets":
+"prospect_counts_by_naf_dept": {
+        Args: { p_keys: string[] }
+        Returns: { k: string; n: number }[]
+      }
+      "boost_enrich_targets":
 { Args: { "p_limit": number }; Returns: { "id": string }[]
                            },
 "process_prospection_announce":

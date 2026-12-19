@@ -190,7 +190,12 @@ async function discoverCampaignTargets(db: Db, deadline: number, maxCalls: numbe
   const { data: runs } = await db.from("outreach_discovery_runs").select("naf_code, department_code").like("naf_code", `%${DEEP_SUFFIX}`).is("error", null).gte("ran_at", since);
   const fresh = new Set((runs ?? []).map((r) => `${r.naf_code.replace(DEEP_SUFFIX, "")}|${r.department_code}`));
   const ref = await loadReferentials(db);
-  for (const key of [...pairs].filter((k) => !fresh.has(k))) {
+  // Les zones les moins fournies d'abord (campagnes proches de l'épuisement, ex. RC Services dans le 35)
+  const todo = [...pairs].filter((k) => !fresh.has(k));
+  const { data: counts } = await db.rpc("prospect_counts_by_naf_dept", { p_keys: todo });
+  const have = new Map(((counts ?? []) as { k: string; n: number }[]).map((c) => [c.k, c.n]));
+  todo.sort((a, b) => (have.get(a) ?? 0) - (have.get(b) ?? 0));
+  for (const key of todo) {
     const [naf, dept] = key.split("|");
     let page = 1;
     let total = 1;
