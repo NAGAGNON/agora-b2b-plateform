@@ -39,6 +39,7 @@ const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PAGES = [
   {id: 'vue', label: 'Vue générale', short: 'Vue', icon: 'home', ep: 'overview', render: pageOverview, every: 10},
   {id: 'marches', label: 'Marchés analysés', short: 'Marchés', icon: 'chart', ep: 'markets', render: pageMarkets, every: 15},
+  {id: 'graphique', label: 'Graphique annoté', short: 'Graphique', icon: 'chart', ep: null, render: pageChart, every: 30},
   {id: 'decisions', label: 'Intelligence et décisions', short: 'Décisions', icon: 'brain', ep: null, render: pageDecisions, every: 0},
   {id: 'positions', label: 'Positions et transactions', short: 'Positions', icon: 'wallet', ep: 'positions', render: pagePositions, every: 15},
   {id: 'risque', label: 'Gestion du risque', short: 'Risque', icon: 'shield', ep: 'risk', render: pageRisk, every: 15},
@@ -46,10 +47,10 @@ const PAGES = [
   {id: 'notifications', label: 'Notifications', short: 'Alertes', icon: 'bell', ep: 'notifications', render: pageNotifications, every: 15},
   {id: 'parametres', label: 'Paramètres et connexions', short: 'Réglages', icon: 'gear', ep: 'settings', render: pageSettings, every: 30},
 ];
-const MOBILE_MAIN = ['vue', 'marches', 'decisions', 'positions'];
+const MOBILE_MAIN = ['vue', 'graphique', 'decisions', 'positions'];
 
 const S = {page: 'vue', lastOk: 0, fresh: null, meta: null, data: {}, got: {}, offline: false, env: null, ui: {
-  mk: {q: '', st: 'all'}, dec: {symbol: '', action: '', items: [], next: null}, pos: {tab: 'trades', symbol: '', period: 'all', offset: 0}, jr: {q: '', kind: '', level: '', analysis: false, tech: false, items: [], next: null},
+  ch: {symbol: 'BTC/EUR', tf: '15m', data: null, err: null}, mk: {q: '', st: 'all'}, dec: {symbol: '', action: '', items: [], next: null}, pos: {tab: 'trades', symbol: '', period: 'all', offset: 0}, jr: {q: '', kind: '', level: '', analysis: false, tech: false, items: [], next: null},
 }};
 let timer = null, ticker = null, loading = false;
 
@@ -311,6 +312,76 @@ function paintDecisions(v) {
     ${ui.next ? '<p><button class="btn" data-act="dec-more">Voir les décisions plus anciennes</button></p>' : ''}`;
 }
 
+/* ------------------------------------------------------------------ graphique annoté (lecture seule : ce que le robot a vu et fait) */
+const ZONE_FR = {ob_bull: 'Order block haussier', ob_bear: 'Order block baissier', fvg_bull: 'Fair value gap haussier', fvg_bear: 'Fair value gap baissier', demand: 'Zone de demande', supply: 'Zone d\'offre'};
+async function pageChart(v, _d, force) {
+  const ui = S.ui.ch;
+  const r = await get('chart?' + new URLSearchParams({symbol: ui.symbol, tf: ui.tf}));
+  if (!r.ok) { noteMeta(r.body?.meta, false); ui.err = 'Le graphique est indisponible.'; } else { noteMeta(r.body.meta, true); ui.data = r.body.data; ui.err = null; }
+  paintChart(v);
+}
+function candleChart(d) {
+  const C = d.candles; if (!C.length) return '<div class="empty">Aucune bougie enregistrée pour ce marché : le robot ne l\'analyse pas en profondeur pour le moment.</div>';
+  const W = 900, H = 460, pl = 6, pr = 66, pt = 12, pb = 24, tfms = d.tf === '1h' ? 3600000 : 900000;
+  const t0 = C[0][0], t1 = C[C.length - 1][0] + tfms, last = C[C.length - 1][4];
+  let lo = Math.min(...C.map(c => c[3])), hi = Math.max(...C.map(c => c[2]));
+  const near = y => isNum(y) && Math.abs(y - last) / last < 0.15;
+  const lv = [];
+  d.positions.forEach(p => { lv.push(p.entry, p.stop, ...(p.targets || [])); });
+  d.trades.forEach(t => { lv.push(t.entry_px, t.exit_px, t.stop, t.target); });
+  lv.filter(near).forEach(y => { lo = Math.min(lo, y); hi = Math.max(hi, y); });
+  const padv = (hi - lo) * 0.06 || 1; lo -= padv; hi += padv;
+  const X = t => pl + (t - t0) / (t1 - t0) * (W - pl - pr), Y = y => pt + (1 - (y - lo) / (hi - lo)) * (H - pt - pb);
+  const vis = t => t >= t0 && t <= t1, cw = Math.max(1.5, (W - pl - pr) / C.length * 0.62), R = W - pr;
+  let s = '';
+  for (let i = 0; i <= 5; i++) { const y = lo + (hi - lo) * i / 5; s += `<line x1="${pl}" x2="${R}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" stroke="var(--line)" stroke-width="1"/><text x="${R + 4}" y="${(Y(y) + 3).toFixed(1)}" class="ct">${esc(price(y).replace(' €', ''))}</text>`; }
+  for (let i = 0; i <= 3; i++) { const t = t0 + (t1 - t0) * i / 3; s += `<text x="${X(t).toFixed(1)}" y="${H - 6}" class="ct" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}">${esc(dt(t).slice(0, 11))}</text>`; }
+  d.zones.forEach(z => {
+    const bull = /bull|demand/.test(z.kind), col = bull ? 'var(--green)' : 'var(--red)', x = Math.max(pl, X(Math.max(z.formed_ts, t0))), fvg = z.kind.startsWith('fvg');
+    s += `<g><title>${esc(ZONE_FR[z.kind] || z.kind)} (${esc(z.tf)}) : ${esc(price(z.lo))} – ${esc(price(z.hi))}</title><rect x="${x.toFixed(1)}" y="${Y(z.hi).toFixed(1)}" width="${(R - x).toFixed(1)}" height="${Math.max(2, Y(z.lo) - Y(z.hi)).toFixed(1)}" fill="${col}" fill-opacity="${fvg ? .07 : .14}" stroke="${col}" stroke-opacity=".5" stroke-dasharray="${fvg ? '4 3' : '0'}"/>
+      <text x="${(x + 3).toFixed(1)}" y="${(Y(z.hi) + 10).toFixed(1)}" class="ct" fill="${col}">${esc(z.kind.replace('_bull', ' ↑').replace('_bear', ' ↓').toUpperCase())}</text></g>`;
+  });
+  C.forEach(c => { const x = X(c[0] + tfms / 2), up = c[4] >= c[1], col = up ? 'var(--green)' : 'var(--red)';
+    s += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(c[2]).toFixed(1)}" y2="${Y(c[3]).toFixed(1)}" stroke="${col}" stroke-width="1"/><rect x="${(x - cw / 2).toFixed(1)}" y="${Y(Math.max(c[1], c[4])).toFixed(1)}" width="${cw.toFixed(1)}" height="${Math.max(1, Math.abs(Y(c[1]) - Y(c[4]))).toFixed(1)}" fill="${col}"/>`; });
+  [['ema20', 'var(--blue)'], ['ema50', 'var(--amber)']].forEach(([k, col]) => { let p = ''; d[k].forEach((v, i) => { if (v != null) p += (p ? 'L' : 'M') + X(C[i][0] + tfms / 2).toFixed(1) + ' ' + Y(v).toFixed(1); }); if (p) s += `<path d="${p}" fill="none" stroke="${col}" stroke-width="1.4" opacity=".9"/>`; });
+  d.ideas.filter(i => !i.taken && vis(i.ts) && isNum(i.entry)).forEach(i => {
+    const col = i.judged ? (i.r_net > 0 ? 'var(--green)' : 'var(--red)') : 'var(--faint)', x = X(i.ts), y = Y(i.entry);
+    const res = i.judged ? `${i.r_net > 0 ? 'aurait gagné' : 'aurait perdu'} ${num(Math.abs(i.r_net), 2)} R après frais` : 'pas encore jugée';
+    s += `<g><title>Idée refusée (${esc(i.strategy)}, ${i.side === 'long' ? 'achat' : 'vente'}) : ${esc(i.category)} — ${esc(res)}</title><path d="M${x.toFixed(1)} ${(y - 5).toFixed(1)}l5 5-5 5-5-5z" fill="none" stroke="${col}" stroke-width="1.6"/></g>`; });
+  d.trades.forEach(t => {
+    if (!isNum(t.entry_px) || !isNum(t.exit_px)) return;
+    const win = (t.pnl || 0) >= 0, col = win ? 'var(--green)' : 'var(--red)', long = t.side === 'long', xe = X(Math.max(t.entry_ts, t0)), xx = X(Math.min(t.exit_ts, t1));
+    const tip = `${long ? 'Achat' : 'Vente'} ${t.strategy} : entrée ${price(t.entry_px)}, sortie ${price(t.exit_px)} (${t.exit_reason}), ${isNum(t.r_mult) ? (t.r_mult > 0 ? '+' : '') + num(t.r_mult, 2) + ' R, ' : ''}${eurS(t.pnl)}`;
+    [[t.stop, 'var(--red)'], [t.target, 'var(--green)']].forEach(([lvl, c]) => { if (isNum(lvl)) s += `<line x1="${xe.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${Y(lvl).toFixed(1)}" y2="${Y(lvl).toFixed(1)}" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity=".8"/>`; });
+    s += `<g><title>${esc(tip)}</title><line x1="${xe.toFixed(1)}" y1="${Y(t.entry_px).toFixed(1)}" x2="${xx.toFixed(1)}" y2="${Y(t.exit_px).toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <path d="${long ? `M${xe.toFixed(1)} ${(Y(t.entry_px) - 9).toFixed(1)}l6 10h-12z` : `M${xe.toFixed(1)} ${(Y(t.entry_px) + 9).toFixed(1)}l6-10h-12z`}" fill="var(--blue)"/>
+      <circle cx="${xx.toFixed(1)}" cy="${Y(t.exit_px).toFixed(1)}" r="4.5" fill="${col}" stroke="var(--bg)" stroke-width="1.2"/>
+      ${isNum(t.r_mult) ? `<text x="${(xx + 6).toFixed(1)}" y="${(Y(t.exit_px) - 6).toFixed(1)}" class="ct" fill="${col}">${t.r_mult > 0 ? '+' : ''}${num(t.r_mult, 1)} R</text>` : ''}</g>`; });
+  d.positions.forEach(p => {
+    const x = Math.max(pl, vis(p.opened_ts) ? X(p.opened_ts) : pl);
+    const line = (lvl, c, lab, dash) => isNum(lvl) ? `<line x1="${x.toFixed(1)}" x2="${R}" y1="${Y(lvl).toFixed(1)}" y2="${Y(lvl).toFixed(1)}" stroke="${c}" stroke-width="1.4" ${dash ? 'stroke-dasharray="6 3"' : ''}/><text x="${R - 4}" y="${(Y(lvl) - 3).toFixed(1)}" class="ct" text-anchor="end" fill="${c}">${esc(lab)}</text>` : '';
+    s += `<g><title>Position ouverte (${esc(p.strategy)}) : entrée ${esc(price(p.entry))}, stop ${esc(price(p.stop))}</title>${line(p.entry, 'var(--blue)', 'ENTRÉE', false)}${line(p.stop, 'var(--red)', 'STOP émulé', true)}${(p.targets || []).map((t, i) => line(t, 'var(--green)', 'OBJECTIF ' + (i + 1), true)).join('')}</g>`; });
+  s += `<line x1="${pl}" x2="${R}" y1="${Y(last).toFixed(1)}" y2="${Y(last).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="1 3"/><text x="${R + 4}" y="${(Y(last) + 3).toFixed(1)}" class="ct" fill="var(--text)">${esc(price(last).replace(' €', ''))}</text>`;
+  return `<div class="chart chart-scroll"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bougies de ${esc(d.symbol)} avec les positions, stops, objectifs et zones du robot">${s}</svg></div>`;
+}
+function paintChart(v) {
+  const ui = S.ui.ch, d = ui.data;
+  const syms = d?.symbols?.length ? d.symbols : [ui.symbol];
+  let h = `<div class="toolbar"><select id="ch-sym" aria-label="Marché">${syms.map(s => `<option ${s === ui.symbol ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+    <select id="ch-tf" aria-label="Horizon"><option value="15m" ${ui.tf === '15m' ? 'selected' : ''}>Bougies de 15 minutes</option><option value="1h" ${ui.tf === '1h' ? 'selected' : ''}>Bougies de 1 heure</option></select></div>`;
+  if (ui.err) h += `<p class="err">${esc(ui.err)}</p>`;
+  if (d) {
+    const refused = d.ideas.filter(i => !i.taken), judged = refused.filter(i => i.judged), won = judged.filter(i => i.r_net > 0).length;
+    h += `<div class="card"><h3>${esc(d.symbol)} <span class="tiny muted">${esc(d.tf === '1h' ? '1 heure' : '15 minutes')} · ${d.candles.length} bougies</span></h3>${candleChart(d)}
+      <p class="small">▲/▼ entrée du robot · ● sortie (vert = gain, rouge = perte, avec le résultat en R) · lignes pointillées rouge/verte = stop et objectif · ◇ idée refusée (vert/rouge = ce qu'elle aurait donné après frais, gris = pas encore jugée) · rectangles = zones détenues par l'analyse · bleu/orange = moyennes mobiles 20 et 50.</p></div>
+      <div class="grid cols2"><div class="card"><h3>Ce qu'il a fait ici</h3><div class="fields"><div class="f"><div class="l">Positions ouvertes</div><div class="v num">${d.positions.length}</div></div><div class="f"><div class="l">Trades clôturés affichés</div><div class="v num">${d.trades.length}</div></div></div></div>
+      <div class="card"><h3>Ce qu'il a refusé</h3><div class="fields"><div class="f"><div class="l">Idées refusées</div><div class="v num">${refused.length}</div></div><div class="f"><div class="l">Déjà jugées</div><div class="v num">${judged.length}</div></div>
+      <div class="f"><div class="l">Auraient gagné / perdu</div><div class="v num">${won} / ${judged.length - won}</div></div></div></div></div>
+      <p class="note">${esc(d.note || '')}</p>`;
+  } else h += '<div class="empty">Chargement du graphique…</div>';
+  v.innerHTML = h;
+}
+
 /* ------------------------------------------------------------------ page 4 : positions et transactions */
 const PERIODS = [['all', 'Tout'], ['1d', '24 h'], ['7d', '7 jours'], ['30d', '30 jours']];
 async function pagePositions(v, d) {
@@ -519,7 +590,9 @@ document.addEventListener('input', ev => {
 let jrT = 0;
 document.addEventListener('change', async ev => {
   const t = ev.target;
-  if (t.id === 'dec-sym') { S.ui.dec.symbol = t.value; await loadDecisions(true); paintDecisions($('#view')); }
+  if (t.id === 'ch-sym') { S.ui.ch.symbol = t.value; await pageChart($('#view')); }
+  else if (t.id === 'ch-tf') { S.ui.ch.tf = t.value; await pageChart($('#view')); }
+  else if (t.id === 'dec-sym') { S.ui.dec.symbol = t.value; await loadDecisions(true); paintDecisions($('#view')); }
   else if (t.id === 'dec-act') { S.ui.dec.action = t.value; await loadDecisions(true); paintDecisions($('#view')); }
   else if (t.id === 'h-sym') { S.ui.pos.symbol = t.value; S.ui.pos.offset = 0; loadHistory(); }
   else if (t.id === 'h-per') { S.ui.pos.period = t.value; S.ui.pos.offset = 0; loadHistory(); }

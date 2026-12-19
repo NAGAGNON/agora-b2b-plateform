@@ -352,7 +352,7 @@ def build_stack(cfg: Config, db: Database, adapter: ExchangeAdapter, instruments
     arena = BrainArena(db)
     arena.cache_every = 20
     adaptive = AdaptiveEngine(cfg.adaptive, cfg.risk, cfg.validation, db if persist else None, now_ms)
-    decision = DecisionEngine(cfg.risk, cfg.validation, allocator, strategies)
+    decision = DecisionEngine(cfg.risk, cfg.validation, allocator, strategies, lab=cfg.lab)
     if persist:
         decision.load_state(db.kv_get("decision_state") or {})
     ranker = OpportunityRanker(cfg.risk, cfg.costs, strategies, allocator)

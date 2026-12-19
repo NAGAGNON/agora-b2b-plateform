@@ -18,7 +18,7 @@ import numpy as np
 from .adaptive import ModePolicy
 from .allocator import StrategyAllocator
 from .brains import Consensus
-from .config import RiskLimits, ValidationConfig
+from .config import LabConfig, RiskLimits, ValidationConfig
 from .costs import breakeven_p, expected_r
 from .ranking import RankedOpportunity
 from .risk.rules import stop_only_tightens
@@ -45,8 +45,12 @@ class DecisionContext:
 class DecisionEngine:
     def __init__(self, limits: RiskLimits, vcfg: ValidationConfig, allocator: StrategyAllocator, strategies: Mapping[str, Strategy], *,
                  min_ev_r: float = 0.05, cooldown_after_loss_s: float = 3600.0, cooldown_after_win_s: float = 900.0,
-                 max_entries_per_symbol_day: int = 3, margin: float = 15.0, flip_extra_score: float = 15.0):
+                 max_entries_per_symbol_day: int = 3, margin: float = 15.0, flip_extra_score: float = 15.0, lab: LabConfig | None = None):
         self.limits, self.vcfg, self.allocator, self.strategies = limits, vcfg, allocator, strategies
+        self.lab = lab if (lab is not None and lab.enabled) else None          # paper laboratory: frequency brakes only, never a risk limit
+        if self.lab is not None:
+            cooldown_after_loss_s, cooldown_after_win_s = self.lab.cooldown_after_loss_s, self.lab.cooldown_after_win_s
+            max_entries_per_symbol_day = self.lab.max_entries_per_symbol_day
         self.min_ev_r, self.cd_loss, self.cd_win = min_ev_r, cooldown_after_loss_s, cooldown_after_win_s
         self.max_entries_day, self.margin, self.flip_extra = max_entries_per_symbol_day, margin, flip_extra_score
         self.last_exit: dict[str, tuple[int, int, float]] = {}            # symbol -> (ts, direction, result_r)
@@ -125,6 +129,9 @@ class DecisionEngine:
         # ---- brain consensus: informs, never authorises
         score = best.score
         need = ctx.policy.min_score
+        if self.lab is not None and not live:
+            need = min(need, self.lab.min_score)
+            base.meta["lab"] = True
         if consensus is not None:
             base.meta["consensus"] = {"direction": consensus.direction, "score": consensus.score, "agree": consensus.independent_agree, "dissent": consensus.dissent,
                                       "informative": consensus.informative, "detail": consensus.detail}
@@ -160,6 +167,10 @@ class DecisionEngine:
         if exploratory and live:
             base.rejects.append("no proven edge for this strategy/regime: real money refused")
             return base
+        lab_skip = self.lab is not None and self.lab.skip_expectancy_gate and not live
+        if lab_skip and not exploratory and ev < self.min_ev_r:
+            exploratory = True                       # laboratory: judged by the shadow/forward record, traded at the reduced exploratory risk
+            base.meta["lab_ev_skipped"] = round(float(ev), 3)
         if not exploratory and ev < self.min_ev_r:
             base.rejects.append(f"expectancy after costs {ev:+.2f}R below {self.min_ev_r:+.2f}R (p {p:.2f}, reward {reward_r:.1f}R, costs {best.cost_r:.2f}R)")
             return base
@@ -200,6 +211,8 @@ class DecisionEngine:
         base.action = Action.LONG if d > 0 else Action.SHORT
         base.signal, base.strategy_id, base.score, base.p_est, base.expectancy_r, base.cost_r = sig, sid, score, p, ev, best.cost_r
         base.exploratory, base.invalidation = exploratory, sig.invalidation
+        if "lab_ev_skipped" in base.meta:           # a trade only the laboratory lets through never risks more than an exploratory one
+            scale = min(scale, self.vcfg.explore_risk_pct / max(1e-9, self.limits.risk_per_trade_pct))
         base.meta["risk_scale"] = float(np.clip(scale, 0.0, 1.0))
         base.meta["rank"] = best.explain()
         base.justification = (f"{sid}: {sig.rationale}. Score {score:.0f}, net RR {best.net_rr:.2f}, costs {best.cost_r:.2f}R, "

@@ -69,12 +69,13 @@ L'application **ne garde aucune donnée de trading hors connexion** : sans rése
 
 ## 3. Les sept pages
 
-Sur ordinateur : menu à gauche. Sur téléphone : barre en bas (Vue, Marchés, Décisions, Positions) et un bouton « Plus » (Risque, Journal, Réglages, Déconnexion).
+Sur ordinateur : menu à gauche. Sur téléphone : barre en bas (Vue, Graphique, Décisions, Positions) et un bouton « Plus » (Marchés, Risque, Journal, Réglages, Déconnexion).
 
 | Page | Ce que vous y voyez | D'où ça vient |
 |---|---|---|
 | **Vue générale** | État du robot (actif, arrêté, en erreur, en attente, arrêt d'urgence), environnement (PaperExchange ou Kraken CLI Paper), capital de départ, valeur actuelle, profit/perte en € et %, positions ouvertes, transactions, taux de réussite, drawdown actuel et maximal, dernière activité, courbe du capital, et le cadre **« Ce que fait le robot actuellement »** | état publié par le robot, table des transactions |
 | **Marchés analysés** | Chaque crypto : nom, prix, évolution, dernière analyse, signal oui/non, statut (Surveillé, Opportunité détectée, Ignoré, Exclu) et **la raison de l'exclusion** ; recherche et filtres | vue publiée par le robot + dernières bougies stockées |
+| **Graphique annoté** | Bougies de 15 min ou 1 h d'un marché, moyennes mobiles 20/50, **les zones que l'analyse détient réellement** (order blocks, fair value gaps, offre/demande), les **entrées et sorties** du robot avec leur résultat en R, les **stops et objectifs** (positions ouvertes et trades clôturés, quand ils ont été enregistrés) et les **idées refusées** avec ce qu'elles auraient donné après frais. Lecture seule ; le robot ne lit jamais ce graphique. | `candles:*`, `overlays:*` (publiés par le robot), tables `trades`, `signals`, `shadow_outcomes` |
 | **Intelligence et décisions** | Les dernières décisions (y compris « Aucune transaction ») : indicateurs examinés, conditions remplies, conditions non remplies, niveau de risque, décision finale, explication en français | table des décisions du robot |
 | **Positions et transactions** | Positions ouvertes (entrée, prix actuel, quantité, montant engagé, frais, résultat, durée, stop, statut) ; historique des positions clôturées et des exécutions, filtrable par actif et période | positions publiées, tables des transactions et exécutions |
 | **Gestion du risque** | Jauges (exposition, risque ouvert, perte du jour et de la semaine, drawdown, positions simultanées), risque par position, qualité et fraîcheur des données, état de surveillance des stops, **raisons des refus**, alertes et événements de sécurité | état du risque, événements de risque |

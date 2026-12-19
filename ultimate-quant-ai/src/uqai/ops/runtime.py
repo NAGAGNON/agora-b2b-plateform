@@ -316,8 +316,25 @@ class Runtime:
                     d = df.tail(bars)
                     out[tf] = [[int(t), float(r.open), float(r.high), float(r.low), float(r.close), float(r.volume)] for t, r in zip(index_ms(d.index), d.itertuples())]
             self.db.kv_set(f"candles:{symbol}", out)
+            self.db.kv_set(f"overlays:{symbol}", self._overlays(symbol))
         except Exception:                                                       # noqa: BLE001 - cosmetic data
             log.exception("could not publish candles for %s", symbol)
+
+    def _overlays(self, symbol: str, per_tf: int = 8) -> dict[str, Any]:
+        """The supply/demand, order-block and fair-value zones the analysis holds RIGHT NOW (read-only copy for the dashboard chart; nothing is invented here)."""
+        snap = getattr(self.stack.cycle, "last_snapshots", {}).get(symbol)
+        zones: list[dict[str, Any]] = []
+        if snap is not None:
+            for tf in ("15m", "1h"):
+                v = snap.views.get(tf)
+                if v is None:
+                    continue
+                fr, mid = v.frame, float(snap.price)
+                act = [z for z in fr.zones if z.active_at(v.i)]
+                act.sort(key=lambda z: abs((z.lo + z.hi) / 2 - mid))
+                for z in act[:per_tf]:
+                    zones.append({"tf": tf, "kind": z.kind, "lo": float(z.lo), "hi": float(z.hi), "formed_ts": int(fr.open_ms[min(max(int(z.formed), 0), len(fr.open_ms) - 1)])})
+        return {"ts": int(time.time() * 1000), "zones": zones}
 
     def _sample_equity(self, now: int, equity: float) -> None:
         if now - self._last_eq < 300_000:

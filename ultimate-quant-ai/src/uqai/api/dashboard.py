@@ -111,6 +111,9 @@ class Source:
         r = self.query(sql, args)
         return r[0] if r else None
 
+    def kv_keys(self, prefix: str) -> list[str]:
+        return [r["k"] for r in self.query("SELECT k FROM kv WHERE k LIKE ? ORDER BY k", (prefix.replace("%", "").replace("_", "") + "%",))]
+
     def kv(self, key: str, default: Any = None) -> Any:
         try:
             r = self.one("SELECT v FROM kv WHERE k=?", (key,))
@@ -611,6 +614,57 @@ def create_dashboard_app(cfg: Config, db_path: str | Path | None = None, allowed
                               "fee": r["fee"], "ts": r["ts"], "liquidity": r.get("liquidity"), "value": (r["qty"] or 0) * (r["price"] or 0)})
         syms = [r["symbol"] for r in src.query(f"SELECT DISTINCT symbol FROM {kind} WHERE symbol IS NOT NULL ORDER BY symbol")]
         return {"meta": meta_of(st), "data": {"items": items, "total": total, "symbols": syms, "stats": trade_stats(allrows) if kind == "trades" else None}}
+
+    # ------------------------------------------------------------------ chart: candles + what the bot did and saw (read-only)
+    @app.get("/api/d/chart")
+    @guard
+    def chart(symbol: str = Query("BTC/EUR", max_length=20, pattern=r"^[A-Z0-9]{1,12}/[A-Z]{2,5}$"), tf: str = Query("15m", pattern=r"^(15m|1h)$"), _: str = S):
+        now = _now()
+        st = compute_state(src, cfg, now)
+        cd = (src.kv(f"candles:{symbol}") or {}).get(tf) or []
+        candles = [[int(c[0]), float(c[1]), float(c[2]), float(c[3]), float(c[4]), float(c[5])] for c in cd if len(c) >= 6 and all(isinstance(x, (int, float)) for x in c[:6])]
+        t0 = candles[0][0] if candles else 0
+        closes = [c[4] for c in candles]
+
+        def ema(n: int) -> list[float | None]:
+            out: list[float | None] = []
+            k, e = 2.0 / (n + 1), None
+            for i, v in enumerate(closes):
+                e = v if e is None else v * k + e * (1 - k)
+                out.append(round(e, 8) if i >= n - 1 else None)
+            return out
+
+        ov = src.kv(f"overlays:{symbol}") or {}
+        zones = [z for z in (ov.get("zones") or []) if z.get("tf") == tf and _num(z.get("lo")) is not None and _num(z.get("hi")) is not None]
+        view = src.kv("runtime.view") or {}
+        positions = []
+        for p_ in view.get("positions") or []:
+            if p_.get("symbol") != symbol:
+                continue
+            positions.append({"side": "long" if p_.get("side") == "LONG" else "short", "entry": _num(p_.get("entry")), "mark": _num(p_.get("mark")), "stop": _num(p_.get("stop")),
+                              "targets": [t for t in (p_.get("targets") or []) if _num(t) is not None], "opened_ts": p_.get("opened_ts"), "pnl": _num(p_.get("unrealized")),
+                              "strategy": fr.strategy_fr(p_.get("strategy"))})
+        trades = []
+        for r in (src.query("SELECT * FROM trades WHERE symbol=? AND exit_ts>=? ORDER BY exit_ts DESC LIMIT 60", (symbol, t0)) if candles else []):
+            sg = src.one("SELECT stop, targets FROM signals WHERE symbol=? AND strategy=? AND ts=? LIMIT 1", (symbol, r["strategy"], r["signal_ts"])) if r.get("signal_ts") else None
+            try:
+                tg = json.loads(sg["targets"]) if sg and sg.get("targets") else []
+            except (TypeError, ValueError):
+                tg = []
+            trades.append({"id": r["id"], "side": r["side"], "entry_ts": r["entry_ts"], "exit_ts": r["exit_ts"], "entry_px": _num(r["entry_px"]), "exit_px": _num(r["exit_px"]),
+                           "stop": _num(sg["stop"]) if sg else None, "target": _num(tg[0]) if tg else None, "pnl": _num(r["pnl"]), "r_mult": _num(r["r_mult"]),
+                           "strategy": fr.strategy_fr(r["strategy"]), "exit_reason": fr.exit_reason_fr(r.get("exit_reason"))})
+        ideas = []
+        if candles and src.table_exists("shadow_outcomes"):
+            for r in src.query("SELECT ts, strategy, direction, entry, stop, target, taken, category, reason, resolved, filled, r_net, exit_reason FROM shadow_outcomes "
+                               "WHERE symbol=? AND tf=? AND ts>=? ORDER BY ts DESC LIMIT 80", (symbol, tf, t0)):
+                ideas.append({"ts": r["ts"], "side": "long" if r["direction"] > 0 else "short", "entry": _num(r["entry"]), "stop": _num(r["stop"]), "target": _num(r["target"]),
+                              "taken": bool(r["taken"]), "category": r["category"], "reason": (r["reason"] or "")[:200], "strategy": fr.strategy_fr(r["strategy"]),
+                              "judged": bool(r["resolved"] and r["filled"]), "r_net": _num(r["r_net"]), "outcome": r["exit_reason"] if r["resolved"] else None})
+        symbols = sorted({k.split(":", 1)[1] for k in (src.kv_keys("candles:"))}) or [symbol]
+        return {"meta": meta_of(st), "data": {"symbol": symbol, "tf": tf, "candles": candles, "ema20": ema(20), "ema50": ema(50), "zones": zones, "zones_ts": ov.get("ts"),
+                                              "positions": positions, "trades": trades, "ideas": ideas, "symbols": symbols,
+                                              "note": "Les zones sont celles que l'analyse détient réellement à cet instant (aucune n'est dessinée par l'interface). Les idées refusées sont jugées après coup sur les vraies bougies, frais déduits : ce n'est pas une prévision."}}
 
     # ------------------------------------------------------------------ page 5: risk
     @app.get("/api/d/risk")

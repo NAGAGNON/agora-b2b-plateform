@@ -24,6 +24,20 @@ Si un motif montre un R net positif sur beaucoup d'idées, c'est une **hypothès
 
 Les mêmes chiffres sont écrits toutes les 10 minutes dans la base (`shadow_summary`) et fournis par chaque backtest (`BacktestResult.shadow`).
 
+## Mode laboratoire (papier uniquement)
+
+Pour qu'il prenne **beaucoup plus de positions** et apprenne vite, ajoutez dans `config/uqai.toml` :
+
+```toml
+[lab]
+enabled = true
+```
+
+Il assouplit seulement les freins de **fréquence** de la décision : score minimal 45 (au lieu de 60 à 70), attente après un trade 2 min / 1 min (au lieu de 60 / 15 min),
+30 entrées par actif et par jour (au lieu de 3), et il laisse passer les idées dont l'espérance n'est pas encore connue, **au risque réduit « exploratoire »** (0,15 %).
+Il ne change **aucune limite du Risk Engine** (risque par trade, perte journalière, drawdown, nombre maximal de positions, stops, données périmées) et il est **refusé** si le trading réel est activé.
+Plus de trades ne signifie pas plus de gains : `uqai shadow` et la page « Graphique annoté » disent ce que ces trades donnent après frais.
+
 ## Limites
 
 - Les idées proches (même stratégie, même actif, même bougie) sont comptées **une seule fois** ; deux actifs corrélés restent deux idées.

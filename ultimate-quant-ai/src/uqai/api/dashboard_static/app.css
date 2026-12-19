@@ -222,3 +222,8 @@ main,.card,.ev,.dec,.banner,.explain{min-width:0;overflow-wrap:anywhere}
 .notice{padding:12px 14px;border-radius:12px;font-weight:600;margin:0 0 14px;border:1px solid transparent}
 .notice.bad{background:var(--red-bg);color:var(--red);border-color:var(--red)}
 .notice.warn{background:var(--amber-bg);color:var(--amber);border-color:rgba(245,185,66,.3)}
+
+.chart .ct{font-size:11px;font-family:inherit}
+.chart .ct:not([fill]){fill:var(--faint)}
+.chart-scroll{overflow-x:auto}
+@media (max-width:700px){.chart-scroll svg{min-width:680px}}

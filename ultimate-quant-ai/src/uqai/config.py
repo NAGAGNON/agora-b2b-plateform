@@ -277,6 +277,27 @@ class CliPaperConfig:
 
 
 @dataclass
+class LabConfig:
+    """LABORATOIRE (papier uniquement) : le robot trade beaucoup en simulation pour apprendre vite. Il ne change AUCUNE limite du Risk Engine
+    (risque par trade, perte journaliere, drawdown, nombre maximal de positions) ni la protection contre les donnees perimees : il assouplit seulement les
+    freins de FREQUENCE de la couche de decision. Refuse des que le trading reel est active."""
+    enabled: bool = False
+    min_score: float = 45.0                   # remplace le score minimal du mode adaptatif (jamais plus haut que lui)
+    cooldown_after_loss_s: float = 120.0      # defaut hors laboratoire : 3600
+    cooldown_after_win_s: float = 60.0        # defaut hors laboratoire : 900
+    max_entries_per_symbol_day: int = 30      # defaut hors laboratoire : 3
+    skip_expectancy_gate: bool = True         # papier : on teste aussi des idees dont l'esperance n'est pas encore connue (risque reduit "exploratoire")
+
+    def validate(self) -> None:
+        if not (0.0 <= self.min_score <= 100.0):
+            raise ConfigError("lab.min_score must be within [0, 100]")
+        if not (0.0 <= self.cooldown_after_loss_s <= 86_400.0) or not (0.0 <= self.cooldown_after_win_s <= 86_400.0):
+            raise ConfigError("lab cooldowns must be within [0, 86400] seconds")
+        if not (1 <= self.max_entries_per_symbol_day <= 500):
+            raise ConfigError("lab.max_entries_per_symbol_day must be within [1, 500]")
+
+
+@dataclass
 class Config:
     risk: RiskLimits = field(default_factory=RiskLimits)
     ind: IndicatorParams = field(default_factory=IndicatorParams)
@@ -289,6 +310,7 @@ class Config:
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
     cli_paper: CliPaperConfig = field(default_factory=CliPaperConfig)
     notify: NotifyConfig = field(default_factory=NotifyConfig)
+    lab: LabConfig = field(default_factory=LabConfig)
     strategies: dict[str, dict[str, Any]] = field(default_factory=dict)
     source: str = "defaults"
 
@@ -317,7 +339,7 @@ def load_config(path: str | Path | None = None) -> Config:
         return cfg
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     sections = {"risk": "risk", "ind": "ind", "universe": "universe", "costs": "costs", "adaptive": "adaptive",
-                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime", "cli_paper": "cli_paper", "notify": "notify"}
+                "validation": "validation", "news": "news", "live": "live", "runtime": "runtime", "cli_paper": "cli_paper", "notify": "notify", "lab": "lab"}
     for sec, attr in sections.items():
         if sec in raw:
             setattr(cfg, attr, _merge(getattr(cfg, attr), raw[sec], sec))
@@ -331,6 +353,9 @@ def load_config(path: str | Path | None = None) -> Config:
         raise ConfigError("adaptive.vol_extreme_pctile above 1.0 disables the extreme-volatility protection: it is for PAPER only and cannot be combined with live.spot_enabled / live.derivatives_enabled")
     if cfg.adaptive.forced_mode and (cfg.live.spot_enabled or cfg.live.derivatives_enabled):
         raise ConfigError("adaptive.forced_mode is for PAPER only: it cannot be combined with live.spot_enabled / live.derivatives_enabled")
+    cfg.lab.validate()
+    if cfg.lab.enabled and (cfg.live.spot_enabled or cfg.live.derivatives_enabled):
+        raise ConfigError("lab.enabled is for PAPER only: it cannot be combined with live.spot_enabled / live.derivatives_enabled")
     cfg.risk.validate()
     cfg.runtime.validate()
     cfg.cli_paper.validate()

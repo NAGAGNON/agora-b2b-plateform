@@ -28,7 +28,7 @@ TOKEN = "correct-horse-battery-staple"
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "uqai" / "api" / "dashboard_static"
 EMULATED_TEXT = "STOP ÉMULÉ — Aucune garantie de protection lorsque le robot est arrêté ou aveugle."
-GET_ROUTES = ["/api/d/ping", "/api/d/overview", "/api/d/markets", "/api/d/decisions", "/api/d/positions", "/api/d/history", "/api/d/risk", "/api/d/journal", "/api/d/settings"]
+GET_ROUTES = ["/api/d/ping", "/api/d/overview", "/api/d/markets", "/api/d/decisions", "/api/d/positions", "/api/d/history", "/api/d/risk", "/api/d/journal", "/api/d/settings", "/api/d/chart"]
 
 
 def now_ms() -> int:
@@ -632,3 +632,39 @@ def test_systemd_unit_hides_the_key_vault_and_runs_the_dashboard_only():
     u = (ROOT / "deploy" / "systemd" / "uqai-dashboard.service").read_text()
     assert "ExecStart=/opt/uqai/venv/bin/uqai dashboard" in u and "InaccessiblePaths=/var/lib/uqai/secrets.enc" in u
     assert "NoNewPrivileges=true" in u and "ProtectSystem=strict" in u and "CapabilityBoundingSet=" in u
+
+
+
+# ---------------------------------------------------------------- graphique annote (lecture seule, donnees reelles de la base uniquement)
+def test_chart_returns_candles_emas_and_only_what_the_bot_recorded(env):
+    now = now_ms()
+    env.db.kv_set("overlays:BTC/EUR", {"ts": now, "zones": [{"tf": "15m", "kind": "ob_bull", "lo": 80500.0, "hi": 80700.0, "formed_ts": now - 20 * 900_000},
+                                                            {"tf": "1h", "kind": "fvg_bear", "lo": 82000.0, "hi": 82200.0, "formed_ts": now - 5 * 3600_000}]})
+    env.db.execute("INSERT INTO signals(ts, strategy, symbol, direction, tf, entry, stop, targets) VALUES (?,?,?,?,?,?,?,?)", (now - 3 * 900_000, "breakout", "BTC/EUR", 1, "15m", 81000.0, 80400.0, json.dumps([82200.0])))
+    env.db.execute("INSERT INTO trades(symbol,strategy,side,entry_ts,exit_ts,entry_px,exit_px,qty,pnl,fees,r_mult,risk_amt,regime,mode,exit_reason,signal_ts) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   ("BTC/EUR", "breakout", "long", now - 3 * 900_000, now - 900_000, 81000.0, 81900.0, 0.0003, 0.27, 0.06, 1.4, 0.2, "trend_up", "paper", "take_profit", now - 3 * 900_000))
+    env.db.execute("CREATE TABLE IF NOT EXISTS shadow_outcomes(signal_id INTEGER, ts INTEGER, bucket INTEGER, strategy TEXT, symbol TEXT, direction INTEGER, tf TEXT, regime TEXT, entry REAL, stop REAL,"
+                   " target REAL, horizon_bars INTEGER, cost_frac REAL, limit_entry INTEGER, taken INTEGER, category TEXT, reason TEXT, resolved INTEGER, filled INTEGER, r_net REAL, exit_reason TEXT, bars INTEGER, resolved_ts INTEGER)")
+    env.db.execute("INSERT INTO shadow_outcomes(ts, strategy, symbol, direction, tf, entry, stop, target, taken, category, reason, resolved, filled, r_net, exit_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (now - 10 * 900_000, "momentum", "BTC/EUR", 1, "15m", 80300.0, 80000.0, 80900.0, 0, "couts trop eleves", "momentum LONG: costs eat 60%", 1, 1, -1.2, "stop"))
+    d = env.data("/api/d/chart", symbol="BTC/EUR", tf="15m")["data"]
+    assert len(d["candles"]) == 96 and len(d["ema20"]) == 96 and d["ema20"][0] is None and d["ema20"][-1] is not None
+    assert [z["kind"] for z in d["zones"]] == ["ob_bull"]                              # only the zones of the requested timeframe
+    assert len(d["positions"]) == 1 and d["positions"][0]["stop"] == 79000.0 and d["positions"][0]["side"] == "long"
+    t = d["trades"][0]
+    assert t["entry_px"] == 81000.0 and t["exit_px"] == 81900.0 and t["stop"] == 80400.0 and t["target"] == 82200.0 and t["r_mult"] == 1.4
+    i = d["ideas"][0]
+    assert i["taken"] is False and i["judged"] is True and i["r_net"] == -1.2 and i["category"] == "couts trop eleves"
+    assert "BTC/EUR" in d["symbols"] and "pas une prévision" in d["note"]
+
+
+def test_chart_without_any_data_is_empty_not_invented(env):
+    d = env.data("/api/d/chart", symbol="ETH/EUR", tf="1h")["data"]
+    assert d["candles"] == [] and d["zones"] == [] and d["trades"] == [] and d["ideas"] == []
+
+
+def test_chart_validates_its_inputs(env):
+    c = env.login()
+    assert c.get("/api/d/chart", params={"symbol": "../etc/passwd"}).status_code == 422
+    assert c.get("/api/d/chart", params={"symbol": "BTC/EUR", "tf": "1s"}).status_code == 422
+    assert env.client.__class__(env.app).get("/api/d/chart").status_code == 401
