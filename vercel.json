@@ -75,31 +75,31 @@
     },
     {
       "path": "/api/cron/envoi?passe=6",
-      "schedule": "30 6 * * *"
+      "schedule": "30 6 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=7",
-      "schedule": "30 7 * * *"
+      "schedule": "30 7 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=8",
-      "schedule": "30 8 * * *"
+      "schedule": "30 8 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=9",
-      "schedule": "30 9 * * *"
+      "schedule": "30 9 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=10",
-      "schedule": "30 10 * * *"
+      "schedule": "30 10 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=12",
-      "schedule": "30 12 * * *"
+      "schedule": "30 12 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=13",
-      "schedule": "30 13 * * *"
+      "schedule": "30 13 * * 1-5"
     },
     {
       "path": "/api/cron/veille",
@@ -127,107 +127,71 @@
     },
     {
       "path": "/api/cron/envoi?passe=20",
-      "schedule": "30 11 * * *"
+      "schedule": "30 11 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=21",
-      "schedule": "30 14 * * *"
+      "schedule": "30 14 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=22",
-      "schedule": "30 15 * * *"
+      "schedule": "30 15 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=23",
-      "schedule": "30 16 * * *"
+      "schedule": "30 16 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=24",
-      "schedule": "30 17 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=25",
-      "schedule": "30 18 * * *"
+      "schedule": "30 17 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=26",
-      "schedule": "30 19 * * *"
+      "schedule": "30 19 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=30",
-      "schedule": "0 12 * * *"
+      "schedule": "0 12 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=31",
-      "schedule": "15 12 * * *"
+      "schedule": "15 12 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=32",
-      "schedule": "45 12 * * *"
+      "schedule": "45 12 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=33",
-      "schedule": "0 13 * * *"
+      "schedule": "0 13 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=34",
-      "schedule": "15 13 * * *"
+      "schedule": "15 13 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=35",
-      "schedule": "45 13 * * *"
+      "schedule": "45 13 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=36",
-      "schedule": "15 14 * * *"
+      "schedule": "15 14 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=37",
-      "schedule": "45 14 * * *"
+      "schedule": "45 14 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=38",
-      "schedule": "0 15 * * *"
+      "schedule": "0 15 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=39",
-      "schedule": "15 15 * * *"
+      "schedule": "15 15 * * 1-5"
     },
     {
       "path": "/api/cron/envoi?passe=40",
-      "schedule": "45 15 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=41",
-      "schedule": "15 16 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=42",
-      "schedule": "45 16 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=43",
-      "schedule": "15 17 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=44",
-      "schedule": "45 17 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=45",
-      "schedule": "15 18 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=46",
-      "schedule": "45 18 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=47",
-      "schedule": "15 19 * * *"
-    },
-    {
-      "path": "/api/cron/envoi?passe=48",
-      "schedule": "45 19 * * *"
+      "schedule": "45 15 * * 1-5"
     }
   ]
 }
