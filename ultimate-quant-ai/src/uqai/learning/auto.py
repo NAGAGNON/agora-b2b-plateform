@@ -32,6 +32,8 @@ from .engine import LearningEngine
 MIN_TRADES_TO_JUDGE = 30          # a champion is judged on at least this many of its OWN closed trades
 ROLLBACK_BELOW_R = -0.15          # average net R per trade under which a champion is withdrawn
 MAX_TESTS_PER_STEP = 3
+MIN_VALIDATION_IDEAS = 30         # stricter than the engine default (20): more evidence before a hypothesis can even become a challenger
+ADOPT_COOLDOWN_MS = 7 * 86_400_000   # at most one adoption per strategy per week: the more you test, the likelier one passes by luck
 
 
 class AutoLearner:
@@ -43,7 +45,7 @@ class AutoLearner:
     # ------------------------------------------------------------------ 1. test what the robot proposed
     def _test(self, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]]) -> dict[str, Any]:
         out: dict[str, Any] = {}
-        for hid, res in self.learning.test_pending(instruments, candles, limit=MAX_TESTS_PER_STEP).items():
+        for hid, res in self.learning.test_pending(instruments, candles, limit=MAX_TESTS_PER_STEP, min_n=MIN_VALIDATION_IDEAS).items():
             out[str(hid)] = {k: res.get(k) for k in ("verdict", "reason", "change", "n_base", "n_var", "diff_r", "diff_lo95")}
         return out
 
@@ -51,7 +53,11 @@ class AutoLearner:
     def _forward(self, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]]) -> tuple[dict[str, Any], set[str]]:
         out: dict[str, Any] = {}
         changed: set[str] = set()
+        adopted: dict[str, int] = dict(self.db.kv_get("autolearn_adopted") or {})
         for r in self.db.query("SELECT id, name FROM registry WHERE kind='strategy_params' AND status='challenger' ORDER BY id"):
+            if self.clock() - int(adopted.get(str(r["name"]), 0)) < ADOPT_COOLDOWN_MS:
+                out[str(r["id"])] = {"verdict": "cooldown", "reason": "this strategy already changed parameters in the last 7 days; waiting before another change"}
+                continue
             try:
                 res = self.learning.forward_test(int(r["id"]), instruments, candles)
             except Exception as e:                                          # noqa: BLE001 - one bad challenger must not stop the others
@@ -60,6 +66,8 @@ class AutoLearner:
             out[str(r["id"])] = {k: res.get(k) for k in ("verdict", "reason", "n_champion", "n_challenger", "diff_r", "diff_lo95")}
             if res.get("verdict") == "promoted_to_paper":
                 changed.add(str(r["name"]))
+                adopted[str(r["name"])] = self.clock()
+                self.db.kv_set("autolearn_adopted", adopted)
         return out, changed
 
     # ------------------------------------------------------------------ 3. withdraw a champion whose own trades go bad

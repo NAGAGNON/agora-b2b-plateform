@@ -28,6 +28,7 @@ from ..cycle import Quote, Stack, build_stack
 from ..data.db import Database
 from ..exchanges.base import ExchangeAdapter, Ticker
 from ..exchanges.paper import PaperExchange
+from ..data.memory import CandleMemory
 from ..learning.auto import AutoLearner
 from ..learning.engine import LearningEngine
 from ..news import NewsEngine
@@ -142,6 +143,8 @@ class Runtime:
         self._last_news_poll = 0
         self._last_learning = 0
         self._last_auto = 0
+        self.memory: CandleMemory | None = CandleMemory(db, cfg.runtime.exchange, cfg.runtime.memory_keep_days) if cfg.runtime.memory_enabled else None
+        self._last_prune = 0
         self.base_cfg = cfg                                # config BEFORE any learned champion was applied: what a rollback falls back to
         self.auto: AutoLearner | None = None
         self._auto_running = False
@@ -227,6 +230,7 @@ class Runtime:
             if s in cyc.analyzers and s in self.feed.cache:
                 cyc.analyzers[s].load(dict(self.feed.cache[s]))
                 self._publish_candles(s)
+        self._remember(changed)
         quotes: dict[str, Quote] = {}
         for s, t in tickers.items():
             if t.bid > 0 and t.ask >= t.bid:
@@ -418,13 +422,35 @@ class Runtime:
         elif not self.kill.active:
             self.db.kv_set("runtime.kill_alerted", False)
 
+    def _remember(self, changed: set[str]) -> None:
+        """Keep the closed candles of the first `memory_symbols` watched symbols. A storage problem is logged, never allowed to disturb trading."""
+        if self.memory is None:
+            return
+        try:
+            keep = set(self.symbols[: self.cfg.runtime.memory_symbols])
+            for s in changed:
+                if s in keep and s in self.feed.cache:
+                    self.memory.record(s, self.feed.cache[s])
+            now = self.clock()
+            if now - self._last_prune >= 24 * 3_600_000:
+                self._last_prune = now
+                self.memory.prune(now)
+        except Exception as e:                                                      # noqa: BLE001
+            log.warning("candle memory failed: %s: %s", type(e).__name__, e)
+
     async def _auto_learn(self) -> None:
         """Paper-only self-improvement: test the robot's own correction ideas, adopt what survives unseen data, withdraw what goes bad. Never touches a risk limit."""
         try:
             if self.auto is None:
                 self.auto = AutoLearner(self.learning, self.db, self.clock, scope="paper")       # raises for anything but paper
             insts = dict(self.stack.cycle.inst)
-            candles = {s: dict(tfs) for s, tfs in self.feed.cache.items() if s in insts and all(t in tfs for t in ("5m", "15m", "1h"))}
+            rt = self.cfg.runtime
+            candles: dict[str, dict[str, Any]] = {}
+            if self.memory is not None:                                             # months of remembered candles, not just the 720 the feed holds
+                mem, _ = self.memory.frames([s for s in self.symbols if s in insts], self.clock(), rt.auto_learn_days, rt.auto_learn_max_symbols)
+                candles = {s: fr for s, fr in mem.items() if s in insts}
+            if not candles:                                                         # nothing remembered yet: fall back to what the feed holds
+                candles = {s: dict(tfs) for s, tfs in list(self.feed.cache.items())[: rt.auto_learn_max_symbols] if s in insts and all(t in tfs for t in ("5m", "15m", "1h"))}
             if not candles:
                 return
             report = await asyncio.to_thread(self.auto.step, insts, candles)

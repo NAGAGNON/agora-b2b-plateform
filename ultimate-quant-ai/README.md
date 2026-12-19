@@ -11,7 +11,7 @@ Bot de trading crypto **personnel** (une personne, un compte, aucun client). Le 
 | **Utilisable aujourd'hui** | Paper trading en temps réel sur données Kraken réelles, recherche/backtests sur historique réel, supervision web, arrêt d'urgence, sauvegardes. |
 | **Trading réel (spot Kraken)** | Code complet et testé **contre un faux Kraken** ; **jamais exécuté contre le vrai compte** (je n'ai pas de clé). Verrouillé par défaut derrière 4 barrières (voir [Sécurité](docs/05-SECURITE.md)). Ne le branchez qu'après des semaines de paper et un premier test avec une toute petite somme. |
 | **Pas implémenté** | timeframe 1 minute, trading sur dérivés réels (les données funding / open interest / liquidations et le WebSocket Kraken public existent depuis la V2), connecteurs Coinbase et Bitvavo pour **trader** (données publiques seulement). Détail : [FEATURE-MATRIX](docs/FEATURE-MATRIX.md). |
-| **Tests** | 896 tests automatisés (892 hors réseau, tous passés — dont 3 dans un vrai Chromium —, + 4 tests réseau : 3 lecteurs de l'API publique et 1 cycle avec le vrai binaire Kraken CLI, sur demande) — rapport complet : [TEST-REPORT](docs/TEST-REPORT.md). |
+| **Tests** | 908 tests automatisés (904 hors réseau, tous passés — dont 3 dans un vrai Chromium —, + 4 tests réseau : 3 lecteurs de l'API publique et 1 cycle avec le vrai binaire Kraken CLI, sur demande) — rapport complet : [TEST-REPORT](docs/TEST-REPORT.md). |
 
 ## Démarrage rapide (paper trading, sans argent, sans clé)
 

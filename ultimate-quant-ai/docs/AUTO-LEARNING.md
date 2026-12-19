@@ -26,10 +26,33 @@ Tout est écrit dans le registre (`registry`) et la piste d'audit (`audit`, acte
 | `wake_on_bar_close` | `true` | un cycle tourne aussi 1,5 s après chaque fermeture de bougie |
 | `bar_close_grace_s` | `1.5` | délai laissé à l'exchange pour publier la bougie |
 | `cycle_s` | `60` | période régulière (minimum 5 s) |
+| `memory_enabled` | `true` | garde les bougies fermées |
+| `memory_symbols` | `12` | nombre de marchés mémorisés |
+| `memory_keep_days` | `60` | au-delà, les bougies sont effacées |
+| `auto_learn_days` | `30` | jours de mémoire sur lesquels il juge (hors chauffe) |
+| `auto_learn_max_symbols` | `6` | marchés utilisés par l'apprentissage (coût CPU) |
+
+## Mémoire longue de bougies
+
+Le robot ne reçoit que les 720 dernières bougies par horizon (environ 2,5 jours en 5 minutes). Il **garde maintenant chaque bougie fermée** qu'il voit (`data/memory.py`, tables `candles` de sa base) pour les `memory_symbols` premiers marchés, et l'apprentissage autonome juge ses corrections sur `auto_learn_days` jours de cette mémoire (plus le temps de chauffe des indicateurs, environ 9 jours).
+
+- **Elle grandit toute seule**, une bougie à la fois. Il n'y a rien à lancer. Les premiers jours, seuls quelques jours sont jugeables ; il faut environ 2 à 3 semaines pour que les verdicts deviennent solides.
+- **Pour aller plus vite, amorcer avec un historique plus ancien** : `uqai memory backfill --venue coinbase --days 45`. Kraken ne sert que ~2,5 jours de bougies 5 minutes, donc l'historique ancien vient d'un autre exchange public (Coinbase ou Bitvavo). Ces bougies sont placées **avant** les bougies propres du robot ; la couture est signalée dans `uqai memory status`. Les prix de deux exchanges diffèrent de quelques points de base : c'est acceptable pour juger des corrections, pas pour mesurer un gain au centime.
+- `uqai memory status` : ce qui est gardé, sur combien de jours, et quels marchés sont prêts.
+- Rien n'est inventé : une bougie manquante reste manquante. Les bougies plus vieilles que `memory_keep_days` (60 j) sont effacées.
+
+Règles plus strictes avec plus de données (car tester beaucoup, c'est finir par trouver un « succès » dû au hasard) :
+- au moins **30 idées de validation** (au lieu de 20) pour qu'une hypothèse devienne un challenger ;
+- **au plus un changement de paramètres par stratégie et par semaine**.
+
+Correction faite en chemin : si l'historique 5 minutes était plus court que celui des autres horizons, le simulateur jugeait les premières idées sur de mauvaises bougies. Il commence maintenant là où les bougies 5 minutes commencent (test de non-régression).
+
+Coût : environ 4 secondes de calcul par marché et par simulation sur 30 jours (mesuré) ; l'apprentissage se limite donc à `auto_learn_max_symbols` marchés (6 par défaut) et dure quelques minutes toutes les 6 h, dans un thread. Il peut ralentir légèrement le robot pendant ce temps ; je ne l'ai pas mesuré sur le vrai marché.
 
 ## Limites honnêtes
 
-- Le robot ne voit que 720 bougies par horizon (quelques jours en 5 et 15 minutes). La plupart des hypothèses resteront « inconclusives » longtemps. C'est la bonne réponse quand la preuve est mince.
+- Même avec la mémoire, il faut des semaines avant que la plupart des hypothèses aient assez d'idées jugées (une stratégie produit peu d'idées par jour). « Inconclusif » reste la bonne réponse quand la preuve est mince.
+- Une mémoire plus longue améliore la **fiabilité des jugements**, pas la précision de chaque trade. Elle ne crée pas d'avantage qui n'existe pas.
 - Seuls les paramètres que chaque stratégie déclare réglables peuvent changer. Le robot n'invente pas de nouvelle stratégie.
 - Aucune garantie que cette boucle trouve un avantage : les études précédentes n'en ont trouvé aucun après frais. Elle ne fait que mesurer et corriger sans intervention humaine.
 - Testé en simulation avec des données rejouées. Pas encore vu tourner plusieurs jours sur le vrai marché.

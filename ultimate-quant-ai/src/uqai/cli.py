@@ -527,6 +527,57 @@ def cmd_status(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_memory(args: argparse.Namespace, cfg: Config) -> int:
+    """Memoire longue de bougies : etat (lecture seule) ou amorcage depuis l'historique public d'un autre exchange (aucun ordre, aucune cle)."""
+    from .data.memory import DAY_MS, CandleMemory
+    db, _, _ = _kv(cfg)
+    try:
+        mem = CandleMemory(db, cfg.runtime.exchange, cfg.runtime.memory_keep_days)
+        syms = check_symbols(getattr(args, "symbols", None)) or list(cfg.universe.watchlist)[: cfg.runtime.memory_symbols]
+        if args.action == "status":
+            rows = [r for r in mem.coverage(syms) if r["tf"] in ("5m", "1h")]
+            if not rows:
+                out("Memoire vide : le robot la remplit tout seul a chaque bougie fermee (ou : uqai memory backfill --venue coinbase --days 45).")
+            for r in rows:
+                out(f"  {r['symbol']:<10} {r['tf']:<3} {r['bars']:>6} bougies sur {r['days']:>5} jours  (source : {r['venue']})")
+            ready, notes = mem.frames(syms, now_ms(), cfg.runtime.auto_learn_days)
+            out(f"Pretes pour l'apprentissage : {len(ready)}/{len(syms)} marches" + (f" ; {len(notes['skipped'])} trop courts" if notes["skipped"] else ""))
+            for s_, d in notes["days_5m"].items():
+                out(f"  {s_}: {d} jours de bougies 5 minutes jugeables")
+            return 0
+        days = float(args.days)
+        if days < 10 or days > cfg.runtime.memory_keep_days:
+            raise CliError(f"--days doit etre entre 10 et {cfg.runtime.memory_keep_days:.0f} (memory_keep_days)")
+        if args.venue.lower() == cfg.runtime.exchange.lower():
+            raise CliError(f"{args.venue} ne sert que ~2,5 jours de bougies 5 minutes : choisissez un autre exchange public (coinbase ou bitvavo) pour l'historique ancien")
+
+        async def run() -> int:
+            ad = public_adapter(args.venue)
+            bad = 0
+            try:
+                for s_ in syms:
+                    try:
+                        r = await mem.backfill(ad, s_, days)
+                    except Exception as e:                                      # noqa: BLE001 - one unavailable pair must not stop the others
+                        out(f"  {s_}: ignore ({type(e).__name__}: {str(e)[:80]})")
+                        bad += 1
+                        continue
+                    if r["problems"]:
+                        out(f"  {s_}: inutilisable ({'; '.join(r['problems'])})")
+                        bad += 1
+                    else:
+                        out(f"  {s_}: {r['bars_5m']} bougies 5m ({r['missing_5m']} manquantes) depuis {r['venue']}")
+            finally:
+                await ad.aclose()
+            return bad
+
+        bad = asyncio.run(run())
+        out(f"Termine ({len(syms) - bad}/{len(syms)} marches). Ces bougies viennent de {args.venue}, pas de {cfg.runtime.exchange} : elles sont placees AVANT les bougies propres du robot, la couture est signalee.")
+        return 1 if bad == len(syms) else 0
+    finally:
+        db.close()
+
+
 def cmd_shadow(args: argparse.Namespace, cfg: Config) -> int:
     """Lecture seule : ce que les idees (prises ou refusees) auraient donne apres frais, jugees sur les vraies bougies suivantes."""
     from .shadow import ShadowLearner
@@ -770,6 +821,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_notify)
 
     sub.add_parser("status", help="etat du bot (lit la base partagee)").set_defaults(fn=cmd_status)
+    s = sub.add_parser("memory", help="memoire longue de bougies pour l'apprentissage (etat, ou amorcage depuis l'historique public d'un autre exchange)")
+    ms = s.add_subparsers(dest="action", required=True)
+    m1 = ms.add_parser("status")
+    m1.add_argument("--symbols", nargs="*")
+    m2 = ms.add_parser("backfill")
+    m2.add_argument("--venue", default="coinbase", choices=["coinbase", "bitvavo"])
+    m2.add_argument("--days", type=float, default=45.0)
+    m2.add_argument("--symbols", nargs="*")
+    s.set_defaults(fn=cmd_memory)
     sub.add_parser("shadow", help="apprentissage virtuel : ce que les idees refusees auraient donne apres frais (lecture seule)").set_defaults(fn=cmd_shadow)
 
     s = sub.add_parser("halt-reset", help="lever un HALT de risque (drawdown / erreurs) apres verification humaine")

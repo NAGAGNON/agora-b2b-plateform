@@ -193,6 +193,11 @@ class RuntimeConfig:
     api_port: int = 8787
     auto_learn: bool = True                                       # PAPER / RESEARCH only: the robot tests its own correction ideas and adopts the ones that hold up (learning/auto.py)
     auto_learn_every_s: float = 6 * 3600.0                        # how often it does so
+    memory_enabled: bool = True                                   # keep every closed candle the robot sees (data/memory.py), so its learning has months of evidence, not days
+    memory_symbols: int = 12                                      # how many watched symbols are remembered
+    memory_keep_days: float = 60.0                                # older candles are pruned
+    auto_learn_days: float = 30.0                                 # how much remembered history the autonomous learner judges on (plus the indicator warm-up)
+    auto_learn_max_symbols: int = 6                               # each symbol costs about 5 s of CPU per simulated run: keep the robot responsive
     paper_venue: str = "internal"                                 # PAPER / RESEARCH only: "internal" (PaperExchange) or "kraken-cli" (official CLI paper account, see [cli_paper])
 
 
@@ -211,6 +216,8 @@ class RuntimeConfig:
             raise ConfigError("runtime.order_timeout_s must be within [2, 60] seconds")
         if not (5.0 <= self.ws_stale_s <= 120.0):
             raise ConfigError("runtime.ws_stale_s must be within [5, 120] seconds")
+        if not (1 <= self.memory_symbols <= 40) or not (1 <= self.auto_learn_max_symbols <= 12) or self.memory_keep_days < self.auto_learn_days + 12 or self.auto_learn_days < 7:
+            raise ConfigError("runtime memory settings: memory_symbols 1-40, auto_learn_max_symbols 1-12, auto_learn_days >= 7, memory_keep_days >= auto_learn_days + 12")
         if self.auto_learn_every_s < 600:
             raise ConfigError("runtime.auto_learn_every_s must be at least 600 seconds (it runs a full re-simulation)")
         if self.paper_venue not in ("internal", "kraken-cli"):

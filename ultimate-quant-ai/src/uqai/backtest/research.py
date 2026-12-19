@@ -45,7 +45,7 @@ def collect_signals(cfg: Config, instruments: Mapping[str, Instrument], candles:
         opens = index_ms(fdf.index)
         arr = fdf[["open", "high", "low", "close", "volume"]]
         last_open = int(opens[-1])
-        t0 = max(lo, start_ms or 0)
+        t0 = max(lo, start_ms or 0, int(opens[0]))                    # never judge an idea against fills that start AFTER it (short 5m history)
         t0 += (-t0) % step
         t1 = min(end_ms or (last_open + fms), last_open + fms)
         busy: dict[tuple[str, int], int] = {}

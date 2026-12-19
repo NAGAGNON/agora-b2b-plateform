@@ -174,10 +174,10 @@ class LearningEngine:
         self.db.execute("UPDATE hypotheses SET status=?, result=?, updated_ts=? WHERE id=?", (status, json.dumps(res, default=str), self.clock(), hid))
         return res
 
-    def test_pending(self, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], limit: int = 5) -> dict[int, dict[str, Any]]:
+    def test_pending(self, instruments: Mapping[str, Instrument], candles: Mapping[str, Mapping[str, pd.DataFrame]], limit: int = 5, min_n: int = 20) -> dict[int, dict[str, Any]]:
         out = {}
         for h in self.db.query("SELECT id FROM hypotheses WHERE status='proposed' ORDER BY id LIMIT ?", (limit,)):
-            out[h["id"]] = self.test_hypothesis(h["id"], instruments, candles)
+            out[h["id"]] = self.test_hypothesis(h["id"], instruments, candles, min_n=min_n)
         return out
 
     # ------------------------------------------------------------------ 5. forward test: challenger vs champion on data AFTER the challenger existed

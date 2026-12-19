@@ -185,3 +185,21 @@ def test_the_robot_wakes_right_after_a_candle_closes_instead_of_up_to_a_minute_l
     r.clock = lambda: five * 1000 + 1_000                                       # 1 s after a close: never a busy loop
     assert Runtime._wait_s(r, 0.0) >= 1.0
     assert Runtime._wait_s(r, 120.0) == 120.0                                   # after errors the backoff wins, never faster
+
+
+def test_a_strategy_changes_its_parameters_at_most_once_a_week():
+    db, eng = seeded_engine()
+    first = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.0}, status="challenger", allowed=ALLOWED)
+    fake_signals(eng, 0.0, 0.7, n=60)
+    al = AutoLearner(eng, db, eng.clock)
+    assert al.step({}, {})["changed"] == ["trend_following"]
+    second = eng.registry.register("strategy_params", "trend_following", {"stop_atr": 2.4}, status="challenger", allowed=ALLOWED, parent=first)
+    rep = al.step({}, {})
+    assert rep["changed"] == [] and rep["forward"][str(second)]["verdict"] == "cooldown"        # the more you test, the likelier one passes by luck
+    import numpy as np
+    import pandas as pd
+    rng = np.random.default_rng(1)
+    eng._signals = lambda cfg, ins, c, sid, start_ms=None: pd.DataFrame(                           # the 2.4 variant is clearly better than the current champion
+        {"ts": np.arange(60) * 3_600_000 + T0, "r_net": rng.normal(0.9 if cfg.strategies.get(sid, {}).get("stop_atr") == 2.4 else 0.1, 0.6, 60)})
+    later = AutoLearner(eng, db, lambda: eng.clock() + 8 * 86_400_000)
+    assert later.step({}, {})["changed"] == ["trend_following"]                                  # a week on, it may change again
