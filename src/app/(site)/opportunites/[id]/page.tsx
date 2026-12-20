@@ -100,7 +100,11 @@ export async function generateMetadata(props: PageProps<"/opportunites/[id]">): 
   ].filter(Boolean);
   // Détail réservé aux membres : sans compte, la description ne figure pas non plus dans l'en-tête
   // Sans compte : seul l'aperçu public de l'avis (le même que sur la page d'accès) figure dans l'en-tête
-  const intro = (await getSession())
+  // Projet à venir (avis de pré-information) : pas encore d'appel d'offres à déposer, l'annonce doit le dire
+  const upcoming = ((o.keywords as string[] | null) ?? []).includes("projet à venir");
+  const intro = upcoming
+    ? "Projet d'achat annoncé, appel d'offres pas encore publié. Suivez-le pour être prévenu dès sa publication. Gratuit"
+    : (await getSession())
     ? clip((o.summary ?? o.description ?? "").replace(/\s+/g, " ").trim(), 90)
     : o.origin === "EXTERNAL" && gateExcerpt(o.description)
       ? clip(gateExcerpt(o.description)!, 90)
@@ -127,7 +131,9 @@ export async function generateMetadata(props: PageProps<"/opportunites/[id]">): 
   // Mot-clé recherché (« appel d'offres ») dans le titre quand il tient en entier (65 signes au plus)
   // Intitulés tout en majuscules (fréquents au BOAMP) : écrits normalement dans Google, plus lisibles
   const t = /[A-Z]/.test(o.title) && o.title === o.title.toUpperCase() ? o.title.charAt(0) + o.title.slice(1).toLowerCase() : o.title;
-  const keyworded = o.origin === "EXTERNAL" && location && `${t} – Appel d'offres ${location}`.length <= 65 && !/appel d.offres/i.test(t) ? `${t} – Appel d'offres ${location}` : null;
+  const keyworded = upcoming
+    ? (location && `${t} – Projet à venir ${location}`.length <= 65 ? `${t} – Projet à venir ${location}` : `${clip(t, 46)} – Projet à venir`)
+    : o.origin === "EXTERNAL" && location && `${t} – Appel d'offres ${location}`.length <= 65 && !/appel d.offres/i.test(t) ? `${t} – Appel d'offres ${location}` : null;
   return pageMetadata({
     title: keyworded ?? (qualifier && !t.toLowerCase().includes(qualifier.toLowerCase()) ? `${clip(t, 62 - Math.min(qualifier.length, 28) - 3)} – ${clip(qualifier, 28)}` : clip(t, 62)),
     description: clip([intro, ...details].filter(Boolean).join(" · "), 160),
