@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowRight, CalendarCheck, CheckCircle2, Gift, Mail, MapPin, PhoneCall, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, Gift, Mail, MapPin, PhoneCall, Users } from "lucide-react";
 import type { GiftResult } from "@/app/actions/gifts";
 
 type Props = {
   company: string;
   firstName: string | null;
-  mode: "NEW" | "EXTEND";
-  /** « 28 février 2027 » : date de fin, déjà écrite en toutes lettres. */
-  until: string;
+  mode: "NEW" | "KEEP";
+  /** Prix d'une campagne d'un mois, avant et après réduction (« 249 € »). */
+  price: { full: string; reduced: string };
   who: string | null;
   region: string | null;
   claimed: boolean;
@@ -31,15 +31,15 @@ const BITS = Array.from({ length: 34 }, (_, i) => {
 export function GiftBox(p: Props) {
   const [step, setStep] = useState<"closed" | "open" | "done">(p.claimed ? "done" : "closed");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState({ mode: p.mode, until: p.until });
+  const [mode, setMode] = useState(p.mode);
   const [pending, start] = useTransition();
-  const extend = result.mode === "EXTEND";
+  const keep = mode === "KEEP";
   const activate = () =>
     start(async () => {
       setError(null);
       const r = await p.claim();
       if (!r.ok) return setError(r.error);
-      setResult({ mode: r.mode, until: p.until });
+      setMode(r.mode);
       setStep("done");
     });
 
@@ -81,26 +81,30 @@ export function GiftBox(p: Props) {
           </div>
           <div className="animate-rise" style={{ animationDelay: "350ms" }}>
             <p className="text-sm font-bold tracking-wide text-teal-300 uppercase">Votre cadeau</p>
-            <h1 className="mt-2 text-3xl leading-tight font-extrabold text-white sm:text-4xl">{extend ? "Un mois de campagne en plus, offert" : "Un mois de campagne, offert"}</h1>
+            <h1 className="mt-2 text-3xl leading-tight font-extrabold text-white sm:text-4xl">{keep ? "Votre prochaine campagne à moitié prix" : "Une campagne offerte, et la suivante à moitié prix"}</h1>
             <p className="mt-3 text-lg leading-relaxed text-white/90">
-              {extend
-                ? `Votre campagne continue jusqu'au ${p.until}. Chaque jour de la semaine, du lundi au vendredi, nous présentons ${p.company} à de nouvelles entreprises.`
-                : `Chaque jour de la semaine, du lundi au vendredi, nous présentons ${p.company} à de nouvelles entreprises, jusqu'à 20 par jour. Dès que l'une d'elles répond, nous vous prévenons.`}
+              Chaque jour de la semaine, du lundi au vendredi, nous présentons {p.company} à de nouvelles entreprises. {keep ? "Votre campagne actuelle est offerte jusqu'au 14 janvier." : "C'est offert jusqu'au 14 janvier."}
             </p>
-            {!extend && !p.missing && (
+            {!keep && !p.missing && (
               <ul className="mt-5 space-y-2.5">
                 {p.who && <Line icon={Users}>À qui : {p.who}</Line>}
                 <Line icon={MapPin}>Où : près de chez vous{p.region ? `, dans votre région (${p.region})` : ""}</Line>
-                <Line icon={CalendarCheck}>Jusqu&apos;au {p.until}, sans carte bancaire</Line>
               </ul>
             )}
+            <div className="mt-5 flex items-center gap-4 rounded-2xl bg-white/10 p-4 ring-1 ring-white/20">
+              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-white font-heading text-xl font-extrabold text-teal-800">−50 %</span>
+              <p className="text-base leading-snug text-white">
+                Pour continuer un mois de plus : <strong className="text-white">{p.price.reduced} HT</strong> au lieu de {p.price.full}.
+                <span className="block text-sm text-white/80">À utiliser entre le 15 janvier et le 15 février. Vous choisirez à ce moment-là.</span>
+              </p>
+            </div>
             {p.missing ? (
               <Link href="/dashboard/entreprise" className={CTA}>
                 J&apos;indique {p.missing === "ville" ? "ma ville" : "mon métier"} d&apos;abord <ArrowRight className="size-5" aria-hidden />
               </Link>
             ) : p.canClaim ? (
               <button type="button" onClick={activate} disabled={pending} className={CTA} data-testid="gift-claim">
-                {pending ? "Un instant…" : extend ? "J'ajoute mon mois offert" : "Je lance ma campagne"} <ArrowRight className="size-5" aria-hidden />
+                {pending ? "Un instant…" : keep ? "Je garde ma réduction" : "Je lance ma campagne"} <ArrowRight className="size-5" aria-hidden />
               </button>
             ) : (
               <p className="mt-6 rounded-2xl bg-white/10 p-4 text-white ring-1 ring-white/20">Demandez à l&apos;administrateur de votre entreprise d&apos;ouvrir cette page : lui seul peut activer le cadeau.</p>
@@ -119,8 +123,8 @@ export function GiftBox(p: Props) {
           <span className="mx-auto flex size-20 animate-pop items-center justify-center rounded-full bg-white text-teal-700 shadow-lg">
             <CheckCircle2 className="size-11" aria-hidden />
           </span>
-          <h1 className="mt-5 text-3xl leading-tight font-extrabold text-white sm:text-4xl">{extend ? "C'est fait, votre mois est ajouté" : "C'est parti, votre campagne est lancée"}</h1>
-          <p className="mt-3 text-lg text-white/90">Votre campagne continue jusqu&apos;au {result.until}. Vous n&apos;avez rien d&apos;autre à faire.</p>
+          <h1 className="mt-5 text-3xl leading-tight font-extrabold text-white sm:text-4xl">{keep ? "C'est fait, votre réduction est gardée" : "C'est parti, votre campagne est lancée"}</h1>
+          <p className="mt-3 text-lg text-white/90">Votre campagne est offerte jusqu&apos;au 14 janvier. Votre réduction de 50 % vous attendra pour la suite.</p>
           <ol className="mt-8 grid gap-3 text-left sm:grid-cols-3">
             <Step icon={Mail} title="Nous écrivons pour vous">
               Du lundi au vendredi, sauf les jours fériés.

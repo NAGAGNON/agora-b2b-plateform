@@ -15,11 +15,11 @@ describe("vœux et cadeau", () => {
     expect(greetingToday(new Date("2027-12-25T10:00:00Z"))).toBeNull();
   });
 
-  it("le cadeau s'ouvre du 25 décembre au 15 janvier inclus", () => {
+  it("le cadeau s'ouvre du 25 décembre au 14 janvier inclus, veille du lancement payant", () => {
     expect(giftState("noel", new Date("2026-12-24T12:00:00Z"))).toBe("SOON");
     expect(giftState("noel", new Date("2026-12-24T23:05:00Z"))).toBe("OPEN");
-    expect(giftState("noel", new Date("2027-01-15T20:00:00Z"))).toBe("OPEN");
-    expect(giftState("noel", new Date("2027-01-15T23:05:00Z"))).toBe("OVER");
+    expect(giftState("noel", new Date("2027-01-14T20:00:00Z"))).toBe("OPEN");
+    expect(giftState("noel", new Date("2027-01-14T23:05:00Z"))).toBe("OVER");
   });
 
   it("alertes et relances attendent les 25 décembre et 1er janvier", () => {
@@ -52,6 +52,8 @@ describe("vœux et cadeau", () => {
       expect(html + text).not.toMatch(/undefined|null/);
       expect(html).not.toContain("<b>Services");
     }
-    expect(christmasGreeting({ firstName: null, company: "X", hasCampaign: true }).gift.title).toBe("Un mois de campagne en plus");
+    expect(christmasGreeting({ firstName: null, company: "X", hasCampaign: true }).gift.title).toBe("Votre prochaine campagne à moitié prix");
+    // Rien d'offert après le lancement payant du 15 janvier
+    for (const hasCampaign of [true, false]) expect(JSON.stringify(christmasGreeting({ firstName: null, company: null, hasCampaign }))).not.toMatch(/février|31 janvier/);
   });
 });

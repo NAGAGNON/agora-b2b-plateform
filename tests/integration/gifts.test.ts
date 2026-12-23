@@ -1,7 +1,7 @@
-/** Cadeau de Noël : une seule fois par entreprise, première campagne ou mois de plus, administrateur seulement. */
+/** Cadeau de Noël : une seule fois par entreprise, réduction gardée, première campagne lancée, administrateur seulement. */
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { claimChristmasGift, christmasGift, EXTENDED_UNTIL, giftWaiting } from "@/lib/gifts";
+import { claimChristmasGift, christmasGift, giftWaiting } from "@/lib/gifts";
 import { admin, anon, cleanup, company, user } from "./helpers";
 
 const DAY = new Date("2026-12-26T10:00:00Z");
@@ -29,19 +29,26 @@ describe("cadeau de Noël", () => {
     expect(data).toHaveLength(1);
     expect(data![0]).toMatchObject({ status: "ACTIVE", daily_presentations: 20 });
     expect(Number(data![0]!.price_ht)).toBe(0);
-    expect(new Date(data![0]!.ends_at!).getTime()).toBeGreaterThanOrEqual(Date.parse("2027-01-31T22:59:00Z"));
+    // La campagne offerte ne dépasse jamais la veille du lancement payant
+    const until = Date.parse((await admin.rpc("free_until")).data!);
+    if (until > Date.now()) expect(Date.parse(data![0]!.ends_at!)).toBeLessThanOrEqual(until);
+    const { data: g } = await admin.from("gifts").select("detail").eq("company_id", id).single();
+    expect(g!.detail).toMatchObject({ percent: 50, from: "2027-01-15", until: "2027-02-15" });
     expect(await christmasGift(admin, id)).toMatchObject({ claimed: true, mode: "NEW" });
     expect(await giftWaiting(admin, "noel", id, DAY)).toBe(false);
   });
 
-  it("campagne en cours : elle continue jusqu'au 28 février", async () => {
-    const u = await user("gift-more");
-    const id = await company(u.client, "Cadeau en plus");
-    await admin.from("visibility_boosts").insert({ company_id: id, target: "COMPANY", daily_presentations: 20, duration_days: 30, status: "ACTIVE", starts_at: new Date().toISOString(), ends_at: "2027-01-31T22:59:00Z", free_launch: true });
-    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toEqual({ ok: true, mode: "EXTEND", until: EXTENDED_UNTIL });
+  it("campagne en cours : la réduction est gardée, la campagne ne change pas", async () => {
+    const u = await user("gift-keep");
+    const id = await company(u.client, "Cadeau gardé");
+    const ends = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    await admin.from("visibility_boosts").insert({ company_id: id, target: "COMPANY", daily_presentations: 20, duration_days: 30, status: "ACTIVE", starts_at: new Date().toISOString(), ends_at: ends, free_launch: true });
+    const other = await user("gift-keep-other");
+    expect((await claimChristmasGift(admin, other.client, { companyId: id, userId: other.id, now: DAY })).ok).toBe(false);
+    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toEqual({ ok: true, mode: "KEEP" });
     const { data } = await admin.from("visibility_boosts").select("ends_at").eq("company_id", id);
     expect(data).toHaveLength(1);
-    expect(new Date(data![0]!.ends_at!).toISOString()).toBe(EXTENDED_UNTIL);
+    expect(new Date(data![0]!.ends_at!).toISOString()).toBe(ends);
   });
 
   it("vœux et cadeaux : illisibles depuis le navigateur", async () => {

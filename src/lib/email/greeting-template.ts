@@ -18,20 +18,20 @@ export type GreetingPerson = { firstName: string | null; company: string | null;
 const IMAGE_ALT = { noel: "Joyeux Noël", "nouvel-an": "Bonne année 2027" };
 export const greetingImage = (base: string, occasion: GreetingEmail["occasion"]) => `${base}/email/voeux-${occasion}.jpg?v=1`;
 
-/** Noël : un mois de campagne offert. Ceux qui en ont déjà une la gardent un mois de plus. */
+/** Noël : la prochaine campagne à moitié prix. Sans campagne : une première est offerte jusqu'au 14 janvier en plus. */
 export function christmasGreeting(p: GreetingPerson): GreetingEmail {
   const name = p.firstName ? `, ${p.firstName}` : "";
   const company = p.company ?? "votre entreprise";
   const gift = p.hasCampaign
     ? {
-        title: "Un mois de campagne en plus",
-        text: `Votre campagne peut continuer un mois de plus, jusqu'au 28 février. Chaque jour de la semaine, du lundi au vendredi, nous présentons ${company} à de nouvelles entreprises. Dès que l'une d'elles répond, nous vous prévenons.`,
-        detail: "Un clic suffit, jusqu'au 15 janvier 2027.",
+        title: "Votre prochaine campagne à moitié prix",
+        text: `Chaque jour de la semaine, du lundi au vendredi, nous présentons ${company} à de nouvelles entreprises. Votre campagne actuelle vous est offerte jusqu'au 14 janvier. Pour continuer ensuite, la suivante est à moins 50 %.`,
+        detail: "Un clic suffit pour garder votre réduction, jusqu'au 14 janvier 2027.",
       }
     : {
-        title: "Un mois de campagne pour trouver de nouveaux clients",
-        text: `Chaque jour de la semaine, du lundi au vendredi, nous écrivons à des entreprises proches de chez vous pour leur présenter ${company}. Dès que l'une d'elles répond, nous vous prévenons.`,
-        detail: "Sans carte bancaire et sans engagement. À ouvrir jusqu'au 15 janvier 2027.",
+        title: "Une campagne offerte, et la suivante à moitié prix",
+        text: `Chaque jour de la semaine, du lundi au vendredi, nous écrivons à des entreprises proches de chez vous pour leur présenter ${company}. C'est offert jusqu'au 14 janvier. Si vous voulez continuer ensuite, votre prochaine campagne est à moins 50 %.`,
+        detail: "Sans carte bancaire et sans engagement. À ouvrir jusqu'au 14 janvier 2027.",
       };
   return {
     occasion: "noel",

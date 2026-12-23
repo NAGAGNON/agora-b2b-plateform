@@ -7,7 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export type GiftResult = { ok: true; mode: "NEW" | "EXTEND"; until: string } | { ok: false; error: string };
+export type GiftResult = { ok: true; mode: "NEW" | "KEEP" } | { ok: false; error: string };
 
 export async function openChristmasGift(): Promise<GiftResult> {
   const session = await requireCompany("/cadeau");

@@ -10,7 +10,7 @@ export function GiftCard({ company }: { company: string }) {
       </span>
       <div className="min-w-0 flex-1">
         <h2 className="text-xl font-extrabold text-white">Votre cadeau de Noël vous attend</h2>
-        <p className="mt-0.5 text-white/90">Un mois de campagne offert pour {company}. À ouvrir jusqu&apos;au 15 janvier.</p>
+        <p className="mt-0.5 text-white/90">Pour faire connaître {company}. À ouvrir jusqu&apos;au 14 janvier.</p>
       </div>
       <Link href="/cadeau" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 font-bold text-teal-800 transition hover:-translate-y-0.5 hover:bg-teal-50">
         Ouvrir mon cadeau <ArrowRight className="size-5" aria-hidden />

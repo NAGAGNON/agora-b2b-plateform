@@ -1,6 +1,6 @@
 /** Cadeaux de fin d'année : jours d'ouverture (heure de Paris, inclus). */
 export const GIFTS = {
-  noel: { key: "noel-2026", from: "2026-12-25", until: "2027-01-15" },
+  noel: { key: "noel-2026", from: "2026-12-25", until: "2027-01-14" },
   "nouvel-an": { key: "nouvel-an-2027", from: "2027-01-01", until: "2027-03-31" },
 } as const;
 export type Occasion = keyof typeof GIFTS;
