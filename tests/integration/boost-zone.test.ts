@@ -47,6 +47,7 @@ describe("ciblage géographique des campagnes de visibilité", () => {
       { ...base, name: `IT ${RUN} sans code postal`, email: mail("a"), department_code: "35", naf_code: "68.31Z" },
       { ...base, name: `IT ${RUN} hors zone`, email: mail("b"), department_code: "44", naf_code: "68.31Z" },
       { ...base, name: `IT ${RUN} autre metier`, email: mail("c"), department_code: "35", naf_code: "10.11Z" },
+      { ...base, name: `IT ${RUN} activite inconnue`, email: mail("d"), department_code: "35" },
     ]);
     expect(e2).toBeNull();
     const { data: picked } = await admin.rpc("boost_pick_prospects", { p_boost_id: id!, p_limit: 500, p_min_days: 3650, p_widen: 0 });
@@ -54,5 +55,12 @@ describe("ciblage géographique des campagnes de visibilité", () => {
     expect(mine).toEqual([mail("a")]);
     const { data: filled } = await admin.from("outreach_prospects").select("region").eq("email", mail("a")).single();
     expect(filled!.region).toBe("Bretagne");
+
+    // Catégorie OpenStreetMap relue (agence immobilière) : l'entreprise devient ciblable, sans code officiel inventé
+    await admin.rpc("import_osm_prospects", { batch: [{ n: "x", e: mail("d"), h: "68.31Z", sec: "services-aux-entreprises" }] } as never);
+    const { data: hinted } = await admin.from("outreach_prospects").select("naf_code, naf_hint, sectors").eq("email", mail("d")).single();
+    expect(hinted).toEqual({ naf_code: null, naf_hint: "68.31Z", sectors: ["services-aux-entreprises"] });
+    const { data: again } = await admin.rpc("boost_pick_prospects", { p_boost_id: id!, p_limit: 500, p_min_days: 3650, p_widen: 0 });
+    expect((again ?? []).map((p) => p.email).filter((e) => e.startsWith(RUN)).sort()).toEqual([mail("a"), mail("d")]);
   });
 });

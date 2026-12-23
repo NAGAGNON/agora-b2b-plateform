@@ -3,7 +3,12 @@
 --    redeviennent visibles pour les campagnes locales, sans jamais sortir de la zone choisie ;
 -- 2. les formules à 50 et 100 entreprises par jour sont acceptées (elles étaient refusées depuis le 16/12) ;
 -- 3. le prix enregistré suit la grille validée le 16/12 (celle affichée sur le site) ;
--- 4. les départements et codes d'activité choisis par le client sont conservés.
+-- 4. les départements et codes d'activité choisis par le client sont conservés ;
+-- 5. sans aucune information sur l'activité d'une entreprise, on ne lui écrit pas ; la catégorie précise
+--    d'OpenStreetMap (agence immobilière, avocat, hôtel…) sert de repère quand le code officiel manque.
+
+alter table public.outreach_prospects add column if not exists naf_hint text;
+comment on column public.outreach_prospects.naf_hint is 'Code d''activité équivalent à la catégorie OpenStreetMap (ciblage seulement, jamais affiché ; naf_code, officiel, prime)';
 
 -- Département d'un code postal (Corse 2A / 2B, outre-mer sur 3 chiffres) ; null si le code est absent ou masqué
 create or replace function public.postal_dep(p_postal text)
@@ -51,11 +56,12 @@ begin
            array(select jsonb_array_elements_text(coalesce(v.targeting -> 'sizes', '[]'))) as sizes
       from public.visibility_boosts v join public.companies c on c.id = v.company_id where v.id = $1),
   bz as materialized (select b.*, cardinality(b.deps) + cardinality(b.regions) > 0 as zoned from b),
-  p as (select q.*, coalesce(q.department_code, public.postal_dep(q.postal_code)) as area from public.outreach_prospects q
-         where q.status = 'ACTIVE' and coalesce(q.email, '') <> '' and q.linkprob2b_company_id is null)
+  p as (select q.*, coalesce(q.department_code, public.postal_dep(q.postal_code)) as area, coalesce(q.naf_code, q.naf_hint) as job from public.outreach_prospects q
+         where q.status = 'ACTIVE' and coalesce(q.email, '') <> '' and q.linkprob2b_company_id is null
+           and (coalesce(q.naf_code, q.naf_hint) is not null or cardinality(coalesce(q.sectors, '{}')) > 0))
   select p.id, lower(p.email)
     from bz b cross join p
-   where (cardinality(b.sectors) = 0 or p.sectors && b.sectors or p.naf_code like any(b.nafs))
+   where (cardinality(b.sectors) = 0 or p.sectors && b.sectors or p.job like any(b.nafs))
      and not (b.objective = 'CLIENTS' and cardinality(b.sectors) = 0 and coalesce(p.sectors, '{}') && b.own)
      and (case
             when b.zoned then p.area = any(b.deps) or p.region = any(b.regions)
@@ -72,7 +78,7 @@ begin
      and (p.siren is null or not exists (select 1 from public.outreach_suppressions s where s.kind = 'SIREN' and s.value = p.siren))
      and not exists (select 1 from public.boost_presentations x where x.boost_id = b.id and x.prospect_id = p.id)
      and not exists (select 1 from public.outreach_recipients r where r.prospect_id = p.id and r.status in ('PENDING', 'QUEUED', 'SENDING'))
-   order by coalesce(p.naf_code like any(b.nafs), false) desc,
+   order by coalesce(p.job like any(b.nafs), false) desc,
             (coalesce(p.public_awards_count, 0) > 0) desc,
             coalesce(p.area = b.dep, false) desc, (p.region is not distinct from b.home) desc,
             (p.icebreaker is not null) desc, p.last_contacted_at nulls first
@@ -98,7 +104,8 @@ begin
    where c.status = 'ACTIVE' and not c.is_demo and c.id <> p_company_id and public.boost_target_matches(t, c.id);
   select count(*)::int into v_prospects from public.outreach_prospects p
    where p.status = 'ACTIVE' and coalesce(p.email, '') <> '' and p.linkprob2b_company_id is null and p.last_contacted_at is null
-     and (cardinality(v_sectors) = 0 or p.sectors && v_sectors or p.naf_code like any(v_nafs))
+     and (coalesce(p.naf_code, p.naf_hint) is not null or cardinality(coalesce(p.sectors, '{}')) > 0)
+     and (cardinality(v_sectors) = 0 or p.sectors && v_sectors or coalesce(p.naf_code, p.naf_hint) like any(v_nafs))
      and (case when cardinality(v_deps) + cardinality(v_regions) > 0
                then coalesce(p.department_code, public.postal_dep(p.postal_code)) = any(v_deps) or p.region = any(v_regions)
                else v_dep is not null and coalesce(p.department_code, public.postal_dep(p.postal_code)) = v_dep end)
@@ -178,3 +185,39 @@ exception when unique_violation then
   raise exception 'Une offre est déjà en cours pour cette cible' using errcode = 'P0001';
 end;
 $$;
+
+create or replace function public.import_osm_prospects(batch jsonb)
+returns jsonb language plpgsql security definer set search_path to 'public'
+as $$
+declare v_upd int:=0; v_ins_s int:=0; v_ins_e int:=0; v_hint int:=0;
+  src text := 'OpenStreetMap (données ouvertes, ODbL)';
+  esrc text := 'OpenStreetMap (données ouvertes, ODbL) — adresse publiée pour l''entreprise';
+begin
+  -- Entreprises déjà connues sans code officiel : on complète seulement leur repère d'activité
+  update outreach_prospects p set naf_hint = r.h, sectors = case when cardinality(p.sectors) = 0 and r.sec is not null then array[r.sec] else p.sectors end, updated_at = now()
+    from jsonb_to_recordset(batch) r(e text, h text, sec text)
+   where lower(p.email) = lower(r.e) and p.naf_code is null and r.h is not null and p.naf_hint is distinct from r.h;
+  get diagnostics v_hint = row_count;
+  create temp table _r on commit drop as
+  select distinct on (lower(r.e)) r.n, lower(r.e) e, nullif(left(r.s,9),'') siren, r.s siret, r.pc, r.c, r.d, r.w, r.p, r.h,
+         case when r.sec is null then '{}'::text[] else array[r.sec] end sec
+  from jsonb_to_recordset(batch) r(n text, e text, s text, pc text, c text, d text, w text, p text, sec text, h text)
+  where not exists (select 1 from outreach_suppressions x where x.value in (lower(r.e), split_part(lower(r.e),'@',2)))
+    and not exists (select 1 from outreach_prospects p where lower(p.email)=lower(r.e));
+  update outreach_prospects p set email=r.e, email_source=esrc, enrichment_status='FOUND', enriched_at=now(),
+    phone=coalesce(p.phone,r.p), website=coalesce(p.website,r.w), naf_hint=coalesce(p.naf_hint,r.h),
+    sectors=case when cardinality(p.sectors)=0 then r.sec else p.sectors end, updated_at=now()
+  from _r r where r.siren is not null and p.siren=r.siren and p.email is null and p.status='ACTIVE';
+  get diagnostics v_upd = row_count;
+  insert into outreach_prospects(name, siren, siret, city, postal_code, department_code, website, email, email_source, phone, source, enrichment_status, sectors, naf_hint, enriched_at)
+  select r.n, r.siren, r.siret, r.c, r.pc, r.d, r.w, r.e, esrc, r.p, src, 'FOUND', r.sec, r.h, now() from _r r
+  where r.siren is not null and not exists (select 1 from outreach_prospects p where p.siren=r.siren)
+  on conflict do nothing;
+  get diagnostics v_ins_s = row_count;
+  insert into outreach_prospects(name, city, postal_code, department_code, website, email, email_source, phone, source, enrichment_status, sectors, naf_hint, enriched_at)
+  select r.n, r.c, r.pc, r.d, r.w, r.e, esrc, r.p, src, 'FOUND', r.sec, r.h, now() from _r r where r.siren is null
+  on conflict do nothing;
+  get diagnostics v_ins_e = row_count;
+  drop table _r;
+  return jsonb_build_object('updated',v_upd,'new_siren',v_ins_s,'new_nosiren',v_ins_e,'hints',v_hint);
+end $$;
