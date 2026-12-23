@@ -46,8 +46,8 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
       ? db.from("notifications").select("created_at, read_at, type").in("user_id", memberIds).in("type", ["visibility_ad_approved", "visibility_ad_rejected"]).gte("created_at", b.created_at).order("created_at")
       : Promise.resolve({ data: [] as { created_at: string; read_at: string | null; type: string }[] }),
     camp
-      ? db.from("outreach_events").select("recipient_id, type, created_at").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK", "REPLY", "AUTO_REPLY", "UNSUBSCRIBE", "BOUNCE", "BOUNCED"]).limit(20_000)
-      : Promise.resolve({ data: [] as { recipient_id: string; type: string; created_at: string }[] }),
+      ? db.from("outreach_events").select("recipient_id, type, created_at, meta").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK", "REPLY", "AUTO_REPLY", "UNSUBSCRIBE", "BOUNCE", "BOUNCED"]).limit(20_000)
+      : Promise.resolve({ data: [] as { recipient_id: string; type: string; created_at: string; meta: unknown }[] }),
     path && b.starts_at ? db.from("page_views_human").select("id", { count: "exact", head: true }).eq("path", path).gte("created_at", b.starts_at) : Promise.resolve({ count: 0 }),
   ]);
 
@@ -67,10 +67,12 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
     if ((r.sequence_step ?? 1) > 1) day(r.sent_at).follow++;
     else day(r.sent_at).first++;
   }
+  // Un refus compte comme un arrêt, pas comme une réponse
+  const refused = (e: { meta: unknown }) => (e.meta as { kind?: string } | null)?.kind === "NEGATIVE";
   for (const e of ev ?? []) {
     if (e.type === "CLICK") day(e.created_at).clicks++;
-    else if (e.type === "REPLY") day(e.created_at).replies++;
-    else if (e.type === "UNSUBSCRIBE") day(e.created_at).stops++;
+    else if (e.type === "REPLY" && !refused(e)) day(e.created_at).replies++;
+    else if (e.type === "UNSUBSCRIBE" || e.type === "REPLY") day(e.created_at).stops++;
     else if (e.type === "BOUNCE" || e.type === "BOUNCED") day(e.created_at).bounces++;
   }
   const dayRows = [...days.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 21);
@@ -81,7 +83,7 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
     { label: "Présentations dans l'espace des membres", value: list.filter((p) => !p.prospect_id).length },
     { label: "Présentations par e-mail", value: list.filter((p) => p.prospect_id).length },
     { label: "Entreprises qui ont cliqué vers la fiche", value: new Set((ev ?? []).filter((e) => e.type === "CLICK").map((e) => e.recipient_id)).size },
-    { label: "Réponses par e-mail", value: new Set((ev ?? []).filter((e) => e.type === "REPLY").map((e) => e.recipient_id)).size },
+    { label: "Réponses par e-mail", value: new Set((ev ?? []).filter((e) => e.type === "REPLY" && !refused(e)).map((e) => e.recipient_id)).size },
     { label: "Messages reçus sur LinkPro", value: report.messages },
     { label: "Visites de la fiche depuis le début", value: views ?? 0 },
     { label: "Ouvertures d'e-mail (indicatif, peu fiable)", value: new Set((ev ?? []).filter((e) => e.type === "OPEN").map((e) => e.recipient_id)).size },

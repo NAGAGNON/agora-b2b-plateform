@@ -3,6 +3,7 @@ import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { parisDayStart } from "@/lib/daily-report";
 import { parisDay } from "@/lib/prospection-hub";
 import { requireAdmin } from "@/lib/auth";
+import { CampaignReturnsTable } from "@/components/admin/campaign-returns-table";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ReviewAdButtons, ReviewBoostButtons, StopBoostButton } from "@/components/dashboard/boost-actions";
 import { BOOST_STATUS_LABEL } from "@/lib/visibility";
@@ -37,7 +38,7 @@ export default async function VisibilityAdminPage() {
   const [{ data: sentToday }, { data: evToday }, { data: waiting }] = campIds.length
     ? await Promise.all([
         db.from("outreach_recipients").select("campaign_id, sequence_step").in("campaign_id", campIds).eq("status", "SENT").gte("sent_at", since).limit(20_000),
-        db.from("outreach_events").select("campaign_id, type, recipient_id").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).limit(20_000),
+        db.from("outreach_events").select("campaign_id, type, recipient_id, meta").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).limit(20_000),
         db.from("outreach_recipients").select("campaign_id").in("campaign_id", campIds).in("status", ["PENDING", "QUEUED"]).limit(20_000),
       ])
     : [{ data: [] }, { data: [] }, { data: [] }];
@@ -51,7 +52,8 @@ export default async function VisibilityAdminPage() {
   }
   for (const e of evToday ?? []) {
     const x = t.get(boostOf.get(e.campaign_id ?? "") ?? "");
-    if (x && e.recipient_id) (e.type === "CLICK" ? x.clicks : x.replies).add(e.recipient_id);
+    // Un refus n'est pas un retour
+    if (x && e.recipient_id && (e.meta as { kind?: string } | null)?.kind !== "NEGATIVE") (e.type === "CLICK" ? x.clicks : x.replies).add(e.recipient_id);
   }
   for (const r of waiting ?? []) {
     const x = t.get(boostOf.get(r.campaign_id) ?? "");
@@ -103,12 +105,13 @@ export default async function VisibilityAdminPage() {
           </ul>
         )}
       </section>
+      <CampaignReturnsTable />
       <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" aria-labelledby="aujourdhui" data-testid="visibility-today">
         <h2 id="aujourdhui" className="flex flex-wrap items-center gap-3 text-lg font-bold text-navy">
           Aujourd&apos;hui, client par client <LiveRefresh />
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          {tot.first} premiers e-mails · {tot.follow} relances · {tot.clicks} clics vers une fiche · <strong className="text-teal-700">{tot.replies} réponses</strong>. Envois en semaine de 8 h 30 à 17 h 30 ; la page se met à jour toute seule.
+          {tot.first} premiers e-mails · {tot.follow} relances · {tot.clicks} clics vers une fiche · <strong className="text-teal-700">{tot.replies} réponses</strong>. Envois en semaine de 8 h 30 à 17 h 30, sauf les jours de fête ; la page se met à jour toute seule.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">

@@ -11,6 +11,7 @@ import { loadHub, parisDay, type Contacted } from "@/lib/prospection-hub";
 import { InterestedCompanies, ProspectionTips } from "@/components/prospection/tips";
 import { HubNav } from "@/components/prospection/hub-nav";
 import { ActivityChart, Funnel, KpiCard, delta } from "@/components/prospection/charts";
+import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-gate";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { cn } from "@/lib/cn";
 
@@ -72,6 +73,7 @@ export default async function ProspectionHubPage() {
     <div className="flex min-w-0 flex-col gap-6">
       <LiveRefresh />
       <HubNav active="vue" />
+      <CampaignReturnsCard />
       <InterestedCompanies list={hub.contacted.filter((c) => c.state === "clicked")} />
       <ProspectionTips />
 
@@ -156,7 +158,7 @@ export default async function ProspectionHubPage() {
           </div>
           <h3 className="mt-5 mb-1 text-sm font-bold text-navy">Dernières activités</h3>
           {recent.length === 0 ? (
-            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Rien pour l&apos;instant. {live.length ? "Les premiers envois partent dans la journée (du lundi au vendredi)." : "Lancez une campagne pour commencer."}</p>
+            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Rien pour l&apos;instant. {live.length ? "Les premiers envois partent dans la journée (du lundi au vendredi, sauf les jours fériés)." : "Lancez une campagne pour commencer."}</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {recent.map((c, i) => (

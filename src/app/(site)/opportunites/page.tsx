@@ -2,6 +2,8 @@ import { FeaturedStrip } from "@/components/featured-strip";
 import Link from "next/link";
 import { requireAccount } from "@/lib/members-only";
 import { notFound } from "next/navigation";
+import { hasListParams } from "@/lib/tracking-params";
+import { PublicHub } from "@/components/opportunities/public-hub";
 import { headers } from "next/headers";
 import { OpportunityResults } from "@/components/opportunities/opportunity-results";
 import { FeaturedNeeds } from "@/components/opportunities/featured-needs";
@@ -34,7 +36,8 @@ export async function generateMetadata(props: PageProps<"/opportunites">) {
 
 export default async function OpportunitiesPage(props: PageProps<"/opportunites">) {
   const sp = await props.searchParams;
-  // Recherche réservée aux membres : sans compte, inscription puis retour ici
+  // Sans compte : première page ouverte à tous ; recherche, filtres et pages suivantes après inscription
+  if (!hasListParams(Object.keys(sp)) && !(await getSession())) return <PublicHub />;
   await requireAccount("/opportunites", sp);
   const filters = parseOpportunityFilters(sp);
   // Page au-delà des résultats (ou au-delà de la limite de 500) : page introuvable, jamais une page vide indexée

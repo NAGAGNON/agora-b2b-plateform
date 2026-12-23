@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/boost-form";
 import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { HubNav } from "@/components/prospection/hub-nav";
+import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-gate";
 import { NewCampaign } from "@/components/dashboard/new-campaign";
 import {
   CancelBoostButton,
@@ -26,7 +27,7 @@ import {
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { freeLaunch } from "@/lib/billing/entitlements";
+import { freeLaunch, freeCampaignWindow } from "@/lib/billing/entitlements";
 import {
   DAILY_PRESENTATION_CAP,
   PLAN_LABEL,
@@ -233,12 +234,14 @@ export default async function VisibilityPage(
                     .select("id", { count: "exact", head: true })
                     .eq("campaign_id", camp.id)
                     .not("replied_at", "is", null)
+                    .is("refused_at", null)
                 : Promise.resolve({ count: 0 }),
               admin
                 .from("company_contacts")
                 .select("id", { count: "exact", head: true })
                 .eq("company_id", company.id)
                 .not("outreach_recipient_id", "is", null)
+                .in("kind", ["INTRO", "MESSAGE"])
                 .gte("created_at", b.starts_at!),
             ]);
           // Messages reçus depuis le début : conversations ouvertes par d'autres entreprises
@@ -328,6 +331,7 @@ export default async function VisibilityPage(
       <div className="-mb-8">
         <HubNav active="campagnes" />
       </div>
+      <CampaignReturnsCard />
       <DashboardPageHeader
         icon={<Megaphone />}
         image="/images/illustrations/reunion.webp"
@@ -670,6 +674,8 @@ export default async function VisibilityPage(
           <BoostForm
             targets={targets}
             freeLaunch={free}
+            freeWindow={await freeCampaignWindow()}
+            discount={free ? 0 : ((await supabase.rpc("campaign_discount", { p_company_id: company.id })).data ?? 0)}
             initialAudience={{
               members: Number(aud.members ?? 0),
               prospects: Number(aud.prospects ?? 0),
@@ -742,8 +748,9 @@ async function recentEmailRates(
   if (!sent || sent < MIN_SENDS_FOR_ESTIMATE) return null;
   const { data: ev } = await db
     .from("outreach_events")
-    .select("recipient_id, type, outreach_recipients!inner(campaign_id)")
+    .select("recipient_id, type, outreach_recipients!inner(campaign_id, refused_at)")
     .in("type", ["CLICK", "REPLY"])
+    .is("outreach_recipients.refused_at", null)
     .in("outreach_recipients.campaign_id", cids)
     .gte("created_at", since)
     .limit(5000);

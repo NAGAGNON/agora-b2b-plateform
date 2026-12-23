@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { clip } from "@/lib/format";
+import { TRACKING_PARAM } from "@/lib/tracking-params";
 
 /**
  * URL publique du site : SITE_URL si défini ; sur Vercel, le domaine de production
@@ -16,8 +17,8 @@ export function siteUrl(): string {
 }
 
 /** Pages publiques fixes (plan du site, et signalement IndexNow des nouvelles pages). */
-// Recherche des opportunités et annuaire réservés aux membres : hors plan du site (redirection vers l'inscription)
-export const STATIC_PATHS = ["", "/publier", "/disponibilites", "/comment-ca-marche", "/ressources", "/analyses", "/acheteurs", "/fournisseurs", "/sous-traitance", "/prospection", "/demandeurs", "/ingenieurs-affaires", "/faq", "/a-propos", "/tarifs", "/contact", "/mentions-legales", "/cgu", "/confidentialite", "/cookies", "/conditions-abonnement", "/chiffres-cles"];
+// Annuaire réservé aux membres : hors plan du site (redirection vers l'inscription)
+export const STATIC_PATHS = ["", "/opportunites", "/entreprises", "/publier", "/disponibilites", "/comment-ca-marche", "/ressources", "/analyses", "/acheteurs", "/fournisseurs", "/sous-traitance", "/prospection", "/demandeurs", "/ingenieurs-affaires", "/faq", "/a-propos", "/tarifs", "/contact", "/mentions-legales", "/cgu", "/confidentialite", "/cookies", "/conditions-abonnement", "/chiffres-cles"];
 
 /** Métadonnées d'une page publique indexable (title, description, canonical, Open Graph). */
 // Aperçu par défaut (src/app/opengraph-image.tsx) : repris sur chaque page, sauf celles qui ont le leur
@@ -43,7 +44,6 @@ export function pageMetadata({ title, description, path, noindex = false }: { ti
  * propre, pour que les anciennes annonces restent atteignables) ; toute autre combinaison de
  * filtres n'est pas indexée (pages dupliquées).
  */
-const TRACKING_PARAM = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid|msclkid|ref|_vercel_share)$/;
 
 export function listingIndexing(path: string, sp: Record<string, string | string[] | undefined>): { path: string; filtered: boolean } {
   // Paramètres de suivi (publicité, réseaux sociaux, liens de partage) : ce n'est pas un filtre, la page reste indexable

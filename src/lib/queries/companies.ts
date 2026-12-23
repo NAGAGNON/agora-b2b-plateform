@@ -3,7 +3,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/errors";
 import { PAGE_SIZE } from "@/lib/constants";
-import { showDemoData } from "@/lib/queries/platform";
+import { getDepartments, showDemoData } from "@/lib/queries/platform";
 import { visitorRpc } from "@/lib/queries/public-cache";
 import type { CompanyFilters } from "@/lib/search-params";
 import { SECTOR_FAMILIES } from "@/lib/sector-families";
@@ -24,7 +24,18 @@ const QUERY_SECTORS: { re: RegExp; sectors: string[] }[] = [
   { re: /^(communication|événementiel|evenementiel)$/i, sectors: ["communication-evenementiel"] },
 ];
 
-export async function searchCompanies(f: CompanyFilters, pageSize = PAGE_SIZE) {
+const plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[-'’\s]+/g, " ").trim();
+
+/** « Finistère » tapé dans « Ville ou département » : c'est un département, pas une ville (« Paris » marche dans les deux cas). */
+async function withDepartmentName(f: CompanyFilters): Promise<CompanyFilters> {
+  if (!f.city || f.department) return f;
+  const name = plain(f.city);
+  const dep = (await getDepartments()).find((d) => plain(d.name) === name);
+  return dep ? { ...f, city: undefined, department: dep.code } : f;
+}
+
+export async function searchCompanies(filters: CompanyFilters, pageSize = PAGE_SIZE) {
+  const f = await withDepartmentName(filters);
   const qs = !f.sector && !f.family && f.q ? QUERY_SECTORS.find((x) => x.re.test(f.q!.trim())) : undefined;
   if (qs) {
     const r = await runSearch({ ...f, q: undefined }, qs.sectors, pageSize);
@@ -40,6 +51,10 @@ async function runSearch(f: CompanyFilters, sectors: string[] | undefined, pageS
     p_sector: f.sector,
     p_sectors: sectors,
     p_department: f.department,
+    p_city: f.city,
+    p_with_photos: f.show === "realisations" || undefined,
+    p_certified: f.show === "certifiees" || undefined,
+    p_available: f.show === "disponibles" || undefined,
     p_kind: f.kind,
     p_size: f.size,
     p_skills: f.skills.length ? f.skills : undefined,

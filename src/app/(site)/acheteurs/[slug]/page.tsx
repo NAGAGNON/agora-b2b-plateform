@@ -520,7 +520,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                         compact
                         buyer={slug}
                         label={`de ${b.name}`}
-                        title="Suivre cet acheteur, juste avec votre e-mail"
+                        title="Recevez les prochains marchés de cet acheteur, juste avec votre e-mail"
                         sector={null}
                         department={null}
                         region={null}

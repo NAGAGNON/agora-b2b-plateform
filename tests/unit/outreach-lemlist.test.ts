@@ -74,3 +74,45 @@ describe("message d'absence reçu sous l'objet normal", () => {
     expect(isAutoReplyMessage("L'accès au chantier est fermé du 3 au 7, pouvez-vous intervenir le 10 ?")).toBe(false);
   });
 });
+
+describe("réponses reçues entre le 18 et le 22 décembre", () => {
+  it("refus formulés poliment", async () => {
+    const { classifyReply } = await import("@/lib/outreach/replies");
+    expect(classifyReply("Bonjour, Je vous remercie pour votre sollicitation mais nous ne souhaitons pas changer de partenaire pour le moment.")).toBe("NEGATIVE");
+    expect(classifyReply("Je vous remercie pour votre mail mais nous n'avons pas ce type de besoin à l'heure actuelle.")).toBe("NEGATIVE");
+    expect(classifyReply("Pas intéressé .! Electricité 06 00 00 00 40")).toBe("NEGATIVE");
+    expect(classifyReply("Stop ! Envoyé depuis mon appareil Galaxy")).toBe("NEGATIVE");
+  });
+  it("numéro donné : à appeler, sans prendre celui de la signature", async () => {
+    const { classifyReply, offeredPhone } = await import("@/lib/outreach/replies");
+    const t = "Bonjour; Vous pouvez prendre contact avec Monsieur Martin au 0600000024. Cordialement, CHAUFFAGE EXEMPLE Tél. 02 00 00 00 33";
+    expect(classifyReply(t)).toBe("POSITIVE");
+    expect(offeredPhone(t)).toBe("06 00 00 00 24");
+    expect(offeredPhone("Rappelez-moi au +33 6 12 34 56 78")).toBe("06 12 34 56 78");
+    expect(offeredPhone("Oui pourquoi pas. Bonne journée, Alix 0600000020 EXEMPLE")).toBeNull();
+  });
+  it("accusés de réception : pas une réponse", async () => {
+    const { isAutoReplyMessage } = await import("@/lib/outreach/replies");
+    expect(isAutoReply("Nous avons bien reçu votre message")).toBe(true);
+    expect(isAutoReply("Réception de votre demande")).toBe(true);
+    expect(isAutoReplyMessage("Bonjour, Nous avons bien reÃ§u votre courriel, et mettons tout en oeuvre pour vous apporter une réponse dans un délai maximum de deux jours ouvrés.")).toBe(true);
+    expect(isAutoReplyMessage("Nous avons bien reçu votre message, êtes-vous disponible mardi pour répondre à nos questions ?")).toBe(false);
+  });
+  it("l'adresse de réponse est toujours la boîte lue par le site", async () => {
+    const { outreachReplyTo } = await import("@/lib/outreach/send");
+    const box = "notifications@linkprob2b.com";
+    expect(outreachReplyTo(null, box)).toBe(box);
+    expect(outreachReplyTo("", box)).toBe(box);
+    expect(outreachReplyTo("Notifications@linkprob2b.com", box)).toBe("Notifications@linkprob2b.com");
+    expect(outreachReplyTo("contact@exemple.fr", box)).toBe(`contact@exemple.fr, ${box}`);
+  });
+  it("l'objet annonce le métier cité au début de la présentation", async () => {
+    const { subjectActivity } = await import("@/lib/outreach/data");
+    const conseil = "Conseil en gestion, assistance administrative et accompagnement opérationnel des entreprises, organismes de formation et sociétés de transport.";
+    expect(subjectActivity(["Services aux entreprises", "Transport et logistique", "Formation", "Conseil"], [null, conseil])).toBe("Conseil");
+    expect(subjectActivity(["Services aux entreprises", "Transport et logistique", "Formation"], [null, conseil])).toBeNull();
+    expect(subjectActivity(["Fournitures industrielles", "Travaux et BTP"], [null, "usinage bois complexes"])).toBeNull();
+    expect(subjectActivity(["Services aux entreprises", "Nettoyage et propreté"], [null, null])).toBe("Nettoyage et propreté");
+    expect(subjectActivity(["Services aux entreprises"], [])).toBe("Services aux entreprises");
+  });
+});

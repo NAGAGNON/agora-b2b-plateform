@@ -1,7 +1,9 @@
 import "server-only";
+import { decodeEntities } from "@/lib/html-entities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { founderOffer, founderOpen } from "@/lib/billing/founder";
+import { renderGreeting, type GreetingEmail } from "@/lib/email/greeting-template";
 import { renderOfferEmail, type OfferEmail } from "@/lib/email/offer-template";
 import { renderEmail } from "@/lib/email/templates";
 import { familyOf, type Hero } from "@/lib/email/design";
@@ -20,6 +22,7 @@ const CTA_LABELS: Record<string, string> = {
   proposal_status: "Voir ma réponse",
   interest_received: "Voir les fournisseurs intéressés",
   need_contact: "Voir mon besoin",
+  campaign_return: "Voir ce retour et la marche à suivre",
   founder: "Découvrir mon offre fondateur",
   interest_status: "Voir l'opportunité",
   opportunity_published: "Voir mon opportunité",
@@ -53,6 +56,7 @@ const LOOK: Record<string, { kicker: string; hero: Hero }> = {
   proposal_status: { kicker: "Votre réponse", hero: "accord" },
   interest_received: { kicker: "Intérêt reçu", hero: "accord" },
   need_contact: { kicker: "Réponse à votre besoin", hero: "accord" },
+  campaign_return: { kicker: "Votre campagne de visibilité", hero: "accord" },
   founder: { kicker: "Membre fondateur", hero: "equipe" },
   interest_status: { kicker: "Opportunité suivie", hero: "accord" },
   opportunity_published: { kicker: "Publication", hero: "plans" },
@@ -95,7 +99,7 @@ export type NotificationPayload = { type?: string; title?: string; body?: string
 
 /** Gabarit des e-mails de notification (un par type d'événement, via le titre, le texte et l'action). */
 /** E-mails envoyés en nombre : par le SMTP d'abord (voir `bulk` dans sendEmail). */
-const BULK_TEMPLATES = new Set(["weekly_recap", "alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce"]);
+const BULK_TEMPLATES = new Set(["weekly_recap", "alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce", "greeting"]);
 
 export function notificationLayout(template: string, payload: NotificationPayload, subject: string): Parameters<typeof renderEmail>[0] {
   const look = LOOK[payload.type ?? template];
@@ -141,9 +145,11 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       .eq("attempts", row.attempts)
       .select("id");
     if (!claimed?.length) continue;
-    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap };
+    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail };
     // Offre de lancement : gabarit dédié, court et visuel (prix en grand, trois avantages, un bouton)
-    const { html, text } = payload.recap
+    const { html, text } = payload.greeting
+      ? renderGreeting(payload.greeting, env.siteUrl)
+      : payload.recap
       ? renderWeeklyRecap(payload.recap, env.siteUrl)
       : payload.offer
       ? renderOfferEmail(payload.offer, env.siteUrl, env.siteUrl + (payload.link ?? "/offre-fondateur"))
@@ -193,10 +199,13 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
     const { data: matches } = await admin.rpc("alert_digest_matches", { p_alert_id: a.id, p_since: since });
     await admin.from("alerts").update({ last_sent_at: new Date().toISOString() }).eq("id", a.id);
     if (!matches?.length || user.status !== "ACTIVE") continue;
+    // La base renvoie les 8 meilleures offres (métier, puis zone) et le nombre total trouvé
+    const total = Number(matches[0]!.total ?? matches.length);
+    const found = total > 1 ? `${total} nouvelles offres` : "1 nouvelle offre";
     await admin.from("notifications").insert({
       user_id: a.user_id,
       type: "alert_digest",
-      title: `Alerte « ${a.name} » : ${matches.length} nouvelle(s) opportunité(s)`,
+      title: `Alerte « ${a.name} » : ${found}`,
       link: "/dashboard/alertes",
     });
     // Préférence « recevoir les e-mails » respectée (la notification dans l'espace reste créée)
@@ -205,15 +214,18 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
     const plan = (await admin.rpc("user_plan", { p_user_id: a.user_id })).data ?? "FREE";
     const cap = (await admin.rpc("plan_feature", { p_plan: plan, p_key: "digest_items" })).data as number | null;
     const shown = cap == null ? matches : matches.slice(0, cap);
-    const hidden = matches.length - shown.length;
+    const hidden = shown.length < matches.length ? total - shown.length : 0;
     await admin.from("email_outbox").insert({
       user_id: a.user_id,
       to_email: user.email,
       template: "alert_digest",
-      subject: `${matches.length} nouvelle(s) opportunité(s) pour votre alerte « ${a.name} »`,
+      subject: `${found} pour votre alerte « ${a.name} »`,
       payload: {
         title: `Votre alerte « ${a.name} »`,
-        body: `${matches.length} opportunité(s) correspondent à vos critères depuis le dernier envoi.`,
+        body:
+          total > shown.length && !hidden
+            ? `${total} offres correspondent à votre métier depuis le dernier envoi. Voici les ${shown.length} plus proches de votre activité et de votre secteur géographique.`
+            : `${total > 1 ? `${total} offres correspondent` : "1 offre correspond"} à votre métier depuis le dernier envoi.`,
         items: await digestItems(admin, shown.map((m) => m.id), {
           terms: [...(a.match_terms ?? []), ...(a.skills ?? [])],
           department: a.department_code,
@@ -222,11 +234,11 @@ export async function processAlertDigests(): Promise<{ alerts: number; emails: n
         ...(hidden > 0
           ? {
               paragraphs: [
-                `${matches.length} opportunité(s) correspondent à vos critères depuis le dernier envoi. Voici les ${shown.length} plus récentes.`,
-                `Les ${hidden} autres sont réservées aux membres Pro, qui reçoivent aussi les besoins des entreprises 48 h avant tout le monde.`,
+                `${total} offres correspondent à votre métier depuis le dernier envoi. Voici ${shown.length > 1 ? `les ${shown.length} plus proches` : "la plus proche"} de votre activité.`,
+                `${hidden > 1 ? `Les ${hidden} autres sont réservées` : "L'autre est réservée"} aux membres Pro, qui reçoivent aussi les besoins des entreprises 48 h avant tout le monde.`,
               ],
               link: launchOpen ? "/offre-fondateur" : "/tarifs",
-              cta: `Voir les ${hidden} autres opportunités`,
+              cta: hidden > 1 ? `Voir les ${hidden} autres opportunités` : "Voir l'autre opportunité",
             }
           : {}),
         unsubscribe: `/alertes/desabonnement?jeton=${a.unsubscribe_token}`,
@@ -279,20 +291,21 @@ export async function digestItems(admin: ReturnType<typeof createAdminClient>, i
     .filter((r): r is NonNullable<typeof r> => Boolean(r))
     .map((r) => {
       const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? (x[0] ?? null) : x);
-      const desc = (r.summary ?? r.description ?? "").replace(/\s+/g, " ").trim();
-      const ref = isReferenceTitle(r.title);
-      const title = ref && desc ? cut(desc, 110) : cut(r.title, 140);
-      const buyer = r.origin === "EXTERNAL" ? r.external_buyer_name : (one(r.company as { name: string } | { name: string }[] | null)?.name ?? null);
+      const desc = decodeEntities(r.summary ?? r.description ?? "").replace(/\s+/g, " ").trim();
+      const heading = decodeEntities(r.title);
+      const ref = isReferenceTitle(heading);
+      const title = ref && desc ? cut(desc, 110) : cut(heading, 140);
+      const buyer = r.origin === "EXTERNAL" ? (r.external_buyer_name ? decodeEntities(r.external_buyer_name) : null) : (one(r.company as { name: string } | { name: string }[] | null)?.name ?? null);
       const place = [r.city, r.department_code ? `(${r.department_code})` : null].filter(Boolean).join(" ") || r.region;
       const source = one(r.source as { name: string } | { name: string }[] | null)?.name;
       return {
         label: title,
         url: `/opportunites/${r.id}`,
-        kicker: [r.sector_slug ? label.get(r.sector_slug) : null, ref ? `Réf. ${r.title.trim()}` : null].filter(Boolean).join(" · ") || null,
+        kicker: [r.sector_slug ? label.get(r.sector_slug) : null, ref ? `Réf. ${heading.trim()}` : null].filter(Boolean).join(" · ") || null,
         subtitle: buyer,
         // Intitulé remplacé par le descriptif : pas de répétition en dessous
         summary: !ref && desc ? cut(desc, 200) : null,
-        meta: [whyLine(why, `${r.title} ${desc}`, r.department_code, r.region), place, r.origin === "EXTERNAL" && source ? `Source : ${source}` : r.origin === "INTERNAL" ? "Publiée sur LinkProB2B" : null].filter((x): x is string => Boolean(x)),
+        meta: [whyLine(why, `${heading} ${desc}`, r.department_code, r.region), place, r.origin === "EXTERNAL" && source ? `Source : ${source}` : r.origin === "INTERNAL" ? "Publiée sur LinkProB2B" : null].filter((x): x is string => Boolean(x)),
         deadline: r.response_deadline ? dayFmt.format(new Date(r.response_deadline)) : null,
         image: `/email/vignette-${familyOf(r.sector_slug)}.jpg`,
       };

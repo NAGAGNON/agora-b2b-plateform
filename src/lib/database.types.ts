@@ -800,13 +800,13 @@ isOneToOne: false
                   Relationships: []
                 },"company_contacts": {
                   Row: {
-                    "company": string,"created_at": string,"email": string,"id": string,"message": string,"name": string,"company_id": string,"outreach_recipient_id": string | null,"phone": string | null
+                    "company": string,"created_at": string,"email": string,"id": string,"message": string,"name": string,"company_id": string,"outreach_recipient_id": string | null,"phone": string | null,"activity": string | null,"city": string | null,"handled_at": string | null,"kind": string,"outcome": string | null,"remind_at": string | null,"reminders": number,"seen_at": string | null,"snoozed_until": string | null
                   }
                   Insert: {
-                    "company": string,"created_at"?: string,"email": string,"id"?: string,"message": string,"name": string,"company_id": string,"outreach_recipient_id"?: string | null,"phone"?: string | null
+                    "company": string,"created_at"?: string,"email": string,"id"?: string,"message": string,"name": string,"company_id": string,"outreach_recipient_id"?: string | null,"phone"?: string | null,"activity"?: string | null,"city"?: string | null,"handled_at"?: string | null,"kind"?: string,"outcome"?: string | null,"remind_at"?: string | null,"reminders"?: number,"seen_at"?: string | null,"snoozed_until"?: string | null
                   }
                   Update: {
-                    "company"?: string,"created_at"?: string,"email"?: string,"id"?: string,"message"?: string,"name"?: string,"company_id"?: string,"outreach_recipient_id"?: string | null,"phone"?: string | null
+                    "company"?: string,"created_at"?: string,"email"?: string,"id"?: string,"message"?: string,"name"?: string,"company_id"?: string,"outreach_recipient_id"?: string | null,"phone"?: string | null,"activity"?: string | null,"city"?: string | null,"handled_at"?: string | null,"kind"?: string,"outcome"?: string | null,"remind_at"?: string | null,"reminders"?: number,"seen_at"?: string | null,"snoozed_until"?: string | null
                   }
                   Relationships: []
                 },"need_contacts": {
@@ -895,6 +895,28 @@ isOneToOne: false
                     "applied_company_id"?: string | null,"granted_at"?: string,"pro_until"?: string,"reason"?: string | null,"user_id"?: string
                   }
                   Relationships: []
+                },"greetings": {
+                  Row: {
+                    "user_id": string,"occasion": string,"first_name": string | null,"sent_at": string | null,"created_at": string
+                  }
+                  Insert: {
+                    "user_id": string,"occasion": string,"first_name"?: string | null,"sent_at"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "user_id"?: string,"occasion"?: string,"first_name"?: string | null,"sent_at"?: string | null,"created_at"?: string
+                  }
+                  Relationships: []
+                },"gifts": {
+                  Row: {
+                    "company_id": string,"occasion": string,"claimed_by": string | null,"claimed_at": string,"detail": Json
+                  }
+                  Insert: {
+                    "company_id": string,"occasion": string,"claimed_by"?: string | null,"claimed_at"?: string,"detail"?: Json
+                  }
+                  Update: {
+                    "company_id"?: string,"occasion"?: string,"claimed_by"?: string | null,"claimed_at"?: string,"detail"?: Json
+                  }
+                  Relationships: []
                 },"reengagement_sends": {
                   Row: {
                     "id": string,"sent_at": string,"sent_by": string | null,"user_id": string
@@ -908,13 +930,13 @@ isOneToOne: false
                   Relationships: []
                 },"visibility_boosts": {
                   Row: {
-                    "id": string,"company_id": string,"target": string,"opportunity_id": string | null,"daily_presentations": number,"featured_days": number,"duration_days": number,"price_ht": number,"free_launch": boolean,"status": string,"starts_at": string | null,"ends_at": string | null,"featured_until": string | null,"requested_by": string | null,"reviewed_by": string | null,"reviewed_at": string | null,"note": string | null,"created_at": string,"targeting": Json,"included_presentations": number,"objective": string | null,"ad_title": string | null,"ad_signer": string | null,"ad_proof": string | null,"ad_offer": string | null,"ad_points": string[],"ad_text": string | null,"ad_status": string | null,"ad_review_note": string | null,"ad_reviewed_at": string | null,"guarantee_extended_days": number
+                    "id": string,"company_id": string,"target": string,"opportunity_id": string | null,"daily_presentations": number,"featured_days": number,"duration_days": number,"price_ht": number,"free_launch": boolean,"status": string,"starts_at": string | null,"ends_at": string | null,"featured_until": string | null,"requested_by": string | null,"reviewed_by": string | null,"reviewed_at": string | null,"note": string | null,"created_at": string,"targeting": Json,"included_presentations": number,"objective": string | null,"ad_title": string | null,"ad_signer": string | null,"ad_proof": string | null,"ad_offer": string | null,"ad_points": string[],"ad_text": string | null,"ad_status": string | null,"ad_review_note": string | null,"ad_reviewed_at": string | null,"guarantee_extended_days": number,"discount_percent": number
                   }
                   Insert: {
-                    "id"?: string,"company_id": string,"target": string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number
+                    "id"?: string,"company_id": string,"target": string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number,"discount_percent"?: number
                   }
                   Update: {
-                    "id"?: string,"company_id"?: string,"target"?: string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number
+                    "id"?: string,"company_id"?: string,"target"?: string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number,"discount_percent"?: number
                   }
                   Relationships: []
                 },"boost_presentations": {
@@ -1204,15 +1226,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"opportunity_facts": {
+                  Row: { "opportunity_id": string,"facts": Json | null,"checked_at": string }
+                  Insert: { "opportunity_id": string,"facts"?: Json | null,"checked_at"?: string }
+                  Update: { "opportunity_id"?: string,"facts"?: Json | null,"checked_at"?: string }
+                  Relationships: []
                 },"outreach_prospects": {
                   Row: {
-                    "activity": string | null,"alt_names": (string)[],"alt_names_checked_at": string | null,"city": string | null,"contact_name": string | null,"contacts_count": number,"created_at": string,"department_code": string | null,"email": string | null,"email_source": string | null,"enriched_at": string | null,"enrichment_deferred_until": string | null,"enrichment_note": string | null,"enrichment_status": string,"excluded_reason": string | null,"icebreaker": string | null,"icebreaker_checked_at": string | null,"icebreaker_quote": string | null,"id": string,"intervention_zone": string,"is_individual_entrepreneur": boolean,"keywords": (string)[],"last_clicked_at": string | null,"last_contacted_at": string | null,"legal_basis": string,"linkprob2b_company_id": string | null,"naf_code": string | null,"naf_label": string | null,"name": string,"postal_code": string | null,"public_awards_checked_at": string | null,"public_awards_count": number | null,"refreshed_at": string,"region": string | null,"sectors": (string)[],"services": (string)[],"siren": string | null,"siret": string | null,"size_range": string | null,"source": string,"source_ref": string | null,"status": string,"updated_at": string,"website": string | null,"phone": string | null
+                    "activity": string | null,"alt_names": (string)[],"alt_names_checked_at": string | null,"city": string | null,"contact_name": string | null,"contacts_count": number,"created_at": string,"department_code": string | null,"email": string | null,"email_source": string | null,"enriched_at": string | null,"enrichment_deferred_until": string | null,"enrichment_note": string | null,"enrichment_status": string,"excluded_reason": string | null,"icebreaker": string | null,"icebreaker_checked_at": string | null,"icebreaker_quote": string | null,"id": string,"intervention_zone": string,"is_individual_entrepreneur": boolean,"keywords": (string)[],"last_clicked_at": string | null,"last_contacted_at": string | null,"legal_basis": string,"linkprob2b_company_id": string | null,"naf_code": string | null,"naf_hint": string | null,"naf_label": string | null,"name": string,"postal_code": string | null,"public_awards_checked_at": string | null,"public_awards_count": number | null,"refreshed_at": string,"region": string | null,"sectors": (string)[],"services": (string)[],"siren": string | null,"siret": string | null,"size_range": string | null,"source": string,"source_ref": string | null,"status": string,"updated_at": string,"website": string | null,"phone": string | null
                   }
                   Insert: {
-                    "activity"?: string | null,"alt_names"?: (string)[],"alt_names_checked_at"?: string | null,"city"?: string | null,"contact_name"?: string | null,"contacts_count"?: number,"created_at"?: string,"department_code"?: string | null,"email"?: string | null,"email_source"?: string | null,"enriched_at"?: string | null,"enrichment_deferred_until"?: string | null,"enrichment_note"?: string | null,"enrichment_status"?: string,"excluded_reason"?: string | null,"icebreaker"?: string | null,"icebreaker_checked_at"?: string | null,"icebreaker_quote"?: string | null,"id"?: string,"intervention_zone"?: string,"is_individual_entrepreneur"?: boolean,"keywords"?: (string)[],"last_clicked_at"?: string | null,"last_contacted_at"?: string | null,"legal_basis"?: string,"linkprob2b_company_id"?: string | null,"naf_code"?: string | null,"naf_label"?: string | null,"name": string,"postal_code"?: string | null,"public_awards_checked_at"?: string | null,"public_awards_count"?: number | null,"refreshed_at"?: string,"region"?: string | null,"sectors"?: (string)[],"services"?: (string)[],"siren"?: string | null,"siret"?: string | null,"size_range"?: string | null,"source": string,"source_ref"?: string | null,"status"?: string,"updated_at"?: string,"website"?: string | null,"phone"?: string | null
+                    "activity"?: string | null,"alt_names"?: (string)[],"alt_names_checked_at"?: string | null,"city"?: string | null,"contact_name"?: string | null,"contacts_count"?: number,"created_at"?: string,"department_code"?: string | null,"email"?: string | null,"email_source"?: string | null,"enriched_at"?: string | null,"enrichment_deferred_until"?: string | null,"enrichment_note"?: string | null,"enrichment_status"?: string,"excluded_reason"?: string | null,"icebreaker"?: string | null,"icebreaker_checked_at"?: string | null,"icebreaker_quote"?: string | null,"id"?: string,"intervention_zone"?: string,"is_individual_entrepreneur"?: boolean,"keywords"?: (string)[],"last_clicked_at"?: string | null,"last_contacted_at"?: string | null,"legal_basis"?: string,"linkprob2b_company_id"?: string | null,"naf_code"?: string | null,"naf_hint"?: string | null,"naf_label"?: string | null,"name": string,"postal_code"?: string | null,"public_awards_checked_at"?: string | null,"public_awards_count"?: number | null,"refreshed_at"?: string,"region"?: string | null,"sectors"?: (string)[],"services"?: (string)[],"siren"?: string | null,"siret"?: string | null,"size_range"?: string | null,"source": string,"source_ref"?: string | null,"status"?: string,"updated_at"?: string,"website"?: string | null,"phone"?: string | null
                   }
                   Update: {
-                    "activity"?: string | null,"alt_names"?: (string)[],"alt_names_checked_at"?: string | null,"city"?: string | null,"contact_name"?: string | null,"contacts_count"?: number,"created_at"?: string,"department_code"?: string | null,"email"?: string | null,"email_source"?: string | null,"enriched_at"?: string | null,"enrichment_deferred_until"?: string | null,"enrichment_note"?: string | null,"enrichment_status"?: string,"excluded_reason"?: string | null,"icebreaker"?: string | null,"icebreaker_checked_at"?: string | null,"icebreaker_quote"?: string | null,"id"?: string,"intervention_zone"?: string,"is_individual_entrepreneur"?: boolean,"keywords"?: (string)[],"last_clicked_at"?: string | null,"last_contacted_at"?: string | null,"legal_basis"?: string,"linkprob2b_company_id"?: string | null,"naf_code"?: string | null,"naf_label"?: string | null,"name"?: string,"postal_code"?: string | null,"public_awards_checked_at"?: string | null,"public_awards_count"?: number | null,"refreshed_at"?: string,"region"?: string | null,"sectors"?: (string)[],"services"?: (string)[],"siren"?: string | null,"siret"?: string | null,"size_range"?: string | null,"source"?: string,"source_ref"?: string | null,"status"?: string,"updated_at"?: string,"website"?: string | null,"phone"?: string | null
+                    "activity"?: string | null,"alt_names"?: (string)[],"alt_names_checked_at"?: string | null,"city"?: string | null,"contact_name"?: string | null,"contacts_count"?: number,"created_at"?: string,"department_code"?: string | null,"email"?: string | null,"email_source"?: string | null,"enriched_at"?: string | null,"enrichment_deferred_until"?: string | null,"enrichment_note"?: string | null,"enrichment_status"?: string,"excluded_reason"?: string | null,"icebreaker"?: string | null,"icebreaker_checked_at"?: string | null,"icebreaker_quote"?: string | null,"id"?: string,"intervention_zone"?: string,"is_individual_entrepreneur"?: boolean,"keywords"?: (string)[],"last_clicked_at"?: string | null,"last_contacted_at"?: string | null,"legal_basis"?: string,"linkprob2b_company_id"?: string | null,"naf_code"?: string | null,"naf_hint"?: string | null,"naf_label"?: string | null,"name"?: string,"postal_code"?: string | null,"public_awards_checked_at"?: string | null,"public_awards_count"?: number | null,"refreshed_at"?: string,"region"?: string | null,"sectors"?: (string)[],"services"?: (string)[],"siren"?: string | null,"siret"?: string | null,"size_range"?: string | null,"source"?: string,"source_ref"?: string | null,"status"?: string,"updated_at"?: string,"website"?: string | null,"phone"?: string | null
                   }
                   Relationships: [
                     {
@@ -1250,13 +1277,13 @@ isOneToOne: false
                   ]
                 },"outreach_recipients": {
                   Row: {
-                    "attempts": number,"replied_at": string | null,"variant": number | null,"sequence_step": number,"campaign_id": string,"clicked_at": string | null,"converted_at": string | null,"created_at": string,"email": string | null,"error": string | null,"gate_viewed_at": string | null,"id": string,"intro": string | null,"landing_viewed_at": string | null,"last_attempt_at": string | null,"logged_in_at": string | null,"login_clicked_at": string | null,"offer_accessed_at": string | null,"opened_at": string | null,"opportunity_viewed_at": string | null,"priority": number,"prospect_id": string,"provider_id": string | null,"reasons": (string)[],"score": number,"sent_at": string | null,"signed_up_at": string | null,"signup_clicked_at": string | null,"smtp_response": string | null,"status": string,"subject": string | null,"transport": string | null,"unsubscribed_at": string | null,"updated_at": string
+                    "attempts": number,"replied_at": string | null,"refused_at": string | null,"variant": number | null,"sequence_step": number,"campaign_id": string,"clicked_at": string | null,"converted_at": string | null,"created_at": string,"email": string | null,"error": string | null,"gate_viewed_at": string | null,"id": string,"intro": string | null,"landing_viewed_at": string | null,"last_attempt_at": string | null,"logged_in_at": string | null,"login_clicked_at": string | null,"offer_accessed_at": string | null,"opened_at": string | null,"opportunity_viewed_at": string | null,"priority": number,"prospect_id": string,"provider_id": string | null,"reasons": (string)[],"score": number,"sent_at": string | null,"signed_up_at": string | null,"signup_clicked_at": string | null,"smtp_response": string | null,"status": string,"subject": string | null,"transport": string | null,"unsubscribed_at": string | null,"updated_at": string
                   }
                   Insert: {
-                    "attempts"?: number,"replied_at"?: string | null,"variant"?: number | null,"sequence_step"?: number,"campaign_id": string,"clicked_at"?: string | null,"converted_at"?: string | null,"created_at"?: string,"email"?: string | null,"error"?: string | null,"gate_viewed_at"?: string | null,"id"?: string,"intro"?: string | null,"landing_viewed_at"?: string | null,"last_attempt_at"?: string | null,"logged_in_at"?: string | null,"login_clicked_at"?: string | null,"offer_accessed_at"?: string | null,"opened_at"?: string | null,"opportunity_viewed_at"?: string | null,"priority"?: number,"prospect_id": string,"provider_id"?: string | null,"reasons"?: (string)[],"score": number,"sent_at"?: string | null,"signed_up_at"?: string | null,"signup_clicked_at"?: string | null,"smtp_response"?: string | null,"status"?: string,"subject"?: string | null,"transport"?: string | null,"unsubscribed_at"?: string | null,"updated_at"?: string
+                    "attempts"?: number,"replied_at"?: string | null,"refused_at"?: string | null,"variant"?: number | null,"sequence_step"?: number,"campaign_id": string,"clicked_at"?: string | null,"converted_at"?: string | null,"created_at"?: string,"email"?: string | null,"error"?: string | null,"gate_viewed_at"?: string | null,"id"?: string,"intro"?: string | null,"landing_viewed_at"?: string | null,"last_attempt_at"?: string | null,"logged_in_at"?: string | null,"login_clicked_at"?: string | null,"offer_accessed_at"?: string | null,"opened_at"?: string | null,"opportunity_viewed_at"?: string | null,"priority"?: number,"prospect_id": string,"provider_id"?: string | null,"reasons"?: (string)[],"score": number,"sent_at"?: string | null,"signed_up_at"?: string | null,"signup_clicked_at"?: string | null,"smtp_response"?: string | null,"status"?: string,"subject"?: string | null,"transport"?: string | null,"unsubscribed_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "attempts"?: number,"replied_at"?: string | null,"variant"?: number | null,"sequence_step"?: number,"campaign_id"?: string,"clicked_at"?: string | null,"converted_at"?: string | null,"created_at"?: string,"email"?: string | null,"error"?: string | null,"gate_viewed_at"?: string | null,"id"?: string,"intro"?: string | null,"landing_viewed_at"?: string | null,"last_attempt_at"?: string | null,"logged_in_at"?: string | null,"login_clicked_at"?: string | null,"offer_accessed_at"?: string | null,"opened_at"?: string | null,"opportunity_viewed_at"?: string | null,"priority"?: number,"prospect_id"?: string,"provider_id"?: string | null,"reasons"?: (string)[],"score"?: number,"sent_at"?: string | null,"signed_up_at"?: string | null,"signup_clicked_at"?: string | null,"smtp_response"?: string | null,"status"?: string,"subject"?: string | null,"transport"?: string | null,"unsubscribed_at"?: string | null,"updated_at"?: string
+                    "attempts"?: number,"replied_at"?: string | null,"refused_at"?: string | null,"variant"?: number | null,"sequence_step"?: number,"campaign_id"?: string,"clicked_at"?: string | null,"converted_at"?: string | null,"created_at"?: string,"email"?: string | null,"error"?: string | null,"gate_viewed_at"?: string | null,"id"?: string,"intro"?: string | null,"landing_viewed_at"?: string | null,"last_attempt_at"?: string | null,"logged_in_at"?: string | null,"login_clicked_at"?: string | null,"offer_accessed_at"?: string | null,"opened_at"?: string | null,"opportunity_viewed_at"?: string | null,"priority"?: number,"prospect_id"?: string,"provider_id"?: string | null,"reasons"?: (string)[],"score"?: number,"sent_at"?: string | null,"signed_up_at"?: string | null,"signup_clicked_at"?: string | null,"smtp_response"?: string | null,"status"?: string,"subject"?: string | null,"transport"?: string | null,"unsubscribed_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1837,6 +1864,7 @@ isOneToOne: false
             }
           }
           Functions: {
+          "opportunities_without_facts": { Args: { "p_limit"?: number, "p_source"?: string }, Returns: { "opportunity_id": string, "original_url": string }[] },
 "import_osm_prospects": { Args: { "batch": Json }; Returns: Json },
             "admin_evolution":
 { Args: { "p_since": string; "p_step": string }; Returns: { "bucket": string; "inscriptions": number; "entreprises": number; "visites": number; "actifs": number; "revenants": number; "candidatures": number; "messages": number; "revenus_cents": number }[]
@@ -1915,8 +1943,11 @@ isOneToOne: false
                            },
 "alert_digest_matches":
 { Args: { "p_alert_id": string,"p_since": string }; Returns: {
-              "id": string,"published_at": string,"title": string
+              "id": string,"published_at": string,"title": string,"total": number
             }[]
+                           },
+"refresh_term_trades":
+{ Args: { "p_days"?: number }; Returns: number
                            },
 "assert_open_internal_opportunity":
 { Args: { "p_company_id": string,"p_opportunity_id": string }; Returns: {
@@ -2009,6 +2040,12 @@ isOneToOne: false
 { Args: { "p_company_id": string }; Returns: string
                            },"free_launch":
 { Args: never; Returns: boolean
+                           },
+"free_until":
+{ Args: never; Returns: string | null
+                           },
+"campaign_discount":
+{ Args: { "p_company_id": string }; Returns: number
                            },
 "company_usage":
 { Args: { "p_company_id": string }; Returns: Json
@@ -2377,8 +2414,8 @@ isOneToOne: false
             }[]
                            },
 "search_companies":
-{ Args: { "p_department"?: string,"p_include_demo"?: boolean,"p_kind"?: Database["public"]['Enums']["company_kind"],"p_limit"?: number,"p_offset"?: number,"p_q"?: string,"p_sector"?: string,"p_size"?: Database["public"]['Enums']["company_size"],"p_sectors"?: (string)[],"p_skills"?: (string)[] }; Returns: {
-              "city": string,"department_code": string,"id": string,"is_demo": boolean,"kind": Database["public"]['Enums']["company_kind"],"logo_path": string,"name": string,"sectors": (string)[],"size": Database["public"]['Enums']["company_size"],"skills": (string)[],"slug": string,"tagline": string,"total_count": number,"verified": boolean
+{ Args: { "p_department"?: string,"p_include_demo"?: boolean,"p_kind"?: Database["public"]['Enums']["company_kind"],"p_limit"?: number,"p_offset"?: number,"p_q"?: string,"p_sector"?: string,"p_size"?: Database["public"]['Enums']["company_size"],"p_sectors"?: (string)[],"p_skills"?: (string)[],"p_city"?: string,"p_with_photos"?: boolean,"p_certified"?: boolean,"p_available"?: boolean }; Returns: {
+              "city": string,"department_code": string,"id": string,"is_demo": boolean,"kind": Database["public"]['Enums']["company_kind"],"logo_path": string,"name": string,"sectors": (string)[],"size": Database["public"]['Enums']["company_size"],"skills": (string)[],"slug": string,"tagline": string,"total_count": number,"verified": boolean,"photo_path": string | null,"photos_count": number,"certifications": (string)[] | null,"founded_year": number | null,"available": boolean
             }[]
                            },
 "search_opportunities":

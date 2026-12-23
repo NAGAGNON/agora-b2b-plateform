@@ -37,7 +37,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (camp) {
     const { data: recips } = await admin
       .from("outreach_recipients")
-      .select("prospect_id, sent_at, sequence_step, status, clicked_at, replied_at, unsubscribed_at")
+      .select("prospect_id, sent_at, sequence_step, status, clicked_at, replied_at, refused_at, unsubscribed_at")
       .eq("campaign_id", camp.id)
       .not("sent_at", "is", null)
       .order("sent_at", { ascending: false })
@@ -53,7 +53,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       // Étape atteinte : la valeur stockée est la prochaine à envoyer tant que l'e-mail est en attente
       const step = r.status === "PENDING" || r.status === "QUEUED" ? Math.max(1, (r.sequence_step ?? 1) - 1) : (r.sequence_step ?? 1);
       rows.push(
-        [fmt(r.sent_at), prettyName(p?.name), prettyCity(p?.city), p?.email ?? "", p?.phone ?? "", p?.website ?? "", STEP[step] ?? "", fmt(r.clicked_at), fmt(r.replied_at), r.unsubscribed_at ? "Oui" : ""]
+        [fmt(r.sent_at), prettyName(p?.name), prettyCity(p?.city), p?.email ?? "", p?.phone ?? "", p?.website ?? "", STEP[step] ?? "", fmt(r.clicked_at), r.refused_at ? "" : fmt(r.replied_at), r.unsubscribed_at || r.refused_at ? "Oui" : ""]
           .map(cell)
           .join(";"),
       );

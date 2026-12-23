@@ -420,14 +420,14 @@ export default async function MyCampaignPage(
           now={now}
           emptyToday={
             waiting ??
-            "Les présentations du jour partent au fil de la journée (du lundi au vendredi pour les e-mails). Revenez un peu plus tard."
+            "Les présentations du jour partent au fil de la journée (du lundi au vendredi pour les e-mails, sauf les jours fériés). Revenez un peu plus tard."
           }
         />
       </section>
 
       <p className="text-center text-sm text-slate-500">
-        Chaque soir, du lundi au vendredi, vous recevez par e-mail le bilan de
-        votre campagne et les entreprises à relancer.
+        Chaque soir, du lundi au vendredi sauf les jours fériés, vous recevez par
+        e-mail le bilan de votre campagne et les entreprises à relancer.
       </p>
     </div>
   );

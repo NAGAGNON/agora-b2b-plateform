@@ -1,10 +1,13 @@
+import { fillMissingDepartments } from "@/lib/starter-alert";
 import { welcomeActiveNewcomers } from "@/lib/newcomer-welcome";
 import { processApplicationReminders, processProgressNudges } from "@/lib/application-reminders";
 import { queueWeeklyRecaps } from "@/lib/weekly-recap";
+import { queueGreetings } from "@/lib/greetings-send";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
 import { queueBoostPresentations } from "@/lib/visibility-send";
 import { announceFollowUps, sendVisibilityRecaps } from "@/lib/visibility-report";
+import { remindCampaignReturns } from "@/lib/campaign-returns";
 import { cronPausedResponse } from "@/lib/cron-usage";
 import { NextResponse } from "next/server";
 import { startCronMeter } from "@/lib/cron-usage";
@@ -97,6 +100,14 @@ async function run(req: Request) {
   // Rédaction bornée : il reste toujours environ 80 s pour les étapes suivantes
   await step("articles", async () => (elapsed() < 150_000 ? runDailyArticles({ deadline: started + 220_000 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   await step("indexnow", () => submitChangedUrls());
+  // Entreprises d'une petite commune : département retrouvé (sinon leurs alertes couvraient toute la France)
+  await step("departements", () => fillMissingDepartments());
+  // Dans quels métiers chaque expression des alertes apparaît vraiment : écarte les offres d'un autre métier
+  await step("mots-des-alertes", async () => {
+    const { data, error } = await createAdminClient().rpc("refresh_term_trades");
+    if (error) throw error;
+    return { lignes: data };
+  });
   // Alertes d'un département trop peu actif : élargies à la région (même métier) avant l'envoi des résumés
   await step("alertes-elargies", async () => {
     const { data, error } = await createAdminClient().rpc("widen_sparse_alerts");
@@ -147,6 +158,8 @@ async function run(req: Request) {
   // Bilan des campagnes par e-mail chaque soir du lundi au vendredi (choix du fondateur le 04/12)
   if (new URL(req.url).searchParams.get("passe") === "soir") await step("visibilite-bilan", async () => sendVisibilityRecaps());
   await step("visibilite-relance-annonce", async () => announceFollowUps());
+  // Retour de campagne resté sans suite : rappel au client (deux au plus, en journée, hors jours de fête)
+  await step("visibilite-retours", async () => remindCampaignReturns(createAdminClient()));
   // Nouveaux inscrits vraiment actifs : un message de bienvenue personnel dans la messagerie, une seule fois
   await step("bienvenue-actifs", async () => welcomeActiveNewcomers());
   // Rappel dans le site (notification, pas d'e-mail) : fiche prête ou aucun contact depuis 14 jours
@@ -180,6 +193,8 @@ async function run(req: Request) {
   await step("rappel-activation", async () => (appSendsAuthEmails() ? remindUnconfirmedSignups() : { skipped: "aucun fournisseur d'e-mail" }));
   // « Le point de la semaine » : le vendredi à partir de 18 h (passage du soir), membres actifs dans la semaine
   await step("point-semaine", () => queueWeeklyRecaps());
+  // Vœux : normalement partis à minuit (/api/cron/voeux) ; ce passage reprend un envoi interrompu, le jour même seulement
+  await step("voeux", () => queueGreetings());
   await step("emails", () => processEmailOutbox(elapsed() < 220_000 ? 200 : 40));
   await step("logos", async () => (elapsed() < 200_000 ? processMissingLogos(createAdminClient(), { limit: 20, deadline: started + 230_000 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   // Lignes de campagne inutiles (entreprises sans adresse, déjà contactées) des jours passés : par paquets

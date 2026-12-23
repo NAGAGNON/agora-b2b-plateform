@@ -5,7 +5,7 @@ import { escapeHtml } from "@/lib/email/escape";
 import { C, button, note, shell } from "@/lib/email/design";
 import { siteUrl } from "@/lib/seo";
 import { logServerError } from "@/lib/errors";
-import { isWeekendPause } from "@/lib/weekend";
+import { isCampaignPauseDay } from "@/lib/weekend";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -118,7 +118,7 @@ export async function campaignReport(
     camp && prospectIds.length
       ? db
           .from("outreach_recipients")
-          .select("prospect_id, opened_at, clicked_at, replied_at, converted_at, status")
+          .select("prospect_id, opened_at, clicked_at, replied_at, refused_at, converted_at, status")
           .eq("campaign_id", camp.id)
           .in("prospect_id", prospectIds)
       : Promise.resolve({
@@ -127,6 +127,7 @@ export async function campaignReport(
             opened_at: string | null;
             clicked_at: string | null;
             replied_at: string | null;
+            refused_at: string | null;
             converted_at: string | null;
             status: string;
           }[],
@@ -180,7 +181,7 @@ export async function campaignReport(
   const followUps: FollowUp[] = [];
   for (const r of recips ?? []) {
     const p = pr.get(r.prospect_id);
-    if (r.clicked_at && p?.email)
+    if (r.clicked_at && !r.refused_at && p?.email)
       followUps.push({
         name: p.name ?? "Entreprise",
         city: p.city ?? null,
@@ -197,7 +198,8 @@ export async function campaignReport(
   const replies: FollowUp[] = [];
   for (const r of recips ?? []) {
     const p = pr.get(r.prospect_id);
-    if (r.replied_at && r.replied_at >= from && p?.email)
+    // Un refus n'est jamais annoncé au client comme une réponse
+    if (r.replied_at && !r.refused_at && r.replied_at >= from && p?.email)
       replies.push({
         name: p.name ?? "Entreprise",
         city: p.city ?? null,
@@ -217,6 +219,7 @@ export async function campaignReport(
       .select("id", { count: "exact", head: true })
       .eq("company_id", b.company_id)
       .not("outreach_recipient_id", "is", null)
+      .in("kind", ["INTRO", "MESSAGE"])
       .gte("created_at", from),
     camp
       ? db
@@ -245,7 +248,7 @@ export async function campaignReport(
     clicked: presented.filter((p) => p.state === "clicked").length,
     // Messages sur LinkProB2B + réponses directes aux e-mails de la campagne
     messages:
-      (messages ?? 0) + (recips ?? []).filter((r) => r.replied_at).length,
+      (messages ?? 0) + (recips ?? []).filter((r) => r.replied_at && !r.refused_at).length,
     introductions: introductions ?? 0,
     later,
     replies,
@@ -253,7 +256,7 @@ export async function campaignReport(
       contacted: presented.filter((p) => p.channel === "PROSPECT").length,
       delivered: (recips ?? []).filter((r) => !["FAILED", "BOUNCED", "PENDING", "QUEUED", "SENDING", "EXCLUDED"].includes(r.status)).length,
       clicked: (recips ?? []).filter((r) => r.clicked_at).length,
-      replied: (recips ?? []).filter((r) => r.replied_at).length,
+      replied: (recips ?? []).filter((r) => r.replied_at && !r.refused_at).length,
       introductions: introductions ?? 0,
       meetings: (recips ?? []).filter((r) => r.converted_at).length,
     },
@@ -483,13 +486,13 @@ export function isRecapDay(now = new Date()): boolean {
 
 /**
  * Bilan chaque soir du lundi au vendredi (choix du fondateur le 04/12) : pour chaque campagne en cours depuis au
- * moins 36 h, e-mail aux membres de l'entreprise qui acceptent les e-mails. Jamais le week-end.
+ * moins 36 h, e-mail aux membres de l'entreprise qui acceptent les e-mails. Jamais le week-end ni les jours de fête.
  */
 export async function sendVisibilityRecaps(
   db: Db = createAdminClient(),
   now = new Date(),
 ) {
-  if (isWeekendPause(now)) return { sent: 0, skipped: "week-end" };
+  if (isCampaignPauseDay(now)) return { sent: 0, skipped: "week-end ou jour de fête" };
   if (!isRecapDay(now))
     return { sent: 0, skipped: "bilan du lundi au vendredi" };
   const { data: boosts } = await db

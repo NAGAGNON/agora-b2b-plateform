@@ -3,7 +3,10 @@ import { BellRing, CalendarClock, CalendarDays, CheckCircle2, FileText, Landmark
 import { buttonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/cn";
 import { GoogleButton } from "@/components/auth/google-button";
+import { OfferFacts } from "@/components/opportunities/offer-facts";
+import type { NoticeFacts } from "@/lib/notice-facts";
 
 /**
  * Page d'accès d'une offre pour un visiteur non connecté : il voit l'essentiel (titre, lieu, date
@@ -34,6 +37,10 @@ export function OfferAccessGate({
     excerpt?: string | null;
     /** Ce que veut l'acheteur, en une phrase (fiche synthèse déjà préparée) */
     summary?: string | null;
+    /** Éléments lus dans l'avis officiel : description, lots, durée, montant */
+    facts?: NoticeFacts | null;
+    /** Pour qui (petite entreprise, groupement…), d'après la fiche synthèse quand elle existe */
+    audience?: string | null;
     /** Numéro officiel de l'avis (BOAMP, TED) */
     reference?: string | null;
     /** Codes CPV de l'avis */
@@ -56,6 +63,62 @@ export function OfferAccessGate({
   const path = `/opportunites/${offer.id}`;
   const suite = encodeURIComponent(path);
   const go = (a: "inscription" | "connexion") => (token ? `/api/outreach/acces/${token}?o=${offer.id}&a=${a}` : `/${a}?suite=${suite}`);
+  // Visiteur venu de Google ou d'un lien : l'offre d'abord, l'inscription ensuite
+  const offerFirst = !contact && !closed && !token;
+  const offerHead = (
+    <div>
+      {offer.sector && (
+        <Badge tone="teal" icon={<Tag className="size-3" aria-hidden />}>
+          {offer.sector}
+        </Badge>
+      )}
+      <h1 className={cn("mt-2 font-bold text-navy", offerFirst ? "text-2xl leading-tight sm:text-3xl" : "text-lg leading-snug")}>{offer.title}</h1>
+      {offer.buyer && (
+        <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+          <Landmark className="size-4 shrink-0 text-teal-700" aria-hidden />
+          {offer.buyerPath ? (
+            <Link href={offer.buyerPath} className="underline-offset-2 hover:underline">
+              {offer.buyer}
+            </Link>
+          ) : (
+            offer.buyer
+          )}
+        </p>
+      )}
+      <ul className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+        {offer.location && (
+          <li className="flex items-center gap-2">
+            <MapPin className="size-4 shrink-0 text-teal-700" aria-hidden /> {offer.location}
+          </li>
+        )}
+        {offer.deadline && (
+          <li className="flex items-center gap-2">
+            <CalendarClock className="size-4 shrink-0 text-teal-700" aria-hidden /> {closed ? "Clôturée le" : "Date limite :"} {formatDate(offer.deadline)}
+          </li>
+        )}
+        {offer.publishedAt && (
+          <li className="flex items-center gap-2">
+            <CalendarDays className="size-4 shrink-0 text-teal-700" aria-hidden /> Publiée le {formatDate(offer.publishedAt)}
+          </li>
+        )}
+        {offer.budget && (
+          <li className="flex items-center gap-2">
+            <Wallet className="size-4 shrink-0 text-teal-700" aria-hidden /> {offer.budget}
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+  const notice = (offer.reference || (offer.cpv?.length ?? 0) > 0) && (
+    <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+      {offer.reference && (
+        <span className="inline-flex items-center gap-1.5">
+          <FileText className="size-3.5 text-teal-700" aria-hidden /> Avis officiel {offer.reference}
+        </span>
+      )}
+      {offer.cpv && offer.cpv.length > 0 && <span>Codes CPV : {offer.cpv.join(", ")}</span>}
+    </p>
+  );
   return (
     <div className="bg-sky/40">
       <div className="container-page py-10 sm:py-16">
@@ -93,97 +156,80 @@ export function OfferAccessGate({
           </div>
         )}
         <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm [overflow-wrap:anywhere] sm:p-10">
-          <span className="inline-flex size-12 items-center justify-center rounded-full bg-teal-50 text-teal-700">
-            {contact ? <MessageSquare className="size-6" aria-hidden /> : <Lock className="size-6" aria-hidden />}
-          </span>
-          <p className="mt-4 text-2xl leading-tight font-bold sm:text-3xl">
-            {contact ? "Une entreprise recherche un prestataire" : closed ? "Recevez les prochaines offres de ce type" : "Créez votre compte pour accéder à cette offre"}
-          </p>
-          <p className="mt-3 text-slate-700">
-            {contact
-              ? "Vous pouvez répondre à ce besoin ? Écrivez directement à l'entreprise qui l'a publié, sans créer de compte : elle reçoit votre message par e-mail et vous répond."
-              : closed
-              ? "Cette offre est terminée. Inscription gratuite en moins d'une minute : vous recevez les nouvelles offres de votre métier dès leur publication."
-              : token
-              ? "Cette offre vous a été recommandée personnellement. Créez votre compte gratuitement pour voir les détails et accéder à l'offre."
-              : "Inscription gratuite en moins d'une minute : vous accédez à l'offre complète et recevez les nouvelles offres de votre métier."}
-          </p>
-          {!contact && (
-            // Bouton visible dès le premier écran (sur téléphone, le formulaire complet est plus bas)
-            <a href={go("inscription")} data-testid="gate-top-signup" className={buttonClasses({ size: "lg", className: "mt-5 w-full sm:w-auto" })}>
-              {closed ? "Recevoir les prochaines offres, inscription gratuite" : <>Voir l&apos;offre complète, inscription gratuite</>}
-            </a>
-          )}
+          {offerFirst ? (
+            <>
+              {offerHead}
+              <a href={go("inscription")} data-testid="gate-top-signup" className={buttonClasses({ size: "lg", className: "mt-5 w-full" })}>
+                Voir l&apos;offre complète
+              </a>
+              <p className="mt-2 text-center text-sm text-slate-600">Inscription gratuite, sans carte bancaire, en moins d&apos;une minute</p>
+              <OfferFacts facts={offer.facts ?? null} summary={offer.summary ?? null} audience={offer.audience} />
+              {notice}
+              <section aria-labelledby="reserve" className="mt-8 rounded-2xl bg-sky/60 p-5 ring-1 ring-slate-200" data-testid="gate-locked">
+                <h2 id="reserve" className="flex items-center gap-2 text-lg font-bold text-navy">
+                  <Lock className="size-5 shrink-0 text-teal-700" aria-hidden /> Créez votre compte pour accéder à cette offre
+                </h2>
+                <ul className="mt-3 grid gap-2 text-slate-700 sm:grid-cols-2">
+                  {[
+                    "Le lien officiel et le dossier de consultation",
+                    offer.facts?.criteria.length ? `Comment l'offre est notée (${offer.facts.criteria.length} critère${offer.facts.criteria.length > 1 ? "s" : ""})` : "Comment l'offre est notée",
+                    "Les conditions et les pièces à fournir",
+                    "Le contact de l'acheteur",
+                  ].map((t) => (
+                    <li key={t} className="flex gap-2">
+                      <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-teal-700" aria-hidden /> {t}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex size-12 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+                {contact ? <MessageSquare className="size-6" aria-hidden /> : <Lock className="size-6" aria-hidden />}
+              </span>
+              <p className="mt-4 text-2xl leading-tight font-bold sm:text-3xl">
+                {contact ? "Une entreprise recherche un prestataire" : closed ? "Recevez les prochaines offres de ce type" : "Créez votre compte pour accéder à cette offre"}
+              </p>
+              <p className="mt-3 text-slate-700">
+                {contact
+                  ? "Vous pouvez répondre à ce besoin ? Écrivez directement à l'entreprise qui l'a publié, sans créer de compte : elle reçoit votre message par e-mail et vous répond."
+                  : closed
+                    ? "Cette offre est terminée. Inscription gratuite en moins d'une minute : vous recevez les nouvelles offres de votre métier dès leur publication."
+                    : token
+                      ? "Cette offre vous a été recommandée personnellement. Créez votre compte gratuitement pour voir les détails et accéder à l'offre."
+                      : "Inscription gratuite en moins d'une minute : vous accédez à l'offre complète et recevez les nouvelles offres de votre métier."}
+              </p>
+              {!contact && (
+                // Bouton visible dès le premier écran (sur téléphone, le formulaire complet est plus bas)
+                <a href={go("inscription")} data-testid="gate-top-signup" className={buttonClasses({ size: "lg", className: "mt-5 w-full sm:w-auto" })}>
+                  {closed ? "Recevoir les prochaines offres, inscription gratuite" : <>Voir l&apos;offre complète, inscription gratuite</>}
+                </a>
+              )}
 
-          <section aria-label="Offre recommandée" className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
-            {offer.sector && (
-              <Badge tone="teal" icon={<Tag className="size-3" aria-hidden />}>
-                {offer.sector}
-              </Badge>
-            )}
-            <h1 className="mt-2 text-lg leading-snug font-bold text-navy">{offer.title}</h1>
-            {offer.buyer && (
-              <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
-                <Landmark className="size-4 shrink-0 text-teal-700" aria-hidden />
-                {offer.buyerPath ? (
-                  <Link href={offer.buyerPath} className="underline-offset-2 hover:underline">
-                    {offer.buyer}
-                  </Link>
-                ) : (
-                  offer.buyer
+              <section aria-label="Offre recommandée" className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+                {offerHead}
+                {offer.summary && (
+                  <p className="mt-4 rounded-lg bg-white p-3 text-sm leading-relaxed text-slate-800 ring-1 ring-slate-200">
+                    <strong className="font-semibold text-navy">En bref : </strong>
+                    {offer.summary}
+                  </p>
                 )}
-              </p>
-            )}
-            <ul className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
-              {offer.location && (
-                <li className="flex items-center gap-2">
-                  <MapPin className="size-4 shrink-0 text-teal-700" aria-hidden /> {offer.location}
-                </li>
-              )}
-              {offer.deadline && (
-                <li className="flex items-center gap-2">
-                  <CalendarClock className="size-4 shrink-0 text-teal-700" aria-hidden /> {closed ? "Clôturée le" : "Date limite :"} {formatDate(offer.deadline)}
-                </li>
-              )}
-              {offer.publishedAt && (
-                <li className="flex items-center gap-2">
-                  <CalendarDays className="size-4 shrink-0 text-teal-700" aria-hidden /> Publiée le {formatDate(offer.publishedAt)}
-                </li>
-              )}
-              {offer.budget && (
-                <li className="flex items-center gap-2">
-                  <Wallet className="size-4 shrink-0 text-teal-700" aria-hidden /> {offer.budget}
-                </li>
-              )}
-            </ul>
-            {offer.summary && (
-              <p className="mt-4 rounded-lg bg-white p-3 text-sm leading-relaxed text-slate-800 ring-1 ring-slate-200">
-                <strong className="font-semibold text-navy">En bref : </strong>
-                {offer.summary}
-              </p>
-            )}
-            {(offer.reference || (offer.cpv?.length ?? 0) > 0) && (
-              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                {offer.reference && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <FileText className="size-3.5 text-teal-700" aria-hidden /> Avis officiel {offer.reference}
-                  </span>
+                {notice}
+                {offer.excerpt && (
+                  <div className="relative mt-4 border-t border-slate-200 pt-4">
+                    <p className="text-sm leading-relaxed text-slate-700">{offer.excerpt}</p>
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-50 to-transparent" />
+                  </div>
                 )}
-                {offer.cpv && offer.cpv.length > 0 && <span>Codes CPV : {offer.cpv.join(", ")}</span>}
-              </p>
-            )}
-            {offer.excerpt && (
-              <div className="relative mt-4 border-t border-slate-200 pt-4">
-                <p className="text-sm leading-relaxed text-slate-700">{offer.excerpt}</p>
-                <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-50 to-transparent" />
-              </div>
-            )}
-            {!contact && (
-              <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-600">
-                <Lock className="size-3.5 text-teal-700" aria-hidden /> Descriptif complet, documents, lien officiel et fiche de l&apos;acheteur réservés aux membres
-              </p>
-            )}
-          </section>
+                {!contact && (
+                  <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-600">
+                    <Lock className="size-3.5 text-teal-700" aria-hidden /> Descriptif complet, documents, lien officiel et fiche de l&apos;acheteur réservés aux membres
+                  </p>
+                )}
+              </section>
+            </>
+          )}
 
           {contact && (
             <section aria-labelledby="need-contact" className="mt-6" data-testid="need-contact">
@@ -199,15 +245,17 @@ export function OfferAccessGate({
 
           <section aria-labelledby="gains" className="mt-6">
             <h2 id="gains" className="text-base font-bold text-navy">
-              Ce que vous débloquez gratuitement
+              {offerFirst ? "Et aussi, gratuitement" : "Ce que vous débloquez gratuitement"}
             </h2>
             <ul className="mt-3 space-y-2.5 text-sm text-slate-700">
-              <li className="flex gap-2.5">
-                <FileText className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden />
-                <span>
-                  <strong>Le lien officiel, le dossier de consultation et la fiche de l&apos;acheteur</strong> pour répondre, avec le descriptif complet et les conditions de participation
-                </span>
-              </li>
+              {!offerFirst && (
+                <li className="flex gap-2.5">
+                  <FileText className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden />
+                  <span>
+                    <strong>Le lien officiel, le dossier de consultation et la fiche de l&apos;acheteur</strong> pour répondre, avec le descriptif complet et les conditions de participation
+                  </span>
+                </li>
+              )}
               {gains?.alertLabel && (
                 <li className="flex gap-2.5">
                   <BellRing className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden />
@@ -276,13 +324,19 @@ export function OfferAccessGate({
               Se connecter
             </a>
           </p>
-          <ul className="mt-6 space-y-2 border-t border-slate-200 pt-6 text-sm text-slate-600">
-            {["Gratuit, sans carte bancaire, en moins d'une minute", "Vous arrivez directement sur cette offre après l'inscription", "Les nouvelles offres de votre métier par e-mail, si vous le souhaitez"].map((t) => (
-              <li key={t} className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden /> {t}
-              </li>
-            ))}
-          </ul>
+          {!offerFirst && (
+            <ul className="mt-6 space-y-2 border-t border-slate-200 pt-6 text-sm text-slate-600">
+              {[
+                "Gratuit, sans carte bancaire, en moins d'une minute",
+                "Vous arrivez directement sur cette offre après l'inscription",
+                "Les nouvelles offres de votre métier par e-mail, si vous le souhaitez",
+              ].map((t) => (
+                <li key={t} className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden /> {t}
+                </li>
+              ))}
+            </ul>
+          )}
           {token && (
             <p className="mt-6 text-xs text-slate-500">
               <Link href={`/opportunites/selection/${token}`} className="underline">

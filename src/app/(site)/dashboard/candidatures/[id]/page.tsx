@@ -131,7 +131,7 @@ export default async function CandidaturePage(props: PageProps<"/dashboard/candi
         briefAllowed: allowed,
         canLoadBrief: allowed && Boolean(idweb || ted) && !isCurrentBrief(brief),
         sourceLabel: idweb ? `BOAMP n° ${idweb}` : ted ? `TED n° ${ted}` : null,
-        awardWatched: Boolean(idweb),
+        awardWatched: Boolean(idweb || ted),
         hasSource: (sources ?? []).some((s) => s.original_url),
         mine: profile?.certifications ?? [],
         reused,

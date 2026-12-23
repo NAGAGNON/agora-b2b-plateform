@@ -14,7 +14,8 @@ import { logServerError, actionError } from "@/lib/errors";
 import { safeInternalPath } from "@/lib/safe-path";
 import { storagePath, validateUpload } from "@/lib/files";
 import { autoLogoFor } from "@/lib/company-logos";
-import { createStarterAlert, sharpenAlerts } from "@/lib/starter-alert";
+import { createStarterAlert, ensureCompanyDepartment, sharpenAlerts } from "@/lib/starter-alert";
+import { resolveDepartment } from "@/lib/company-department";
 import { notifyAdminsOfCompany } from "@/lib/signup-notify";
 import { sendCompanyCreated } from "@/lib/email/auth-emails";
 import { correctTypos } from "@/lib/spell";
@@ -67,8 +68,7 @@ export async function createCompany(_prev: ActionResult | null, fd: FormData): P
   after(() => sendCompanyCreated(session.userId, companyId));
   // Alertes précises dès la création : métier, compétences et département de l'entreprise
   after(async () => {
-    const { data: co } = await createAdminClient().from("companies").select("department_code").eq("id", companyId).maybeSingle();
-    await sharpenAlerts(session.userId, { sectors: d.sectors, skills: d.skills, department: co?.department_code ?? null });
+    await sharpenAlerts(session.userId, { sectors: d.sectors, skills: d.skills, department: await ensureCompanyDepartment(companyId) });
   });
   if (d.siren) after(() => autoVerifyCompany(createAdminClient(), companyId));
   await requestStarterBoost(fd, companyId);
@@ -129,8 +129,7 @@ export async function createCompanyExpress(_prev: ActionResult | null, fd: FormD
   await requestStarterBoost(fd, companyId);
   (await cookies()).set(ACTIVE_COMPANY_COOKIE, companyId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   // Alerte de départ sur ce métier et ce département, si la personne n'en a pas encore
-  const { data: co } = await createAdminClient().from("companies").select("department_code").eq("id", companyId).maybeSingle();
-  await createStarterAlert(session.userId, { sector: d.sector, department: co?.department_code ?? null, skills });
+  await createStarterAlert(session.userId, { sector: d.sector, department: await ensureCompanyDepartment(companyId), skills });
   revalidatePath("/", "layout");
   redirect(safeNext(fd.get("suite"), (await cardTrial()).enabled ? "/essai" : "/dashboard/recommandations?bienvenue=1"));
 }
@@ -151,6 +150,8 @@ export async function updateCompanyProfile(_prev: ActionResult | null, fd: FormD
   if (company.role !== "COMPANY_ADMIN") return { ok: false, error: "Seul un administrateur de l'entreprise peut modifier le profil." };
   const supabase = await createClient();
   const d = parsed.data;
+  // « Déduit de la ville » : toutes les communes, petites comprises
+  const department = d.departmentCode ?? resolveDepartment(d.city, d.postalCode);
   const { error: e1 } = await supabase
     .from("companies")
     .update({
@@ -159,7 +160,7 @@ export async function updateCompanyProfile(_prev: ActionResult | null, fd: FormD
       size: d.size ?? null,
       city: d.city ?? null,
       postal_code: d.postalCode ?? null,
-      department_code: d.departmentCode ?? null,
+      department_code: department,
       siren: d.siren ?? null,
       website: d.website ?? null,
     })
@@ -200,7 +201,7 @@ export async function updateCompanyProfile(_prev: ActionResult | null, fd: FormD
   // Fiche mise à jour : les alertes encore générales prennent les mots du métier et la zone de l'entreprise
   {
     const uid = session.userId;
-    after(() => sharpenAlerts(uid, { sectors: d.sectors, skills: d.skills, department: d.departmentCode ?? null }));
+    after(() => sharpenAlerts(uid, { sectors: d.sectors, skills: d.skills, department, zone: d.interventionZone }));
   }
   revalidatePath("/", "layout");
   // SIREN renseigné : contrôle automatique dans l'annuaire officiel (badge « vérifiée »)

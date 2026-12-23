@@ -39,3 +39,22 @@ describe("pause du week-end", () => {
     else process.env.OUTREACH_WEEKEND_SENDS = prev;
   });
 });
+
+describe("jours de fête", () => {
+  it("aucun envoi de campagne les jours fériés, le 24 et le 31 décembre ; reprise le jour ouvré suivant", async () => {
+    const { isSendPauseDay } = await import("@/lib/outreach/pipeline");
+    const { isWeekendPause } = await import("@/lib/weekend");
+    const prev = process.env.OUTREACH_WEEKEND_SENDS;
+    delete process.env.OUTREACH_WEEKEND_SENDS;
+    const at = (d: string) => isSendPauseDay(new Date(`${d}T10:00:00Z`));
+    for (const d of ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-03-29", "2027-05-06", "2027-05-17", "2027-07-14", "2027-11-01", "2027-11-11", "2028-04-17", "2028-05-25", "2028-06-05"])
+      expect([d, at(d)]).toEqual([d, true]);
+    for (const d of ["2026-12-23", "2026-12-28", "2026-12-29", "2026-12-30", "2027-01-04", "2027-03-30", "2027-05-07", "2027-05-18"])
+      expect([d, at(d)]).toEqual([d, false]);
+    expect(isSendPauseDay(new Date("2026-12-23T23:30:00Z"))).toBe(true); // déjà le 24 à Paris
+    expect(isSendPauseDay(new Date("2027-01-01T23:30:00Z"))).toBe(true); // samedi 2 janvier
+    expect(isWeekendPause(new Date("2026-12-24T10:00:00Z"))).toBe(false); // alertes et veille : inchangées
+    if (prev === undefined) delete process.env.OUTREACH_WEEKEND_SENDS;
+    else process.env.OUTREACH_WEEKEND_SENDS = prev;
+  });
+});

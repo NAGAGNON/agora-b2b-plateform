@@ -4,16 +4,16 @@ import { useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 
-/** Bouton + tiroir de filtres pour mobile/tablette. */
-export function MobileFilters({ children, count, action, title = "Filtrer" }: { children: ReactNode; count: number; action: string; title?: string }) {
+/** Bouton + tiroir de filtres : mobile et tablette, ou tous les écrans avec `always` (pages sans colonne de filtres). */
+export function MobileFilters({ children, count, action, title = "Filtrer", always = false }: { children: ReactNode; count: number; action: string; title?: string; always?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="lg:hidden">
+    <div className={always ? "" : "lg:hidden"}>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={open}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-navy shadow-sm transition hover:border-teal/50 hover:shadow-md"
+        className={`flex w-full items-center justify-center gap-2 border border-slate-200 bg-white text-sm font-bold ${always ? "h-10 rounded-full px-4" : "h-12 rounded-2xl"} text-navy shadow-sm transition hover:border-teal/50 hover:shadow-md`}
       >
         <SlidersHorizontal className="size-4 text-teal-700" aria-hidden /> Filtres
         {count > 0 && <span className="rounded-full bg-teal px-2 py-0.5 text-xs font-bold text-navy">{count}</span>}

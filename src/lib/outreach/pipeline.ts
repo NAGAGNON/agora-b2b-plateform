@@ -1,5 +1,5 @@
 import "server-only";
-import { isWeekendPause } from "@/lib/weekend";
+import { isCampaignPauseDay } from "@/lib/weekend";
 import { detectReplies } from "@/lib/outreach/replies";
 import { emailLooksDeliverable } from "@/lib/outreach/email-check";
 import { logServerError } from "@/lib/errors";
@@ -679,13 +679,13 @@ async function insertRecipients(
  * par jour (toutes campagnes), par heure, intervalle entre deux envois, et limite propre à la
  * campagne automatique. Notre base enregistre chaque tentative (date, réponse SMTP, erreur).
  */
-/** Samedi et dimanche (heure de Paris) : aucun e-mail de prospection ne part (voir isWeekendPause). */
-export const isSendPauseDay = isWeekendPause;
+/** Samedi, dimanche et jours de fête (heure de Paris) : aucun e-mail de prospection ne part (voir isCampaignPauseDay). */
+export const isSendPauseDay = isCampaignPauseDay;
 
 export async function processSendQueue(db: Db, { deadline = Date.now() + 60_000, sleep = wait }: { deadline?: number; sleep?: (ms: number) => Promise<void> } = {}) {
   // Réponses des entreprises : leur séquence s'arrête avant toute relance (méthode lemlist)
   await detectReplies(db).catch((e) => logServerError("outreach replies", e));
-  if (isSendPauseDay()) return { sent: 0, simulated: 0, failed: 0, skipped: 0, remaining_cap: 0, stopped: "pause du week-end : les e-mails partent à partir de lundi" as string | null };
+  if (isSendPauseDay()) return { sent: 0, simulated: 0, failed: 0, skipped: 0, remaining_cap: 0, stopped: "pause (week-end ou jour de fête) : les e-mails partent le prochain jour ouvré" as string | null };
   // Un seul envoi à la fois (tâches planifiées qui se chevauchent, lancement manuel) : limites et
   // intervalle entre deux e-mails respectés globalement. Verrou libéré à la fin, ou expiré si la
   // fonction est arrêtée en cours de route.

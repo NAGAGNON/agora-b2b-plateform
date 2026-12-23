@@ -19,6 +19,11 @@ export function familyPhoto(family: string | null | undefined): string {
   return `/images/secteurs/${family && FAMILY_SLUGS.has(family) ? family : "autres"}.webp`;
 }
 
+/** Photo la plus parlante pour un métier : la sienne si elle existe, sinon celle de sa famille. */
+export function sectorPhoto(sector: string | null | undefined): string {
+  return sector && SECTOR_PHOTOS.has(sector) ? `/images/metiers/${sector}.webp` : familyPhoto(sectorFamilySlug(sector));
+}
+
 /** Bandeau photo d'une opportunité (selon la famille de son secteur) ou d'une famille. */
 export function SectorVisual({
   sector,

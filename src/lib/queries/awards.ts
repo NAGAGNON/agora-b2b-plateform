@@ -7,7 +7,7 @@ export type AwardItem = Database["public"]["Functions"]["winner_awards"]["Return
 export type TopWinner = Database["public"]["Functions"]["top_winners"]["Returns"][number];
 
 /** Seuils d'indexation : une page n'entre dans Google qu'avec assez de données réelles. */
-export const WINNER_MIN_AWARDS = 2;
+export const WINNER_MIN_AWARDS = 3;
 export const RANKING_MIN_AWARDS = 10;
 const since12Months = () => new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
 

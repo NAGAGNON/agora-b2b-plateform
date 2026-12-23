@@ -6,6 +6,13 @@ import { sendSmtp } from "@/lib/email/smtp";
 
 export type OutreachSendResult = SendResult & { response?: string; permanent?: boolean; transport?: "smtp" | "resend" };
 
+/** Adresse de réponse : la boîte lue par le site, toujours ; une adresse réglée dans l'administration s'y ajoute. */
+export function outreachReplyTo(configured: string | null | undefined, inbound: string): string {
+  const set = configured?.trim();
+  if (!set) return inbound;
+  return set.toLowerCase().includes(inbound.toLowerCase()) ? set : `${set}, ${inbound}`;
+}
+
 /**
  * Envoi d'un e-mail de prospection. Transport : SMTP du domaine en priorité (aucun coût par
  * e-mail) ; Resend seulement s'il est encore configuré et que le SMTP ne l'est pas.
@@ -26,12 +33,10 @@ export async function sendOutreachEmail(msg: {
   if (process.env.OUTREACH_SEND_ENABLED === "false") return { status: "SKIPPED", error: "Envoi réel non autorisé" };
   const fromAddress = process.env.OUTREACH_EMAIL_FROM?.trim() || (env.emailFrom.match(/<(.+)>/)?.[1] ?? env.emailFrom);
   const from = /</.test(fromAddress) ? fromAddress : `${msg.senderName.replace(/[<>"]/g, "")} <${fromAddress}>`;
-  // Les réponses doivent aussi arriver dans la boîte suivie par le site (adresse d'envoi, réception Resend) :
-  // c'est elle qui permet d'arrêter les relances et de prévenir le client et le fondateur.
-  // Les réponses doivent aussi arriver dans la boîte que le site lit (réception Resend sur linkprob2b.com),
-  // jamais sur une adresse d'envoi SMTP de test ou personnelle.
+  // Les réponses arrivent toujours dans la boîte que le site lit (réception Resend sur linkprob2b.com) : c'est elle qui
+  // arrête les relances et prévient le client et le fondateur. Jamais seulement dans une boîte personnelle.
   const inbound = ([fromAddress, env.resendFrom].map((a) => (a.match(/<(.+)>/)?.[1] ?? a).trim()).find((a) => /@linkprob2b\.com$/i.test(a))) ?? "notifications@linkprob2b.com";
-  if (msg.replyTo && !msg.replyTo.toLowerCase().includes(inbound.toLowerCase())) msg = { ...msg, replyTo: `${msg.replyTo}, ${inbound}` };
+  const replyTo = outreachReplyTo(msg.replyTo, inbound);
   const unsubscribe = { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
 
   if (env.emailTransport === "smtp") {
@@ -42,7 +47,7 @@ export async function sendOutreachEmail(msg: {
       subject: msg.subject,
       html: msg.html,
       text: msg.text,
-      replyTo: msg.replyTo || env.emailReplyTo,
+      replyTo,
       messageId: `<${randomUUID()}@${domain}>`,
       headers: { ...unsubscribe, "X-Entity-Ref-ID": msg.idempotencyKey },
     });
@@ -64,7 +69,7 @@ export async function sendOutreachEmail(msg: {
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
-        ...((msg.replyTo || env.emailReplyTo) ? { reply_to: (msg.replyTo || env.emailReplyTo)!.split(",").map((x) => x.trim()).filter(Boolean) } : {}),
+        reply_to: replyTo.split(",").map((x) => x.trim()).filter(Boolean),
         headers: unsubscribe,
         tags: [{ name: "category", value: "outreach" }],
       }),
