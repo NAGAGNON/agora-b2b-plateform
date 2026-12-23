@@ -23,10 +23,10 @@ const TREATMENTS: Row[] = [
   },
   {
     purpose: "Fiche entreprise, annuaire, publications, réponses, messagerie, favoris, alertes, pipeline",
-    data: "Données professionnelles saisies (entreprise, besoins, réponses, messages, documents déposés), préférences",
+    data: "Données professionnelles saisies (entreprise, besoins, réponses, messages, documents déposés), préférences, dernière connexion",
     basis: "Exécution du contrat (CGU)",
     retention: "Durée du compte ou de l'entreprise ; les contenus publics restent visibles tant qu'ils sont publiés",
-    recipients: "Autres utilisateurs selon la visibilité (fiche et besoins publics ; réponses et messages visibles par la seule entreprise concernée)",
+    recipients: "Autres utilisateurs selon la visibilité (fiche et besoins publics ; réponses et messages visibles par la seule entreprise concernée ; date et heure de dernière connexion visibles, dans la messagerie, par les entreprises avec lesquelles vous échangez)",
   },
   {
     purpose: "E-mails transactionnels : confirmation d'inscription, mot de passe, notifications, alertes",

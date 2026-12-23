@@ -15,6 +15,20 @@ const AUTO = /(r[ée]ponse automatique|automatic reply|auto[- ]?reply|autoreply|
 
 export const isAutoReply = (subject: string | null | undefined) => AUTO.test(subject ?? "");
 /**
+ * Message d'absence envoyé sous l'objet normal (« Re: … ») : reconnu à l'en-tête technique Auto-Submitted (norme des
+ * réponses automatiques), sinon à son texte. Une personne qui demande à être rappelée reste une vraie réponse.
+ */
+const ABSENCE = /\b(?:(?:je suis|nous sommes|je serai|nous serons|actuellement|sera|seront|est|sont)\s+(?:actuellement\s+|exceptionnellement\s+)?(?:absente?s?|en (?:cong[ée]s?|vacances)|ferm[ée]e?s?)\b|(?:bureaux?|agence|entreprise|soci[ée]t[ée]|cabinet|atelier)[^.!?\n]{0,40}\bferm[ée]e?s?\b)/i;
+const ABSENCE_PERIOD = /(jusqu['’]?au|\bdu\s+(?:\w+\s+)?\d{1,2}|à partir du|mon retour|notre retour|de retour|r[ée]ouvr|reprendr|prendr(?:ai|ons) connaissance|traiter|dans les meilleurs d[ée]lais)/i;
+const WANTS_CONTACT = /(rappelez-(?:moi|nous)|recontactez-(?:moi|nous)|(?:je suis|nous sommes) (?:tr[èe]s )?int[ée]ress|ça m['’]int[ée]resse|cela (?:m|nous )['’]?int[ée]resse|\?)/i;
+export function isAutoReplyMessage(text: string, headers?: Record<string, unknown> | null): boolean {
+  const auto = Object.entries(headers ?? {}).find(([k]) => k.toLowerCase() === "auto-submitted")?.[1];
+  if (typeof auto === "string" && auto.trim() && !/^no\b/i.test(auto.trim())) return true;
+  // « ? » isolé d'un emoji mal décodé (« ???? ») : retiré avant de chercher une vraie question
+  const t = text.replace(/\?{2,}/g, " ");
+  return ABSENCE.test(t) && ABSENCE_PERIOD.test(t) && !WANTS_CONTACT.test(t);
+}
+/**
  * Filtres anti-spam « challenge-réponse » (Buzzee, Oryanoo, Mailinblack…) : un robot demande de valider l'expéditeur.
  * Ce n'est pas une réponse de l'entreprise : on ne la compte pas, on n'arrête pas la séquence, et on ne
  * remplit jamais le captcha (le message reste bloqué chez eux).
@@ -91,7 +105,13 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     }
     if (r.replied_at) continue;
     const now = new Date().toISOString();
-    const body = await fetchReplyText(key, m.id);
+    const { text: body, headers } = await fetchReply(key, m.id);
+    if (isAutoReplyMessage(replyExcerpt(body), headers)) {
+      await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "AUTO_REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), body: true } });
+      await holdFollowUp(db, r.id);
+      auto++;
+      continue;
+    }
     if (isSpamChallenge(body)) {
       await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "AUTO_REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), challenge: true } });
       auto++;
@@ -126,14 +146,14 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
   return { replies, auto };
 }
 
-async function fetchReplyText(key: string, id: string): Promise<string> {
+async function fetchReply(key: string, id: string): Promise<{ text: string; headers: Record<string, unknown> | null }> {
   try {
     const res = await fetch(`https://api.resend.com/emails/receiving/${id}`, { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" });
-    if (!res.ok) return "";
-    const j = (await res.json()) as { text?: string | null; html?: string | null };
-    return j.text ?? (j.html ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ");
+    if (!res.ok) return { text: "", headers: null };
+    const j = (await res.json()) as { text?: string | null; html?: string | null; headers?: Record<string, unknown> | null };
+    return { text: j.text ?? (j.html ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " "), headers: j.headers ?? null };
   } catch {
-    return "";
+    return { text: "", headers: null };
   }
 }
 

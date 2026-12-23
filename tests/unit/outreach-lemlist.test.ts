@@ -56,3 +56,21 @@ describe("classifyReply : réponse adaptée au type de réponse", () => {
     expect(classifyReply("Merci de ne plus nous contacter")).toBe("NEGATIVE");
   });
 });
+
+describe("message d'absence reçu sous l'objet normal", () => {
+  it("absence reconnue au texte (cas réel du 21/12) ou à l'en-tête Auto-Submitted", async () => {
+    const { isAutoReplyMessage } = await import("@/lib/outreach/replies");
+    expect(isAutoReplyMessage("Bonjour, Nous sommes absents du lundi 21 décembre 2026 au vendredi 1er janvier 2026 compris. Nous prendrons connaissance de votre message à mon retour. Vous souhaitant de très bonnes fêtes de fin d'année ????✨")).toBe(true);
+    expect(isAutoReplyMessage("Nos bureaux seront fermés jusqu'au 4 janvier inclus.")).toBe(true);
+    expect(isAutoReplyMessage("Je suis en congés, de retour le 5 janvier. En cas d'urgence, contactez le standard.")).toBe(true);
+    expect(isAutoReplyMessage("Votre demande est enregistrée.", { "Auto-Submitted": "auto-replied" })).toBe(true);
+  });
+  it("une vraie réponse n'est jamais prise pour une absence", async () => {
+    const { isAutoReplyMessage } = await import("@/lib/outreach/replies");
+    expect(isAutoReplyMessage("Je suis absent jusqu'au 4 janvier, rappelez-moi ensuite, votre offre m'intéresse.")).toBe(false);
+    expect(isAutoReplyMessage("Quels sont vos tarifs pour un bureau de 200 m² ?")).toBe(false);
+    expect(isAutoReplyMessage("Nous sommes intéressés, vous pouvez passer mardi.", { "auto-submitted": "no" })).toBe(false);
+    expect(isAutoReplyMessage("Non merci, nous sommes équipés.")).toBe(false);
+    expect(isAutoReplyMessage("L'accès au chantier est fermé du 3 au 7, pouvez-vous intervenir le 10 ?")).toBe(false);
+  });
+});

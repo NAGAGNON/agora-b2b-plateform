@@ -73,6 +73,22 @@ export function relativeTime(value: string | Date, now: Date = new Date()): stri
   return formatDate(d);
 }
 
+const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+const dayKeyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+
+/** Présence d'un interlocuteur : « En ligne » (activité il y a moins de 5 minutes), sinon jour et heure de sa dernière connexion. */
+export function lastSeen(value: string | Date | null | undefined, now: Date = new Date()): { online: boolean; label: string } | null {
+  if (!value) return null;
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return null;
+  if (now.getTime() - d.getTime() < 5 * 60_000) return { online: true, label: "En ligne" };
+  const day = dayKeyFmt.format(d);
+  const at = timeFmt.format(d).replace(":", " h ");
+  if (day === dayKeyFmt.format(now)) return { online: false, label: `Dernière connexion aujourd'hui à ${at}` };
+  if (day === dayKeyFmt.format(new Date(now.getTime() - 86_400_000))) return { online: false, label: `Dernière connexion hier à ${at}` };
+  return { online: false, label: `Dernière connexion le ${dateFmt.format(d)} à ${at}` };
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} Ko`;

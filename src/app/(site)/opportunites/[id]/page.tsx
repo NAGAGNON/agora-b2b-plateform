@@ -635,7 +635,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 ) : source?.original_url ? (
                   <>
                     {upcoming && (
-                      <p className="mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="upcoming-project">
+                      <p className="mb-3 rounded-xl bg-teal-50 px-4 py-3 text-sm text-slate-800 ring-1 ring-teal-200" data-testid="upcoming-project">
                         <strong>Projet à venir :</strong> l&apos;appel d&apos;offres n&apos;est pas encore publié, il n&apos;y a donc rien à déposer pour l&apos;instant.
                         Ajoutez-le à vos favoris ou créez une alerte : vous serez prévenu dès sa publication.
                       </p>
@@ -758,7 +758,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 ) : source?.original_url ? (
                   <>
                     {upcoming && (
-                      <p className="mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="upcoming-project">
+                      <p className="mb-3 rounded-xl bg-teal-50 px-4 py-3 text-sm text-slate-800 ring-1 ring-teal-200" data-testid="upcoming-project">
                         <strong>Projet à venir :</strong> l&apos;appel d&apos;offres n&apos;est pas encore publié, il n&apos;y a donc rien à déposer pour l&apos;instant.
                         Ajoutez-le à vos favoris ou créez une alerte : vous serez prévenu dès sa publication.
                       </p>
