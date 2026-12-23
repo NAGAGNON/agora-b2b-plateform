@@ -536,6 +536,9 @@ export function GuidedFlow({
                   >
                     <Check className="size-5" aria-hidden /> C&apos;est déposé
                   </button>
+                  <p className="mt-3 text-center text-sm text-slate-600" data-testid="guided-result-watch">
+                    Ensuite, on surveille le résultat pour vous et on vous prévient dès qu&apos;il est publié.
+                  </p>
                 </>
               )}
 
