@@ -6,10 +6,10 @@ import { sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/seo";
 import { renderEmail } from "@/lib/email/templates";
 import { isFreeMail } from "@/lib/outreach/enrich";
-import { prettyName } from "@/lib/outreach/names";
+import { prettyCity, prettyName } from "@/lib/outreach/names";
 import { verifyRecipientToken } from "@/lib/outreach/token";
 import { RETURN_LINK, addReplyReturn } from "@/lib/campaign-returns";
-import { callScript, phoneIn } from "@/lib/campaign-returns-text";
+import { callScript, phoneIn, shortActivity } from "@/lib/campaign-returns-text";
 
 type Db = ReturnType<typeof createAdminClient>;
 type Received = { id: string; from: string; subject: string | null; created_at: string };
@@ -277,12 +277,15 @@ async function notifyClient(db: Db, { campaignId, prospectId, recipientId, from,
   const subject = first
     ? `Première réponse grâce à votre campagne LinkProB2B : ${who}`
     : kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : phone ? `${who} attend votre appel` : `${who} souhaite échanger avec vous`;
+  // Le métier et la ville de l'entreprise : le client sait tout de suite à qui il a affaire
+  const about = [shortActivity(prospect?.activity ?? prospect?.naf_label ?? null), prospect?.city ? prettyCity(prospect.city) : ""].filter(Boolean).join(", ");
+  const whoIs = about ? `${who} (${about})` : who;
   const intro =
     kind === "QUESTION"
-      ? `${who} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.`
+      ? `${whoIs} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.`
       : phone
-        ? `${who} a répondu à votre campagne et vous donne un numéro à appeler : ${phone}. Le plus efficace : appeler aujourd'hui.`
-        : `${who} a répondu à votre campagne et souhaite en savoir plus. Nous lui avons envoyé votre page pour la mise en relation. Le plus efficace : l'appeler ou lui écrire aujourd'hui.`;
+        ? `${whoIs} a répondu à votre campagne et vous donne un numéro à appeler : ${phone}. Le plus efficace : appeler aujourd'hui.`
+        : `${whoIs} a répondu à votre campagne et souhaite en savoir plus. Nous lui avons envoyé votre page pour la mise en relation. Le plus efficace : l'appeler ou lui écrire aujourd'hui.`;
   const paragraphs = [
     first ? "Bonne nouvelle : votre campagne de visibilité LinkProB2B vient d'obtenir sa première réponse." : "",
     intro,

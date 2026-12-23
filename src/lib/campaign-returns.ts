@@ -2,7 +2,7 @@ import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { prettyCity, prettyName } from "@/lib/outreach/names";
 import { isCampaignPauseDay } from "@/lib/weekend";
-import { callScript, returnTitle, type CampaignReturn, type ReturnKind } from "@/lib/campaign-returns-text";
+import { callScript, returnTitle, shortActivity, type CampaignReturn, type ReturnKind } from "@/lib/campaign-returns-text";
 
 type Db = ReturnType<typeof createAdminClient>;
 const DAY = 86_400_000;
@@ -15,7 +15,7 @@ export const toReturn = (r: Row): CampaignReturn => ({
   id: r.id,
   kind: r.kind as ReturnKind,
   who: prettyName(r.company),
-  activity: r.activity,
+  activity: shortActivity(r.activity),
   city: r.city ? prettyCity(r.city) || null : null,
   email: r.email,
   phone: r.phone,

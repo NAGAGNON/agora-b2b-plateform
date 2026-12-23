@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { callScript, phoneIn, replyMailto, returnTitle, telHref } from "@/lib/campaign-returns-text";
+import { callScript, phoneIn, replyMailto, returnTitle, shortActivity, telHref } from "@/lib/campaign-returns-text";
 import { prettyCity } from "@/lib/outreach/names";
 import { classifyReply, isAutoReplyMessage } from "@/lib/outreach/replies";
 
@@ -33,5 +33,12 @@ describe("retours de campagne", () => {
     expect(prettyCity("Pusignan - 69330")).toBe("Pusignan");
     expect(prettyCity("Chamonix mont blanc (74400)")).toBe("Chamonix mont blanc");
     expect(prettyCity("SAINT-ETIENNE")).toBe("Saint-Etienne");
+  });
+  it("métier court et lisible, même pour une longue liste de qualifications", () => {
+    expect(shortActivity("Qualification RGE : Poêle ou insert bois")).toBe("Poêle ou insert bois");
+    expect(shortActivity("Qualification RGE : Isolation des combles perdus ; Fenêtres, volets ; Pompe à chaleur")).toBe("Isolation des combles perdus, fenêtres, volets");
+    expect(shortActivity("Travaux d'installation électrique")).toBe("Travaux d'installation électrique");
+    expect(shortActivity("a ".repeat(80))!.length).toBeLessThanOrEqual(90);
+    expect(shortActivity(null)).toBeNull();
   });
 });

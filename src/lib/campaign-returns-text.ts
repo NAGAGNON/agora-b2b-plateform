@@ -47,3 +47,15 @@ export function phoneIn(text: string): string | null {
   return m ? m[0].replace(/^\+33 ?(?:\(0\) ?)?/, "0").replace(/\D/g, "").replace(/(\d{2})(?=\d)/g, "$1 ") : null;
 }
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+/** Métier lisible : « Qualification RGE : Isolation ; Fenêtres ; … » devient « Isolation, fenêtres » (deux au plus, 90 caractères). */
+export function shortActivity(raw: string | null): string | null {
+  const parts = (raw ?? "")
+    .replace(/^\s*qualification rge\s*:\s*/i, "")
+    .split(/\s*;\s*/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const two = parts.length > 1 ? `${parts[0]}, ${parts[1].charAt(0).toLowerCase()}${parts[1].slice(1)}` : parts[0];
+  return two.length <= 90 ? two : parts[0].length <= 90 ? parts[0] : `${parts[0].slice(0, 89).replace(/\s+\S*$/, "")}…`;
+}
