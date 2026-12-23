@@ -58,4 +58,22 @@ describe("messagerie directe entre entreprises", () => {
     const { data } = await outsider.from("conversations").select("id").eq("direct", true);
     expect(data ?? []).toHaveLength(0);
   });
+
+  it("dernière connexion : visible par l'interlocuteur seulement, jamais par une entreprise extérieure", async () => {
+    const { data: conv } = await admin.from("conversations").select("id").eq("direct", true).or(`and(buyer_company_id.eq.${companyA},supplier_company_id.eq.${companyB}),and(buyer_company_id.eq.${companyB},supplier_company_id.eq.${companyA})`).single();
+    const { data: member } = await admin.from("company_members").select("user_id").eq("company_id", companyB).single();
+    const seenAt = "2026-12-18T07:15:00+00:00";
+    await admin.from("users").update({ last_seen_at: seenAt }).eq("id", member!.user_id);
+    const { data, error } = await a.rpc("conversations_last_seen", { p_conversation_ids: [conv!.id] });
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect(new Date(data![0].last_seen_at).toISOString()).toBe(new Date(seenAt).toISOString());
+    const other = await outsider.rpc("conversations_last_seen", { p_conversation_ids: [conv!.id] });
+    expect(other.data ?? []).toHaveLength(0);
+    // Compte interne (équipe LinkProB2B) : sa dernière connexion n'est pas affichée
+    await admin.from("companies").update({ is_internal: true } as never).eq("id", companyB);
+    const internal = await a.rpc("conversations_last_seen", { p_conversation_ids: [conv!.id] });
+    expect(internal.data ?? []).toHaveLength(0);
+    await admin.from("companies").update({ is_internal: false } as never).eq("id", companyB);
+  });
 });
