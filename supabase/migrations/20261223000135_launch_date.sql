@@ -109,5 +109,7 @@ with changed as (
   returning 1
 )
 update public.visibility_boosts b
-   set ends_at = public.free_until(), featured_until = least(b.featured_until, public.free_until())
+   set ends_at = public.free_until(),
+       -- least() ignore les valeurs vides : une campagne sans « À la une » doit le rester
+       featured_until = case when b.featured_until is not null then least(b.featured_until, public.free_until()) end
   from changed c where b.id = c.id;
