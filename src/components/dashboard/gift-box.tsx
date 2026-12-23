@@ -83,7 +83,7 @@ export function GiftBox(p: Props) {
             <p className="text-sm font-bold tracking-wide text-teal-300 uppercase">Votre cadeau</p>
             <h1 className="mt-2 text-3xl leading-tight font-extrabold text-white sm:text-4xl">{keep ? "Votre prochaine campagne à moitié prix" : "Une campagne offerte, et la suivante à moitié prix"}</h1>
             <p className="mt-3 text-lg leading-relaxed text-white/90">
-              Chaque jour de la semaine, du lundi au vendredi, nous présentons {p.company} à de nouvelles entreprises. {keep ? "Votre campagne actuelle est offerte jusqu'au 14 janvier." : "C'est offert jusqu'au 14 janvier."}
+              Chaque jour de la semaine, du lundi au vendredi, nous présentons {p.company} à de nouvelles entreprises. {keep ? "Votre campagne actuelle est offerte jusqu'au 14 janvier." : "C'est offert jusqu'au 14 janvier."}
             </p>
             {!keep && !p.missing && (
               <ul className="mt-5 space-y-2.5">
@@ -92,10 +92,10 @@ export function GiftBox(p: Props) {
               </ul>
             )}
             <div className="mt-5 flex items-center gap-4 rounded-2xl bg-white/10 p-4 ring-1 ring-white/20">
-              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-white font-heading text-xl font-extrabold text-teal-800">−50 %</span>
+              <span className="flex h-16 shrink-0 items-center justify-center rounded-2xl bg-white px-3 font-heading text-2xl font-extrabold whitespace-nowrap text-teal-800">−50 %</span>
               <p className="text-base leading-snug text-white">
                 Pour continuer un mois de plus : <strong className="text-white">{p.price.reduced} HT</strong> au lieu de {p.price.full}.
-                <span className="block text-sm text-white/80">À utiliser entre le 15 janvier et le 15 février. Vous choisirez à ce moment-là.</span>
+                <span className="block text-sm text-white/80">À utiliser entre le 15 janvier et le 15 février. Rien à payer ni à décider aujourd&apos;hui.</span>
               </p>
             </div>
             {p.missing ? (
@@ -124,7 +124,7 @@ export function GiftBox(p: Props) {
             <CheckCircle2 className="size-11" aria-hidden />
           </span>
           <h1 className="mt-5 text-3xl leading-tight font-extrabold text-white sm:text-4xl">{keep ? "C'est fait, votre réduction est gardée" : "C'est parti, votre campagne est lancée"}</h1>
-          <p className="mt-3 text-lg text-white/90">Votre campagne est offerte jusqu&apos;au 14 janvier. Votre réduction de 50 % vous attendra pour la suite.</p>
+          <p className="mt-3 text-lg text-white/90">Votre campagne est offerte jusqu&apos;au 14 janvier. Votre réduction de 50 % vous attendra pour la suite.</p>
           <ol className="mt-8 grid gap-3 text-left sm:grid-cols-3">
             <Step icon={Mail} title="Nous écrivons pour vous">
               Du lundi au vendredi, sauf les jours fériés.

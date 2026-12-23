@@ -25,12 +25,12 @@ export function christmasGreeting(p: GreetingPerson): GreetingEmail {
   const gift = p.hasCampaign
     ? {
         title: "Votre prochaine campagne à moitié prix",
-        text: `Chaque jour de la semaine, du lundi au vendredi, nous présentons ${company} à de nouvelles entreprises. Votre campagne actuelle vous est offerte jusqu'au 14 janvier. Pour continuer ensuite, la suivante est à moins 50 %.`,
+        text: `Chaque jour de la semaine, du lundi au vendredi, nous présentons ${company} à de nouvelles entreprises. Votre campagne actuelle vous est offerte jusqu'au 14 janvier. Si vous voulez continuer ensuite, la suivante est à moitié prix.`,
         detail: "Un clic suffit pour garder votre réduction, jusqu'au 14 janvier 2027.",
       }
     : {
         title: "Une campagne offerte, et la suivante à moitié prix",
-        text: `Chaque jour de la semaine, du lundi au vendredi, nous écrivons à des entreprises proches de chez vous pour leur présenter ${company}. C'est offert jusqu'au 14 janvier. Si vous voulez continuer ensuite, votre prochaine campagne est à moins 50 %.`,
+        text: `Chaque jour de la semaine, du lundi au vendredi, nous écrivons à des entreprises proches de chez vous pour leur présenter ${company}. C'est offert jusqu'au 14 janvier. Si vous voulez continuer ensuite, la suivante est à moitié prix.`,
         detail: "Sans carte bancaire et sans engagement. À ouvrir jusqu'au 14 janvier 2027.",
       };
   return {
