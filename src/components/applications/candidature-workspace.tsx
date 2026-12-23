@@ -93,7 +93,7 @@ export type WorkspaceData = {
   stage: string;
   submittedAt: string | null;
   /** Avis de résultat officiel détecté automatiquement (BOAMP) */
-  award: { idweb: string; titulaires: string[]; date: string | null; url: string; cancelled: boolean; won?: boolean; offers?: number[] } | null;
+  award: { idweb: string; titulaires: string[]; date: string | null; url: string; cancelled: boolean; won?: boolean; offers?: number[]; late?: boolean } | null;
   /** Le résultat est surveillé automatiquement (offre publiée au BOAMP) */
   awardWatched: boolean;
   /** Rappel choisi après le dépôt (« prochaine action » du suivi) */
@@ -822,7 +822,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
           {/* Réponse envoyée : le résultat d'abord */}
           {sent && (
             <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8" data-testid="result">
-              {stage === "RESPONSE_SENT" && <AwardBanner award={data.award} watched={data.awardWatched} />}
+              {["RESPONSE_SENT", "DISCUSSION", "NEGOTIATION"].includes(stage) && <AwardBanner award={data.award} watched={data.awardWatched} />}
               <Result stage={stage} pending={pending} onWon={() => act(() => answerApplicationResult(data.id, "WON"), "WON")} onLost={() => act(() => answerApplicationResult(data.id, "LOST"), "LOST")} submittedAt={data.submittedAt} rejection={rejectionTemplate(tpl)} />
               {stage === "RESPONSE_SENT" && <AfterDeposit id={data.id} reminder={data.reminder} followUp={followUpTemplate(tpl)} />}
             </section>
@@ -1557,7 +1557,12 @@ function AwardBanner({ award, watched }: { award: WorkspaceData["award"]; watche
             <Users className="size-4 text-teal-400" aria-hidden /> Concurrence : {offersLabel(award.offers)}
           </p>
         )}
-        {!award.cancelled && (
+        {award.late && !award.cancelled && (
+          <p className="mt-1 text-sm text-slate-300" data-testid="award-late">
+            Ce marché était déjà attribué quand votre candidature a été enregistrée. Si vous avez bien déposé un dossier pour une autre consultation du même acheteur, gardez son accusé de réception.
+          </p>
+        )}
+        {!award.cancelled && !award.late && (
           <p className="mt-1 text-sm text-slate-300">
             {award.won ? "C'est votre entreprise : félicitations ! Confirmez-le juste en dessous avec « Gagné »." : "C'est votre entreprise ? Indiquez-le juste en dessous : Gagné ou Pas retenu."}
           </p>
@@ -1567,13 +1572,22 @@ function AwardBanner({ award, watched }: { award: WorkspaceData["award"]; watche
         </a>
       </div>
     );
-  if (!watched) return null;
+  if (!watched)
+    return (
+      <p className="plan-in mb-4 flex items-start gap-2 rounded-2xl bg-teal-50 px-4 py-3 text-sm text-teal-900 ring-1 ring-teal/25" data-testid="award-not-watched">
+        <BellRing className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>
+          <strong>On suit le résultat avec vous.</strong> Cette offre ne passe pas par les journaux officiels : l&apos;acheteur vous répondra directement. On vous demandera le résultat dans quelques
+          semaines, et vous pouvez l&apos;indiquer ici dès que vous l&apos;avez.
+        </span>
+      </p>
+    );
   return (
     <p className="plan-in mb-4 flex items-start gap-2 rounded-2xl bg-teal-50 px-4 py-3 text-sm text-teal-900 ring-1 ring-teal/25" data-testid="award-watched">
       <BellRing className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
-        <strong>On surveille le résultat pour vous.</strong> Chaque jour, LinkProB2B vérifie au BOAMP si l&apos;avis de résultat est publié : vous serez prévenu ici
-        et dans vos notifications, sans avoir à chercher.
+        <strong>On surveille le résultat pour vous.</strong> Chaque jour, LinkProB2B vérifie dans les journaux officiels (BOAMP et Journal officiel européen) si l&apos;avis de
+        résultat est publié : vous serez prévenu ici, dans vos notifications et par e-mail, sans avoir à chercher.
       </span>
     </p>
   );

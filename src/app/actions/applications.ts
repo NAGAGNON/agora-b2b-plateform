@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { resultDue } from "@/lib/result-due";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -38,13 +39,15 @@ export async function nextApplicationPrompt(): Promise<ApplicationPrompt | null>
 
   const { data: items } = await db
     .from("pipeline_items")
-    .select("opportunity_id, stage, result_asked_at, opportunity:opportunities(id, title, external_buyer_name, response_deadline)")
+    .select("opportunity_id, stage, submitted_at, award, result_asked_at, opportunity:opportunities(id, title, external_buyer_name, response_deadline)")
     .eq("company_id", companyId);
   const tracked = new Map((items ?? []).map((i) => [i.opportunity_id, i]));
   for (const i of items ?? []) {
     const o = Array.isArray(i.opportunity) ? i.opportunity[0] : i.opportunity;
-    if (i.stage !== "RESPONSE_SENT" || !o?.response_deadline) continue;
-    const due = new Date(o.response_deadline).getTime() + 21 * DAY < now;
+    if (i.stage !== "RESPONSE_SENT" || !o) continue;
+    // Avis de résultat déjà trouvé : on demande tout de suite si le marché est gagné
+    const award = i.award as { late?: boolean } | null;
+    const due = Boolean(award && !award.late) || resultDue(o.response_deadline, i.submitted_at, now);
     const asked = i.result_asked_at && new Date(i.result_asked_at).getTime() > now - 14 * DAY;
     if (due && !asked) return { kind: "result", opportunityId: o.id, title: o.title, buyer: o.external_buyer_name, deadline: o.response_deadline };
   }
