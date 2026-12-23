@@ -84,8 +84,8 @@ describe("un membre connecté ne peut pas", () => {
     });
     expect(error).toBeNull();
     const { data: b } = await admin.from("visibility_boosts").select("price_ht, status").eq("id", id!).single();
-    // 20 présentations/jour = 4 € HT/jour × 14 jours + 7 jours « À la une » à 1 € = 63 € HT (offre Gratuite, rien d'inclus)
-    expect(Number(b!.price_ht)).toBe(63);
+    // Grille forfaitaire du 16/12 : 20 présentations/jour pendant 14 jours = 149 € HT, « À la une » inclus (offre Gratuite)
+    expect(Number(b!.price_ht)).toBe(149);
     expect(b!.status).toBe("PENDING");
     await admin.from("visibility_boosts").delete().eq("id", id!);
   });

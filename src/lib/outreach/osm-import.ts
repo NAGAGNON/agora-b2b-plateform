@@ -23,7 +23,7 @@ const PUBLIC_OFFICE = new Set(["government", "association", "religion", "ngo", "
 const PUBLIC_EMAIL = /(mairie|commune|ville-|cc-|agglo|departement|region|ecole|college|lycee|\.gouv\.fr|ac-[a-z]+\.fr|paroisse|diocese|asso)/i;
 const CATEGORY_KEYS = ["craft", "office", "shop", "amenity", "tourism", "industrial", "healthcare"];
 
-export type OsmRow = { n: string; e: string; s: string | null; pc: string | null; c: string | null; d: string | null; w: string | null; p: string | null; sec: string | null };
+export type OsmRow = { n: string; e: string; s: string | null; pc: string | null; c: string | null; d: string | null; w: string | null; p: string | null; sec: string | null; h: string | null };
 
 /** Métier LinkPro déduit de la catégorie OpenStreetMap (sert au ciblage des campagnes). */
 const SECTOR_BY_TAG: Record<string, string> = {
@@ -58,6 +58,35 @@ export function osmSector(tags: Record<string, string>): string | null {
   return null;
 }
 
+/**
+ * Code d'activité (NAF) équivalent à la catégorie OpenStreetMap, quand la correspondance est nette. Sert
+ * uniquement à choisir les bonnes entreprises ; jamais présenté comme le code officiel (celui du registre prime).
+ */
+const NAF_BY_TAG: Record<string, string> = {
+  "office=estate_agent": "68.31Z", "shop=estate_agent": "68.31Z", "office=property_management": "68.32A", "office=lawyer": "69.10Z", "office=notary": "69.10Z",
+  "office=accountant": "69.20Z", "office=tax_advisor": "69.20Z", "office=insurance": "66.22Z", "office=consulting": "70.22Z",
+  "office=architect": "71.11Z", "office=engineer": "71.12B", "office=surveyor": "71.12A", "office=geodesist": "71.12A", "office=it": "62.02A",
+  "office=coworking": "82.11Z", "amenity=coworking_space": "82.11Z", "office=employment_agency": "78.20Z", "office=advertising_agency": "73.11Z", "office=graphic_design": "74.10Z",
+  "office=logistics": "52.29B", "office=moving_company": "49.42Z",
+  "tourism=hotel": "55.10Z", "tourism=motel": "55.10Z", "tourism=guest_house": "55.20Z", "tourism=apartment": "55.20Z", "tourism=chalet": "55.20Z", "tourism=hostel": "55.20Z", "tourism=camp_site": "55.30Z", "tourism=caravan_site": "55.30Z",
+  "amenity=restaurant": "56.10A", "amenity=fast_food": "56.10C", "amenity=cafe": "56.30Z", "amenity=bar": "56.30Z", "amenity=pub": "56.30Z", "amenity=cinema": "59.14Z",
+  "shop=bakery": "10.71C", "shop=pastry": "10.71D", "shop=butcher": "47.22Z", "shop=supermarket": "47.11D", "shop=convenience": "47.11B", "shop=wine": "47.25Z", "shop=alcohol": "47.25Z", "shop=greengrocer": "47.21Z",
+  "shop=clothes": "47.71Z", "shop=shoes": "47.72A", "shop=optician": "47.78A", "shop=florist": "47.76Z", "shop=furniture": "47.59A", "shop=kitchen": "47.59A", "shop=doityourself": "47.52B", "shop=hardware": "47.52A",
+  "shop=electronics": "47.43Z", "shop=computer": "47.41Z", "shop=sports": "47.64Z", "shop=books": "47.61Z", "shop=jewelry": "47.77Z", "shop=garden_centre": "47.76Z", "shop=trade": "46.73A", "shop=car": "45.11Z", "shop=car_repair": "45.20A",
+  "shop=hairdresser": "96.02A", "shop=beauty": "96.02B", "shop=laundry": "96.01B", "shop=dry_cleaning": "96.01B", "shop=travel_agency": "79.11Z", "shop=copyshop": "18.12Z",
+  "craft=electrician": "43.21A", "craft=plumber": "43.22A", "craft=hvac": "43.22B", "craft=heating_engineer": "43.22B", "craft=carpenter": "43.32A", "craft=joiner": "43.32A", "craft=roofer": "43.91B", "craft=painter": "43.34Z",
+  "craft=tiler": "43.33Z", "craft=stonemason": "43.99C", "craft=builder": "43.99C", "craft=plasterer": "43.31Z", "craft=metal_construction": "43.32B", "craft=gardener": "81.30Z",
+  "craft=brewery": "11.05Z", "craft=winery": "11.02B", "craft=caterer": "56.21Z", "craft=photographer": "74.20Z", "craft=printer": "18.12Z",
+};
+
+export function osmNaf(tags: Record<string, string>): string | null {
+  for (const k of CATEGORY_KEYS) {
+    const hit = tags[k] ? NAF_BY_TAG[`${k}=${tags[k]}`] : undefined;
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /** Transforme les éléments OpenStreetMap d'un département en fiches d'entreprise (organismes publics exclus). */
 export function osmRows(elements: { tags?: Record<string, string> }[], department: string): OsmRow[] {
   const seen = new Set<string>();
@@ -84,6 +113,7 @@ export function osmRows(elements: { tags?: Record<string, string> }[], departmen
       w: (t.website ?? t["contact:website"])?.slice(0, 300) || null,
       p: (t.phone ?? t["contact:phone"])?.slice(0, 40) || null,
       sec: osmSector(t),
+      h: osmNaf(t),
     });
   }
   return rows;
