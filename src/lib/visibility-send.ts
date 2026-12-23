@@ -247,7 +247,7 @@ async function variantPicker(db: Db): Promise<() => 1 | 2> {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const { data } = await db
     .from("outreach_recipients")
-    .select("variant, clicked_at, replied_at, converted_at")
+    .select("variant, clicked_at, replied_at, refused_at, converted_at")
     .not("variant", "is", null)
     .eq("sequence_step", 1)
     .gte("sent_at", since)
@@ -256,7 +256,7 @@ async function variantPicker(db: Db): Promise<() => 1 | 2> {
   for (const r of data ?? []) {
     const v = r.variant === 2 ? 2 : 1;
     stat[v].n++;
-    if (r.clicked_at || r.replied_at || r.converted_at) stat[v].ok++;
+    if (r.clicked_at || (r.replied_at && !r.refused_at) || r.converted_at) stat[v].ok++;
   }
   const winner = abWinner(stat);
   let i = 0;
