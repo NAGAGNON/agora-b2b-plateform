@@ -51,6 +51,45 @@ describe("cadeau de Noël", () => {
     expect(new Date(data![0]!.ends_at!).toISOString()).toBe(ends);
   });
 
+  it("après le lancement : prochaine campagne à moitié prix, une seule fois, rendue si la demande est annulée", async () => {
+    const launch = (on: boolean) => admin.from("platform_settings").upsert({ key: "billing.free_launch", value: on, description: "Phase de lancement" }, { onConflict: "key" });
+    const u = await user("gift-pay");
+    const id = await company(u.client, "Cadeau payé");
+    const paris = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + n * 86_400_000));
+    const ask = async () => {
+      const { data, error } = await u.client.rpc("request_visibility_boost", { p_company_id: id, p_target: "COMPANY", p_opportunity_id: null, p_daily: 20, p_featured_days: 0, p_duration_days: 30, p_price_ht: 1 });
+      expect(error).toBeNull();
+      const { data: b } = await admin.from("visibility_boosts").select("id, price_ht, discount_percent").eq("id", data!).single();
+      return b!;
+    };
+    const close = (boost: string, status: string) => admin.from("visibility_boosts").update({ status }).eq("id", boost);
+    await launch(false);
+    try {
+      // Cadeau pas encore ouvert : prix normal
+      const normal = await ask();
+      expect([Number(normal.price_ht), normal.discount_percent]).toEqual([249, 0]);
+      await close(normal.id, "CANCELLED");
+      await admin.from("gifts").insert({ company_id: id, occasion: "noel-2026", claimed_by: u.id, detail: { mode: "KEEP", percent: 50, from: paris(-1), until: paris(1) } });
+      const first = await ask();
+      expect([Number(first.price_ht), first.discount_percent]).toEqual([124.5, 50]);
+      await close(first.id, "CANCELLED");
+      const again = await ask();
+      expect(Number(again.price_ht)).toBe(124.5);
+      await close(again.id, "ENDED");
+      const next = await ask();
+      expect([Number(next.price_ht), next.discount_percent]).toEqual([249, 0]);
+      // Hors dates : plus de réduction ; une autre entreprise ne lit pas celle-ci
+      await close(next.id, "CANCELLED");
+      await close(again.id, "CANCELLED");
+      expect((await u.client.rpc("campaign_discount", { p_company_id: id })).data).toBe(50);
+      expect((await (await user("gift-curious")).client.rpc("campaign_discount", { p_company_id: id })).data).toBe(0);
+      await admin.from("gifts").update({ detail: { percent: 50, from: paris(-9), until: paris(-1) } }).eq("company_id", id);
+      expect((await u.client.rpc("campaign_discount", { p_company_id: id })).data).toBe(0);
+    } finally {
+      await launch(true);
+    }
+  });
+
   it("vœux et cadeaux : illisibles depuis le navigateur", async () => {
     const u = await user("gift-rls");
     for (const c of [anon(), u.client])

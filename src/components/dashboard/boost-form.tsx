@@ -90,6 +90,7 @@ export function BoostForm({
   targets,
   freeLaunch,
   freeWindow = null,
+  discount = 0,
   defaultTarget,
   initialAudience,
   includedLeft,
@@ -107,6 +108,8 @@ export function BoostForm({
   freeLaunch: boolean;
   /** Phase gratuite : jours restants et date de fin des campagnes offertes */
   freeWindow?: { days: number; until: string } | null;
+  /** Cadeau de Noël : réduction en % sur cette campagne (calculée et appliquée par la base) */
+  discount?: number;
   defaultTarget?: string;
   initialAudience: Audience;
   includedLeft: number;
@@ -168,7 +171,9 @@ export function BoostForm({
   // Campagne offerte : elle s'arrête au plus tard à la fin de la phase gratuite, on n'annonce que ces jours-là
   const real = (d: number) => (freeWindow ? Math.min(d, freeWindow.days) : d) as Duration;
   const total = totalPresentations(daily, real(duration));
-  const { price, covered } = boostPriceWithIncluded(daily, featured, duration, includedLeft);
+  const { price: listPrice, covered } = boostPriceWithIncluded(daily, featured, duration, includedLeft);
+  const reduced = !freeLaunch && daily > 0 && discount > 0;
+  const price = reduced ? Math.round(listPrice * (100 - discount)) / 100 : listPrice;
   const fullPrice = boostPriceWithIncluded(daily, featured, duration, 0).price;
   const formula = FORMULAS.find((f) => f.daily === daily && f.duration === duration && f.featured === featured)?.key ?? null;
   const estimate = campaignEstimate(Math.min(contactedCompanies(daily, real(duration)), need ? Infinity : reach || Infinity), rates);
@@ -665,7 +670,12 @@ export function BoostForm({
                 </>
               ) : (
                 <>
-                  {covered > 0 && <p className="text-sm text-slate-400 line-through">{formatEuros(fullPrice)} HT</p>}
+                  {reduced && (
+                    <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-teal-800" data-testid="gift-discount">
+                      <Gift className="size-3.5" aria-hidden /> Votre cadeau de Noël : −{discount} %
+                    </p>
+                  )}
+                  {(covered > 0 || reduced) && <p className="text-sm text-slate-400 line-through">{formatEuros(fullPrice)} HT</p>}
                   <p key={price} className="price-pop font-heading text-4xl font-extrabold">
                     {formatEuros(price)} <span className="text-base font-medium text-slate-400">HT</span>
                   </p>
