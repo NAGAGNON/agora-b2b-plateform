@@ -107,7 +107,7 @@ export function CompanyProfile({
   const facts = companyFacts({ foundedYear: c.foundedYear, employees: c.employees, photos: photos.length, certifications: certifications.length });
   const place = placeLabel(c.city, c.department?.code);
   const people = peopleLabel(c.employees);
-  const tagline = cleanTagline(c.tagline) || (skills.length ? skills.slice(0, 2).join(", ") : main ? sectorLabel(main, labels) : "");
+  const tagline = (showContact ? cleanTagline(c.tagline) : withoutContacts(cleanTagline(c.tagline))) || (skills.length ? skills.slice(0, 2).join(", ") : main ? sectorLabel(main, labels) : "");
   const hero = [
     place ? { icon: MapPin, text: place } : null,
     c.foundedYear ? { icon: CalendarDays, text: `Depuis ${c.foundedYear}` } : null,

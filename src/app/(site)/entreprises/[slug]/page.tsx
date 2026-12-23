@@ -16,7 +16,7 @@ import { ReportButton } from "@/components/report-button";
 import { Notice } from "@/components/ui/notice";
 import { track } from "@/lib/analytics";
 import { getSession } from "@/lib/auth";
-import { cleanTagline, cleanText, profileProgress } from "@/lib/company-display";
+import { cleanTagline, cleanText, profileProgress, withoutContacts } from "@/lib/company-display";
 import { DEMO_NOTICE, sectorLabel } from "@/lib/constants";
 import type { Database } from "@/lib/database.types";
 import { guestCanContact } from "@/lib/outreach/guest";
@@ -56,7 +56,7 @@ export async function generateMetadata(props: PageProps<"/entreprises/[slug]">):
   return pageMetadata({
     // Titre descriptif : nom, activité principale et ville (déclarés par l'entreprise)
     title: [c.name, mainSector, c.city ? `à ${c.city}` : null].filter(Boolean).join(" – ").replace(" – à ", " à "),
-    description: [cleanTagline(profile?.tagline), cleanText(profile?.description).replace(/\s+/g, " ")].filter(Boolean).join(". ").slice(0, 300) || `${c.name} sur LinkProB2B`,
+    description: [withoutContacts(cleanTagline(profile?.tagline)), withoutContacts(cleanText(profile?.description)).replace(/\s+/g, " ")].filter(Boolean).join(". ").slice(0, 300) || `${c.name} sur LinkProB2B`,
     path: `/entreprises/${c.slug}`,
     noindex: c.is_demo || !profile?.is_public,
   });
@@ -93,6 +93,8 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
 
   const supabase = await createClient();
   const myCompany = session?.activeCompany?.company.id;
+  // Texte lu par Google et les assistants : jamais d'e-mail ni de téléphone (réservés aux membres)
+  const publicText = withoutContacts(cleanTagline(profile?.tagline)) || withoutContacts(cleanText(profile?.description));
   // Disponibilités en ligne de l'entreprise (ce qu'elle peut faire en ce moment)
   const available = await companyServiceOffers(c.id).catch(() => []);
   const canMessage = !isMember && Boolean(profile?.is_public) && !c.is_internal && c.status === "ACTIVE";
@@ -163,7 +165,7 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
               name: c.name,
               url: `${siteUrl()}/entreprises/${c.slug}`,
               ...(c.logo_path && logoUrl(c.logo_path) ? { logo: new URL(logoUrl(c.logo_path)!, siteUrl()).toString() } : {}),
-              ...(profile.tagline || profile.description ? { description: profile.tagline ?? profile.description } : {}),
+              ...(publicText ? { description: publicText } : {}),
               ...(c.city || c.postal_code ? { address: { "@type": "PostalAddress", ...(c.city ? { addressLocality: c.city } : {}), ...(c.postal_code ? { postalCode: c.postal_code } : {}), addressCountry: "FR" } } : {}),
               ...(c.website ? { sameAs: [c.website] } : {}),
             },
