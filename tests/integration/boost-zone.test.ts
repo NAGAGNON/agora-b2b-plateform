@@ -29,6 +29,20 @@ describe("ciblage géographique des campagnes de visibilité", () => {
       for (const [days, price] of Object.entries(row)) expect(Number(await call("campaign_price_ht", { p_daily: Number(daily), p_days: Number(days) }))).toBe(price);
   });
 
+  it("campagne offerte : jamais au-delà de la veille du lancement payant", async () => {
+    const until = (await admin.rpc("free_until")).data;
+    expect(until).toBeTruthy();
+    const owner = await user("boost-free-end");
+    const co = await company(owner.client, "Fin du gratuit");
+    const { data: id, error } = await owner.client.rpc("request_visibility_boost", { p_company_id: co, p_target: "COMPANY", p_opportunity_id: null, p_daily: 20, p_featured_days: 60, p_duration_days: 60, p_price_ht: 0 });
+    expect(error).toBeNull();
+    const { data: b } = await admin.from("visibility_boosts").select("ends_at, featured_until, starts_at").eq("id", id!).single();
+    const full = Date.parse(b!.starts_at!) + 60 * 86_400_000;
+    // Une fois la date passée (base de test plus tard dans l'année), la durée normale s'applique
+    const expected = Date.parse(until!) > Date.now() ? Math.min(full, Date.parse(until!)) : full;
+    for (const d of [b!.ends_at, b!.featured_until]) expect(Math.abs(Date.parse(d!) - expected)).toBeLessThan(5_000);
+  });
+
   it("formules 50 et 100 acceptées, zone et codes d'activité gardés, département sans code postal joignable", async () => {
     const owner = await user("boost-zone");
     const co = await company(owner.client, "Zone");

@@ -14,7 +14,7 @@ describe("campagnes de visibilité", () => {
     const ends = new Date(Date.now() + 30 * 60_000).toISOString();
     const { data: b, error } = await admin
       .from("visibility_boosts")
-      .insert({ company_id: co, target: "COMPANY", daily_presentations: 10, duration_days: 7, featured_days: 0, status: "ACTIVE", starts_at: new Date(Date.now() - 7 * 86_400_000).toISOString(), ends_at: ends, ad_title: "Maintenance industrielle en Bretagne", ad_status: "APPROVED" })
+      .insert({ company_id: co, target: "COMPANY", daily_presentations: 10, duration_days: 7, featured_days: 0, free_launch: false, status: "ACTIVE", starts_at: new Date(Date.now() - 7 * 86_400_000).toISOString(), ends_at: ends, ad_title: "Maintenance industrielle en Bretagne", ad_status: "APPROVED" })
       .select("id")
       .single();
     expect(error).toBeNull();

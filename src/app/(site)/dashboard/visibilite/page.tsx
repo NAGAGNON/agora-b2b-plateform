@@ -27,7 +27,7 @@ import {
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { freeLaunch } from "@/lib/billing/entitlements";
+import { freeLaunch, freeCampaignWindow } from "@/lib/billing/entitlements";
 import {
   DAILY_PRESENTATION_CAP,
   PLAN_LABEL,
@@ -673,6 +673,7 @@ export default async function VisibilityPage(
           <BoostForm
             targets={targets}
             freeLaunch={free}
+            freeWindow={await freeCampaignWindow()}
             initialAudience={{
               members: Number(aud.members ?? 0),
               prospects: Number(aud.prospects ?? 0),

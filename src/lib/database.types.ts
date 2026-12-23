@@ -2019,6 +2019,9 @@ isOneToOne: false
                            },"free_launch":
 { Args: never; Returns: boolean
                            },
+"free_until":
+{ Args: never; Returns: string | null
+                           },
 "company_usage":
 { Args: { "p_company_id": string }; Returns: Json
                            },
