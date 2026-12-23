@@ -13,7 +13,7 @@ const FAQ = [
   { q: "Que se passe-t-il si ma campagne n'atteint pas le nombre d'entreprises prévu ?", a: "Elle est prolongée une fois, automatiquement, pour compléter les présentations manquantes." },
   { q: "Puis-je suivre les résultats ?", a: "Oui : votre espace indique combien d'entreprises ont reçu votre présentation, ont ouvert votre fiche, demandent une mise en relation et vous ont écrit. Nous ne comptons jamais une simple ouverture d'e-mail comme un contact." },
   { q: "Une entreprise peut-elle être contactée plusieurs fois ?", a: "Non : chaque entreprise reçoit au plus 3 messages courts (une présentation, une relance 3 jours plus tard, un dernier message 4 jours après), puis plus rien. La séquence s'arrête dès qu'elle ouvre votre fiche, demande une mise en relation ou se désinscrit." },
-  { q: "Les e-mails sont-ils envoyés en masse ?", a: "Non : ils partent en semaine, aux heures de bureau, étalés sur la journée, sous forme de messages courts et personnels, uniquement dans la zone que vous avez choisie." },
+  { q: "Les e-mails sont-ils envoyés en masse ?", a: "Non : ils partent en semaine, hors jours fériés, aux heures de bureau, étalés sur la journée, sous forme de messages courts et personnels, uniquement dans la zone que vous avez choisie." },
 ];
 
 export const metadata = pageMetadata({
