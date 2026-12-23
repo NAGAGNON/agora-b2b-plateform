@@ -1,7 +1,7 @@
 import { escapeHtml } from "@/lib/email/escape";
 import { C, button, note, paragraph, shell } from "@/lib/email/design";
 
-/** E-mail de vœux (Noël, nouvel an) : une belle image, un mot sincère, un cadeau, un seul bouton. */
+/** E-mail de vœux : une belle image, un mot sincère, un encadré (`gift` : le cadeau à Noël, les marchés ouverts au nouvel an), un seul bouton. */
 export type GreetingEmail = {
   occasion: "noel" | "nouvel-an";
   subject: string;
@@ -48,25 +48,30 @@ export function christmasGreeting(p: GreetingPerson): GreetingEmail {
   };
 }
 
-/** Nouvel an : un premier mémoire technique préparé avec la personne, offert. */
-export function newYearGreeting(p: GreetingPerson): GreetingEmail {
+/** Marchés publics ouverts au moment de l'envoi : dans le métier de l'entreprise, sinon dans toute la France. */
+export type OpenMarkets = { count: number; trade: { slug: string; label: string } | null };
+
+/** Nouvel an : des vœux et les marchés ouverts, sans cadeau. */
+export function newYearGreeting(p: GreetingPerson, markets: OpenMarkets): GreetingEmail {
   const name = p.firstName ? `, ${p.firstName}` : "";
+  const n = markets.count.toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
+  const title = markets.trade ? `${n} marchés publics ouverts dans votre\u00a0métier` : `${n} marchés publics ouverts en France`;
   return {
     occasion: "nouvel-an",
-    subject: `Bonne année 2027${name}, commençons par un cadeau`,
-    preheader: "Votre prochain mémoire technique est offert.",
+    subject: `Bonne année 2027${name}`,
+    preheader: `${title} en ce début d'année.`,
     title: `Bonne année 2027${name}`,
     words: [
       `Je vous souhaite une année en bonne santé, de beaux projets et de nouveaux clients pour ${p.company ?? "votre entreprise"}.`,
-      "Et parce qu'une bonne année commence souvent par un premier marché, nous voulons vous aider à le préparer.",
+      "Merci d'avoir rejoint LinkProB2B. En 2027, notre objectif ne change pas : vous aider à trouver des clients et à gagner des marchés.",
     ],
     gift: {
-      kicker: "Notre cadeau de nouvelle année",
-      title: "Votre prochain mémoire technique, offert",
-      text: "C'est le document le plus long à écrire, et souvent celui qui fait la différence. Choisissez un marché, répondez à quelques questions sur votre équipe et votre méthode, et nous préparons une première version avec vous. Vous la relisez, vous la complétez, vous la déposez.",
-      detail: "À utiliser avant le 31 mars 2027.",
+      kicker: "Pour bien commencer l'année",
+      title,
+      text: `${markets.trade ? `${markets.trade.label}, partout en France. ` : ""}Choisissez celui qui vous intéresse : nous vous guidons, question par question, jusqu'au dépôt de votre dossier.`,
+      detail: "Nombre de marchés ouverts au 1er\u00a0janvier 2027.",
     },
-    cta: { label: "Je choisis mon marché", path: "/dashboard/recommandations" },
+    cta: { label: "Voir les marchés ouverts", path: `/opportunites?type=PUBLIC_TENDER${markets.trade ? `&secteur=${markets.trade.slug}` : ""}` },
     closing: "Au plaisir de vous accompagner en 2027.",
   };
 }
