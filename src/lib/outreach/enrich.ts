@@ -37,7 +37,10 @@ const GENERIC = new Set([
   "chantier", "chantiers", "etudes", "be", "technique", "exploitation", "gestion", "planning", "standard", "reception", "boutique",
 ]);
 const REJECT = /^(no-?reply|ne-?pas-?repondre|webmaster|postmaster|abuse|privacy|rgpd|dpo|cnil|jobs?|recrutement|emploi|candidature|rh|presse|example|test|wordpress|admin)$/;
-const FREE_MAIL = new Set(["orange.fr", "wanadoo.fr", "gmail.com", "free.fr", "sfr.fr", "laposte.net", "outlook.fr", "outlook.com", "hotmail.fr", "hotmail.com", "neuf.fr", "bbox.fr", "yahoo.fr", "icloud.com"]);
+const FREE_MAIL = new Set(["orange.fr", "wanadoo.fr", "gmail.com", "free.fr", "sfr.fr", "laposte.net", "outlook.fr", "outlook.com", "hotmail.fr", "hotmail.com", "neuf.fr", "bbox.fr", "yahoo.fr", "yahoo.com", "icloud.com", "live.fr", "msn.com", "me.com", "aol.com", "numericable.fr", "club-internet.fr", "protonmail.com", "proton.me"]);
+
+/** Messagerie grand public : le domaine ne dit rien de l'entreprise. */
+export const isFreeMail = (domain: string) => FREE_MAIL.has(domain.toLowerCase());
 
 export const hostOf = (url: string) => {
   try {

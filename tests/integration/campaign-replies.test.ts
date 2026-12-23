@@ -1,0 +1,106 @@
+/** Réponses aux campagnes : lues par le site, refus retirés des envois, vraies réponses transmises au client. */
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { admin, cleanup, company, days, RUN, user } from "./helpers";
+import { detectReplies } from "@/lib/outreach/replies";
+import { recipientToken } from "@/lib/outreach/token";
+
+const CURSOR = "private.outreach_replies_cursor";
+const domain = `rep-${RUN}.example`;
+let clientId = "";
+let campaignId = "";
+let savedCursor: unknown = null;
+const prospects: string[] = [];
+
+async function must<T>(q: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<NonNullable<T>> {
+  const { data, error } = await q;
+  if (error || !data) throw new Error(error?.message ?? "aucune donnée");
+  return data;
+}
+async function recipient(name: string, email: string) {
+  const p = await must(admin.from("outreach_prospects").insert({ name: `IT ${RUN} ${name}`, email, source: "Test d'intégration" }).select("id").single());
+  prospects.push(p.id);
+  const r = await must(admin.from("outreach_recipients").insert({ campaign_id: campaignId, prospect_id: p.id, email, score: 80, reasons: [], status: "SENT", sent_at: new Date().toISOString(), sequence_step: 1 }).select("id").single());
+  return r.id;
+}
+/** Boîte de réception simulée : une réponse reçue, le reste du réseau est coupé. */
+function inbox(from: string, text: string, subject = "Re: Nettoyage à Brest") {
+  const id = randomUUID();
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url instanceof Request ? url.url : url);
+    if (u.includes("/emails/receiving?")) return Response.json({ data: [{ id, from, subject, created_at: new Date().toISOString() }] });
+    if (u.includes(`/emails/receiving/${id}`)) return Response.json({ text, headers: {} });
+    if (u.includes("api.resend.com")) return Response.json({ id: randomUUID() });
+    return real(url, init);
+  });
+}
+const state = async (id: string) => must(admin.from("outreach_recipients").select("status, sequence_step, replied_at").eq("id", id).single());
+
+beforeAll(async () => {
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  const c = await user("reponses");
+  clientId = c.id;
+  const co = await company(c.client, `Réponses ${RUN}`, "SUPPLIER");
+  const boost = await must(admin.from("visibility_boosts").insert({ company_id: co, target: "COMPANY", status: "ACTIVE", duration_days: 30, starts_at: days(-1), ends_at: days(20) }).select("id").single());
+  const camp = await must(admin.from("outreach_campaigns").insert({ kind: "BOOST", boost_id: boost.id, status: "VALIDATED", campaign_date: new Date().toISOString().slice(0, 10), min_score: 0, subject_template: "x", intro_template: "{}" }).select("id").single());
+  campaignId = camp.id;
+  savedCursor = (await admin.from("platform_settings").select("value").eq("key", CURSOR).maybeSingle()).data?.value ?? null;
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await admin.from("platform_settings").delete().eq("key", CURSOR);
+});
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  if (savedCursor) await admin.from("platform_settings").upsert({ key: CURSOR, value: savedCursor as never });
+  await admin.from("outreach_campaigns").delete().eq("id", campaignId);
+  if (prospects.length) await admin.from("outreach_prospects").delete().in("id", prospects);
+  await admin.from("outreach_suppressions").delete().ilike("value", `%${domain}`);
+  await cleanup();
+});
+
+describe("réponses aux campagnes", () => {
+  it("refus : adresse retirée des envois, client non dérangé", async () => {
+    const id = await recipient("Refus", `contact@a.${domain}`);
+    inbox(`contact@a.${domain}`, "Bonjour, nous ne souhaitons pas changer de partenaire pour le moment.");
+    expect(await detectReplies(admin)).toEqual({ replies: 1, auto: 0 });
+    expect((await state(id)).replied_at).not.toBeNull();
+    expect(await must(admin.from("outreach_suppressions").select("value").eq("value", `contact@a.${domain}`))).toHaveLength(1);
+    expect(await must(admin.from("notifications").select("id").eq("user_id", clientId).eq("type", "campaign_reply"))).toHaveLength(0);
+  });
+  it("numéro à appeler : transmis au client, sans second e-mail à l'entreprise", async () => {
+    const id = await recipient("Appel", `contact@b.${domain}`);
+    inbox(`contact@b.${domain}`, "Bonjour, vous pouvez prendre contact avec Monsieur Martin au 0600000024.\n\nCordialement");
+    expect((await detectReplies(admin)).replies).toBe(1);
+    expect(await state(id)).toMatchObject({ status: "SENT", sequence_step: 1 });
+    const [n] = await must(admin.from("notifications").select("body").eq("user_id", clientId).eq("type", "campaign_reply"));
+    expect(n.body).toContain("06 00 00 00 24");
+  });
+  it("intérêt sans numéro : la page de mise en relation part", async () => {
+    const id = await recipient("Oui", `contact@c.${domain}`);
+    inbox(`contact@c.${domain}`, "Oui, volontiers.");
+    expect((await detectReplies(admin)).replies).toBe(1);
+    expect(await state(id)).toMatchObject({ status: "PENDING", sequence_step: 4 });
+  });
+  it("un collègue répond depuis une autre adresse : retrouvé par le message cité, sinon par le domaine", async () => {
+    const cited = await recipient("Cité", `contact@d.${domain}`);
+    inbox("collegue@autre-domaine.example", `Stop\n\n> Ne plus recevoir de messages : https://www.linkprob2b.com/desinscription/${recipientToken(cited)}`);
+    expect((await detectReplies(admin)).replies).toBe(1);
+    expect((await state(cited)).replied_at).not.toBeNull();
+    expect(await must(admin.from("outreach_suppressions").select("value").eq("value", `contact@d.${domain}`))).toHaveLength(1);
+    await admin.from("outreach_suppressions").delete().eq("value", "collegue@autre-domaine.example");
+    await admin.from("platform_settings").delete().eq("key", CURSOR);
+
+    const byDomain = await recipient("Domaine", `info@e.${domain}`);
+    inbox(`Alix <alix@e.${domain}>`, "Quels sont vos tarifs ?");
+    expect((await detectReplies(admin)).replies).toBe(1);
+    expect((await state(byDomain)).replied_at).not.toBeNull();
+  });
+  it("inconnu ou messagerie grand public sans message cité : ignoré", async () => {
+    await recipient("Gmail", `it-${RUN}-x@gmail.com`);
+    inbox(`it-${RUN}-y@gmail.com`, "Stop");
+    expect(await detectReplies(admin)).toEqual({ replies: 0, auto: 0 });
+  });
+});
