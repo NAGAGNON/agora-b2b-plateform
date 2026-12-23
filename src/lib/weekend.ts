@@ -6,7 +6,13 @@
 export function isWeekendPause(now = new Date()): boolean {
   if (process.env.OUTREACH_WEEKEND_SENDS === "1") return false;
   const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now);
-  return day === "Sat" || day === "Sun";
+  return day === "Sat" || day === "Sun" || isFeastDay(now);
+}
+
+/** 25 décembre et 1er janvier (heure de Paris) : seuls les vœux et les e-mails attendus partent, le reste attend. */
+export function isFeastDay(now = new Date()): boolean {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", month: "2-digit", day: "2-digit" }).format(now);
+  return date === "12-25" || date === "01-01";
 }
 
 /** Dimanche de Pâques (calendrier grégorien), en jours depuis le 1er janvier 1970. */

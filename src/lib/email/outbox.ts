@@ -3,6 +3,7 @@ import { decodeEntities } from "@/lib/html-entities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { founderOffer, founderOpen } from "@/lib/billing/founder";
+import { renderGreeting, type GreetingEmail } from "@/lib/email/greeting-template";
 import { renderOfferEmail, type OfferEmail } from "@/lib/email/offer-template";
 import { renderEmail } from "@/lib/email/templates";
 import { familyOf, type Hero } from "@/lib/email/design";
@@ -98,7 +99,7 @@ export type NotificationPayload = { type?: string; title?: string; body?: string
 
 /** Gabarit des e-mails de notification (un par type d'événement, via le titre, le texte et l'action). */
 /** E-mails envoyés en nombre : par le SMTP d'abord (voir `bulk` dans sendEmail). */
-const BULK_TEMPLATES = new Set(["weekly_recap", "alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce"]);
+const BULK_TEMPLATES = new Set(["weekly_recap", "alert_digest", "reengagement", "testimonial_request", "prospection_announce", "visibility_announce", "greeting"]);
 
 export function notificationLayout(template: string, payload: NotificationPayload, subject: string): Parameters<typeof renderEmail>[0] {
   const look = LOOK[payload.type ?? template];
@@ -144,9 +145,11 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       .eq("attempts", row.attempts)
       .select("id");
     if (!claimed?.length) continue;
-    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap };
+    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail };
     // Offre de lancement : gabarit dédié, court et visuel (prix en grand, trois avantages, un bouton)
-    const { html, text } = payload.recap
+    const { html, text } = payload.greeting
+      ? renderGreeting(payload.greeting, env.siteUrl)
+      : payload.recap
       ? renderWeeklyRecap(payload.recap, env.siteUrl)
       : payload.offer
       ? renderOfferEmail(payload.offer, env.siteUrl, env.siteUrl + (payload.link ?? "/offre-fondateur"))

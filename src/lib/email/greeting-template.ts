@@ -18,22 +18,21 @@ export type GreetingPerson = { firstName: string | null; company: string | null;
 const IMAGE_ALT = { noel: "Joyeux Noël", "nouvel-an": "Bonne année 2027" };
 export const greetingImage = (base: string, occasion: GreetingEmail["occasion"]) => `${base}/email/voeux-${occasion}.jpg?v=1`;
 
-/** Noël : une campagne de présentation offerte ; ceux qui en ont déjà une sont mis en avant dans l'annuaire. */
+/** Noël : un mois de campagne offert. Ceux qui en ont déjà une la gardent un mois de plus. */
 export function christmasGreeting(p: GreetingPerson): GreetingEmail {
   const name = p.firstName ? `, ${p.firstName}` : "";
   const company = p.company ?? "votre entreprise";
-  const gift =
-    p.company && p.hasCampaign
-      ? {
-          title: `${p.company} en tête de l'annuaire`,
-          text: "Votre campagne est déjà en route. Nous y ajoutons deux semaines de mise en avant : votre fiche passe devant les autres dans l'annuaire LinkProB2B.",
-          detail: "Déjà activé pour vous, vous n'avez rien à faire.",
-        }
-      : {
-          title: `${p.company ?? "Votre entreprise"} présentée à de nouveaux clients`,
-          text: `Chaque jour de semaine, nous écrivons à des entreprises de votre secteur et de votre zone pour leur présenter ${company}. Dès que l'une d'elles répond, nous vous prévenons.`,
-          detail: "Offert jusqu'au 31 janvier 2027, sans carte bancaire et sans engagement.",
-        };
+  const gift = p.hasCampaign
+    ? {
+        title: "Un mois de campagne en plus",
+        text: `Votre campagne peut continuer un mois de plus, jusqu'au 28 février. Chaque jour de la semaine, du lundi au vendredi, nous présentons ${company} à de nouvelles entreprises. Dès que l'une d'elles répond, nous vous prévenons.`,
+        detail: "Un clic suffit, jusqu'au 15 janvier 2027.",
+      }
+    : {
+        title: "Un mois de campagne pour trouver de nouveaux clients",
+        text: `Chaque jour de la semaine, du lundi au vendredi, nous écrivons à des entreprises proches de chez vous pour leur présenter ${company}. Dès que l'une d'elles répond, nous vous prévenons.`,
+        detail: "Sans carte bancaire et sans engagement. À ouvrir jusqu'au 15 janvier 2027.",
+      };
   return {
     occasion: "noel",
     subject: `Joyeux Noël${name}, un cadeau vous attend`,
@@ -44,7 +43,7 @@ export function christmasGreeting(p: GreetingPerson): GreetingEmail {
       "Je vous souhaite un très beau Noël, du repos et de bons moments avec ceux que vous aimez.",
     ],
     gift: { kicker: "Notre cadeau de Noël", ...gift },
-    cta: p.company ? (p.hasCampaign ? { label: "Voir ma fiche", path: "/dashboard/entreprise" } : { label: "J'ouvre mon cadeau", path: "/dashboard/visibilite" }) : { label: "J'ouvre mon cadeau", path: "/dashboard/entreprise" },
+    cta: { label: "J'ouvre mon cadeau", path: "/cadeau" },
     closing: "Belles fêtes à vous et à vos équipes.",
   };
 }
@@ -96,7 +95,7 @@ export function renderGreeting(e: GreetingEmail, base: string): { html: string; 
     heroAlt: IMAGE_ALT[e.occasion],
     body: `${e.words.map(paragraph).join("")}${giftCard(e.gift)}${button(e.cta.label, url, { align: "center" })}${sign}`,
     signature: false,
-    notes: note(escapeHtml("Vous recevez ce message car vous avez un compte LinkProB2B. Pour ne plus recevoir nos e-mails : Mon espace, rubrique Paramètres.")),
+    notes: note(escapeHtml("Vous recevez ce message car vous avez un compte LinkProB2B. Pour ne plus recevoir nos e‑mails : Mon espace, rubrique Paramètres.")),
   });
   const text = [e.title, "", ...e.words.flatMap((w) => [w, ""]), `${e.gift.kicker} : ${e.gift.title}`, e.gift.text, e.gift.detail, "", `${e.cta.label} : ${url}`, "", e.closing, "Guy-Roland Yeo, fondateur de LinkProB2B"].join("\n");
   return { html, text };

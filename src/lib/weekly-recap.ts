@@ -1,4 +1,5 @@
 import "server-only";
+import { isFeastDay } from "@/lib/weekend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml } from "@/lib/email/escape";
 import { button, C, note, noteLink, paragraph, sectorBannerUrl, sectorThumbUrl, shell } from "@/lib/email/design";
@@ -172,6 +173,7 @@ type Mentioned = { markets?: string[]; reco?: string[] };
 /** Prépare et met en file le point de la semaine (une fois par membre et par semaine). */
 export async function queueWeeklyRecaps(opts: { force?: boolean; onlyUserIds?: string[]; dryRun?: boolean } = {}): Promise<{ queued: number; skipped?: string; previews?: { to: string; subject: string; recap: WeeklyRecap }[] }> {
   if (!opts.force && !isRecapTime()) return { queued: 0, skipped: "pas vendredi soir" };
+  if (!opts.force && isFeastDay()) return { queued: 0, skipped: "jour de fête" };
   const db = createAdminClient();
   const base = siteUrl();
   const week = weekStart();

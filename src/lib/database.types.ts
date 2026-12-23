@@ -895,6 +895,28 @@ isOneToOne: false
                     "applied_company_id"?: string | null,"granted_at"?: string,"pro_until"?: string,"reason"?: string | null,"user_id"?: string
                   }
                   Relationships: []
+                },"greetings": {
+                  Row: {
+                    "user_id": string,"occasion": string,"first_name": string | null,"sent_at": string | null,"created_at": string
+                  }
+                  Insert: {
+                    "user_id": string,"occasion": string,"first_name"?: string | null,"sent_at"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "user_id"?: string,"occasion"?: string,"first_name"?: string | null,"sent_at"?: string | null,"created_at"?: string
+                  }
+                  Relationships: []
+                },"gifts": {
+                  Row: {
+                    "company_id": string,"occasion": string,"claimed_by": string | null,"claimed_at": string,"detail": Json
+                  }
+                  Insert: {
+                    "company_id": string,"occasion": string,"claimed_by"?: string | null,"claimed_at"?: string,"detail"?: Json
+                  }
+                  Update: {
+                    "company_id"?: string,"occasion"?: string,"claimed_by"?: string | null,"claimed_at"?: string,"detail"?: Json
+                  }
+                  Relationships: []
                 },"reengagement_sends": {
                   Row: {
                     "id": string,"sent_at": string,"sent_by": string | null,"user_id": string

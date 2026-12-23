@@ -196,6 +196,10 @@
     {
       "path": "/api/cron/envoi?passe=40",
       "schedule": "45 15 * * 1-5"
+    },
+    {
+      "path": "/api/cron/voeux",
+      "schedule": "0 23 24 12 *"
     }
   ]
 }
