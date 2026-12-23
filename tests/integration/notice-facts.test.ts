@@ -9,7 +9,7 @@ let id = "";
 beforeAll(async () => {
   const { data: o, error } = await admin
     .from("opportunities")
-    .insert({ type: "EXTERNAL_OPPORTUNITY", origin: "EXTERNAL", status: "PUBLISHED", visibility: "PUBLIC", is_demo: false, title: `IT ${RUN} nettoyage`, summary: "x", description: "x", external_buyer_name: "Ville test", published_at: new Date(Date.now() + 60_000).toISOString() })
+    .insert({ type: "EXTERNAL_OPPORTUNITY", origin: "EXTERNAL", status: "PUBLISHED", visibility: "PUBLIC", is_demo: false, title: `IT ${RUN} nettoyage`, summary: "Avis de test.", description: "Avis de test : nettoyage de locaux.", external_buyer_name: "Ville test", published_at: new Date(Date.now() + 60_000).toISOString() })
     .select("id")
     .single();
   if (error) throw error;

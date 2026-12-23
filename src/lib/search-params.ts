@@ -116,7 +116,18 @@ export function activeFilterCount(f: OpportunityFilters): number {
     (f.types.length ? 1 : 0) + (f.skills.length ? 1 : 0) + (f.status !== "OPEN" ? 1 : 0);
 }
 
-export type CompanyFilters = { q?: string; sector?: string; family?: string; department?: string; kind?: CompanyKind; size?: CompanySize; skills: string[]; page: number };
+export type CompanyShow = "realisations" | "certifiees" | "disponibles";
+export type CompanyFilters = { q?: string; sector?: string; family?: string; department?: string; city?: string; kind?: CompanyKind; size?: CompanySize; skills: string[]; show?: CompanyShow; page: number };
+
+/** « Rennes, 35 », « 35 », « 35000 » ou « Rennes » : ville et département tapés dans un seul champ. */
+export function parsePlace(raw: string | undefined): { city?: string; department?: string } {
+  const t = (raw ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!t) return {};
+  const code = t.match(/(?:^|[\s(,])(\d{5}|97\d|\d{2}|2[AB])\)?$/i)?.[1]?.toUpperCase();
+  const city = (code ? t.slice(0, t.toUpperCase().lastIndexOf(code)) : t).replace(/[\s(,]+$/, "").trim();
+  const department = !code ? undefined : code.length === 5 ? (code.startsWith("97") ? code.slice(0, 3) : code.startsWith("20") ? (/^20[01]/.test(code) ? "2A" : "2B") : code.slice(0, 2)) : code;
+  return { ...(city ? { city } : {}), ...(department ? { department } : {}) };
+}
 
 export function parseCompanyFilters(sp: RawSearchParams): CompanyFilters {
   const sector = first(sp.secteur);
@@ -124,12 +135,16 @@ export function parseCompanyFilters(sp: RawSearchParams): CompanyFilters {
   const department = first(sp.departement);
   const kind = first(sp.type);
   const size = first(sp.taille);
+  const show = first(sp.voir);
+  const place = parsePlace(first(sp.ou));
   const pageRaw = Number(first(sp.page));
   return {
     q: first(sp.q)?.slice(0, 200),
+    city: place.city,
+    show: show === "realisations" || show === "certifiees" || show === "disponibles" ? show : undefined,
     sector: sector && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sector) && sector.length <= 60 ? sector : undefined,
     family: family && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(family) && family.length <= 40 ? family : undefined,
-    department: department && /^(\d{2,3}|2[AB])$/.test(department) ? department : undefined,
+    department: department && /^(\d{2,3}|2[AB])$/.test(department) ? department : place.department,
     kind: kind === "SUPPLIER" || kind === "BUYER" || kind === "BOTH" ? kind : undefined,
     size: SIZES.includes(size as CompanySize) ? (size as CompanySize) : undefined,
     skills: splitList(first(sp.competences), 10),

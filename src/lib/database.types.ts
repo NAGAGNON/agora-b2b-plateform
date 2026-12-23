@@ -2383,8 +2383,8 @@ isOneToOne: false
             }[]
                            },
 "search_companies":
-{ Args: { "p_department"?: string,"p_include_demo"?: boolean,"p_kind"?: Database["public"]['Enums']["company_kind"],"p_limit"?: number,"p_offset"?: number,"p_q"?: string,"p_sector"?: string,"p_size"?: Database["public"]['Enums']["company_size"],"p_sectors"?: (string)[],"p_skills"?: (string)[] }; Returns: {
-              "city": string,"department_code": string,"id": string,"is_demo": boolean,"kind": Database["public"]['Enums']["company_kind"],"logo_path": string,"name": string,"sectors": (string)[],"size": Database["public"]['Enums']["company_size"],"skills": (string)[],"slug": string,"tagline": string,"total_count": number,"verified": boolean
+{ Args: { "p_department"?: string,"p_include_demo"?: boolean,"p_kind"?: Database["public"]['Enums']["company_kind"],"p_limit"?: number,"p_offset"?: number,"p_q"?: string,"p_sector"?: string,"p_size"?: Database["public"]['Enums']["company_size"],"p_sectors"?: (string)[],"p_skills"?: (string)[],"p_city"?: string,"p_with_photos"?: boolean,"p_certified"?: boolean,"p_available"?: boolean }; Returns: {
+              "city": string,"department_code": string,"id": string,"is_demo": boolean,"kind": Database["public"]['Enums']["company_kind"],"logo_path": string,"name": string,"sectors": (string)[],"size": Database["public"]['Enums']["company_size"],"skills": (string)[],"slug": string,"tagline": string,"total_count": number,"verified": boolean,"photo_path": string | null,"photos_count": number,"certifications": (string)[] | null,"founded_year": number | null,"available": boolean
             }[]
                            },
 "search_opportunities":

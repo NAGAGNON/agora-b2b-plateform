@@ -25,8 +25,6 @@ test("opportunités sans compte : première page ouverte, recherche et suite apr
   await expect(page).toHaveURL(/\/inscription\?suite=%2Fopportunites%3Fq%3Dnettoyage/);
   await page.goto("/opportunites?page=2");
   await expect(page).toHaveURL(/\/inscription\?suite=/);
-  await page.goto("/entreprises");
-  await expect(page).toHaveURL(/\/inscription\?suite=%2Fentreprises/);
 });
 
 test("offre sans compte : ce que demande l'acheteur est affiché, le reste demande un compte", async ({ browser }) => {

@@ -25,6 +25,7 @@ export function MessageCompanyButton({
   conversationId,
   autoOpen = false,
   className,
+  onDark = false,
 }: {
   companyId: string;
   companyName: string;
@@ -34,6 +35,8 @@ export function MessageCompanyButton({
   conversationId?: string | null;
   autoOpen?: boolean;
   className?: string;
+  /** Sur la photo sombre de la fiche : bouton translucide. */
+  onDark?: boolean;
 }) {
   const [open, setOpen] = useState(autoOpen && signedIn && !conversationId);
   const [draft, setDraft] = useState("");
@@ -43,7 +46,8 @@ export function MessageCompanyButton({
   }, null);
   const fe = state && !state.ok ? state.fieldErrors : undefined;
   const style = cn(
-    "btn-shine inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-teal-700 px-5 text-sm font-bold text-white shadow-lg transition duration-300 hover:-translate-y-px hover:shadow-xl active:scale-95",
+    "inline-flex items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white transition duration-300 active:scale-95",
+    onDark ? "h-12 bg-white/10 ring-1 ring-white/30 backdrop-blur hover:bg-white/20" : "btn-shine h-11 bg-gradient-to-r from-teal-600 to-teal-700 shadow-lg hover:-translate-y-px hover:shadow-xl",
     className,
   );
 

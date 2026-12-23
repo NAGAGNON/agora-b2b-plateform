@@ -7,10 +7,10 @@ import { hasListParams } from "@/lib/tracking-params";
 const PROXY_TIMEOUT_MS = 3000;
 const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/onboarding", "/outreach"];
 /**
- * Annuaire, et recherche dans les opportunités (mots, filtres, pages suivantes) : réservés aux membres.
- * La première page des opportunités est ouverte à tous : sans elle, Google ne peut pas parcourir le site.
+ * Recherche dans l'annuaire et dans les opportunités (mots, filtres, pages suivantes) : réservée aux membres.
+ * La première page des deux listes est ouverte à tous : sans elle, Google ne peut pas parcourir le site.
  */
-const membersOnly = (path: string, params: URLSearchParams) => path === "/entreprises" || (path === "/opportunites" && hasListParams(params.keys()));
+const membersOnly = (path: string, params: URLSearchParams) => (path === "/entreprises" || path === "/opportunites") && hasListParams(params.keys());
 
 /**
  * LinkProB2B Outreach est servi sur son propre sous-domaine (outreach.linkprob2b.com).

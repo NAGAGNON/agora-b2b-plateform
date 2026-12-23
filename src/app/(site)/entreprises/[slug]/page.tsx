@@ -1,41 +1,38 @@
 import Link from "next/link";
-import Image from "next/image";
-import { familyPhoto, sectorFamilySlug } from "@/components/opportunities/sector-visual";
-import { SECTOR_FAMILIES, mainSector as pickMainSector } from "@/lib/sector-families";
-import { companyPhotoUrl } from "@/lib/storage-urls";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { BadgeCheck, Globe, Mail, MapPin, Phone, Award, Lock, Users, CalendarDays } from "lucide-react";
+import { Phone } from "lucide-react";
+import { CompanyProfile, OwnerProgress, SimilarCompanies } from "@/components/companies/company-profile";
 import { Directory } from "@/components/companies/directory";
-import { CompanyLogo } from "@/components/companies/company-card";
-import { OpportunityCard } from "@/components/opportunities/opportunity-card";
-import { FavoriteButton } from "@/components/opportunities/favorite-button";
 import { FollowButton } from "@/components/companies/follow-button";
-import { MessageCompanyButton } from "@/components/companies/message-company-button";
-import { GuestInterest } from "@/components/companies/guest-interest";
 import { GuestContactCompany } from "@/components/companies/guest-contact-company";
-import { cookies } from "next/headers";
-import { OUTREACH_COOKIE, outreachVisitor } from "@/lib/outreach/tracking";
-import { guestCanContact } from "@/lib/outreach/guest";
-import { companyServiceOffers } from "@/lib/queries/service-offers";
-import { availabilityLabel } from "@/lib/service-offers-core";
-import { ReportButton } from "@/components/report-button";
-import { Badge } from "@/components/ui/badge";
-import { Notice } from "@/components/ui/notice";
-import { DemoBadge } from "@/components/demo";
-import { getCompanyBySlug, searchCompanies } from "@/lib/queries/companies";
-import { getSession } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { parseCompanyFilters } from "@/lib/search-params";
-import { listingIndexing, pageMetadata, siteUrl } from "@/lib/seo";
+import { GuestInterest } from "@/components/companies/guest-interest";
+import { InterestCard, IntroductionButton } from "@/components/companies/interest-card";
+import { MessageCompanyButton } from "@/components/companies/message-company-button";
 import { breadcrumbLd, JsonLd } from "@/components/json-ld";
-import { logoUrl } from "@/lib/storage-urls";
+import { OpportunityCard } from "@/components/opportunities/opportunity-card";
+import { ReportButton } from "@/components/report-button";
+import { Notice } from "@/components/ui/notice";
+import { track } from "@/lib/analytics";
+import { getSession } from "@/lib/auth";
+import { cleanTagline, cleanText, profileProgress } from "@/lib/company-display";
+import { DEMO_NOTICE, sectorLabel } from "@/lib/constants";
+import type { Database } from "@/lib/database.types";
+import { guestCanContact } from "@/lib/outreach/guest";
+import { OUTREACH_COOKIE, outreachVisitor } from "@/lib/outreach/tracking";
+import { getCompanyBySlug, searchCompanies } from "@/lib/queries/companies";
+import { getDepartments, getSectorLabels, getSectors, showDemoData } from "@/lib/queries/platform";
+import { companyServiceOffers } from "@/lib/queries/service-offers";
+import { parseCompanyFilters, parsePlace } from "@/lib/search-params";
+import { mainSector as pickMainSector } from "@/lib/sector-families";
+import { listingIndexing, pageMetadata, siteUrl } from "@/lib/seo";
+import { companyPhotoUrl, logoUrl } from "@/lib/storage-urls";
+import { createClient } from "@/lib/supabase/server";
 
 const MIN_INDEXABLE_COMPANIES = 3;
-import { track } from "@/lib/analytics";
-import type { Database } from "@/lib/database.types";
-import { getSectors, getSectorLabels, showDemoData } from "@/lib/queries/platform";
-import { COMPANY_KIND_LABELS, COMPANY_SIZE_LABELS, DEMO_NOTICE, sectorLabel } from "@/lib/constants";
+/** Département d'un code postal, quand l'entreprise ne l'a pas renseigné. */
+const departmentOf = (postal: string | null) => parsePlace(postal ?? "").department ?? null;
 
 export async function generateMetadata(props: PageProps<"/entreprises/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
@@ -59,7 +56,7 @@ export async function generateMetadata(props: PageProps<"/entreprises/[slug]">):
   return pageMetadata({
     // Titre descriptif : nom, activité principale et ville (déclarés par l'entreprise)
     title: [c.name, mainSector, c.city ? `à ${c.city}` : null].filter(Boolean).join(" – ").replace(" – à ", " à "),
-    description: profile?.tagline ?? profile?.description ?? `${c.name} sur LinkProB2B`,
+    description: [cleanTagline(profile?.tagline), cleanText(profile?.description).replace(/\s+/g, " ")].filter(Boolean).join(". ").slice(0, 300) || `${c.name} sur LinkProB2B`,
     path: `/entreprises/${c.slug}`,
     noindex: c.is_demo || !profile?.is_public,
   });
@@ -126,13 +123,37 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
       : null,
   ]);
 
+  const main = pickMainSector(profile?.sectors);
+  const [departments, similar] = await Promise.all([
+    getDepartments(),
+    main ? searchCompanies({ sector: main, skills: [], page: 1 }, 4).then((r) => r.rows.filter((x) => x.id !== c.id)) : Promise.resolve([]),
+  ]);
+  const depCode = c.department_code ?? departmentOf(c.postal_code);
+  const list = (photos ?? []).flatMap((p) => (p.storage_path ? [{ id: p.id, url: companyPhotoUrl(p.storage_path, 1280)!, small: companyPhotoUrl(p.storage_path, 640)!, caption: p.caption }] : []));
+  const contact = { companyId: c.id, companyName: c.name, slug: c.slug, signedIn: Boolean(session), hasCompany: Boolean(myCompany), conversationId: directConv?.data?.id ?? null };
+  const progress = isMember
+    ? profileProgress({
+        logo: Boolean(c.logo_path),
+        photos: list.length,
+        tagline: Boolean(profile?.tagline),
+        description: Boolean(profile?.description),
+        skills: profile?.skills.length ?? 0,
+        certifications: profile?.certifications.length ?? 0,
+        foundedYear: Boolean(profile?.founded_year),
+        zone: Boolean(profile?.intervention_zone),
+        phone: Boolean(profile?.contact_phone),
+        website: Boolean(c.website),
+      })
+    : null;
+
   return (
-    <div className="bg-slate-50/60">
+    <div className="bg-slate-50">
       {profile?.is_public && !c.is_demo && (
         <JsonLd
           data={[
             breadcrumbLd([
               { name: "Annuaire", path: "/entreprises" },
+              ...(main ? [{ name: sectorLabel(main, sectorLabels), path: `/entreprises/${main}` }] : []),
               { name: c.name, path: `/entreprises/${c.slug}` },
             ]),
             {
@@ -149,12 +170,21 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
           ]}
         />
       )}
-      <div className="container-page py-6 sm:py-10">
-        <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-slate-500">
+      <div className="container-page py-6 sm:py-8">
+        <nav aria-label="Fil d'Ariane" className="mb-5 text-sm text-slate-600">
           <Link href="/entreprises" className="hover:underline">
             Annuaire
-          </Link>{" "}
-          / <span className="text-navy">{c.name}</span>
+          </Link>
+          {main && (
+            <>
+              {" › "}
+              <Link href={`/entreprises/${main}`} className="hover:underline">
+                {sectorLabel(main, sectorLabels)}
+              </Link>
+            </>
+          )}
+          {" › "}
+          <span className="font-semibold text-navy">{c.name}</span>
         </nav>
         {c.is_demo && (
           <Notice tone="warning" className="mb-6">
@@ -166,274 +196,86 @@ export default async function CompanyPage(props: PageProps<"/entreprises/[slug]"
             Cette entreprise est suspendue.
           </Notice>
         )}
-        <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-          <article className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            <div aria-hidden className="relative h-40 bg-navy sm:h-52">
-              <Image src={familyPhoto(sectorFamilySlug(pickMainSector(profile?.sectors)))} alt="" fill unoptimized priority sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-navy/25 to-transparent" />
-              {pickMainSector(profile?.sectors) && (
-                <span className="absolute top-4 left-4 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide text-white uppercase ring-1 ring-white/25 backdrop-blur">
-                  {SECTOR_FAMILIES.find((f) => f.slug === sectorFamilySlug(pickMainSector(profile?.sectors)!))?.label ?? sectorLabel(pickMainSector(profile?.sectors)!, sectorLabels)}
-                </span>
-              )}
-            </div>
-            <div className="p-5 pt-0 sm:p-8 sm:pt-0">
-            <header className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="-mt-12 w-fit shrink-0 rounded-3xl bg-white p-2 shadow-xl ring-1 ring-slate-200 sm:-mt-14">
-                <CompanyLogo name={c.name} path={c.logo_path} size={96} sector={pickMainSector(profile?.sectors)} />
-              </div>
-              <div className="min-w-0 sm:pt-4">
-                <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold sm:text-3xl">
-                  {c.name}
-                  {c.verified_at && <BadgeCheck className="size-6 text-teal-600" aria-label="Entreprise vérifiée" />}
-                </h1>
-                <p className="mt-1 text-slate-600">{profile?.tagline}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Badge tone="navy">{COMPANY_KIND_LABELS[c.kind]}</Badge>
-                  {c.size && <Badge tone="slate">{COMPANY_SIZE_LABELS[c.size]}</Badge>}
-                  {c.verified_at ? <Badge tone="teal">Entreprise vérifiée</Badge> : <Badge tone="outline">Non vérifiée</Badge>}
-                  {c.is_demo && <DemoBadge />}
-                </div>
-                {!isMember && profile?.is_public && (
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
-                    {guest && <GuestInterest companyId={c.id} companyName={c.name} />}
-                    {guest && <GuestContactCompany companyId={c.id} companyName={c.name} autoOpen={sp.message === "1"} />}
-                    {canMessage && !guest && (
-                      <MessageCompanyButton
-                        companyId={c.id}
-                        companyName={c.name}
-                        slug={c.slug}
-                        signedIn={Boolean(session)}
-                        hasCompany={Boolean(myCompany)}
-                        conversationId={directConv?.data?.id ?? null}
-                        autoOpen={sp.message === "1"}
-                      />
-                    )}
-                    {/* Appel direct : réservé aux membres ayant une entreprise, si l'entreprise a laissé un numéro */}
-                    {session && myCompany && !guest && profile?.contact_phone && (
-                      <a
-                        href={`tel:${profile.contact_phone.replace(/[^\d+]/g, "")}`}
-                        className="inline-flex size-11 items-center justify-center rounded-xl border border-teal-200 bg-white text-teal-700 shadow-sm transition hover:-translate-y-px hover:bg-teal-50"
-                        title={`Appeler ${c.name} (${profile.contact_phone})`}
-                        aria-label={`Appeler ${c.name}`}
-                        data-testid="call-company"
-                      >
-                        <Phone className="size-5" aria-hidden />
-                      </a>
-                    )}
-                    <FollowButton companyId={c.id} initial={Boolean(followRow?.data)} signedIn={Boolean(session)} followers={Number(followers ?? 0)} />
-                  </div>
+        <CompanyProfile
+          c={{
+            id: c.id,
+            slug: c.slug,
+            name: c.name,
+            kind: c.kind,
+            size: c.size,
+            siren: c.siren,
+            city: c.city,
+            postalCode: c.postal_code,
+            department: departments.find((d) => d.code === depCode) ?? null,
+            region: c.region,
+            website: c.website,
+            logoPath: c.logo_path,
+            verified: Boolean(c.verified_at),
+            isDemo: c.is_demo,
+            tagline: profile?.tagline ?? null,
+            description: profile?.description ?? null,
+            sectors: profile?.sectors ?? [],
+            skills: profile?.skills ?? [],
+            certifications: profile?.certifications ?? [],
+            references: profile?.references_text ?? null,
+            zone: profile?.intervention_zone ?? null,
+            zoneKm: profile?.intervention_radius_km ?? null,
+            foundedYear: profile?.founded_year ?? null,
+            employees: profile?.employees_range ?? null,
+            // Les coordonnées ne sont jamais envoyées au navigateur d'un visiteur sans compte
+            email: session || guest ? (profile?.contact_email ?? null) : null,
+            phone: session || guest ? (profile?.contact_phone ?? null) : null,
+          }}
+          photos={list}
+          available={available}
+          labels={sectorLabels}
+          showContact={Boolean(session) || guest}
+          actions={
+            !isMember && profile?.is_public ? (
+              <>
+                {guest && <GuestContactCompany companyId={c.id} companyName={c.name} autoOpen={sp.message === "1"} />}
+                {canMessage && !guest && !contact.conversationId && <IntroductionButton {...contact} onDark />}
+                {canMessage && !guest && <MessageCompanyButton {...contact} autoOpen={sp.message === "1"} onDark />}
+                {/* Appel direct : réservé aux membres ayant une entreprise, si l'entreprise a laissé un numéro */}
+                {session && myCompany && !guest && profile?.contact_phone && (
+                  <a
+                    href={`tel:${profile.contact_phone.replace(/[^\d+]/g, "")}`}
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-bold text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white/20"
+                    title={`Appeler ${c.name} (${profile.contact_phone})`}
+                    aria-label={`Appeler ${c.name}`}
+                    data-testid="call-company"
+                  >
+                    <Phone className="size-4" aria-hidden /> Appeler
+                  </a>
                 )}
-                {isMember && Number(followers ?? 0) > 0 && (
-                  <p className="mt-3 text-sm text-slate-500">
-                    <strong className="text-navy">{Number(followers)}</strong> entreprise{Number(followers) > 1 ? "s suivent" : " suit"} votre entreprise.
-                  </p>
-                )}
-              </div>
-            </header>
-
-            {available.length > 0 && (
-              <section className="mt-8 rounded-2xl bg-gradient-to-br from-teal-50 to-white p-5 ring-1 ring-teal/30" aria-labelledby="disponible" data-testid="company-available">
-                <h2 id="disponible" className="flex items-center gap-2 text-lg font-bold text-navy">
-                  <span className="size-2 animate-pulse rounded-full bg-teal" aria-hidden /> Disponible en ce moment
+                <FollowButton companyId={c.id} initial={Boolean(followRow?.data)} signedIn={Boolean(session)} followers={Number(followers ?? 0)} onDark />
+              </>
+            ) : null
+          }
+          afterHero={guest ? <GuestInterest companyId={c.id} companyName={c.name} /> : null}
+          owner={progress ? <OwnerProgress {...progress} followers={Number(followers ?? 0)} /> : null}
+          interest={canMessage && !guest ? <InterestCard {...contact} favorite={Boolean(fav?.data)} /> : null}
+          needs={
+            opps && opps.length > 0 ? (
+              <section aria-labelledby="besoins" className="pt-2">
+                <h2 id="besoins" className="mb-4 text-xl font-bold text-navy">
+                  Besoins publiés en cours
                 </h2>
-                <ul className="mt-3 space-y-2">
-                  {available.map((a) => (
-                    <li key={a.id}>
-                      <Link href={`/disponibilites/${a.id}`} className="group flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl bg-white px-4 py-3 ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:ring-teal">
-                        <span className="font-semibold text-navy group-hover:underline">{a.title}</span>
-                        <span className="text-xs text-slate-500">{availabilityLabel(a.available_from, a.available_until)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {profile?.description && (
-              <section className="mt-8">
-                <h2 className="mb-2 text-lg font-bold">Présentation</h2>
-                <p className="leading-7 whitespace-pre-line text-slate-700">{profile.description}</p>
-              </section>
-            )}
-            {photos && photos.length > 0 && (
-              <section className="mt-8" aria-labelledby="realisations">
-                <h2 id="realisations" className="mb-3 text-lg font-bold">
-                  Réalisations et prestations en images
-                </h2>
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {photos.map((p, i) => (
-                    <li key={p.id} className={`overflow-hidden rounded-xl border border-slate-200 bg-white ${i === 0 && photos.length > 2 ? "col-span-2 row-span-2" : ""}`}>
-                      <a href={companyPhotoUrl(p.storage_path)!} target="_blank" rel="noopener" className="group block h-full">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- photo servie par /api/photos */}
-                        <img
-                          src={companyPhotoUrl(p.storage_path)!}
-                          alt={p.caption ?? `Réalisation de ${c.name}`}
-                          loading="lazy"
-                          className="aspect-[4/3] h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                        />
-                      </a>
-                      {p.caption && <p className="px-3 py-2 text-xs text-slate-600">{p.caption}</p>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {profile && profile.sectors.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-2 text-lg font-bold">Secteurs</h2>
-                <ul className="flex flex-wrap gap-2">
-                  {profile.sectors.map((s) => (
-                    <li key={s}>
-                      <Link href={`/entreprises/${s}`}>
-                        <Badge tone="sky">{sectorLabel(s, sectorLabels)}</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {profile && profile.skills.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-2 text-lg font-bold">Compétences et prestations</h2>
-                <ul className="flex flex-wrap gap-2">
-                  {profile.skills.map((s) => (
-                    <li key={s}>
-                      <Badge tone="slate">{s}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {profile && profile.certifications.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
-                  <Award className="size-5 text-teal-600" aria-hidden /> Certifications déclarées
-                </h2>
-                <ul className="list-disc space-y-1 pl-6 text-slate-700">
-                  {profile.certifications.map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-slate-500">Informations déclarées par l&apos;entreprise.</p>
-              </section>
-            )}
-            {profile?.references_text && (
-              <section className="mt-8">
-                <h2 className="mb-2 text-lg font-bold">Références</h2>
-                <p className="leading-7 whitespace-pre-line text-slate-700">{profile.references_text}</p>
-                <p className="mt-2 text-xs text-slate-500">Informations déclarées par l&apos;entreprise.</p>
-              </section>
-            )}
-
-            <section className="mt-10">
-              <h2 className="mb-4 text-lg font-bold">Besoins publiés en cours</h2>
-              {opps && opps.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   {opps.map((o) => (
                     <OpportunityCard key={o.id} o={{ ...o, company_name: c.name, company_verified: Boolean(c.verified_at), company_logo_path: c.logo_path, budget_min: o.budget_visible ? o.budget_min : null, budget_max: o.budget_visible ? o.budget_max : null }} />
                   ))}
                 </div>
-              ) : (
-                <p className="text-sm text-slate-500">Aucun besoin publié actuellement.</p>
-              )}
-            </section>
-            <div className="mt-8 border-t border-slate-100 pt-4 text-right">
+              </section>
+            ) : null
+          }
+          footer={
+            <div className="text-center">
               <ReportButton targetType="COMPANY" targetId={c.id} signedIn={Boolean(session)} label="Signaler cette entreprise" />
             </div>
-            </div>
-          </article>
-
-          <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="mb-3 text-base font-bold">Coordonnées</h2>
-              <ul className="space-y-3 text-sm">
-                {(c.city || c.department_code) && (
-                  <li className="flex gap-2">
-                    <MapPin className="size-4 shrink-0 text-teal-700" aria-hidden />
-                    {c.city} {c.postal_code} {c.department_code && `(${c.department_code})`}
-                  </li>
-                )}
-                {profile?.intervention_zone && (
-                  <li className="flex gap-2">
-                    <Users className="size-4 shrink-0 text-teal-700" aria-hidden />
-                    Intervient : {profile.intervention_zone}
-                    {profile.intervention_radius_km ? ` (${profile.intervention_radius_km} km)` : ""}
-                  </li>
-                )}
-                {profile?.founded_year && (
-                  <li className="flex gap-2">
-                    <CalendarDays className="size-4 shrink-0 text-teal-700" aria-hidden /> Créée en {profile.founded_year}
-                  </li>
-                )}
-                {c.website && (
-                  <li className="flex gap-2">
-                    <Globe className="size-4 shrink-0 text-teal-700" aria-hidden />
-                    <a href={c.website} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-teal-700 underline">
-                      {c.website.replace(/^https?:\/\//, "")}
-                    </a>
-                  </li>
-                )}
-                {session || guest ? (
-                  <>
-                    {profile?.contact_email && (
-                      <li className="flex gap-2">
-                        <Mail className="size-4 shrink-0 text-teal-700" aria-hidden />
-                        <a href={`mailto:${profile.contact_email}`} className="break-all text-teal-700 underline">
-                          {profile.contact_email}
-                        </a>
-                      </li>
-                    )}
-                    {profile?.contact_phone && (
-                      <li className="flex gap-2">
-                        <Phone className="size-4 shrink-0 text-teal-700" aria-hidden /> {profile.contact_phone}
-                      </li>
-                    )}
-                  </>
-                ) : (
-                  <li className="flex gap-2 text-slate-500">
-                    <Lock className="size-4 shrink-0" aria-hidden />
-                    <span>
-                      Coordonnées réservées aux membres.{" "}
-                      <Link href={`/inscription?suite=/entreprises/${c.slug}`} className="font-semibold text-teal-700 underline">
-                        Créer un compte gratuit
-                      </Link>{" "}
-                      ou{" "}
-                      <Link href={`/connexion?suite=/entreprises/${c.slug}`} className="font-semibold text-teal-700 underline">
-                        se connecter
-                      </Link>
-                    </span>
-                  </li>
-                )}
-              </ul>
-            </div>
-            {!session && !guest && (
-              <div className="rounded-2xl border border-teal/40 bg-teal-50 p-4" data-testid="company-signup-cta">
-                <p className="text-sm font-bold text-slate-900">Votre entreprise aussi peut être trouvée ici</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  Inscription gratuite : fiche entreprise visible, coordonnées des membres et appels d&apos;offres de votre métier.
-                </p>
-                <Link href={`/inscription?suite=/entreprises/${c.slug}`} className="mt-3 block rounded-xl bg-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-800">
-                  Créer mon compte gratuit
-                </Link>
-              </div>
-            )}
-            {!isMember && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <FavoriteButton target="company" id={c.id} initial={Boolean(fav?.data)} signedIn={Boolean(session)} />
-                {canMessage && (
-                  <p className="mt-3 text-xs text-slate-500">
-                    Écrivez-lui directement avec « Envoyer un message » : l&apos;échange se poursuit dans votre messagerie.
-                  </p>
-                )}
-              </div>
-            )}
-            {isMember && (
-              <Link href="/dashboard/entreprise" className="block rounded-2xl border border-teal bg-teal-50 p-4 text-sm font-semibold text-teal-700">
-                C&apos;est votre entreprise — modifier le profil →
-              </Link>
-            )}
-          </aside>
-        </div>
+          }
+          similar={<SimilarCompanies rows={similar} labels={sectorLabels} invite={!session} />}
+        />
       </div>
     </div>
   );
