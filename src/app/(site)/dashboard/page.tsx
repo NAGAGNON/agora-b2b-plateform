@@ -1,9 +1,12 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { mainSector } from "@/lib/sector-families";
 import { ContactTeamButton } from "@/components/contact-team-button";
 import Link from "next/link";
 import { subcontractAnnounceActive } from "@/lib/sector-families";
 import { SubcontractAnnounce } from "@/components/dashboard/subcontract-announce";
 import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-gate";
+import { GiftCard } from "@/components/dashboard/gift-card";
+import { giftWaiting } from "@/lib/gifts";
 import { TeamCard } from "@/components/dashboard/team-card";
 import { ArrowRight, BellRing, Briefcase, Megaphone, FileStack, Handshake, Heart, Inbox, Send, Sparkles, Users } from "lucide-react";
 import { requireSession } from "@/lib/auth";
@@ -115,9 +118,12 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   // Communauté en direct (chiffres réels) : le membre voit le site grandir à chaque visite
   const [platform, memberCompanies] = await Promise.all([getPlatformStats().catch(() => null), getMemberCompanies(12).catch(() => [])]);
   const live = liveStats(platform);
+  // Cadeau de Noël pas encore ouvert : simple rappel, jamais une fenêtre
+  const gift = await giftWaiting(createAdminClient(), "noel", company.id).catch(() => false);
   return (
     <div className="space-y-10">
       <CampaignReturnsCard />
+      {gift && <GiftCard company={company.name} />}
       <PartnerLeadsCard companyId={company.id} />
       {subcontractAnnounceActive() && <SubcontractAnnounce />}
       {sp.bienvenue && (

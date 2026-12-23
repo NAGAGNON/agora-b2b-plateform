@@ -675,6 +675,7 @@ export default async function VisibilityPage(
             targets={targets}
             freeLaunch={free}
             freeWindow={await freeCampaignWindow()}
+            discount={free ? 0 : ((await supabase.rpc("campaign_discount", { p_company_id: company.id })).data ?? 0)}
             initialAudience={{
               members: Number(aud.members ?? 0),
               prospects: Number(aud.prospects ?? 0),

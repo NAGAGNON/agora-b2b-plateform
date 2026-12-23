@@ -2,6 +2,7 @@ import { fillMissingDepartments } from "@/lib/starter-alert";
 import { welcomeActiveNewcomers } from "@/lib/newcomer-welcome";
 import { processApplicationReminders, processProgressNudges } from "@/lib/application-reminders";
 import { queueWeeklyRecaps } from "@/lib/weekly-recap";
+import { queueGreetings } from "@/lib/greetings-send";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
 import { queueBoostPresentations } from "@/lib/visibility-send";
@@ -192,6 +193,8 @@ async function run(req: Request) {
   await step("rappel-activation", async () => (appSendsAuthEmails() ? remindUnconfirmedSignups() : { skipped: "aucun fournisseur d'e-mail" }));
   // « Le point de la semaine » : le vendredi à partir de 18 h (passage du soir), membres actifs dans la semaine
   await step("point-semaine", () => queueWeeklyRecaps());
+  // Vœux : normalement partis à minuit (/api/cron/voeux) ; ce passage reprend un envoi interrompu, le jour même seulement
+  await step("voeux", () => queueGreetings());
   await step("emails", () => processEmailOutbox(elapsed() < 220_000 ? 200 : 40));
   await step("logos", async () => (elapsed() < 200_000 ? processMissingLogos(createAdminClient(), { limit: 20, deadline: started + 230_000 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   // Lignes de campagne inutiles (entreprises sans adresse, déjà contactées) des jours passés : par paquets

@@ -895,6 +895,28 @@ isOneToOne: false
                     "applied_company_id"?: string | null,"granted_at"?: string,"pro_until"?: string,"reason"?: string | null,"user_id"?: string
                   }
                   Relationships: []
+                },"greetings": {
+                  Row: {
+                    "user_id": string,"occasion": string,"first_name": string | null,"sent_at": string | null,"created_at": string
+                  }
+                  Insert: {
+                    "user_id": string,"occasion": string,"first_name"?: string | null,"sent_at"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "user_id"?: string,"occasion"?: string,"first_name"?: string | null,"sent_at"?: string | null,"created_at"?: string
+                  }
+                  Relationships: []
+                },"gifts": {
+                  Row: {
+                    "company_id": string,"occasion": string,"claimed_by": string | null,"claimed_at": string,"detail": Json
+                  }
+                  Insert: {
+                    "company_id": string,"occasion": string,"claimed_by"?: string | null,"claimed_at"?: string,"detail"?: Json
+                  }
+                  Update: {
+                    "company_id"?: string,"occasion"?: string,"claimed_by"?: string | null,"claimed_at"?: string,"detail"?: Json
+                  }
+                  Relationships: []
                 },"reengagement_sends": {
                   Row: {
                     "id": string,"sent_at": string,"sent_by": string | null,"user_id": string
@@ -908,13 +930,13 @@ isOneToOne: false
                   Relationships: []
                 },"visibility_boosts": {
                   Row: {
-                    "id": string,"company_id": string,"target": string,"opportunity_id": string | null,"daily_presentations": number,"featured_days": number,"duration_days": number,"price_ht": number,"free_launch": boolean,"status": string,"starts_at": string | null,"ends_at": string | null,"featured_until": string | null,"requested_by": string | null,"reviewed_by": string | null,"reviewed_at": string | null,"note": string | null,"created_at": string,"targeting": Json,"included_presentations": number,"objective": string | null,"ad_title": string | null,"ad_signer": string | null,"ad_proof": string | null,"ad_offer": string | null,"ad_points": string[],"ad_text": string | null,"ad_status": string | null,"ad_review_note": string | null,"ad_reviewed_at": string | null,"guarantee_extended_days": number
+                    "id": string,"company_id": string,"target": string,"opportunity_id": string | null,"daily_presentations": number,"featured_days": number,"duration_days": number,"price_ht": number,"free_launch": boolean,"status": string,"starts_at": string | null,"ends_at": string | null,"featured_until": string | null,"requested_by": string | null,"reviewed_by": string | null,"reviewed_at": string | null,"note": string | null,"created_at": string,"targeting": Json,"included_presentations": number,"objective": string | null,"ad_title": string | null,"ad_signer": string | null,"ad_proof": string | null,"ad_offer": string | null,"ad_points": string[],"ad_text": string | null,"ad_status": string | null,"ad_review_note": string | null,"ad_reviewed_at": string | null,"guarantee_extended_days": number,"discount_percent": number
                   }
                   Insert: {
-                    "id"?: string,"company_id": string,"target": string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number
+                    "id"?: string,"company_id": string,"target": string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number,"discount_percent"?: number
                   }
                   Update: {
-                    "id"?: string,"company_id"?: string,"target"?: string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number
+                    "id"?: string,"company_id"?: string,"target"?: string,"opportunity_id"?: string | null,"daily_presentations"?: number,"featured_days"?: number,"duration_days"?: number,"price_ht"?: number,"free_launch"?: boolean,"status"?: string,"starts_at"?: string | null,"ends_at"?: string | null,"featured_until"?: string | null,"requested_by"?: string | null,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"note"?: string | null,"created_at"?: string,"targeting"?: Json,"included_presentations"?: number,"objective"?: string | null,"ad_title"?: string | null,"ad_signer"?: string | null,"ad_proof"?: string | null,"ad_offer"?: string | null,"ad_points"?: string[],"ad_text"?: string | null,"ad_status"?: string | null,"ad_review_note"?: string | null,"ad_reviewed_at"?: string | null,"guarantee_extended_days"?: number,"discount_percent"?: number
                   }
                   Relationships: []
                 },"boost_presentations": {
@@ -2021,6 +2043,9 @@ isOneToOne: false
                            },
 "free_until":
 { Args: never; Returns: string | null
+                           },
+"campaign_discount":
+{ Args: { "p_company_id": string }; Returns: number
                            },
 "company_usage":
 { Args: { "p_company_id": string }; Returns: Json
