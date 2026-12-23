@@ -65,15 +65,15 @@ describe("alertes : le métier d'abord", () => {
     const u = await user("trade-alert");
     const word = `zorgon ${RUN.replace(/[^a-z]/g, "x")}`;
     const { data: a } = await admin.from("alerts").insert({ user_id: u.id, name: "Études", sector_slug: "ingenierie-etudes", match_terms: ["assistance technique", word] }).select("id").single();
-    const same = (await offer("Assistance technique à la réhabilitation du pont", "Mission d'études.", "ingenierie-etudes")).data!;
-    const food = (await offer("Assistance technique pour la restauration scolaire", "Denrées alimentaires.", "restauration-alimentation")).data!;
+    const same = (await offer("Assistance technique à la réhabilitation du pont", "Mission d'études et de conseil technique.", "ingenierie-etudes")).data!;
+    const food = (await offer("Assistance technique pour la restauration scolaire", "Fourniture de denrées alimentaires.", "restauration-alimentation")).data!;
     // Expression courante dans l'électricité (3 sur 7) et le BTP (3 sur 7), rare dans l'alimentation (1 sur 7)
     const elec = [];
     for (let i = 0; i < 3; i++) {
-      elec.push((await offer(`Lot ${i} ${word}`, "Travaux.", "electricite-automatisme")).data!);
-      await offer(`Chantier ${i} ${word}`, "Travaux.", "travaux-btp");
+      elec.push((await offer(`Lot ${i} ${word}`, "Travaux du lot décrits au cahier des charges.", "electricite-automatisme")).data!);
+      await offer(`Chantier ${i} ${word}`, "Travaux du lot décrits au cahier des charges.", "travaux-btp");
     }
-    const rare = (await offer(`Repas ${word}`, "Denrées.", "restauration-alimentation")).data!;
+    const rare = (await offer(`Repas ${word}`, "Fourniture de denrées alimentaires.", "restauration-alimentation")).data!;
     expect((await admin.rpc("refresh_term_trades")).error).toBeNull();
     const match = async (o: string) => (await admin.rpc("opportunity_matches_alert", { p_opportunity_id: o, p_alert_id: a!.id })).data;
     expect(await match(same.id)).toBe(true);
@@ -88,9 +88,9 @@ describe("alertes : le métier d'abord", () => {
     // Petite commune absente du référentiel des villes : département retrouvé d'après le code postal
     expect(await ensureCompanyDepartment(companyId as string)).toBe("22");
     const { data: a } = await admin.from("alerts").insert({ user_id: u.id, name: "Zorglage", sector_slug: "nettoyage-proprete", match_terms: ["zorglage"], created_at: new Date(Date.now() - 3_600_000).toISOString() }).select("id").single();
-    const mine = (await offer("Zorglage des écoles", "Marché.", "nettoyage-proprete")).data!;
+    const mine = (await offer("Zorglage des écoles", "Marché de services pour la commune.", "nettoyage-proprete")).data!;
     await admin.from("opportunities").update({ department_code: "22", region: "Bretagne", published_at: new Date(Date.now() - 1_800_000).toISOString() }).eq("id", mine.id);
-    for (let i = 0; i < 9; i++) await offer(`Zorglage ${i}`, "Marché.", "nettoyage-proprete");
+    for (let i = 0; i < 9; i++) await offer(`Zorglage ${i}`, "Marché de services pour la commune.", "nettoyage-proprete");
     const { data } = await admin.rpc("alert_digest_matches", { p_alert_id: a!.id, p_since: new Date(Date.now() - 3_600_000).toISOString() });
     expect(data).toHaveLength(8);
     expect(data![0]).toMatchObject({ id: mine.id, total: 10 });
