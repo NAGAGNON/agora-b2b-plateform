@@ -156,7 +156,7 @@ export default async function ProspectionHubPage() {
           </div>
           <h3 className="mt-5 mb-1 text-sm font-bold text-navy">Dernières activités</h3>
           {recent.length === 0 ? (
-            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Rien pour l&apos;instant. {live.length ? "Les premiers envois partent dans la journée (du lundi au vendredi)." : "Lancez une campagne pour commencer."}</p>
+            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Rien pour l&apos;instant. {live.length ? "Les premiers envois partent dans la journée (du lundi au vendredi, sauf les jours fériés)." : "Lancez une campagne pour commencer."}</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {recent.map((c, i) => (

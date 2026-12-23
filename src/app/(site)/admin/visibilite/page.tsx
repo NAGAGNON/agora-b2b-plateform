@@ -108,7 +108,7 @@ export default async function VisibilityAdminPage() {
           Aujourd&apos;hui, client par client <LiveRefresh />
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          {tot.first} premiers e-mails · {tot.follow} relances · {tot.clicks} clics vers une fiche · <strong className="text-teal-700">{tot.replies} réponses</strong>. Envois en semaine de 8 h 30 à 17 h 30 ; la page se met à jour toute seule.
+          {tot.first} premiers e-mails · {tot.follow} relances · {tot.clicks} clics vers une fiche · <strong className="text-teal-700">{tot.replies} réponses</strong>. Envois en semaine de 8 h 30 à 17 h 30, sauf les jours de fête ; la page se met à jour toute seule.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
