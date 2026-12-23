@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { prettyCity, prettyName } from "@/lib/outreach/names";
+import { activitySentence, lowerFirst, tidyText } from "@/lib/outreach/pitch";
 
 /**
  * LinkedIn assisté (méthode multicanal type lemlist, sans enfreindre les règles de LinkedIn) :
@@ -47,7 +48,7 @@ export type Sender = {
 };
 
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…`);
-const lower1 = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const lower1 = (s: string) => lowerFirst(tidyText(s));
 
 /** Messages prêts à envoyer, courts et personnels (l'invitation tient dans les 300 caractères de LinkedIn). */
 export function linkedinMessage(stage: LinkedinItem["stage"], to: { company: string; city: string | null; contactName: string | null }, from: Sender): string {
@@ -63,11 +64,11 @@ export function linkedinMessage(stage: LinkedinItem["stage"], to: { company: str
   }
   const fiche = from.slug ? `${from.siteUrl.replace(/\/$/, "")}/entreprises/${from.slug}` : null;
   if (stage === "MESSAGE") {
-    const pitch = from.headline ? from.headline.replace(/\.$/, "") : what ? `nous intervenons en ${what}` : null;
-    const point = from.points[0] ? ` ${from.points[0].replace(/\.$/, "")}.` : "";
+    const pitch = activitySentence({ names: [from.company, prettyName(from.company)], headline: from.headline }) ?? (what ? `Nous intervenons en ${what}.` : null);
+    const point = from.points[0] ? ` ${tidyText(from.points[0]).replace(/\.$/, "")}.` : "";
     return [
       `${hello} merci d'avoir accepté mon invitation.`,
-      pitch ? `En deux mots : ${lower1(pitch)}.${point}` : null,
+      pitch ? `${pitch}${point}` : null,
       `Si ${them} a un besoin de ce côté, aujourd'hui ou plus tard, je serais ravi d'en parler${from.offer ? ` (${lower1(from.offer.replace(/\.$/, ""))})` : ""}.`,
       fiche ? `Notre présentation : ${fiche}` : null,
       sign,
