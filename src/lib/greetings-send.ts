@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { christmasGreeting, newYearGreeting } from "@/lib/email/greeting-template";
+import { christmasGreeting } from "@/lib/email/greeting-template";
 import { safeFirstName } from "@/lib/first-name";
 import { GIFTS, greetingToday } from "@/lib/gifts-dates";
 
@@ -11,7 +11,7 @@ export function nameForText(raw: string): string | null {
 }
 
 /**
- * Vœux de Noël (25/12) et du nouvel an (01/01) : un e-mail par inscrit, le jour même, une seule fois.
+ * Vœux de Noël (25/12) : un e-mail par inscrit, le jour même, une seule fois.
  * Tous les comptes actifs, anciens et nouveaux ; une personne qui a coupé nos e-mails n'en reçoit pas.
  */
 export async function queueGreetings(now = new Date()): Promise<{ occasion: string | null; queued: number }> {
@@ -50,7 +50,7 @@ export async function queueGreetings(now = new Date()): Promise<{ occasion: stri
       company: company ? nameForText(company.name) : null,
       hasCampaign: Boolean(company && inCampaign.has(company.id)),
     };
-    const greeting = occasion === "noel" ? christmasGreeting(person) : newYearGreeting(person);
+    const greeting = christmasGreeting(person);
     const { error: e } = await db.from("email_outbox").insert({ user_id: u.id, to_email: u.email, template: "greeting", subject: greeting.subject, payload: JSON.parse(JSON.stringify({ greeting })) });
     if (e) throw e;
     queued++;

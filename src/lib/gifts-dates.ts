@@ -1,7 +1,6 @@
 /** Cadeaux de fin d'année : jours d'ouverture (heure de Paris, inclus). */
 export const GIFTS = {
   noel: { key: "noel-2026", from: "2026-12-25", until: "2027-01-14" },
-  "nouvel-an": { key: "nouvel-an-2027", from: "2027-01-01", until: "2027-03-31" },
 } as const;
 export type Occasion = keyof typeof GIFTS;
 
@@ -12,11 +11,7 @@ export function giftState(occasion: Occasion, now = new Date()): "SOON" | "OPEN"
   return day < GIFTS[occasion].from ? "SOON" : day > GIFTS[occasion].until ? "OVER" : "OPEN";
 }
 
-/** Le cadeau du nouvel an est en préparation : aucun e-mail tant que sa page n'est pas en ligne. */
-const NEW_YEAR_READY = false;
-
-/** Vœux à envoyer aujourd'hui (le jour même uniquement, jamais en retard). */
+/** Vœux à envoyer aujourd'hui (le jour même uniquement, jamais en retard). Nouvel an : rien tant que le fondateur n'a pas choisi. */
 export function greetingToday(now = new Date()): Occasion | null {
-  const day = parisDay(now);
-  return day === GIFTS.noel.from ? "noel" : NEW_YEAR_READY && day === GIFTS["nouvel-an"].from ? "nouvel-an" : null;
+  return parisDay(now) === GIFTS.noel.from ? "noel" : null;
 }

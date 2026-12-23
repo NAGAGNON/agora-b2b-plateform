@@ -48,29 +48,6 @@ export function christmasGreeting(p: GreetingPerson): GreetingEmail {
   };
 }
 
-/** Nouvel an : un premier mémoire technique préparé avec la personne, offert. */
-export function newYearGreeting(p: GreetingPerson): GreetingEmail {
-  const name = p.firstName ? `, ${p.firstName}` : "";
-  return {
-    occasion: "nouvel-an",
-    subject: `Bonne année 2027${name}, commençons par un cadeau`,
-    preheader: "Votre prochain mémoire technique est offert.",
-    title: `Bonne année 2027${name}`,
-    words: [
-      `Je vous souhaite une année en bonne santé, de beaux projets et de nouveaux clients pour ${p.company ?? "votre entreprise"}.`,
-      "Et parce qu'une bonne année commence souvent par un premier marché, nous voulons vous aider à le préparer.",
-    ],
-    gift: {
-      kicker: "Notre cadeau de nouvelle année",
-      title: "Votre prochain mémoire technique, offert",
-      text: "C'est le document le plus long à écrire, et souvent celui qui fait la différence. Choisissez un marché, répondez à quelques questions sur votre équipe et votre méthode, et nous préparons une première version avec vous. Vous la relisez, vous la complétez, vous la déposez.",
-      detail: "À utiliser avant le 31 mars 2027.",
-    },
-    cta: { label: "Je choisis mon marché", path: "/dashboard/recommandations" },
-    closing: "Au plaisir de vous accompagner en 2027.",
-  };
-}
-
 const solid = (c: string) => `background-color:${c};background-image:linear-gradient(${c},${c})`;
 
 function giftCard(g: GreetingEmail["gift"]): string {

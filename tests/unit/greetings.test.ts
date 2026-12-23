@@ -13,6 +13,8 @@ describe("vœux et cadeau", () => {
     expect(greetingToday(new Date("2026-12-25T22:59:00Z"))).toBe("noel");
     expect(greetingToday(new Date("2026-12-25T23:00:00Z"))).toBeNull();
     expect(greetingToday(new Date("2027-12-25T10:00:00Z"))).toBeNull();
+    // Nouvel an : rien ne part sans un choix du fondateur
+    expect(greetingToday(new Date("2027-01-01T04:00:00Z"))).toBeNull();
   });
 
   it("le cadeau s'ouvre du 25 décembre au 14 janvier inclus, veille du lancement payant", () => {
