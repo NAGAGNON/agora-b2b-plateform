@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { claimChristmasGift, christmasGift, giftWaiting } from "@/lib/gifts";
+import { queueGreetings } from "@/lib/greetings-send";
 import { admin, anon, cleanup, company, user } from "./helpers";
 
 const DAY = new Date("2026-12-26T10:00:00Z");
@@ -88,6 +89,22 @@ describe("cadeau de Noël", () => {
     } finally {
       await launch(true);
     }
+  });
+
+  it("nouvel an : un seul e-mail par personne, le jour même, sans cadeau", async () => {
+    const u = await user("voeux-an");
+    const id = await company(u.client, "Voeux");
+    await admin.from("company_profiles").upsert({ company_id: id, sectors: ["nettoyage-proprete"] }, { onConflict: "company_id" });
+    const mails = async () => (await admin.from("email_outbox").select("subject, payload").eq("user_id", u.id).eq("template", "greeting")).data ?? [];
+    expect((await queueGreetings(new Date("2026-12-31T12:00:00Z"))).occasion).toBeNull();
+    expect(await mails()).toHaveLength(0);
+    expect((await queueGreetings(new Date("2026-12-31T23:05:00Z"))).occasion).toBe("nouvel-an");
+    await queueGreetings(new Date("2027-01-01T04:00:00Z"));
+    const sent = await mails();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toContain("Bonne année 2027");
+    expect(JSON.stringify(sent[0]!.payload)).toContain("marchés publics ouverts");
+    expect(JSON.stringify(sent[0]!.payload)).not.toMatch(/cadeau|offert|moitié prix/);
   });
 
   it("vœux et cadeaux : illisibles depuis le navigateur", async () => {
