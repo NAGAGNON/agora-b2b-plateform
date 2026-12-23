@@ -1,3 +1,4 @@
+import { fillMissingDepartments } from "@/lib/starter-alert";
 import { welcomeActiveNewcomers } from "@/lib/newcomer-welcome";
 import { processApplicationReminders, processProgressNudges } from "@/lib/application-reminders";
 import { queueWeeklyRecaps } from "@/lib/weekly-recap";
@@ -98,6 +99,14 @@ async function run(req: Request) {
   // Rédaction bornée : il reste toujours environ 80 s pour les étapes suivantes
   await step("articles", async () => (elapsed() < 150_000 ? runDailyArticles({ deadline: started + 220_000 }) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   await step("indexnow", () => submitChangedUrls());
+  // Entreprises d'une petite commune : département retrouvé (sinon leurs alertes couvraient toute la France)
+  await step("departements", () => fillMissingDepartments());
+  // Dans quels métiers chaque expression des alertes apparaît vraiment : écarte les offres d'un autre métier
+  await step("mots-des-alertes", async () => {
+    const { data, error } = await createAdminClient().rpc("refresh_term_trades");
+    if (error) throw error;
+    return { lignes: data };
+  });
   // Alertes d'un département trop peu actif : élargies à la région (même métier) avant l'envoi des résumés
   await step("alertes-elargies", async () => {
     const { data, error } = await createAdminClient().rpc("widen_sparse_alerts");

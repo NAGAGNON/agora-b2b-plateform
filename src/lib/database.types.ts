@@ -1921,8 +1921,11 @@ isOneToOne: false
                            },
 "alert_digest_matches":
 { Args: { "p_alert_id": string,"p_since": string }; Returns: {
-              "id": string,"published_at": string,"title": string
+              "id": string,"published_at": string,"title": string,"total": number
             }[]
+                           },
+"refresh_term_trades":
+{ Args: { "p_days"?: number }; Returns: number
                            },
 "assert_open_internal_opportunity":
 { Args: { "p_company_id": string,"p_opportunity_id": string }; Returns: {

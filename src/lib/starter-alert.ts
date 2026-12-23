@@ -8,6 +8,7 @@ import { sendWelcome } from "@/lib/email/auth-emails";
 import { notifyAdminsOfSignup } from "@/lib/signup-notify";
 import { buyerAlertName, followBuyer } from "@/lib/buyer-follow";
 import { alertTermsFor } from "@/lib/skill-catalog";
+import { resolveDepartment } from "@/lib/company-department";
 
 type Criteria = { sector: string | null; department: string | null; buyerName?: string | null; skills?: string[] };
 
@@ -143,32 +144,82 @@ export async function welcomeNewMember(user: { id: string; email: string }, next
   await notifyAdminsOfSignup(user.id, alertName);
 }
 
+/** Métiers où l'on vend couramment dans toute la France : une alerte nationale le reste (l'e-mail classe la région d'abord). */
+const NATIONAL_SECTORS = new Set(["sous-traitance-industrielle", "fournitures-industrielles", "informatique", "cybersecurite", "conseil"]);
+const NATIONAL_ZONE = /france|national|international|europe|partout/i;
+
 /**
  * Alertes trop générales rendues précises dès que la fiche entreprise est remplie (création ou mise à jour) :
  * une alerte sans mots du métier reçoit ceux des compétences de la fiche, une alerte sans métier reçoit le
  * secteur précis de l'entreprise, une alerte sans zone reçoit le département de l'entreprise (sauf métiers
  * exercés à distance). Ne touche jamais une alerte que la personne a précisée elle-même (mots, compétences,
- * mots-clés, acheteurs suivis). Sans alerte : alerte de départ sur ce métier et ce département. Jamais bloquant.
+ * mots-clés, acheteurs suivis), sauf pour ajouter le département à une alerte créée par nous sans zone
+ * (nom fait des seules compétences) : elle ramenait des offres de toute la France. Sans alerte : alerte de départ sur ce métier et ce département. Jamais bloquant.
  */
-export async function sharpenAlerts(userId: string, company: { sectors: string[]; skills: string[]; department: string | null }) {
+export async function sharpenAlerts(userId: string, company: { sectors: string[]; skills: string[]; department: string | null; zone?: string | null }) {
   try {
     const db = createAdminClient();
     const sector = mainSector(company.sectors);
     const { terms, remote } = alertTermsFor(company.skills);
-    const { data: alerts } = await db.from("alerts").select("id, sector_slug, department_code, region, place_slug, match_terms, skills, keywords, buyer_terms").eq("user_id", userId).eq("is_active", true);
+    const { data: alerts } = await db.from("alerts").select("id, name, sector_slug, department_code, extra_departments, region, widen_region, place_slug, match_terms, skills, keywords, buyer_terms").eq("user_id", userId).eq("is_active", true);
     if (!alerts?.length) {
       if (sector) await createStarterAlert(userId, { sector, department: company.department, skills: company.skills });
       return;
     }
+    const local = Boolean(company.department) && !remote && !NATIONAL_ZONE.test(company.zone ?? "");
+    const autoName = company.skills.slice(0, 3).join(", ").slice(0, 120);
     for (const a of alerts) {
+      const noZone = !a.department_code && !a.extra_departments?.length && !a.region && !a.widen_region && !a.place_slug;
+      if (local && noZone && a.match_terms?.length && !a.skills?.length && !a.keywords?.trim() && !a.buyer_terms?.length && a.name === autoName && !NATIONAL_SECTORS.has(a.sector_slug ?? "")) {
+        const { data: d } = await db.from("departments").select("name").eq("code", company.department!).maybeSingle();
+        await db.from("alerts").update({ department_code: company.department!, name: [autoName, d?.name].filter(Boolean).join(" — ").slice(0, 120) }).eq("id", a.id);
+        continue;
+      }
       if (a.match_terms?.length || a.skills?.length || a.keywords?.trim() || a.buyer_terms?.length) continue;
       const patch: { match_terms?: string[]; sector_slug?: string; department_code?: string } = {};
       if (terms.length) patch.match_terms = terms;
       if (!a.sector_slug && sector) patch.sector_slug = sector;
-      if (!a.department_code && !a.region && !a.place_slug && company.department && !remote) patch.department_code = company.department;
+      if (noZone && local && company.department) patch.department_code = company.department;
       if (Object.keys(patch).length) await db.from("alerts").update(patch).eq("id", a.id);
     }
   } catch (e) {
     logServerError("sharpen alerts", e);
   }
+}
+
+/** Département de l'entreprise, trouvé d'après sa ville ou son code postal s'il manque (petites communes comprises). */
+export async function ensureCompanyDepartment(companyId: string): Promise<string | null> {
+  const db = createAdminClient();
+  const { data: co } = await db.from("companies").select("department_code, city, postal_code").eq("id", companyId).maybeSingle();
+  if (!co || co.department_code) return co?.department_code ?? null;
+  const dep = resolveDepartment(co.city, co.postal_code);
+  if (!dep) return null;
+  const { error } = await db.from("companies").update({ department_code: dep }).eq("id", companyId).is("department_code", null);
+  if (error) {
+    logServerError("company department", error);
+    return null;
+  }
+  return dep;
+}
+
+/** Rattrapage quotidien : entreprises sans département dont la commune est connue, puis zone de leurs alertes. */
+export async function fillMissingDepartments(): Promise<{ checked: number; resolved: number }> {
+  const db = createAdminClient();
+  const { data: rows, error } = await db
+    .from("companies")
+    .select("id, city, postal_code, company_profiles(sectors, skills, intervention_zone), company_members(user_id)")
+    .is("department_code", null)
+    .eq("is_demo", false)
+    .limit(500);
+  if (error) throw error;
+  let resolved = 0;
+  for (const c of rows ?? []) {
+    if (!resolveDepartment(c.city, c.postal_code)) continue;
+    const department = await ensureCompanyDepartment(c.id);
+    if (!department) continue;
+    resolved++;
+    const p = Array.isArray(c.company_profiles) ? c.company_profiles[0] : c.company_profiles;
+    for (const m of c.company_members ?? []) await sharpenAlerts(m.user_id, { sectors: p?.sectors ?? [], skills: p?.skills ?? [], department, zone: p?.intervention_zone });
+  }
+  return { checked: rows?.length ?? 0, resolved };
 }

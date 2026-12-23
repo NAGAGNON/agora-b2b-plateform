@@ -1,4 +1,5 @@
 import "server-only";
+import { decodeEntities } from "@/lib/html-entities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CONNECTORS, type FetchLike, type SourceConfig } from "@/lib/collect/connectors";
 import { contentHash, dedupKey, isSameConsultation, type NormalizedOpportunity } from "@/lib/collect/normalize";
@@ -28,10 +29,10 @@ function opportunityRow(item: NormalizedOpportunity, sectors: Set<string>, depar
   return {
     type: item.type,
     origin: "EXTERNAL" as const,
-    title: item.title.slice(0, 180),
-    summary: item.summary?.slice(0, 400) ?? null,
-    description: item.description.slice(0, 5000),
-    external_buyer_name: item.buyer,
+    title: decodeEntities(item.title).slice(0, 180),
+    summary: item.summary ? decodeEntities(item.summary).slice(0, 400) : null,
+    description: decodeEntities(item.description).slice(0, 5000),
+    external_buyer_name: item.buyer ? decodeEntities(item.buyer) : item.buyer,
     sector_slug: item.sectorSlug && sectors.has(item.sectorSlug) ? item.sectorSlug : null,
     city: item.city,
     department_code: item.departmentCode && departments.has(item.departmentCode) ? item.departmentCode : null,
