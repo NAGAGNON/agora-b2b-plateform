@@ -1,5 +1,6 @@
 import { escapeHtml } from "@/lib/email/escape";
 import { prettyCity, prettyName, sentenceCase } from "@/lib/outreach/names";
+import { activitySentence, pointText, tidyText } from "@/lib/outreach/pitch";
 import {
   button,
   callout,
@@ -289,9 +290,6 @@ export type CompanyPresentationInput = {
  * Offre « Visibilité » : présentation d'UNE entreprise inscrite sur LinkProB2B (demande validée par
  * l'équipe) à une entreprise ciblée. Court, factuel, une seule action : « Découvrir l'entreprise ».
  */
-/** Fautes de frappe fréquentes dans les textes saisis par les clients (aucun autre changement). */
-const TYPOS: [RegExp, string][] = [[/\bprofesionnel/gi, "professionnel"], [/\bprofessionel/gi, "professionnel"], [/\bentreprenariat/gi, "entrepreneuriat"]];
-const fixTypos = (t: string) => TYPOS.reduce((acc, [re, to]) => acc.replace(re, to), t);
 
 export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   subject: string;
@@ -318,12 +316,6 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   const step = i.step ?? 1;
   const what = (p.activities[0] ?? "").toLowerCase();
   const where = i.recipient?.city ? ` à ${prettyCity(i.recipient.city)}` : "";
-  const esc = i.presented.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pitch =
-    (p.headline ?? p.tagline ?? "")
-      .replace(new RegExp(`^(${esc}|${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s*[–:,-]\\s*`, "i"), "")
-      .replace(/\.$/, "")
-      .trim() || null;
   const points = (p.points ?? []).slice(0, 3);
   // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
   const sig = [
@@ -332,21 +324,14 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
     `${p.name}${p.city ? `, ${p.city}` : ""}`,
   ];
   const via = `Message envoyé par LinkProB2B pour le compte de ${p.name}.`;
-  const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   // « l'entreprise Carrondo » (et non « Entreprise CARRONDO »), sans répéter « Entreprise » s'il est dans le nom
   const them = `l'entreprise ${prettyName(i.companyName.replace(/^entreprise\s+/i, ""))}`;
   const me = p.person
     ? `Je m'appelle ${p.person}, je travaille chez ${p.name}${p.city ? ` à ${p.city}` : ""}.`
     : `Je vous écris de la part de ${p.name}${p.city ? `, à ${p.city}` : ""}.`;
   const offer = [
-    pitch
-      ? /^(une?\s+)?(entreprise|soci[ée]t[ée]|cabinet|agence|bureau)\b/i.test(pitch)
-        ? `Nous sommes ${/^une?\s/i.test(pitch) ? "" : /^(entreprise|soci)/i.test(pitch) ? "une " : "un "}${lc(fixTypos(pitch))}.`
-        : `Notre activité : ${lc(fixTypos(pitch))}.`
-      : what
-        ? `Notre activité : ${what}.`
-        : null,
-    points.length ? `En quelques mots : ${points.map(lc).join(", ")}.` : null,
+    activitySentence({ names: [i.presented.name, p.name], headline: p.headline, tagline: p.tagline, description: p.description, activity: what || null }),
+    points.length ? `En quelques mots : ${points.map(pointText).join(", ")}.` : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -368,12 +353,12 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
             `${me} Je me permets de vous contacter car ${them}${where} fait partie des sociétés avec lesquelles nous aimerions travailler.`,
           ]),
       ...(offer ? [offer] : []),
-      ...(!offer && p.description ? [p.description] : []),
+      ...(!offer && p.description ? [tidyText(p.description)] : []),
       ...(p.proof
-        ? [`Une de nos dernières réalisations : ${lc(p.proof)}.`]
+        ? [`Une de nos dernières réalisations : ${pointText(p.proof)}.`]
         : []),
       p.freebie
-        ? `Je peux vous proposer ${lc(p.freebie)}, gratuitement et sans engagement. Ça vous intéresse ? Si oui, répondez-moi simplement, même en un mot.`
+        ? `Je peux vous proposer ${pointText(p.freebie)}, gratuitement et sans engagement. Ça vous intéresse ? Si oui, répondez-moi simplement, même en un mot.`
         : `Je vous propose un premier échange de 10 minutes par téléphone, sans engagement, pour voir si nous pouvons vous être utiles. Ça vous intéresse ? Si oui, répondez-moi simplement, même en un mot.`,
     ];
   } else if (step === 2) {
