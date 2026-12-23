@@ -1,3 +1,4 @@
+import { decodeEntities } from "@/lib/html-entities";
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/errors";
@@ -67,10 +68,6 @@ export function offeredPhone(text: string): string | null {
   return m ? m[1].replace(/^\+33 ?/, "0").replace(/\D/g, "").replace(/(\d{2})(?=\d)/g, "$1 ") : null;
 }
 /** Garde la réponse elle-même (sans le message cité en dessous). */
-const ENTITIES: Record<string, string> = { nbsp: " ", lt: "<", gt: ">", amp: "&", quot: '"', apos: "'", "#39": "'" };
-const decodeEntities = (s: string) =>
-  s.replace(/&(nbsp|lt|gt|amp|quot|apos|#39);/gi, (_, k: string) => ENTITIES[k.toLowerCase()] ?? " ").replace(/&#(\d+);/g, (_, d: string) => String.fromCharCode(Number(d)));
-
 export function replyExcerpt(text: string): string {
   const clean = decodeEntities(text);
   // Coupe l'historique cité, qu'il soit sur une nouvelle ligne ou collé à la réponse (« … ? Le 18 déc. 2026 à 08:34, X a écrit : »)
