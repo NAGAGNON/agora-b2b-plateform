@@ -5,7 +5,7 @@ import { escapeHtml } from "@/lib/email/escape";
 import { C, button, note, shell } from "@/lib/email/design";
 import { siteUrl } from "@/lib/seo";
 import { logServerError } from "@/lib/errors";
-import { isWeekendPause } from "@/lib/weekend";
+import { isCampaignPauseDay } from "@/lib/weekend";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -483,13 +483,13 @@ export function isRecapDay(now = new Date()): boolean {
 
 /**
  * Bilan chaque soir du lundi au vendredi (choix du fondateur le 04/12) : pour chaque campagne en cours depuis au
- * moins 36 h, e-mail aux membres de l'entreprise qui acceptent les e-mails. Jamais le week-end.
+ * moins 36 h, e-mail aux membres de l'entreprise qui acceptent les e-mails. Jamais le week-end ni les jours de fête.
  */
 export async function sendVisibilityRecaps(
   db: Db = createAdminClient(),
   now = new Date(),
 ) {
-  if (isWeekendPause(now)) return { sent: 0, skipped: "week-end" };
+  if (isCampaignPauseDay(now)) return { sent: 0, skipped: "week-end ou jour de fête" };
   if (!isRecapDay(now))
     return { sent: 0, skipped: "bilan du lundi au vendredi" };
   const { data: boosts } = await db
