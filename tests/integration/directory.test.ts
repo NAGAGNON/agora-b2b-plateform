@@ -35,7 +35,8 @@ describe("recherche de l'annuaire", () => {
   });
   it("ville sans accent ni tiret, département, réalisations, certifications", async () => {
     for (const args of [{ p_city: "saint etienne" }, { p_department: "42" }, { p_with_photos: true }, { p_certified: true }]) expect((await search(args)).map((r) => r.id)).toEqual([full]);
-    expect(await search({ p_city: "Brest" })).toEqual([]);
+    expect((await search({ p_city: "brest" })).map((r) => r.id)).toEqual([bare]);
+    expect(await search({ p_city: "Quimper" })).toEqual([]);
   });
   it("« disponibles maintenant » : seulement avec une disponibilité en ligne", async () => {
     expect(await search({ p_available: true })).toEqual([]);
