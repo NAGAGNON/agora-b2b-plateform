@@ -38,7 +38,7 @@ export default async function VisibilityAdminPage() {
   const [{ data: sentToday }, { data: evToday }, { data: waiting }] = campIds.length
     ? await Promise.all([
         db.from("outreach_recipients").select("campaign_id, sequence_step").in("campaign_id", campIds).eq("status", "SENT").gte("sent_at", since).limit(20_000),
-        db.from("outreach_events").select("campaign_id, type, recipient_id").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).limit(20_000),
+        db.from("outreach_events").select("campaign_id, type, recipient_id, meta").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).limit(20_000),
         db.from("outreach_recipients").select("campaign_id").in("campaign_id", campIds).in("status", ["PENDING", "QUEUED"]).limit(20_000),
       ])
     : [{ data: [] }, { data: [] }, { data: [] }];
@@ -52,7 +52,8 @@ export default async function VisibilityAdminPage() {
   }
   for (const e of evToday ?? []) {
     const x = t.get(boostOf.get(e.campaign_id ?? "") ?? "");
-    if (x && e.recipient_id) (e.type === "CLICK" ? x.clicks : x.replies).add(e.recipient_id);
+    // Un refus n'est pas un retour
+    if (x && e.recipient_id && (e.meta as { kind?: string } | null)?.kind !== "NEGATIVE") (e.type === "CLICK" ? x.clicks : x.replies).add(e.recipient_id);
   }
   for (const r of waiting ?? []) {
     const x = t.get(boostOf.get(r.campaign_id) ?? "");

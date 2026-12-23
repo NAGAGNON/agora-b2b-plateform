@@ -234,7 +234,8 @@ async function clientReturns(
           .from("outreach_recipients")
           .select("id", { count: "exact", head: true })
           .eq("campaign_id", camp.id)
-          .gte("replied_at", since),
+          .gte("replied_at", since)
+          .is("refused_at", null),
         db
           .from("company_contacts")
           .select("id", { count: "exact", head: true })
