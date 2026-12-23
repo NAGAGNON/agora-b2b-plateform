@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/boost-form";
 import { ProfileReadiness } from "@/components/visibility/profile-readiness";
 import { HubNav } from "@/components/prospection/hub-nav";
+import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-gate";
 import { NewCampaign } from "@/components/dashboard/new-campaign";
 import {
   CancelBoostButton,
@@ -239,6 +240,7 @@ export default async function VisibilityPage(
                 .select("id", { count: "exact", head: true })
                 .eq("company_id", company.id)
                 .not("outreach_recipient_id", "is", null)
+                .in("kind", ["INTRO", "MESSAGE"])
                 .gte("created_at", b.starts_at!),
             ]);
           // Messages reçus depuis le début : conversations ouvertes par d'autres entreprises
@@ -328,6 +330,7 @@ export default async function VisibilityPage(
       <div className="-mb-8">
         <HubNav active="campagnes" />
       </div>
+      <CampaignReturnsCard />
       <DashboardPageHeader
         icon={<Megaphone />}
         image="/images/illustrations/reunion.webp"

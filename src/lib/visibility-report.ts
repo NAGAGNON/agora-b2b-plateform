@@ -217,6 +217,7 @@ export async function campaignReport(
       .select("id", { count: "exact", head: true })
       .eq("company_id", b.company_id)
       .not("outreach_recipient_id", "is", null)
+      .in("kind", ["INTRO", "MESSAGE"])
       .gte("created_at", from),
     camp
       ? db

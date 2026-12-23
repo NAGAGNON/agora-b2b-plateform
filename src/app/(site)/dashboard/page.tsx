@@ -3,6 +3,7 @@ import { ContactTeamButton } from "@/components/contact-team-button";
 import Link from "next/link";
 import { subcontractAnnounceActive } from "@/lib/sector-families";
 import { SubcontractAnnounce } from "@/components/dashboard/subcontract-announce";
+import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-gate";
 import { TeamCard } from "@/components/dashboard/team-card";
 import { ArrowRight, BellRing, Briefcase, Megaphone, FileStack, Handshake, Heart, Inbox, Send, Sparkles, Users } from "lucide-react";
 import { requireSession } from "@/lib/auth";
@@ -116,6 +117,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const live = liveStats(platform);
   return (
     <div className="space-y-10">
+      <CampaignReturnsCard />
       <PartnerLeadsCard companyId={company.id} />
       {subcontractAnnounceActive() && <SubcontractAnnounce />}
       {sp.bienvenue && (

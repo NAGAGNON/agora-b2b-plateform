@@ -800,13 +800,13 @@ isOneToOne: false
                   Relationships: []
                 },"company_contacts": {
                   Row: {
-                    "company": string,"created_at": string,"email": string,"id": string,"message": string,"name": string,"company_id": string,"outreach_recipient_id": string | null,"phone": string | null
+                    "company": string,"created_at": string,"email": string,"id": string,"message": string,"name": string,"company_id": string,"outreach_recipient_id": string | null,"phone": string | null,"activity": string | null,"city": string | null,"handled_at": string | null,"kind": string,"outcome": string | null,"remind_at": string | null,"reminders": number,"seen_at": string | null,"snoozed_until": string | null
                   }
                   Insert: {
-                    "company": string,"created_at"?: string,"email": string,"id"?: string,"message": string,"name": string,"company_id": string,"outreach_recipient_id"?: string | null,"phone"?: string | null
+                    "company": string,"created_at"?: string,"email": string,"id"?: string,"message": string,"name": string,"company_id": string,"outreach_recipient_id"?: string | null,"phone"?: string | null,"activity"?: string | null,"city"?: string | null,"handled_at"?: string | null,"kind"?: string,"outcome"?: string | null,"remind_at"?: string | null,"reminders"?: number,"seen_at"?: string | null,"snoozed_until"?: string | null
                   }
                   Update: {
-                    "company"?: string,"created_at"?: string,"email"?: string,"id"?: string,"message"?: string,"name"?: string,"company_id"?: string,"outreach_recipient_id"?: string | null,"phone"?: string | null
+                    "company"?: string,"created_at"?: string,"email"?: string,"id"?: string,"message"?: string,"name"?: string,"company_id"?: string,"outreach_recipient_id"?: string | null,"phone"?: string | null,"activity"?: string | null,"city"?: string | null,"handled_at"?: string | null,"kind"?: string,"outcome"?: string | null,"remind_at"?: string | null,"reminders"?: number,"seen_at"?: string | null,"snoozed_until"?: string | null
                   }
                   Relationships: []
                 },"need_contacts": {

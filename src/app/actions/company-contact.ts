@@ -8,6 +8,10 @@ import { flushEmailsAfterResponse } from "@/lib/email/flush";
 import { OUTREACH_COOKIE, outreachVisitor, track } from "@/lib/outreach/tracking";
 import { companyContactSchema, parseForm, type ActionResult } from "@/lib/validation";
 import { guestCanContact } from "@/lib/outreach/guest";
+import { RETURN_LINK, returnParagraphs, toReturn } from "@/lib/campaign-returns";
+import { callScript } from "@/lib/campaign-returns-text";
+
+const inTwoDays = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const SENT = "Votre message a été transmis. L'entreprise vous répondra directement par e-mail.";
 
@@ -56,6 +60,8 @@ export async function contactCompanyAsGuest(_prev: ActionResult | null, fd: Form
     phone: d.phone ?? null,
     message: d.message,
     outreach_recipient_id: visitor.id,
+    kind: "MESSAGE",
+    remind_at: inTwoDays(),
   });
   if (error) {
     logServerError("company contact", error);
@@ -67,10 +73,10 @@ export async function contactCompanyAsGuest(_prev: ActionResult | null, fd: Form
     to.map((u) => ({
       user_id: u.id,
       to_email: u.email!,
-      template: "need_contact",
+      template: "campaign_return",
       subject: `Nouveau contact pour ${c.name} : ${d.company.slice(0, 80)}`,
       payload: {
-        type: "need_contact",
+        type: "campaign_return",
         title: "Une entreprise contactée par votre campagne vous écrit",
         paragraphs: [
           `${d.company} a découvert ${c.name} grâce à votre campagne de prospection et vous a écrit :`,
@@ -78,7 +84,7 @@ export async function contactCompanyAsGuest(_prev: ActionResult | null, fd: Form
           contact,
           `Répondez-lui directement par e-mail à ${d.email}${d.phone ? ` ou par téléphone au ${d.phone}` : ""}.`,
         ],
-        link: "/dashboard/prospection",
+        link: RETURN_LINK,
       },
     })),
   );
@@ -100,7 +106,7 @@ export async function expressInterestAsGuest(companyId: string, kind: "now" | "l
   const db = createAdminClient();
   const [{ data: c }, { data: prospect }] = await Promise.all([
     db.from("companies").select("id, name, status").eq("id", companyId).maybeSingle(),
-    db.from("outreach_prospects").select("name").eq("id", visitor.prospect_id).maybeSingle(),
+    db.from("outreach_prospects").select("name, city, activity, naf_label, phone").eq("id", visitor.prospect_id).maybeSingle(),
   ]);
   if (!c || c.status !== "ACTIVE") return { ok: false, error: "Cette entreprise ne peut pas être contactée pour le moment." };
   const who = prospect?.name ?? "Une entreprise";
@@ -128,16 +134,24 @@ export async function expressInterestAsGuest(companyId: string, kind: "now" | "l
   const to = (users ?? []).filter((u) => u.email);
   if (!to.length) return { ok: false, error: "La demande n'a pas pu être transmise. Réessayez plus tard." };
 
-  const { error } = await db.from("company_contacts").insert({
-    company_id: c.id,
-    name: who,
-    company: who,
-    email,
-    phone: null,
-    message: "Demande de mise en relation (bouton « Je souhaite être mis en relation » de votre fiche).",
-    outreach_recipient_id: visitor.id,
-  });
-  if (error) {
+  const { data: row, error } = await db
+    .from("company_contacts")
+    .insert({
+      company_id: c.id,
+      name: who.slice(0, 120),
+      company: who.slice(0, 160),
+      email,
+      phone: prospect?.phone?.slice(0, 30) ?? null,
+      message: "Demande de mise en relation (bouton « Je souhaite être mis en relation » de votre fiche).",
+      outreach_recipient_id: visitor.id,
+      kind: "INTRO",
+      activity: prospect?.activity ?? prospect?.naf_label ?? null,
+      city: prospect?.city ?? null,
+      remind_at: inTwoDays(),
+    })
+    .select("id, kind, company, activity, city, email, phone, message, created_at")
+    .single();
+  if (error || !row) {
     logServerError("company interest", error);
     return { ok: false, error: "La demande n'a pas pu être transmise. Réessayez plus tard." };
   }
@@ -145,22 +159,24 @@ export async function expressInterestAsGuest(companyId: string, kind: "now" | "l
     to.map((u) => ({
       user_id: u.id,
       to_email: u.email!,
-      template: "need_contact",
+      template: "campaign_return",
       subject: `${who.slice(0, 80)} souhaite être mis en relation avec ${c.name}`,
       payload: {
-        type: "need_contact",
+        type: "campaign_return",
         title: "Une entreprise demande à être mise en relation avec vous",
         paragraphs: [
-          `${who} a découvert ${c.name} grâce à votre campagne de visibilité et demande à être mise en relation.`,
-          `Contactez-la à l'adresse ${email} : elle a accepté que ses coordonnées vous soient transmises.`,
+          `${who} a découvert ${c.name} grâce à votre campagne de visibilité et a accepté que ses coordonnées vous soient transmises.`,
+          ...returnParagraphs(toReturn(row)),
+          `Que dire au téléphone ? « ${callScript("INTRO", c.name)} »`,
+          "Le plus efficace : la contacter aujourd'hui, tant que l'échange est récent.",
         ],
-        link: "/dashboard/prospection",
+        link: RETURN_LINK,
       },
     })),
   );
   // Notification dans l'espace du client (en plus de l'e-mail)
   await db.from("notifications").insert(
-    to.map((u) => ({ user_id: u.id, type: "company_introduction", title: `${who.slice(0, 80)} demande une mise en relation`, body: `Contact : ${email}`, link: "/dashboard/prospection" })),
+    to.map((u) => ({ user_id: u.id, type: "company_introduction", title: `${who.slice(0, 80)} demande une mise en relation`, body: `Contact : ${email}`, link: RETURN_LINK })),
   );
   await track(visitor, "CONVERSION", { meta: { kind: "introduction", company: c.id } });
   flushEmailsAfterResponse();

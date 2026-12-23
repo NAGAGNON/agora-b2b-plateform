@@ -11,6 +11,7 @@ import { loadHub, parisDay, type Contacted } from "@/lib/prospection-hub";
 import { InterestedCompanies, ProspectionTips } from "@/components/prospection/tips";
 import { HubNav } from "@/components/prospection/hub-nav";
 import { ActivityChart, Funnel, KpiCard, delta } from "@/components/prospection/charts";
+import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-gate";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { cn } from "@/lib/cn";
 
@@ -72,6 +73,7 @@ export default async function ProspectionHubPage() {
     <div className="flex min-w-0 flex-col gap-6">
       <LiveRefresh />
       <HubNav active="vue" />
+      <CampaignReturnsCard />
       <InterestedCompanies list={hub.contacted.filter((c) => c.state === "clicked")} />
       <ProspectionTips />
 

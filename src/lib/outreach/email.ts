@@ -315,7 +315,8 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   };
   const step = i.step ?? 1;
   const what = (p.activities[0] ?? "").toLowerCase();
-  const where = i.recipient?.city ? ` à ${prettyCity(i.recipient.city)}` : "";
+  const place = prettyCity(i.recipient?.city);
+  const where = place ? ` à ${place}` : "";
   const points = (p.points ?? []).slice(0, 3);
   // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
   const sig = [

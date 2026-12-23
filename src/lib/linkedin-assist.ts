@@ -55,11 +55,12 @@ export function linkedinMessage(stage: LinkedinItem["stage"], to: { company: str
   const hello = to.contactName ? `Bonjour ${to.contactName.split(" ")[0]},` : "Bonjour,";
   const me = from.person ? `${from.person}, de ${prettyName(from.company)}` : prettyName(from.company);
   const what = from.activity ? lower1(from.activity) : null;
-  const where = from.city ? ` à ${prettyCity(from.city)}` : "";
+  const home = prettyCity(from.city);
+  const where = home ? ` à ${home}` : "";
   const them = prettyName(to.company);
   const sign = from.person ? from.person.split(" ")[0] : prettyName(from.company);
   if (stage === "VISIT" || stage === "INVITE" || stage === "WAITING") {
-    const txt = `${hello} je suis ${me}${what ? ` (${what}${where})` : where}. Je travaille avec des entreprises comme ${them}${to.city ? ` à ${prettyCity(to.city)}` : ""} et serais ravi d'échanger avec vous ici. ${sign}`;
+    const txt = `${hello} je suis ${me}${what ? ` (${what}${where})` : where}. Je travaille avec des entreprises comme ${them}${prettyCity(to.city) ? ` à ${prettyCity(to.city)}` : ""} et serais ravi d'échanger avec vous ici. ${sign}`;
     return clip(txt, 300);
   }
   const fiche = from.slug ? `${from.siteUrl.replace(/\/$/, "")}/entreprises/${from.slug}` : null;
