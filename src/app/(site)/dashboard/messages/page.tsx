@@ -7,7 +7,8 @@ import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/ui/states";
 import { ButtonLink } from "@/components/ui/button";
-import { relativeTime } from "@/lib/format";
+import { lastSeen, relativeTime } from "@/lib/format";
+import { LastSeen } from "@/components/dashboard/last-seen";
 import { cn } from "@/lib/cn";
 
 export const metadata = { title: "Messages" };
@@ -25,6 +26,8 @@ export default async function MessagesPage() {
   const { data: unreadRows } = myIds.length
     ? await supabase.from("messages").select("conversation_id").is("read_at", null).not("sender_company_id", "in", `(${myIds.join(",")})`)
     : { data: [] };
+  const { data: seenRows } = convs?.length ? await supabase.rpc("conversations_last_seen", { p_conversation_ids: convs.map((c) => c.id) }) : { data: [] };
+  const seenBy = new Map((seenRows ?? []).map((r) => [r.conversation_id, r.last_seen_at]));
   const unreadBy = new Map<string, number>();
   for (const r of unreadRows ?? []) unreadBy.set(r.conversation_id, (unreadBy.get(r.conversation_id) ?? 0) + 1);
   const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
@@ -64,6 +67,7 @@ export default async function MessagesPage() {
                       <span className="shrink-0 text-xs text-slate-500">{relativeTime(c.last_message_at)}</span>
                     </div>
                     <p className="truncate text-xs text-slate-500">{c.subject}</p>
+                    <LastSeen seen={lastSeen(seenBy.get(c.id))} />
                     {last && <p className="mt-1 truncate text-sm text-slate-600">{last.body}</p>}
                   </div>
                   {unread > 0 && <span className="mt-1 rounded-full bg-teal px-2 text-xs font-bold text-navy">{unread}</span>}

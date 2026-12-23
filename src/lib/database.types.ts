@@ -2082,6 +2082,9 @@ isOneToOne: false
 "log_audit":
 { Args: { "p_action": string,"p_entity_id": string,"p_entity_type": string,"p_metadata"?: Json }; Returns: undefined
                            },
+"conversations_last_seen":
+{ Args: { "p_conversation_ids": string[] }; Returns: { "conversation_id": string; "last_seen_at": string }[]
+                           },
 "mark_conversation_read":
 { Args: { "p_conversation_id": string }; Returns: undefined
                            },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clip, daysUntil, deadlineLabel, formatBudget, formatBytes, initials, isUuid, slugify, splitList } from "@/lib/format";
+import { lastSeen, clip, daysUntil, deadlineLabel, formatBudget, formatBytes, initials, isUuid, slugify, splitList } from "@/lib/format";
 
 describe("format", () => {
   it("formate un budget selon les bornes disponibles", () => {
@@ -51,5 +51,22 @@ describe("format", () => {
     expect(initials("Jordan Démo")).toBe("JD");
     expect(formatBytes(2048)).toBe("2 Ko");
     expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 Mo");
+  });
+});
+
+describe("lastSeen : présence dans la messagerie", () => {
+  const now = new Date("2026-12-23T14:00:00Z"); // 15 h à Paris
+  it("en ligne sous 5 minutes, sinon jour et heure de Paris", () => {
+    expect(lastSeen("2026-12-23T13:57:00Z", now)).toEqual({ online: true, label: "En ligne" });
+    expect(lastSeen("2026-12-23T08:05:00Z", now)?.label).toBe("Dernière connexion aujourd'hui à 09 h 05");
+    expect(lastSeen("2026-12-22T17:30:00Z", now)?.label).toBe("Dernière connexion hier à 18 h 30");
+    expect(lastSeen("2026-12-18T07:15:00Z", now)?.label).toBe("Dernière connexion le 18 décembre 2026 à 08 h 15");
+  });
+  it("change de jour à l'heure de Paris, pas à l'heure universelle", () => {
+    expect(lastSeen("2026-12-22T23:30:00Z", now)?.label).toBe("Dernière connexion aujourd'hui à 00 h 30");
+  });
+  it("rien si la personne n'est jamais venue", () => {
+    expect(lastSeen(null, now)).toBeNull();
+    expect(lastSeen("invalide", now)).toBeNull();
   });
 });

@@ -6,7 +6,8 @@ import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MessageComposer } from "@/components/dashboard/message-composer";
 import { ReportButton } from "@/components/report-button";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, lastSeen } from "@/lib/format";
+import { LastSeen } from "@/components/dashboard/last-seen";
 import { cn } from "@/lib/cn";
 import { env } from "@/lib/env";
 import { RealtimeRefresh, ScrollToEnd } from "@/components/realtime";
@@ -25,9 +26,10 @@ export default async function ConversationPage(props: PageProps<"/dashboard/mess
     .maybeSingle();
   if (!conv) notFound();
   await supabase.rpc("mark_conversation_read", { p_conversation_id: id });
-  const [{ data: messages }, { data: mute }] = await Promise.all([
+  const [{ data: messages }, { data: mute }, { data: seen }] = await Promise.all([
     supabase.from("messages").select("*").eq("conversation_id", id).order("created_at"),
     supabase.from("conversation_email_mutes").select("conversation_id").eq("user_id", session.userId).eq("conversation_id", id).maybeSingle(),
+    supabase.rpc("conversations_last_seen", { p_conversation_ids: [id] }),
   ]);
   const myIds = session.memberships.map((m) => m.company.id);
   const iAmBuyer = myIds.includes(conv.buyer_company_id);
@@ -64,6 +66,7 @@ export default async function ConversationPage(props: PageProps<"/dashboard/mess
             </Link>
           )}
         </h1>
+        <LastSeen seen={lastSeen(seen?.[0]?.last_seen_at)} />
         {conv.opportunity_id && (
           <p className="truncate text-sm text-slate-500">
             À propos de :{" "}
