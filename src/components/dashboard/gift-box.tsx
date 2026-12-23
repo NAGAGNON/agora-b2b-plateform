@@ -94,7 +94,7 @@ export function GiftBox(p: Props) {
             <div className="mt-5 flex items-center gap-4 rounded-2xl bg-white/10 p-4 ring-1 ring-white/20">
               <span className="flex h-16 shrink-0 items-center justify-center rounded-2xl bg-white px-3 font-heading text-2xl font-extrabold whitespace-nowrap text-teal-800">−50 %</span>
               <p className="text-base leading-snug text-white">
-                Pour continuer un mois de plus : <strong className="text-white">{p.price.reduced} HT</strong> au lieu de {p.price.full}.
+                Pour continuer un mois de plus : <strong className="whitespace-nowrap text-white">{p.price.reduced} HT</strong> au lieu de <span className="whitespace-nowrap">{p.price.full}</span>.
                 <span className="block text-sm text-white/80">À utiliser entre le 15 janvier et le 15 février. Rien à payer ni à décider aujourd&apos;hui.</span>
               </p>
             </div>
