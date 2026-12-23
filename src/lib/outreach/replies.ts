@@ -5,13 +5,15 @@ import { reportRecipients } from "@/lib/daily-report-email";
 import { sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/seo";
 import { renderEmail } from "@/lib/email/templates";
+import { isFreeMail } from "@/lib/outreach/enrich";
+import { verifyRecipientToken } from "@/lib/outreach/token";
 
 type Db = ReturnType<typeof createAdminClient>;
 type Received = { id: string; from: string; subject: string | null; created_at: string };
 
 const CURSOR_KEY = "private.outreach_replies_cursor";
 /** Réponses automatiques (absence, accusé de réception) : comptées à part, elles n'arrêtent pas la séquence (comme lemlist). */
-const AUTO = /(r[ée]ponse automatique|automatic reply|auto[- ]?reply|autoreply|out of office|absen(t|ce)|accus[ée] de r[ée]ception|abwesenheit|undeliverable|non remis|delivery status|mail delivery)/i;
+const AUTO = /(r[ée]ponse automatique|automatic reply|auto[- ]?reply|autoreply|out of office|absen(t|ce)|accus[ée] de r[ée]ception|abwesenheit|undeliverable|non remis|delivery status|mail delivery|bien re[çc]u votre (?:message|demande|courriel|e-?mail|mail)|r[ée]ception de votre (?:message|demande|courriel|e-?mail|mail))/i;
 
 export const isAutoReply = (subject: string | null | undefined) => AUTO.test(subject ?? "");
 /**
@@ -21,12 +23,14 @@ export const isAutoReply = (subject: string | null | undefined) => AUTO.test(sub
 const ABSENCE = /\b(?:(?:je suis|nous sommes|je serai|nous serons|actuellement|sera|seront|est|sont)\s+(?:actuellement\s+|exceptionnellement\s+)?(?:absente?s?|en (?:cong[ée]s?|vacances)|ferm[ée]e?s?)\b|(?:bureaux?|agence|entreprise|soci[ée]t[ée]|cabinet|atelier)[^.!?\n]{0,40}\bferm[ée]e?s?\b)/i;
 const ABSENCE_PERIOD = /(jusqu['’]?au|\bdu\s+(?:\w+\s+)?\d{1,2}|à partir du|mon retour|notre retour|de retour|r[ée]ouvr|reprendr|prendr(?:ai|ons) connaissance|traiter|dans les meilleurs d[ée]lais)/i;
 const WANTS_CONTACT = /(rappelez-(?:moi|nous)|recontactez-(?:moi|nous)|(?:je suis|nous sommes) (?:tr[èe]s )?int[ée]ress|ça m['’]int[ée]resse|cela (?:m|nous )['’]?int[ée]resse|\?)/i;
+/** Accusé de réception d'un standard : « Nous avons bien reçu votre courriel et mettons tout en œuvre pour vous répondre ». */
+const RECEIPT = /nous avons bien re.{1,2}u votre (?:message|demande|courriel|e-?mail|mail)[^.]{0,220}(?:r[ée]pon|trait|d[ée]lai|recontact|revien)/i;
 export function isAutoReplyMessage(text: string, headers?: Record<string, unknown> | null): boolean {
   const auto = Object.entries(headers ?? {}).find(([k]) => k.toLowerCase() === "auto-submitted")?.[1];
   if (typeof auto === "string" && auto.trim() && !/^no\b/i.test(auto.trim())) return true;
   // « ? » isolé d'un emoji mal décodé (« ???? ») : retiré avant de chercher une vraie question
   const t = text.replace(/\?{2,}/g, " ");
-  return ABSENCE.test(t) && ABSENCE_PERIOD.test(t) && !WANTS_CONTACT.test(t);
+  return ((ABSENCE.test(t) && ABSENCE_PERIOD.test(t)) || RECEIPT.test(t)) && !WANTS_CONTACT.test(t);
 }
 /**
  * Filtres anti-spam « challenge-réponse » (Buzzee, Oryanoo, Mailinblack…) : un robot demande de valider l'expéditeur.
@@ -36,10 +40,10 @@ export function isAutoReplyMessage(text: string, headers?: Record<string, unknow
 const CHALLENGE = /(prot[ée]g[ée]e? (des spams|par)|anti-?spam|valider votre identit[ée]|d[ée]bloquer (votre|mon) (e-?)?mail|authentifi(cation|er) de votre (e-?)?mail|saisir le code|captcha|mail-?buzzee|oryanoo|mailinblack|vade ?secure|verify (your|that you)|confirm you are human)/i;
 export const isSpamChallenge = (text: string) => CHALLENGE.test(text);
 /** Refus ou demande de ne plus être contacté : on n'envoie pas le lien, on retire l'adresse des envois. */
-const NEGATIVE = /(pas int[ée]ress|non,? merci|ne (plus |pas )?(me |nous )?(re)?contacte|d[ée]sinscri|retirez|supprimez|unsubscribe|aucun besoin|pas (de )?besoin|pas concern|^\s*(non|stop)\b)/i;
+const NEGATIVE = /(pas int[ée]ress|non,? merci|ne (plus |pas )?(me |nous )?(re)?contacte|d[ée]sinscri|retirez|supprimez|unsubscribe|aucun besoin|pas (de |ce type de |ce genre de |d['’]autres? )?besoins?|(?:ne|n['’]) ?(?:souhait\w+|recherch\w+|cherch\w+) pas|pas concern|^\s*(non|stop)\b)/i;
 export const isNegativeReply = (text: string) => NEGATIVE.test(text);
 /** Intérêt explicite (et pas une question) : seul cas où l'on envoie automatiquement la page de mise en relation. */
-const POSITIVE = /(\boui\b|int[ée]ress[ée]e?s?\b|volontiers|avec plaisir|d'accord|\bok\b|pourquoi pas|appelez|rappelez|contactez|t[ée]l[ée]phonez|disponibles?\b|rendez-vous|\brdv\b|envoyez|un devis|faites-moi|faites nous|je veux bien|on veut bien|ça m'int[ée]resse|cela m'int[ée]resse)/i;
+const POSITIVE = /(\boui\b|int[ée]ress[ée]e?s?\b|volontiers|avec plaisir|d'accord|\bok\b|pourquoi pas|appelez|rappelez|contactez|t[ée]l[ée]phonez|disponibles?\b|rendez-vous|\brdv\b|envoyez|un devis|faites-moi|faites nous|je veux bien|on veut bien|prendre contact avec|vous pouvez (?:me |nous )?(?:contacter|appeler|joindre)|ça m'int[ée]resse|cela m'int[ée]resse)/i;
 const QUESTION = /(\?|^\s*(quel|quelle|quels|quelles|combien|comment|pourquoi|o[uù]|qui|est-ce|pouvez-vous|pourriez-vous|avez-vous|[êe]tes-vous|faites-vous)\b)/im;
 export type ReplyKind = "POSITIVE" | "QUESTION" | "NEGATIVE";
 /**
@@ -51,6 +55,11 @@ export function classifyReply(text: string): ReplyKind {
   if (NEGATIVE.test(text)) return "NEGATIVE";
   if (POSITIVE.test(text) && !QUESTION.test(text)) return "POSITIVE";
   return "QUESTION";
+}
+/** Numéro donné pour être appelé (« vous pouvez joindre M. Martin au 06 … »), pas celui de la signature. */
+export function offeredPhone(text: string): string | null {
+  const m = /(?:appel\w*|rappel\w*|joign\w*|joindre|contact\w*|t[ée]l[ée]phon\w*|num[ée]ro)\b[^.!?\n]{0,70}?((?:\+33 ?|0)[1-9](?:[ .-]?\d{2}){4})\b/i.exec(text);
+  return m ? m[1].replace(/^\+33 ?/, "0").replace(/\D/g, "").replace(/(\d{2})(?=\d)/g, "$1 ") : null;
 }
 /** Garde la réponse elle-même (sans le message cité en dessous). */
 const ENTITIES: Record<string, string> = { nbsp: " ", lt: "<", gt: ">", amp: "&", quot: '"', apos: "'", "#39": "'" };
@@ -68,8 +77,8 @@ export const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] ?? 
 
 /**
  * Méthode lemlist : une entreprise qui répond à un e-mail de campagne ne reçoit plus de relance.
- * Les réponses arrivent dans la boîte de réception de LinkProB2B (adresse de réponse des campagnes, en plus
- * du client) ; on les relie au destinataire par son adresse e-mail, on arrête sa séquence et on compte la réponse.
+ * Les réponses arrivent dans la boîte de réception de LinkProB2B (adresse de réponse des campagnes) ;
+ * on les relie au destinataire, on arrête sa séquence et on compte la réponse.
  */
 export async function detectReplies(db: Db): Promise<{ replies: number; auto: number }> {
   const key = process.env.RESEND_RECEIVING_KEY || process.env.RESEND_API_KEY; // clé « accès complet » requise pour lire la boîte de réception
@@ -88,15 +97,9 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
   for (const m of fresh) {
     const email = senderAddress(m.from);
     if (!email.includes("@")) continue;
-    const { data: rows } = await db
-      .from("outreach_recipients")
-      .select("id, campaign_id, prospect_id, status, replied_at, sequence_step")
-      .eq("email", email)
-      .not("sent_at", "is", null)
-      .order("sent_at", { ascending: false })
-      .limit(1);
-    const r = rows?.[0];
-    if (!r) continue;
+    const found = await findRecipient(db, key, m.id, email);
+    if (!found) continue;
+    const { r } = found;
     if (isAutoReply(m.subject)) {
       await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "AUTO_REPLY", meta: { subject: (m.subject ?? "").slice(0, 120) } });
       await holdFollowUp(db, r.id);
@@ -105,7 +108,7 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     }
     if (r.replied_at) continue;
     const now = new Date().toISOString();
-    const { text: body, headers } = await fetchReply(key, m.id);
+    const { text: body, headers } = found.reply ?? (await fetchReply(key, m.id));
     if (isAutoReplyMessage(replyExcerpt(body), headers)) {
       await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "AUTO_REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), body: true } });
       await holdFollowUp(db, r.id);
@@ -120,6 +123,8 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     const excerpt = replyExcerpt(body);
     const kind = classifyReply(excerpt);
     const negative = kind === "NEGATIVE";
+    // Un numéro donné : le client appelle, on n'envoie pas en plus la page de mise en relation (gênant pour elle)
+    const phone = kind === "POSITIVE" ? offeredPhone(excerpt) : null;
     // Toute réponse arrête les relances. Intérêt explicite : on lui envoie la page de l'entreprise (étape 4,
     // mise en relation en un clic). Question ou réponse ambiguë : rien d'automatique, le client lui répond.
     // Refus : plus aucun e-mail, adresse retirée des envois.
@@ -128,7 +133,7 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
       .from("outreach_recipients")
       .update({
         replied_at: m.created_at,
-        ...(kind === "POSITIVE"
+        ...(kind === "POSITIVE" && !phone
           ? { status: "PENDING", sequence_step: 4, priority: 2, attempts: 0 }
           : pendingFollowUp
             ? { status: "SENT", sequence_step: Math.max(1, (r.sequence_step ?? 2) - 1) }
@@ -136,17 +141,49 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
         updated_at: now,
       })
       .eq("id", r.id);
-    if (negative) await db.from("outreach_suppressions").upsert({ kind: "EMAIL", value: email, reason: "UNSUBSCRIBE", note: "A répondu non à une campagne" }, { onConflict: "kind,value", ignoreDuplicates: true });
+    if (negative)
+      await db.from("outreach_suppressions").upsert(
+        [...new Set([email, (r.email ?? email).toLowerCase()])].map((value) => ({ kind: "EMAIL" as const, value, reason: "UNSUBSCRIBE" as const, note: "A répondu non à une campagne" })),
+        { onConflict: "kind,value", ignoreDuplicates: true },
+      );
     await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), negative, kind } });
-    await notifyClient(db, r.campaign_id, r.prospect_id, excerpt, kind).catch((e) => logServerError("outreach reply notify", e));
-    await notifyFounder(db, r.campaign_id, r.prospect_id, excerpt, kind, m.id).catch((e) => logServerError("outreach reply founder", e));
+    await notifyClient(db, r.campaign_id, r.prospect_id, excerpt, kind, phone).catch((e) => logServerError("outreach reply notify", e));
+    await notifyFounder(db, r.campaign_id, r.prospect_id, excerpt, kind, m.id, phone).catch((e) => logServerError("outreach reply founder", e));
     replies++;
   }
   if (fresh.length) await db.from("platform_settings").upsert({ key: CURSOR_KEY, value: { last: fresh[fresh.length - 1].created_at }, description: "Dernière réponse de prospect traitée" });
   return { replies, auto };
 }
 
-async function fetchReply(key: string, id: string): Promise<{ text: string; headers: Record<string, unknown> | null }> {
+type Reply = { text: string; headers: Record<string, unknown> | null };
+const RECIPIENT = "id, email, campaign_id, prospect_id, status, replied_at, sequence_step";
+
+/**
+ * Entreprise qui répond : par son adresse, sinon (réponse d'un collègue ou d'une autre adresse) par le lien personnel
+ * du message cité, sinon par le domaine de l'entreprise s'il ne désigne qu'un seul destinataire récent.
+ */
+async function findRecipient(db: Db, key: string, messageId: string, email: string) {
+  const { data: exact } = await db.from("outreach_recipients").select(RECIPIENT).eq("email", email).not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
+  if (exact?.[0]) return { r: exact[0], reply: null as Reply | null };
+  const domain = email.split("@")[1] ?? "";
+  if (!domain || domain.endsWith("linkprob2b.com")) return null;
+  const reply = await fetchReply(key, messageId);
+  const id = verifyRecipientToken(/desinscription\/([\w.-]+)/.exec(reply.text)?.[1]);
+  if (id) {
+    const { data } = await db.from("outreach_recipients").select(RECIPIENT).eq("id", id).maybeSingle();
+    if (data) return { r: data, reply };
+  }
+  if (isFreeMail(domain)) return null;
+  const { data: same } = await db
+    .from("outreach_recipients")
+    .select(RECIPIENT)
+    .ilike("email", `%@${domain.replace(/[%_]/g, "")}`)
+    .gte("sent_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
+    .limit(2);
+  return same?.length === 1 ? { r: same[0], reply } : null;
+}
+
+async function fetchReply(key: string, id: string): Promise<Reply> {
   try {
     const res = await fetch(`https://api.resend.com/emails/receiving/${id}`, { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" });
     if (!res.ok) return { text: "", headers: null };
@@ -157,7 +194,6 @@ async function fetchReply(key: string, id: string): Promise<{ text: string; head
   }
 }
 
-/** Le client est prévenu dans son espace (la réponse lui arrive aussi directement par e-mail). */
 /** Réponse automatique (absence) : la relance prévue est suspendue, elle repartira après le délai d'indisponibilité. */
 async function holdFollowUp(db: Db, recipientId: string) {
   const { data: r } = await db.from("outreach_recipients").select("status, sequence_step").eq("id", recipientId).maybeSingle();
@@ -166,7 +202,7 @@ async function holdFollowUp(db: Db, recipientId: string) {
 }
 
 /** Le fondateur reçoit un e-mail à chaque vraie réponse d'une entreprise (les réponses automatiques n'en déclenchent pas). */
-async function notifyFounder(db: Db, campaignId: string, prospectId: string, excerpt: string, kind: ReplyKind, receivedId: string) {
+async function notifyFounder(db: Db, campaignId: string, prospectId: string, excerpt: string, kind: ReplyKind, receivedId: string, phone: string | null) {
   const { data: camp } = await db.from("outreach_campaigns").select("boost_id").eq("id", campaignId).maybeSingle();
   const [{ data: prospect }, boost] = await Promise.all([
     db.from("outreach_prospects").select("name, email, city").eq("id", prospectId).maybeSingle(),
@@ -176,7 +212,9 @@ async function notifyFounder(db: Db, campaignId: string, prospectId: string, exc
   const who = prospect?.name ?? prospect?.email ?? "Une entreprise";
   const label = kind === "POSITIVE" ? "intéressée" : kind === "NEGATIVE" ? "refus" : "question ou réponse à lire";
   const action =
-    kind === "POSITIVE"
+    phone
+      ? `Elle donne un numéro à appeler : ${phone}. Nous l'avons transmis au client.`
+      : kind === "POSITIVE"
       ? "Nous lui avons envoyé automatiquement la page du client pour être mis en relation."
       : kind === "NEGATIVE"
         ? "Plus aucun e-mail ne lui sera envoyé."
@@ -197,10 +235,9 @@ async function notifyFounder(db: Db, campaignId: string, prospectId: string, exc
   }
 }
 
-async function notifyClient(db: Db, campaignId: string, prospectId: string, excerpt: string, kind: ReplyKind) {
+async function notifyClient(db: Db, campaignId: string, prospectId: string, excerpt: string, kind: ReplyKind, phone: string | null) {
   // Refus : rien à faire pour le client, on ne le dérange pas (l'adresse est déjà retirée des envois)
   if (kind === "NEGATIVE") return;
-  const negative = false;
   const { data: camp } = await db.from("outreach_campaigns").select("boost_id").eq("id", campaignId).maybeSingle();
   if (!camp?.boost_id) return;
   const [{ data: boost }, { data: prospect }] = await Promise.all([
@@ -218,7 +255,7 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
     user_id: m.user_id,
     type: "campaign_reply",
     title: first ? `Première réponse à votre campagne : ${who}` : `${who} a répondu à votre campagne`,
-    body: [excerpt ? `« ${excerpt.slice(0, 200)} »` : null, !negative && prospect?.email ? `Contact : ${prospect.email}.` : null, kind === "POSITIVE" ? "Nous lui avons envoyé votre page pour être mis en relation." : kind === "QUESTION" ? "Répondez-lui directement à son adresse." : null].filter(Boolean).join(" "),
+    body: [excerpt ? `« ${excerpt.slice(0, 200)} »` : null, prospect?.email ? `Contact : ${prospect.email}.` : null, phone ? `À appeler au ${phone}.` : kind === "POSITIVE" ? "Nous lui avons envoyé votre page pour être mis en relation." : kind === "QUESTION" ? "Répondez-lui directement à son adresse." : null].filter(Boolean).join(" "),
     link: `/dashboard/visibilite/${boost.id}`,
   }));
   if (rows.length) await db.from("notifications").insert(rows);
@@ -226,11 +263,13 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
   const { data: users } = await db.from("users").select("id, email").in("id", (members ?? []).map((m) => m.user_id));
   const subject = first
     ? `Première réponse grâce à votre campagne LinkProB2B : ${who}`
-    : kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : `${who} est intéressé(e) par votre entreprise`;
+    : kind === "QUESTION" ? `${who} vous pose une question (votre campagne LinkProB2B)` : phone ? `${who} attend votre appel` : `${who} souhaite échanger avec vous`;
   const intro =
     kind === "QUESTION"
       ? `${who} a répondu à votre campagne avec une question. Répondez-lui directement : c'est vous qui connaissez vos tarifs et vos conditions.`
-      : `${who} a répondu à votre campagne et se montre intéressé(e). Nous lui avons envoyé votre page pour la mise en relation. Le plus efficace : l'appeler ou lui écrire aujourd'hui.`;
+      : phone
+        ? `${who} a répondu à votre campagne et vous donne un numéro à appeler : ${phone}. Le plus efficace : appeler aujourd'hui.`
+        : `${who} a répondu à votre campagne et souhaite en savoir plus. Nous lui avons envoyé votre page pour la mise en relation. Le plus efficace : l'appeler ou lui écrire aujourd'hui.`;
   const paragraphs = [
     first ? "Bonne nouvelle : votre campagne de visibilité LinkProB2B vient d'obtenir sa première réponse." : "",
     intro,
@@ -240,9 +279,9 @@ async function notifyClient(db: Db, campaignId: string, prospectId: string, exce
   const link = `${siteUrl()}/dashboard/visibilite/${boost.id}`;
   const mail = renderEmail({
     kicker: "Votre campagne de visibilité",
-    title: first ? "Première réponse à votre campagne" : kind === "QUESTION" ? `${who} vous pose une question` : `${who} est intéressé(e)`,
+    title: first ? "Première réponse à votre campagne" : kind === "QUESTION" ? `${who} vous pose une question` : phone ? `${who} attend votre appel` : `${who} souhaite échanger avec vous`,
     paragraphs,
-    cta: prospect?.email ? { label: "Lui répondre", url: `mailto:${prospect.email}` } : { label: "Voir ma campagne", url: link },
+    cta: phone ? { label: `Appeler le ${phone}`, url: `tel:${phone.replace(/ /g, "")}` } : prospect?.email ? { label: "Lui répondre", url: `mailto:${prospect.email}` } : { label: "Voir ma campagne", url: link },
     footer: `Votre campagne : ${link}`,
   });
   for (const u of users ?? []) {

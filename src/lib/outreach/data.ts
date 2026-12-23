@@ -284,6 +284,21 @@ export type PresentedCompany = {
 /** « CHATEAUBOURG » → « Chateaubourg », « SAINT-MALO » → « Saint-Malo » */
 const cityCase = (c: string) => (c === c.toUpperCase() ? c.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, l: string) => a + l.toUpperCase()) : c);
 
+/**
+ * Métier annoncé dans l'objet : celui que l'entreprise cite au début de son annonce ou de sa phrase de présentation.
+ * Plusieurs métiers déclarés et aucun cité : pas de métier dans l'objet, plutôt qu'un métier qui ne correspond pas au texte.
+ */
+export function subjectActivity(activities: string[], texts: (string | null | undefined)[]): string | null {
+  const precise = activities.filter((a) => !/^services aux entreprises$/i.test(a));
+  if (precise.length <= 1) return precise[0] ?? activities[0] ?? null;
+  const plain = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const start = plain(texts.find((t) => t?.trim()) ?? "").slice(0, 60);
+  const cited = precise
+    .map((a) => ({ a, at: Math.min(Infinity, ...plain(a).split(/[^a-z]+/).filter((w) => w.length >= 5).map((w) => start.indexOf(w.slice(0, Math.max(5, w.length - 2)))).filter((i) => i >= 0)) }))
+    .sort((x, y) => x.at - y.at)[0];
+  return cited.at === Infinity ? null : cited.a;
+}
+
 /** E-mail de présentation d'une entreprise inscrite (offre « Visibilité » en cours). */
 function buildPresentationEmail(b: RecipientBundle) {
   const urls = outreachUrls(b.recipient.id);
@@ -298,14 +313,14 @@ function buildPresentationEmail(b: RecipientBundle) {
   const generic = /^services aux entreprises$/i;
   p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
   // Objet court (3 à 5 mots) et concret : le métier et la ville de l'entreprise présentée
-  const what = p.activities[0] ?? null;
+  const what = subjectActivity(p.activities, [p.headline, p.tagline]);
   // Test de deux versions d'objet (méthode lemlist) : A = métier et ville, B = « Destinataire x Entreprise »
   const shortSubject =
     b.recipient.variant === 2
       ? `${prettyName(b.prospect.name).slice(0, 40)} x ${prettyName(p.name)}`
       : what
         ? `${what}${p.city ? ` à ${p.city}` : ""}`
-        : `${prettyName(p.name)}, à découvrir`;
+        : `${prettyName(b.prospect.name).slice(0, 40)} x ${prettyName(p.name)}`;
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
     recipient: { activity: b.prospect.naf_label ?? null, city: b.prospect.city ? cityCase(b.prospect.city) : null, icebreaker: b.prospect.icebreaker, publicAwards: b.prospect.public_awards_count },
@@ -382,8 +397,8 @@ export function presentationPreview(introTemplate: string, prospect: { name: str
   }
   const generic = /^services aux entreprises$/i;
   p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
-  const what = p.activities[0] ?? null;
-  const subject = (what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${prettyName(p.name)}, à découvrir`).slice(0, 70);
+  const what = subjectActivity(p.activities, [p.headline, p.tagline]);
+  const subject = (what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${prettyName(prospect.name).slice(0, 40)} x ${prettyName(p.name)}`).slice(0, 70);
   return ([1, 2, 3] as const).map((step) => {
     const mail = renderCompanyPresentationEmail({
       companyName: prospect.name,

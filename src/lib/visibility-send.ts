@@ -91,7 +91,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
           city: co!.city,
           tagline: prof?.tagline ?? null,
           description: prof?.description ?? null,
-          activities: (prof?.sectors ?? []).map((s) => label.get(s) ?? s).slice(0, 3),
+          activities: (prof?.sectors ?? []).map((s) => label.get(s) ?? s).slice(0, 6),
           sectorSlug: mainSector(prof?.sectors),
           person: senderPerson(b.ad_signer, co!.name) ?? senderPerson(requester?.full_name, co!.name),
           proof: b.ad_status !== "REJECTED" ? b.ad_proof : null,
