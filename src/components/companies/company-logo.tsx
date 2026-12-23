@@ -1,6 +1,5 @@
-import Image from "next/image";
 import { Briefcase, Building2, Cpu, Factory, HardHat, Leaf, Truck, type LucideIcon } from "lucide-react";
-import { logoUrl } from "@/lib/storage-urls";
+import { lightLogoUrl } from "@/lib/storage-urls";
 import { SECTOR_FAMILIES } from "@/lib/sector-families";
 
 /** Palettes de l'emblème (deux halos + reflet), choisies de façon stable d'après le nom. */
@@ -35,10 +34,11 @@ function hash(name: string) {
  * serveur et navigateur.
  */
 export function CompanyLogo({ name, path, size = 56, sector }: { name: string; path: string | null; size?: number; sector?: string | null }) {
-  const url = logoUrl(path);
+  const url = lightLogoUrl(path);
   if (url)
     return (
-      <Image src={url} alt={`Logo ${name}`} width={size} height={size} className="shrink-0 rounded-xl border border-slate-200 bg-white object-contain" style={{ width: size, height: size }} unoptimized />
+      // eslint-disable-next-line @next/next/no-img-element -- logo déjà allégé par /api/logos
+      <img src={url} alt={`Logo ${name}`} width={size} height={size} loading="lazy" decoding="async" className="shrink-0 rounded-xl border border-slate-200 bg-white object-contain" style={{ width: size, height: size }} />
     );
   const h = hash(name);
   const [m1, m2, m3] = PALETTES[h % PALETTES.length];

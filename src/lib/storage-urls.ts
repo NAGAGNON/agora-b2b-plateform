@@ -6,6 +6,12 @@ export function logoUrl(path: string | null | undefined): string | null {
   return `/api/logos/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+/** Logo allégé pour les pages (256 px, logos blancs posés sur fond bleu nuit). Les e-mails gardent `logoUrl`. */
+export function lightLogoUrl(path: string | null | undefined): string | null {
+  const url = logoUrl(path);
+  return url && !path!.startsWith("brand:") ? `${url}?s=256` : url;
+}
+
 /** Photo de profil d'un inscrit (bucket public), servie via /api/photos. */
 export function avatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -13,7 +19,7 @@ export function avatarUrl(path: string | null | undefined): string | null {
 }
 
 /** Photo de prestation d'une entreprise (bucket public), servie via /api/photos. */
-export function companyPhotoUrl(path: string | null | undefined): string | null {
+export function companyPhotoUrl(path: string | null | undefined, width?: 640 | 1280): string | null {
   if (!path) return null;
-  return `/api/photos/entreprise/${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `/api/photos/entreprise/${path.split("/").map(encodeURIComponent).join("/")}${width ? `?w=${width}` : ""}`;
 }

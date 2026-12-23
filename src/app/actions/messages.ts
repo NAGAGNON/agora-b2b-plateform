@@ -81,6 +81,36 @@ export async function contactCompany(_prev: ActionResult | null, fd: FormData): 
 }
 
 
+/**
+ * « Être mis en relation » : un clic envoie une demande déjà rédigée, au nom de l'entreprise du membre, dans la
+ * messagerie. Une conversation déjà ouverte avec cette entreprise n'est jamais relancée par ce bouton.
+ */
+export async function askIntroduction(targetCompanyId: string): Promise<ActionResult> {
+  if (!z.uuid().safeParse(targetCompanyId).success) return { ok: false, error: "Entreprise introuvable." };
+  const session = await getSession();
+  if (!session) return { ok: false, error: "Connectez-vous pour contacter cette entreprise." };
+  const mine = session.activeCompany?.company;
+  if (!mine) return { ok: false, error: "Créez d'abord le profil de votre entreprise pour contacter les autres entreprises." };
+  const supabase = await createClient();
+  const { data: open } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("direct", true)
+    .or(`and(buyer_company_id.eq.${mine.id},supplier_company_id.eq.${targetCompanyId}),and(buyer_company_id.eq.${targetCompanyId},supplier_company_id.eq.${mine.id})`)
+    .maybeSingle();
+  if (!open) {
+    const { error } = await supabase.rpc("contact_company", {
+      p_target_company_id: targetCompanyId,
+      p_company_id: mine.id,
+      p_body: `Bonjour,\n\nVotre entreprise nous intéresse et nous aimerions être mis en relation avec vous. Pouvez-vous nous dire quand vous êtes disponible pour échanger ?\n\n${mine.name}`,
+    });
+    if (error) return actionError(error);
+    flushEmailsAfterResponse();
+    revalidatePath("/dashboard/messages");
+  }
+  return { ok: true, message: "Votre demande est envoyée. La réponse arrivera dans votre messagerie." };
+}
+
 /** Couper (ou rétablir) les e-mails d'une conversation pour soi ; la notification sur le site reste. */
 export async function setConversationEmails(conversationId: string, muted: boolean): Promise<ActionResult> {
   if (!z.uuid().safeParse(conversationId).success) return { ok: false, error: "Conversation introuvable." };

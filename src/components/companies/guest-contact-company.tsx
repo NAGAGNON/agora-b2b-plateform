@@ -36,7 +36,7 @@ export function GuestContactCompany({ companyId, companyName, autoOpen }: { comp
         type="button"
         onClick={() => setOpen(true)}
         data-testid="guest-contact-company"
-        className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 text-sm font-bold text-white shadow-sm transition hover:bg-navy-900"
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-bold text-navy shadow-lg transition hover:brightness-105"
       >
         <MessageSquareText className="size-4" aria-hidden /> Envoyer un message
       </button>
