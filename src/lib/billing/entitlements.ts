@@ -22,6 +22,19 @@ export const freeLaunch = cache(async (): Promise<boolean> => {
   return error ? true : data !== false;
 });
 
+/**
+ * Fin des campagnes offertes : la veille du lancement payant (réglage « billing.launch_date »). Nombre de jours
+ * restants et date écrite, ou null hors de la phase gratuite.
+ */
+export async function freeCampaignWindow(): Promise<{ days: number; until: string } | null> {
+  if (!(await freeLaunch())) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("free_until");
+  const ms = data ? new Date(data).getTime() - Date.now() : 0;
+  if (!data || ms <= 0) return null;
+  return { days: Math.max(1, Math.ceil(ms / 86_400_000)), until: new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }).format(new Date(data)) };
+}
+
 /** Accès complet aux fonctionnalités : offre payante, ou phase de lancement gratuite. */
 export async function hasFullAccess(companyId: string): Promise<boolean> {
   const [plan, launch] = await Promise.all([companyPlan(companyId), freeLaunch()]);

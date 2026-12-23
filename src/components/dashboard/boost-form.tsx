@@ -89,6 +89,7 @@ function Step({ n, icon: Icon, title, hint, children, delay = 0, show = true }: 
 export function BoostForm({
   targets,
   freeLaunch,
+  freeWindow = null,
   defaultTarget,
   initialAudience,
   includedLeft,
@@ -104,6 +105,8 @@ export function BoostForm({
 }: {
   targets: Target[];
   freeLaunch: boolean;
+  /** Phase gratuite : jours restants et date de fin des campagnes offertes */
+  freeWindow?: { days: number; until: string } | null;
   defaultTarget?: string;
   initialAudience: Audience;
   includedLeft: number;
@@ -162,11 +165,13 @@ export function BoostForm({
   const filtered = sectors.length + regions.length + departments.length + sizes.length + kinds.length > 0;
   const shown = filtered ? audience : initialAudience;
   const reach = shown.members + shown.prospects;
-  const total = totalPresentations(daily, duration);
+  // Campagne offerte : elle s'arrête au plus tard à la fin de la phase gratuite, on n'annonce que ces jours-là
+  const real = (d: number) => (freeWindow ? Math.min(d, freeWindow.days) : d) as Duration;
+  const total = totalPresentations(daily, real(duration));
   const { price, covered } = boostPriceWithIncluded(daily, featured, duration, includedLeft);
   const fullPrice = boostPriceWithIncluded(daily, featured, duration, 0).price;
   const formula = FORMULAS.find((f) => f.daily === daily && f.duration === duration && f.featured === featured)?.key ?? null;
-  const estimate = campaignEstimate(Math.min(contactedCompanies(daily, duration), need ? Infinity : reach || Infinity), rates);
+  const estimate = campaignEstimate(Math.min(contactedCompanies(daily, real(duration)), need ? Infinity : reach || Infinity), rates);
   const issues = need ? [] : adIssues({ title: adTitle, points: adPoints.filter(Boolean), text: adText });
 
   // Audience réelle recalculée à chaque changement de ciblage
@@ -366,7 +371,7 @@ export function BoostForm({
                   {f.recommended && <span className="absolute -top-2 right-2 rounded-full bg-navy px-2 py-0.5 text-[10px] font-bold text-white shadow">Conseillée</span>}
                   <span className="block font-heading text-lg font-extrabold">{f.label}</span>
                   <span className={cn("block text-xs", on ? "text-teal-50" : "text-slate-500")}>
-                    {nf(f.daily * f.duration)} entreprises en {f.duration} jours{f.featured ? ` + ${f.featured} j « À la une »` : ""}
+                    {nf(f.daily * real(f.duration))} entreprises en {real(f.duration)} jours{f.featured ? ` + ${f.featured} j « À la une »` : ""}
                   </span>
                   <span className={cn("mt-1 block text-xs font-bold", on ? "text-white" : "text-teal-700")}>
                     {freeLaunch ? "Gratuit pour le moment" : `${formatEuros(boostPriceWithIncluded(f.daily, f.featured, f.duration, 0).price)} HT`}
@@ -602,7 +607,7 @@ export function BoostForm({
                     <strong key={total} className="price-pop text-white">
                       {nf(total)} entreprises
                     </strong>{" "}
-                    en {duration} jours
+                    en {real(duration)} jours
                     {!need && reach > 0 && <span className="block text-xs text-slate-400">parmi {nf(reach)} qui correspondent à votre ciblage</span>}
                   </span>
                 </li>
@@ -656,7 +661,7 @@ export function BoostForm({
               {freeLaunch ? (
                 <>
                   <p className="font-heading text-4xl font-extrabold">Offert</p>
-                  <p className="text-xs text-slate-400">pendant la phase de lancement</p>
+                  <p className="text-xs text-slate-400">{freeWindow ? `jusqu'au ${freeWindow.until}` : "pendant la phase de lancement"}</p>
                 </>
               ) : (
                 <>
