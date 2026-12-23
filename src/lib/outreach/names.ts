@@ -52,7 +52,8 @@ export function prettyName(raw: string | null | undefined): string {
 
 /** Ville lisible : « SAINT-ETIENNE » → « Saint-Etienne » (les accents absents du registre ne sont pas devinés). */
 export function prettyCity(raw: string | null | undefined): string {
-  const c = (raw ?? "").replace(/\s+/g, " ").trim();
+  // Code postal saisi avec la ville, ou à sa place (« 26000 Valence », « 93420 ») : jamais écrit comme une ville
+  const c = (raw ?? "").replace(/\(?\b\d{5}\b\)?/g, " ").replace(/\s+/g, " ").replace(/^[\s,-]+|[\s,-]+$/g, "");
   if (!c || !isUpper(c)) return c;
   return c
     .toLowerCase()

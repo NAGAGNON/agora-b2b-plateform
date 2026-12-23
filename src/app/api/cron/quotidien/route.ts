@@ -5,6 +5,7 @@ import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
 import { queueBoostPresentations } from "@/lib/visibility-send";
 import { announceFollowUps, sendVisibilityRecaps } from "@/lib/visibility-report";
+import { remindCampaignReturns } from "@/lib/campaign-returns";
 import { cronPausedResponse } from "@/lib/cron-usage";
 import { NextResponse } from "next/server";
 import { startCronMeter } from "@/lib/cron-usage";
@@ -147,6 +148,8 @@ async function run(req: Request) {
   // Bilan des campagnes par e-mail chaque soir du lundi au vendredi (choix du fondateur le 04/12)
   if (new URL(req.url).searchParams.get("passe") === "soir") await step("visibilite-bilan", async () => sendVisibilityRecaps());
   await step("visibilite-relance-annonce", async () => announceFollowUps());
+  // Retour de campagne resté sans suite : rappel au client (deux au plus, en journée, hors jours de fête)
+  await step("visibilite-retours", async () => remindCampaignReturns(createAdminClient()));
   // Nouveaux inscrits vraiment actifs : un message de bienvenue personnel dans la messagerie, une seule fois
   await step("bienvenue-actifs", async () => welcomeActiveNewcomers());
   // Rappel dans le site (notification, pas d'e-mail) : fiche prête ou aucun contact depuis 14 jours

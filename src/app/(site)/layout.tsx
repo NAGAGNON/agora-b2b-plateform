@@ -10,6 +10,7 @@ import { ReturnPointTracker } from "@/components/applications/return-point";
 import { Suspense } from "react";
 import { RouteProgress } from "@/components/layout/route-progress";
 import { getSession } from "@/lib/auth";
+import { CampaignReturnsGate } from "@/components/visibility/campaign-returns-gate";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [demo, session] = await Promise.all([hasDemoData(), getSession()]);
@@ -20,6 +21,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </Suspense>
       {demo && <DemoBanner />}
       <Header />
+      {session?.activeCompany && (
+        <Suspense fallback={null}>
+          <CampaignReturnsGate />
+        </Suspense>
+      )}
       <main id="contenu" className="flex-1">
         {children}
       </main>
