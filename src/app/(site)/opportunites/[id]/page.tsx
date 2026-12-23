@@ -59,6 +59,8 @@ import { CERESIO } from "@/lib/partners";
 import { logoUrl } from "@/lib/storage-urls";
 import { boampId, ensureBrief, isCurrentBrief, storedBrief, tedId } from "@/lib/tender-brief";
 import { offerWhat } from "@/lib/offer-what";
+import type { NoticeFacts } from "@/lib/notice-facts";
+import { cache } from "react";
 import { after } from "next/server";
 import { NeedContactForm } from "@/components/opportunities/need-contact-form";
 import { OUTREACH_COOKIE, outreachVisitor, track as trackOutreach } from "@/lib/outreach/tracking";
@@ -102,10 +104,13 @@ export async function generateMetadata(props: PageProps<"/opportunites/[id]">): 
   // Sans compte : seul l'aperçu public de l'avis (le même que sur la page d'accès) figure dans l'en-tête
   // Projet à venir (avis de pré-information) : pas encore d'appel d'offres à déposer, l'annonce doit le dire
   const upcoming = ((o.keywords as string[] | null) ?? []).includes("projet à venir");
+  const noticeText = o.origin === "EXTERNAL" && !upcoming ? ((await offerFacts(id))?.description ?? null) : null;
   const intro = upcoming
     ? "Projet d'achat annoncé, appel d'offres pas encore publié. Suivez-le pour être prévenu dès sa publication. Gratuit"
     : (await getSession())
     ? clip((o.summary ?? o.description ?? "").replace(/\s+/g, " ").trim(), 90)
+    : o.origin === "EXTERNAL" && noticeText
+      ? clip(noticeText.replace(/\s+/g, " "), 110)
     : o.origin === "EXTERNAL" && gateExcerpt(o.description)
       ? clip(gateExcerpt(o.description)!, 90)
       : o.origin === "EXTERNAL"
@@ -191,6 +196,12 @@ async function membersOnlyGate(id: string) {
   );
 }
 
+/** Éléments lus dans l'avis officiel (src/lib/notice-facts.ts), une seule lecture par affichage. */
+const offerFacts = cache(async (id: string): Promise<NoticeFacts | null> => {
+  const { data } = await createAdminClient().from("opportunity_facts").select("facts").eq("opportunity_id", id).maybeSingle();
+  return (data?.facts as NoticeFacts | null) ?? null;
+});
+
 /** Accessibilité pour une petite entreprise, d'après la fiche synthèse de l'avis. */
 const ACCESS = {
   direct: { label: "Accessible à une petite entreprise", tone: "bg-teal-50 ring-teal/30" },
@@ -219,10 +230,10 @@ async function briefSummary(id: string) {
  */
 async function publicNotice(id: string) {
   const db = createAdminClient();
-  const [{ data: sources }, brief] = await Promise.all([db.from("opportunity_sources").select("original_url").eq("opportunity_id", id), storedBrief(id, db).catch(() => null)]);
+  const [{ data: sources }, brief, facts] = await Promise.all([db.from("opportunity_sources").select("original_url").eq("opportunity_id", id), storedBrief(id, db).catch(() => null), offerFacts(id)]);
   const idweb = (sources ?? []).map((x) => boampId(x.original_url)).find(Boolean);
   const ted = idweb ? null : (sources ?? []).map((x) => tedId(x.original_url)).find(Boolean);
-  return { reference: idweb ? `BOAMP n° ${idweb}` : ted ? `TED n° ${ted}` : null, summary: brief?.summary ?? null };
+  return { reference: idweb ? `BOAMP n° ${idweb}` : ted ? `TED n° ${ted}` : null, summary: brief?.summary ?? null, facts, audience: brief?.access ? ACCESS[brief.access.verdict].label : null };
 }
 
 /** Fil d'Ariane géographique et métier : région › département › métier dans le département (pages d'atterrissage). */
@@ -330,7 +341,10 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
             budget: o.budget_visible ? formatBudget(o.budget_min, o.budget_max) : null,
             // Avis public collecté (BOAMP, TED…) : début du descriptif en aperçu ; besoin d'entreprise : son résumé
             excerpt: o.origin === "EXTERNAL" ? gateExcerpt(o.description) : needOpen ? o.summary : null,
-            summary: notice?.summary ?? (o.origin === "EXTERNAL" ? offerWhat(o) : null),
+            // Phrase construite avec l'intitulé : inutile quand la description de l'acheteur est affichée
+            summary: notice?.summary ?? (o.origin === "EXTERNAL" && !notice?.facts?.description ? offerWhat(o) : null),
+            facts: notice?.facts ?? null,
+            audience: notice?.audience ?? null,
             reference: notice?.reference ?? null,
             cpv: o.origin === "EXTERNAL" ? (o.cpv_codes ?? []).slice(0, 4) : [],
           }}

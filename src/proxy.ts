@@ -2,11 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/supabase/cookie";
 import { siteUrl } from "@/lib/seo";
+import { hasListParams } from "@/lib/tracking-params";
 
 const PROXY_TIMEOUT_MS = 3000;
 const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/onboarding", "/outreach"];
-/** Listes d'opportunités et annuaire : réservés aux membres (les fiches et pages par zone restent publiques). */
-const MEMBERS_ONLY_LISTS = ["/opportunites", "/entreprises"];
+/**
+ * Annuaire, et recherche dans les opportunités (mots, filtres, pages suivantes) : réservés aux membres.
+ * La première page des opportunités est ouverte à tous : sans elle, Google ne peut pas parcourir le site.
+ */
+const membersOnly = (path: string, params: URLSearchParams) => path === "/entreprises" || (path === "/opportunites" && hasListParams(params.keys()));
 
 /**
  * LinkProB2B Outreach est servi sur son propre sous-domaine (outreach.linkprob2b.com).
@@ -43,7 +47,7 @@ export async function proxy(request: NextRequest) {
   const hasSession = request.cookies.getAll().some((c) => c.name.startsWith(SESSION_COOKIE));
   // Listes réservées aux membres (voir requireAccount) : redirection immédiate vers l'inscription, avant
   // le rendu — sinon la page répond 200 puis redirige dans le navigateur (plus lent, mal compris par Google)
-  if (!hasSession && MEMBERS_ONLY_LISTS.includes(path)) {
+  if (!hasSession && membersOnly(path, request.nextUrl.searchParams)) {
     const signup = new URL("/inscription", request.url);
     signup.searchParams.set("suite", path + request.nextUrl.search);
     return NextResponse.redirect(signup, 307);

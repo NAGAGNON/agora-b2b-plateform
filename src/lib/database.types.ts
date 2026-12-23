@@ -1204,6 +1204,11 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"opportunity_facts": {
+                  Row: { "opportunity_id": string,"facts": Json | null,"checked_at": string }
+                  Insert: { "opportunity_id": string,"facts"?: Json | null,"checked_at"?: string }
+                  Update: { "opportunity_id"?: string,"facts"?: Json | null,"checked_at"?: string }
+                  Relationships: []
                 },"outreach_prospects": {
                   Row: {
                     "activity": string | null,"alt_names": (string)[],"alt_names_checked_at": string | null,"city": string | null,"contact_name": string | null,"contacts_count": number,"created_at": string,"department_code": string | null,"email": string | null,"email_source": string | null,"enriched_at": string | null,"enrichment_deferred_until": string | null,"enrichment_note": string | null,"enrichment_status": string,"excluded_reason": string | null,"icebreaker": string | null,"icebreaker_checked_at": string | null,"icebreaker_quote": string | null,"id": string,"intervention_zone": string,"is_individual_entrepreneur": boolean,"keywords": (string)[],"last_clicked_at": string | null,"last_contacted_at": string | null,"legal_basis": string,"linkprob2b_company_id": string | null,"naf_code": string | null,"naf_label": string | null,"name": string,"postal_code": string | null,"public_awards_checked_at": string | null,"public_awards_count": number | null,"refreshed_at": string,"region": string | null,"sectors": (string)[],"services": (string)[],"siren": string | null,"siret": string | null,"size_range": string | null,"source": string,"source_ref": string | null,"status": string,"updated_at": string,"website": string | null,"phone": string | null
@@ -1837,6 +1842,7 @@ isOneToOne: false
             }
           }
           Functions: {
+          "opportunities_without_facts": { Args: { "p_limit"?: number, "p_source"?: string }, Returns: { "opportunity_id": string, "original_url": string }[] },
 "import_osm_prospects": { Args: { "batch": Json }; Returns: Json },
             "admin_evolution":
 { Args: { "p_since": string; "p_step": string }; Returns: { "bucket": string; "inscriptions": number; "entreprises": number; "visites": number; "actifs": number; "revenants": number; "candidatures": number; "messages": number; "revenus_cents": number }[]
