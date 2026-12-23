@@ -142,6 +142,8 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
     .eq("campaign_id", campaignId)
     .not("sent_at", "is", null)
     .is("unsubscribed_at", null)
+    // A répondu non : on ne propose pas de la relancer autrement
+    .is("refused_at", null)
     .order("sent_at", { ascending: false })
     .limit(3000);
   const byId = new Map((recips ?? []).map((r) => [r.id as string, r]));

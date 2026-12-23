@@ -234,6 +234,7 @@ export default async function VisibilityPage(
                     .select("id", { count: "exact", head: true })
                     .eq("campaign_id", camp.id)
                     .not("replied_at", "is", null)
+                    .is("refused_at", null)
                 : Promise.resolve({ count: 0 }),
               admin
                 .from("company_contacts")
@@ -745,8 +746,9 @@ async function recentEmailRates(
   if (!sent || sent < MIN_SENDS_FOR_ESTIMATE) return null;
   const { data: ev } = await db
     .from("outreach_events")
-    .select("recipient_id, type, outreach_recipients!inner(campaign_id)")
+    .select("recipient_id, type, outreach_recipients!inner(campaign_id, refused_at)")
     .in("type", ["CLICK", "REPLY"])
+    .is("outreach_recipients.refused_at", null)
     .in("outreach_recipients.campaign_id", cids)
     .gte("created_at", since)
     .limit(5000);
