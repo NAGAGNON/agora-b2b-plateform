@@ -1,23 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
-import { GUIDES, type Guide } from "@/content/guides";
+import { publishedGuides, type Guide } from "@/content/guides";
 import { GUIDE_VISUALS } from "@/content/guide-visuals";
 import { nextGuides } from "@/content/guide-cards";
 import { ArticlePage } from "@/components/article/article-page";
 import { ArticleFaq, ArticleSection, ArticleText, KeyPoints, PhotoCta, SmartList } from "@/components/article/blocks";
 import { ComparisonTable } from "@/components/comparison-table";
-import { anchor, readingMinutes, splitNumber } from "@/lib/article-layout";
+import { anchor, readingMinutes, splitNumber, typo } from "@/lib/article-layout";
 import { ARTICLE_AUTHOR, pageMetadata } from "@/lib/seo";
 import { JsonLd, articleLd, breadcrumbLd, faqLd } from "@/components/json-ld";
 
+// Régénérée chaque heure : un comparatif programmé apparaît seul, le jour prévu
+export const revalidate = 3600;
+
 export function generateStaticParams() {
-  return GUIDES.map((g) => ({ slug: g.slug }));
+  return publishedGuides().map((g) => ({ slug: g.slug }));
 }
 
 export async function generateMetadata(props: PageProps<"/ressources/[slug]">) {
   const { slug } = await props.params;
-  const g = GUIDES.find((x) => x.slug === slug);
+  const g = publishedGuides().find((x) => x.slug === slug);
   if (!g) return { title: "Guide introuvable" };
   return pageMetadata({ title: g.title, description: g.description, path: `/ressources/${g.slug}` });
 }
@@ -41,7 +44,7 @@ function guideCta(g: Guide) {
 
 export default async function GuidePage(props: PageProps<"/ressources/[slug]">) {
   const { slug } = await props.params;
-  const g = GUIDES.find((x) => x.slug === slug);
+  const g = publishedGuides().find((x) => x.slug === slug);
   if (!g) notFound();
   const visual = GUIDE_VISUALS[g.slug];
   const buyer = g.audience === "Demandeurs";
@@ -51,7 +54,7 @@ export default async function GuidePage(props: PageProps<"/ressources/[slug]">) 
   const links = (g.related ?? []).filter((r) => !r.href.startsWith("/ressources/"));
   const toc = [
     ...(g.table ? [{ id: "comparatif", label: "Le comparatif" }] : []),
-    ...g.sections.map((s) => ({ id: anchor(s.heading), label: splitNumber(s.heading).title })),
+    ...g.sections.map((s) => ({ id: anchor(s.heading), label: typo(splitNumber(s.heading).title) })),
     ...(g.faq?.length ? [{ id: "questions-frequentes", label: "Questions fréquentes" }] : []),
   ];
   return (
@@ -74,7 +77,7 @@ export default async function GuidePage(props: PageProps<"/ressources/[slug]">) 
     >
       <JsonLd
         data={[
-          articleLd({ title: g.title, description: g.description, path: `/ressources/${g.slug}`, image: visual.image }),
+          articleLd({ title: g.title, description: g.description, path: `/ressources/${g.slug}`, image: visual.image, publishedAt: g.publishOn }),
           breadcrumbLd([
             { name: "Ressources", path: "/ressources" },
             { name: g.title, path: `/ressources/${g.slug}` },

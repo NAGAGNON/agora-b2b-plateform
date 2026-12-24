@@ -1,4 +1,4 @@
-import { GUIDES } from "@/content/guides";
+import { publishedGuides } from "@/content/guides";
 import { siteUrl } from "@/lib/seo";
 
 // Texte complet des guides pour les assistants IA (format llms-full.txt) : réponses directement citables, avec leur adresse
@@ -6,7 +6,7 @@ export const revalidate = 86400;
 
 export function GET() {
   const base = siteUrl();
-  const parts = GUIDES.map((g) => {
+  const parts = publishedGuides().map((g) => {
     const body = g.sections
       .map((s) => [`### ${s.heading}`, ...(s.paragraphs ?? []), ...(s.bullets ?? []).map((b) => `- ${b}`)].join("\n"))
       .join("\n\n");

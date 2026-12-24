@@ -112,7 +112,9 @@ describe("analyses de marché", () => {
     const since = new Date();
     since.setUTCHours(0, 0, 0, 0);
     await admin.from("articles").update({ published_at: new Date(since.getTime() - 3600_000).toISOString() }).gte("published_at", since.toISOString());
-    const r = await runDailyArticles();
+    // Jour de comparatif : l'analyse automatique est laissée de côté
+    expect(await runDailyArticles({ guideToday: true })).toEqual({ skipped: "comparatif publié aujourd'hui" });
+    const r = await runDailyArticles({ guideToday: false });
     expect(("generated" in r ? r.generated : [])?.filter((g) => g.status === "PUBLISHED").length).toBe(1);
   });
 

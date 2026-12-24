@@ -1,5 +1,5 @@
 import { SECTORS } from "@/lib/constants";
-import { GUIDES } from "@/content/guides";
+import { publishedGuides } from "@/content/guides";
 import { siteUrl } from "@/lib/seo";
 
 // Présentation du site pour les assistants IA (ChatGPT, Perplexity…), au format llms.txt
@@ -27,7 +27,7 @@ export function GET() {
 ${SECTORS.map((s) => `- [${s.label}](${base}/opportunites/${s.slug})`).join("\n")}
 
 ## Guides en langage simple
-${GUIDES.map((g) => `- [${g.title}](${base}/ressources/${g.slug}) : ${g.description}`).join("\n")}
+${publishedGuides().map((g) => `- [${g.title}](${base}/ressources/${g.slug}) : ${g.description}`).join("\n")}
 
 ## Questions fréquentes auxquelles LinkProB2B répond
 - Où trouver des appels d'offres de mon métier près de chez moi ? → ${base}/opportunites (filtre par métier, région, département ; alerte e-mail gratuite)

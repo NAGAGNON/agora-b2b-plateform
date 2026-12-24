@@ -4,7 +4,7 @@ import { admin } from "./helpers";
 
 const { submitChangedUrls } = await import("@/lib/indexnow");
 const { STATIC_PATHS } = await import("@/lib/seo");
-const { GUIDES } = await import("@/content/guides");
+const { publishedGuides } = await import("@/content/guides");
 
 const BASE = "https://www.exemple-indexnow.test";
 let saved: unknown = null;
@@ -35,7 +35,7 @@ afterAll(async () => {
 describe("IndexNow : pages fixes", () => {
   it("signale une page fixe ajoutée depuis le dernier envoi, puis ne la renvoie plus", async () => {
     const future = new Date(Date.now() + 3600_000).toISOString(); // aucune annonce modifiée « depuis »
-    const known = [...STATIC_PATHS, ...GUIDES.map((g) => `/ressources/${g.slug}`)].filter((p) => p !== "/ingenieurs-affaires");
+    const known = [...STATIC_PATHS, ...publishedGuides().map((g) => `/ressources/${g.slug}`)].filter((p) => p !== "/ingenieurs-affaires");
     await admin.from("platform_settings").upsert({ key: "private.indexnow", value: { last_at: future, static_paths: known }, description: "Dernier envoi IndexNow" });
 
     const first = await submitChangedUrls();
