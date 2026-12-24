@@ -1,10 +1,11 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { loadSettings } from "@/lib/outreach/data";
-import { bounceRate, queueFollowUps, reopen } from "@/lib/visibility-send";
+import { queueFollowUps, reopen } from "@/lib/visibility-send";
 import { isCampaignPauseDay } from "@/lib/weekend";
 import { startOfParisDay } from "@/lib/outreach/pipeline";
-import { OWN_KEY, ownDaily, ownSetting } from "@/lib/outreach/own-setting";
+import { OWN_KEY, ownDaily, ownHold, ownNextDaily, ownSetting } from "@/lib/outreach/own-setting";
+import { sendingHealth, syncComplaints } from "@/lib/outreach/sending-health";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -14,11 +15,10 @@ export type OwnStats = { contactees: number; anciennes: number; relances: number
 
 /**
  * Règle d'arrêt annoncée au fondateur : on n'insiste pas si ça ne marche pas ou si ça dérange. Plus de 1 % de
- * désinscriptions (dès 200 entreprises), plus de 2 % d'adresses en erreur, ou moins de 2 inscriptions pour
- * 300 entreprises dont la séquence est terminée (contactées il y a plus de 10 jours).
+ * désinscriptions (dès 200 entreprises), ou moins de 2 inscriptions pour 300 entreprises dont la séquence est terminée
+ * (contactées il y a plus de 10 jours). Les rebonds et les plaintes, eux, mettent en pause (voir ownHold).
  */
-export function ownStopReason(s: Pick<OwnStats, "contactees" | "anciennes" | "inscrits" | "desinscrits">, bounce: number): string | null {
-  if (bounce > 0.02) return "trop d'adresses en erreur (plus de 2 %)";
+export function ownStopReason(s: Pick<OwnStats, "contactees" | "anciennes" | "inscrits" | "desinscrits">): string | null {
   if (s.contactees >= 200 && s.desinscrits / s.contactees > 0.01) return "trop de désinscriptions (plus de 1 %)";
   if (s.anciennes >= 300 && s.inscrits < 2) return "moins de 2 inscriptions pour 300 entreprises contactées";
   return null;
@@ -63,19 +63,29 @@ export async function queueOwnProspecting(db: Db) {
   const s = await ownSetting(db);
   if (!s.enabled && !s.paused_reason) return { skipped: "non activée" };
   if (isCampaignPauseDay()) return { skipped: "week-end ou jour de fête" };
-  const daily = ownDaily(s);
+  await syncComplaints(db);
+  let daily = ownDaily(s);
   let campaign = await ownCampaign(db);
   let relances = 0;
   if (campaign) {
-    relances = await queueFollowUps(db, campaign.id, 100);
+    relances = await queueFollowUps(db, campaign.id, 200);
     if (relances) await reopen(db, campaign.id);
   }
   if (!daily) return { relances, skipped: s.enabled ? "pas encore commencée" : s.paused_reason };
+  const health = await sendingHealth();
+  if (ownHold(health)) return { relances, skipped: "en pause : trop de rebonds ou de plaintes sur 7 jours" };
   if (campaign) {
-    const reason = ownStopReason(await ownStats(db, campaign.id), await bounceRate(db, campaign.id));
+    const stats = await ownStats(db, campaign.id);
+    const reason = ownStopReason(stats);
     if (reason) {
       await db.from("platform_settings").update({ value: { ...s, enabled: false, paused_reason: reason, paused_at: new Date().toISOString() } }).eq("key", OWN_KEY);
       return { relances, skipped: reason };
+    }
+    const up = ownNextDaily(s, stats, health);
+    if (up) {
+      s.daily = up;
+      await db.from("platform_settings").update({ value: s }).eq("key", OWN_KEY);
+      daily = ownDaily(s);
     }
   }
   if (!campaign) {
@@ -94,19 +104,25 @@ export async function queueOwnProspecting(db: Db) {
   if (room <= 0) return { relances, nouvelles: 0 };
   const { data: picks, error } = await db.rpc("own_pick_prospects", { p_limit: room, p_per_offer: 5 });
   if (error) throw error;
+  const byProspect = new Map((picks ?? []).map((p) => [p.prospect_id, p]));
   let nouvelles = 0;
-  for (const p of picks ?? []) {
-    const { data: r, error: e1 } = await db
+  for (let i = 0; i < (picks ?? []).length; i += 100) {
+    // Entreprise déjà ajoutée par un passage simultané : ignorée
+    const { data: added, error: e1 } = await db
       .from("outreach_recipients")
-      .insert({ campaign_id: campaign.id, prospect_id: p.prospect_id, email: p.email, score: 100, reasons: [`Marché ouvert dans son métier (${p.trade}) et son département`], status: "EXCLUDED", sequence_step: 1 })
-      .select("id")
-      .single();
-    if (e1 || !r) continue; // déjà ajoutée par un passage simultané
-    // Prête à partir seulement une fois le marché rattaché : jamais d'e-mail sans annonce
-    const { error: e2 } = await db.from("outreach_recipient_opportunities").insert({ recipient_id: r.id, opportunity_id: p.opportunity_id, score: 100, position: 0 });
+      .upsert(
+        picks!.slice(i, i + 100).map((p) => ({ campaign_id: campaign!.id, prospect_id: p.prospect_id, email: p.email, score: 100, reasons: [`Marché ouvert dans son métier (${p.trade}) et son département`], status: "EXCLUDED", sequence_step: 1 })),
+        { onConflict: "campaign_id,prospect_id", ignoreDuplicates: true },
+      )
+      .select("id, prospect_id");
+    if (e1) throw e1;
+    if (!added?.length) continue;
+    // Prêtes à partir seulement une fois le marché rattaché : jamais d'e-mail sans annonce
+    const { error: e2 } = await db.from("outreach_recipient_opportunities").insert(added.map((r) => ({ recipient_id: r.id, opportunity_id: byProspect.get(r.prospect_id)!.opportunity_id, score: 100, position: 0 })));
     if (e2) throw e2;
-    await db.from("outreach_recipients").update({ status: "PENDING" }).eq("id", r.id);
-    nouvelles++;
+    const { error: e3 } = await db.from("outreach_recipients").update({ status: "PENDING" }).in("id", added.map((r) => r.id));
+    if (e3) throw e3;
+    nouvelles += added.length;
   }
   if (nouvelles) await reopen(db, campaign.id);
   return { relances, nouvelles };

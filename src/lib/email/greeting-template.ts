@@ -90,7 +90,7 @@ function giftCard(g: GreetingEmail["gift"]): string {
 export function renderGreeting(e: GreetingEmail, base: string): { html: string; text: string } {
   const url = base + e.cta.path;
   const sign = `<p style="margin:0 0 4px;font-size:15px;line-height:24px;color:${C.slate}">${escapeHtml(e.closing)}</p>
-<p style="margin:0 0 20px;font-size:15px;line-height:22px;color:${C.navy}"><strong>Guy-Roland Yeo</strong><br><span style="color:${C.muted};font-size:13px">Fondateur de LinkProB2B</span></p>`;
+<p style="margin:0 0 20px;font-size:15px;line-height:22px;color:${C.navy}"><strong>Guy-Roland</strong><br><span style="color:${C.muted};font-size:13px">Fondateur de LinkProB2B</span></p>`;
   const html = shell({
     base,
     subject: e.subject,
@@ -102,6 +102,6 @@ export function renderGreeting(e: GreetingEmail, base: string): { html: string; 
     signature: false,
     notes: note(escapeHtml("Vous recevez ce message car vous avez un compte LinkProB2B. Pour ne plus recevoir nos e‑mails : Mon espace, rubrique Paramètres.")),
   });
-  const text = [e.title, "", ...e.words.flatMap((w) => [w, ""]), `${e.gift.kicker} : ${e.gift.title}`, e.gift.text, e.gift.detail, "", `${e.cta.label} : ${url}`, "", e.closing, "Guy-Roland Yeo, fondateur de LinkProB2B"].join("\n");
+  const text = [e.title, "", ...e.words.flatMap((w) => [w, ""]), `${e.gift.kicker} : ${e.gift.title}`, e.gift.text, e.gift.detail, "", `${e.cta.label} : ${url}`, "", e.closing, "Guy-Roland, fondateur de LinkProB2B"].join("\n");
   return { html, text };
 }
