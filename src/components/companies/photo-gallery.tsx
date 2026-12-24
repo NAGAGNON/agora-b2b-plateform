@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { SafeImage } from "@/components/ui/safe-image";
 
 /** `url` : grande version ; `small` : vignette. */
 export type GalleryPhoto = { id: string; url: string; small: string; caption: string | null };
@@ -21,14 +22,14 @@ export function PhotoGallery({ photos, name }: { photos: GalleryPhoto[]; name: s
   const more = photos.length - shown.length;
   const alt = (p: GalleryPhoto, i: number) => p.caption ?? `Réalisation ${i + 1} de ${name}`;
   const current = at === null ? null : photos[at];
+  const shape = (i: number) => (shown.length > 2 && i === 0 ? "aspect-[4/3] sm:aspect-square" : shown.length > 2 ? "aspect-square" : "aspect-[4/3] max-h-96");
   return (
     <>
       <ul className={`grid gap-3 ${shown.length === 1 ? "" : shown.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`} data-testid="company-photos">
         {shown.map((p, i) => (
           <li key={p.id} className={shown.length > 2 && i === 0 ? "col-span-2 row-span-2" : ""}>
             <button type="button" onClick={() => setAt(i)} className="group relative block size-full overflow-hidden rounded-2xl bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal" aria-label={`Agrandir : ${alt(p, i)}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- photo servie par /api/photos */}
-              <img src={shown.length > 2 && i > 0 ? p.small : p.url} alt={alt(p, i)} loading="lazy" className={`size-full object-cover transition duration-500 group-hover:scale-105 ${shown.length > 2 && i === 0 ? "aspect-[4/3] sm:aspect-square" : shown.length > 2 ? "aspect-square" : "aspect-[4/3] max-h-96"}`} />
+              <SafeImage src={shown.length > 2 && i > 0 ? p.small : p.url} alt={alt(p, i)} loading="lazy" className={`size-full object-cover transition duration-500 group-hover:scale-105 ${shape(i)}`} fallback={<span className={`grid w-full place-items-center p-4 text-center text-sm text-slate-600 ${shape(i)}`}>Photo momentanément indisponible</span>} />
               {more > 0 && i === shown.length - 1 && (
                 <span className="absolute inset-0 grid place-items-center bg-navy/65 text-lg font-bold text-white">
                   + {more} photo{more > 1 ? "s" : ""}
@@ -51,8 +52,7 @@ export function PhotoGallery({ photos, name }: { photos: GalleryPhoto[]; name: s
       >
         {current && at !== null && (
           <figure className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element -- photo servie par /api/photos */}
-            <img src={current.url} alt={alt(current, at)} className="max-h-[80dvh] w-full rounded-2xl object-contain" />
+            <SafeImage key={current.id} src={current.url} fallbackSrc={current.small} alt={alt(current, at)} className="max-h-[80dvh] w-full rounded-2xl object-contain" />
             <figcaption className="mt-3 flex items-center justify-between gap-4 text-sm">
               <span>{current.caption}</span>
               <span className="shrink-0 text-white/80">

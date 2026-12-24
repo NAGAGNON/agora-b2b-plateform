@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Building, Factory, Search, Wrench, X } from "lucide-react";
 import { CompanyCard } from "@/components/companies/company-card";
@@ -7,6 +6,7 @@ import { SearchActions } from "@/components/opportunities/save-search";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { ButtonLink } from "@/components/ui/button";
+import { SafeImage } from "@/components/ui/safe-image";
 import { ActiveFilters, Chip, ChipGroup, FilterInput, FilterSection, FilterSelect, SubLabel, withoutParam } from "@/components/ui/filters";
 import { directoryFamilyCounts, searchCompanies } from "@/lib/queries/companies";
 import { familyPhoto } from "@/components/opportunities/sector-visual";
@@ -110,9 +110,9 @@ function FamilyTiles({ active, counts, href }: { active?: string; counts: Map<st
               <Link
                 href={href({ domaine: on ? undefined : f.slug, secteur: undefined })}
                 aria-current={on ? "true" : undefined}
-                className={`group relative flex h-32 overflow-hidden rounded-3xl shadow-lg ring-2 transition duration-300 hover:-translate-y-1 hover:shadow-xl ${on ? "ring-teal" : "ring-transparent"}`}
+                className={`group relative flex h-32 overflow-hidden rounded-3xl bg-navy shadow-lg ring-2 transition duration-300 hover:-translate-y-1 hover:shadow-xl ${on ? "ring-teal" : "ring-transparent"}`}
               >
-                <Image src={familyPhoto(f.slug)} alt="" fill unoptimized sizes="(min-width: 1024px) 16vw, (min-width: 640px) 33vw, 10rem" className="object-cover transition duration-700 group-hover:scale-110" />
+                <SafeImage src={familyPhoto(f.slug)} alt="" decoding="async" className="absolute inset-0 size-full object-cover transition duration-700 group-hover:scale-110" />
                 <span className={`absolute inset-0 bg-gradient-to-t transition ${on ? "from-teal-900/95 via-navy/60 to-navy/10" : "from-navy-900/95 via-navy-900/45 to-navy/5"}`} />
                 <span className="relative mt-auto p-3.5 text-white">
                   <span className="block text-sm leading-tight font-bold">{f.label}</span>
@@ -232,9 +232,9 @@ export async function Directory({ filters, rawParams, basePath, overlap = false,
           />
         ) : (
           <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3" data-testid="directory-companies">
-            {rows.map((c) => (
+            {rows.map((c, i) => (
               <li key={c.id}>
-                <CompanyCard c={c} />
+                <CompanyCard c={c} eager={i < 3} />
               </li>
             ))}
           </ul>

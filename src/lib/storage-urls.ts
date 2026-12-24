@@ -18,8 +18,11 @@ export function avatarUrl(path: string | null | undefined): string | null {
   return `/api/photos/profil/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+/** Taille allégée d'une photo : largeur, ou « card » (recadrée pour les cartes de l'annuaire). */
+export type PhotoSize = 640 | 1280 | "card";
+
 /** Photo de prestation d'une entreprise (bucket public), servie via /api/photos. */
-export function companyPhotoUrl(path: string | null | undefined, width?: 640 | 1280): string | null {
+export function companyPhotoUrl(path: string | null | undefined, width?: PhotoSize): string | null {
   if (!path) return null;
   return `/api/photos/entreprise/${path.split("/").map(encodeURIComponent).join("/")}${width ? `?w=${width}` : ""}`;
 }

@@ -1,14 +1,18 @@
 import "server-only";
 import sharp from "sharp";
 
-/** Largeurs servies aux pages publiques (liste fermée : une adresse par taille, gardée en cache). */
-export const PHOTO_WIDTHS = [640, 1280] as const;
+/** Tailles servies aux pages publiques (liste fermée : une adresse par taille, gardée en cache). `card` : carte de l'annuaire. */
+export const PHOTO_VARIANTS = [640, 1280, "card"] as const;
+export type PhotoVariant = (typeof PHOTO_VARIANTS)[number];
+const CARD = { width: 800, height: 400 };
 export const LOGO_SIZE = 256;
 const NAVY = { r: 11, g: 27, b: 52, alpha: 1 };
 
 /** Photo de réalisation allégée (les originaux pèsent jusqu'à 1 Mo) : bon sens, bonne largeur, format web. */
-export async function webPhoto(input: Buffer, width: (typeof PHOTO_WIDTHS)[number]): Promise<Buffer> {
-  return sharp(input).autoOrient().resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+export async function webPhoto(input: Buffer, variant: PhotoVariant): Promise<Buffer> {
+  // Carte : recadrée comme à l'écran, une photo prise en hauteur pèse deux fois moins
+  if (variant === "card") return sharp(input).autoOrient().resize({ ...CARD, fit: "cover", withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
+  return sharp(input).autoOrient().resize({ width: variant, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
 }
 
 /** Logo transparent presque entièrement blanc : dessiné pour un fond sombre, il est invisible sur une page blanche. */
@@ -35,15 +39,6 @@ export async function webLogo(input: Buffer): Promise<Buffer> {
       .toBuffer();
   }
   return sharp(input).autoOrient().resize(LOGO_SIZE, LOGO_SIZE, { fit: "inside", withoutEnlargement: true }).webp({ quality: 90 }).toBuffer();
-}
-
-/** Version allégée si possible, sinon le fichier d'origine : une image illisible par l'outil reste affichée. */
-export async function lightImage(data: Blob, make: (b: Buffer) => Promise<Buffer>): Promise<{ body: BodyInit; type: string }> {
-  try {
-    return { body: new Uint8Array(await make(Buffer.from(await data.arrayBuffer()))), type: "image/webp" };
-  } catch {
-    return { body: data, type: data.type || "application/octet-stream" };
-  }
 }
 
 /** Le chemin d'un fichier change à chaque envoi : la version allégée peut rester un mois en cache sur le réseau. */

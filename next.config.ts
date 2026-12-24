@@ -59,6 +59,8 @@ const nextConfig: NextConfig = {
       // Plan du site (3,8 Mo, ~10 s à générer) : gardé une heure par le réseau de Vercel, puis régénéré en
       // arrière-plan — les robots le reçoivent tout de suite au lieu d'abandonner (« sitemap introuvable »)
       { source: "/sitemap.xml", headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=3600, stale-while-revalidate=86400" }] },
+      // Photos du site : gardées un jour par le navigateur au lieu d'être revérifiées à chaque page
+      { source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/(dashboard|admin|onboarding|outreach)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },

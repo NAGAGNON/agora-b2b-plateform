@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { lightImage, webLogo, webPhoto } from "@/lib/web-images";
+import { webLogo, webPhoto } from "@/lib/web-images";
 
 const png = (r: number, g: number, b: number, alpha: number, w = 200, h = 40) =>
   sharp({ create: { width: w, height: h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
@@ -26,8 +26,8 @@ describe("images des pages publiques", () => {
     const small = await sharp({ create: { width: 300, height: 200, channels: 3, background: "#888" } }).jpeg().toBuffer();
     expect((await sharp(await webPhoto(small, 1280)).metadata()).width).toBe(300);
   });
-  it("fichier illisible : l'original est servi", async () => {
-    const r = await lightImage(new Blob(["pas une image"], { type: "image/png" }), webLogo);
-    expect(r.type).toBe("image/png");
+  it("carte de l'annuaire : photo en hauteur recadrée au format de la carte", async () => {
+    const tall = await sharp({ create: { width: 1500, height: 2660, channels: 3, background: "#888" } }).jpeg().toBuffer();
+    expect(await sharp(await webPhoto(tall, "card")).metadata()).toMatchObject({ format: "webp", width: 800, height: 400 });
   });
 });
