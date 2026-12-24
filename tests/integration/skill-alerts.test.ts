@@ -101,4 +101,19 @@ describe("alertes : le métier d'abord", () => {
     await sharpenAlerts(u.id, { sectors: ["nettoyage-proprete"], skills: ["Zorglage"], department: "22" });
     expect(await zone()).toEqual({ name: "Zorglage — Côtes-d'Armor", department_code: "22" });
   });
+
+  it("alerte « toute la France » : pas d'offres d'outre-mer pour une entreprise de métropole", async () => {
+    const u = await user("outremer-alert");
+    const { data: companyId } = await u.client.rpc("create_company", { p_name: `IT ${RUN} Alsace Zinguage`, p_kind: "BOTH", p_city: "Strasbourg", p_postal_code: "67000", p_sectors: ["nettoyage-proprete"], p_skills: ["Zinzolage"] });
+    await admin.from("companies").update({ department_code: "67" }).eq("id", companyId as string);
+    const { data: a } = await admin.from("alerts").insert({ user_id: u.id, name: "Zinzolage — toute la France", sector_slug: "nettoyage-proprete", match_terms: ["zinzolage"] }).select("id").single();
+    const paris = (await offer("Zinzolage à Paris", "Marché de services pour la commune.", "nettoyage-proprete")).data!;
+    const reunion = (await offer("Zinzolage à Saint-Denis", "Marché de services pour la commune.", "nettoyage-proprete")).data!;
+    await admin.from("opportunities").update({ department_code: "974", region: "La Réunion" }).eq("id", reunion.id);
+    const ids = async () => ((await admin.rpc("alert_digest_matches", { p_alert_id: a!.id, p_since: new Date(Date.now() - 3_600_000).toISOString() })).data ?? []).map((o) => o.id);
+    expect(await ids()).toEqual([paris.id]);
+    // Une entreprise de La Réunion, elle, reçoit les deux
+    await admin.from("companies").update({ department_code: "974" }).eq("id", companyId as string);
+    expect((await ids()).sort()).toEqual([paris.id, reunion.id].sort());
+  });
 });
