@@ -1,3 +1,4 @@
+import { FOLLOW_UPS, ONLY_ONE } from "@/lib/outreach/sequence";
 import { prettyName } from "@/lib/outreach/names";
 import "server-only";
 import { env } from "@/lib/env";
@@ -334,7 +335,7 @@ function buildPresentationEmail(b: RecipientBundle) {
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de l'entreprise ${prettyName(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${prettyName(p.name)} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
+    reason: `Vous recevez ce message car l'activité de l'entreprise ${prettyName(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${prettyName(p.name)} souhaite rencontrer.${FOLLOW_UPS || (b.recipient.sequence_step ?? 1) > 1 ? "" : ` ${ONLY_ONE}`}`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
@@ -406,10 +407,10 @@ export function budgetLabel(min: number | null, max: number | null): string | nu
 }
 
 /**
- * Aperçu, pour le client, des 3 e-mails de sa campagne tels qu'ils partent (même rédaction),
+ * Aperçu, pour le client, des e-mails de sa campagne tels qu'ils partent (même rédaction) : le message, puis la réponse,
  * adressés à une entreprise réellement contactée (ou à un exemple). Rien n'est envoyé.
  */
-export function presentationPreview(introTemplate: string, prospect: { name: string; city: string | null }): { step: 1 | 2 | 3; subject: string; text: string }[] {
+export function presentationPreview(introTemplate: string, prospect: { name: string; city: string | null }): { step: 1 | 2 | 3 | 4; subject: string; text: string }[] {
   let p: PresentedCompany;
   try {
     p = JSON.parse(introTemplate) as PresentedCompany;
@@ -420,7 +421,7 @@ export function presentationPreview(introTemplate: string, prospect: { name: str
   p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
   const what = subjectActivity(p.activities, [p.headline, p.tagline]);
   const subject = (what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${prettyName(prospect.name).slice(0, 40)} x ${prettyName(p.name)}`).slice(0, 70);
-  return ([1, 2, 3] as const).map((step) => {
+  return (FOLLOW_UPS ? ([1, 2, 3] as const) : ([1, 4] as const)).map((step) => {
     const mail = renderCompanyPresentationEmail({
       companyName: prospect.name,
       recipient: { activity: null, city: prospect.city ? cityCase(prospect.city) : null },

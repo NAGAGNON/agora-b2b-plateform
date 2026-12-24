@@ -71,7 +71,7 @@ describe("présentation coupée", () => {
     expect(AD_LIMITS.text).toBe(800);
   });
 
-  it("séquence lemlist : relance puis dernier message, sans pixel ni image", () => {
+  it("message court sans pixel ni image ni lien, désinscription bien visible", () => {
     const base = {
       companyName: "Acheteur SAS",
       subject: "Chauffage à Brest",
@@ -89,6 +89,7 @@ describe("présentation coupée", () => {
     expect(first.html).not.toContain("<img");
     expect(first.html).not.toContain("<a href=\"https://www.linkprob2b.com/api");
     expect(first.text).toContain("répondez-moi simplement");
+    expect(first.html).toContain("Pas intéressé ?");
     const second = renderCompanyPresentationEmail({ ...base, step: 2 });
     expect(second.subject).toBe("Re: Chauffage à Brest");
     expect(second.text).toContain("reviens vers vous");

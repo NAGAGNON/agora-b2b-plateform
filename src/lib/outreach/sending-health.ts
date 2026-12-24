@@ -1,6 +1,9 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/errors";
+import { sendEmail } from "@/lib/email/send";
+import { escapeHtml } from "@/lib/email/templates";
+import { reportRecipients } from "@/lib/daily-report-email";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -43,10 +46,35 @@ export async function syncComplaints(db: Db): Promise<number> {
     if (!emails.length) return 0;
     const { data: known } = await db.from("outreach_suppressions").select("value").eq("kind", "EMAIL").in("value", emails);
     const fresh = emails.filter((e) => !(known ?? []).some((k) => k.value === e));
-    if (fresh.length) await db.from("outreach_suppressions").upsert(fresh.map((value) => ({ kind: "EMAIL", value, reason: "COMPLAINT" })), { onConflict: "kind,value", ignoreDuplicates: true });
+    if (!fresh.length) return 0;
+    await db.from("outreach_suppressions").upsert(fresh.map((value) => ({ kind: "EMAIL", value, reason: "COMPLAINT" })), { onConflict: "kind,value", ignoreDuplicates: true });
+    for (const email of fresh) await tellFounder(db, email).catch((e) => logServerError("plainte signalée", e));
     return fresh.length;
   } catch (e) {
     logServerError("plaintes", e);
     return 0;
   }
+}
+
+/** Le fondateur est prévenu de chaque plainte : qui, pour quelle campagne, après quel message. */
+async function tellFounder(db: Db, email: string) {
+  const { data: r } = await db
+    .from("outreach_recipients")
+    .select("sent_at, subject, prospect:outreach_prospects(name, city), campaign:outreach_campaigns(kind, boost:visibility_boosts(company:companies(name)))")
+    .eq("email", email)
+    .not("sent_at", "is", null)
+    .order("sent_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!r) return;
+  const p = r.prospect as unknown as { name: string; city: string | null } | null;
+  const c = r.campaign as unknown as { kind: string; boost: { company: { name: string } | null } | null } | null;
+  const from = c?.kind === "OWN" ? "notre prospection" : `la campagne de ${c?.boost?.company?.name ?? "LinkProB2B"}`;
+  const lines = [
+    `${p?.name ?? email}${p?.city ? ` (${p.city})` : ""} a signalé un e-mail de ${from} comme indésirable.`,
+    `E-mail envoyé le ${new Date(r.sent_at!).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}.`,
+    "Son adresse est exclue de toutes les campagnes. Tu n'as rien à faire.",
+  ];
+  for (const to of await reportRecipients())
+    await sendEmail({ to, subject: `Plainte pour spam : ${p?.name ?? email}`, text: lines.join("\n"), html: lines.map((l) => `<p style="margin:0 0 10px;font-family:Arial,sans-serif;font-size:14px;line-height:22px">${escapeHtml(l)}</p>`).join(""), idempotencyKey: `complaint-${email}-${to}` });
 }

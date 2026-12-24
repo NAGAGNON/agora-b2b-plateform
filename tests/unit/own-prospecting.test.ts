@@ -34,6 +34,9 @@ describe("prospection de LinkProB2B : e-mails", () => {
     for (const s of [2, 3, 4] as const) expect(body(mail(s).text)).toContain("https://www.linkprob2b.com/api/outreach/c/jeton?o=1");
     expect(mail(2).subject).toMatch(/^Re: /);
     expect(body(mail(3).text)).toContain("mon dernier message");
+    // Relances coupées : le premier message l'annonce, la réponse envoyée ensuite ne le dit pas
+    expect(mail(1).text).toContain("le seul message que vous recevrez");
+    expect(mail(4).text).not.toContain("le seul message");
   });
   it("ton humain : ni tiret long, ni prix, ni gratuité, ni mention de robot", () => {
     for (const s of [1, 2, 3, 4] as const) {

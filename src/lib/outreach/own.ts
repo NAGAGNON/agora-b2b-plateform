@@ -5,7 +5,7 @@ import { queueFollowUps, reopen } from "@/lib/visibility-send";
 import { isCampaignPauseDay } from "@/lib/weekend";
 import { startOfParisDay } from "@/lib/outreach/pipeline";
 import { OWN_KEY, ownDaily, ownHold, ownNextDaily, ownSetting } from "@/lib/outreach/own-setting";
-import { sendingHealth, syncComplaints } from "@/lib/outreach/sending-health";
+import { sendingHealth } from "@/lib/outreach/sending-health";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -63,7 +63,6 @@ export async function queueOwnProspecting(db: Db) {
   const s = await ownSetting(db);
   if (!s.enabled && !s.paused_reason) return { skipped: "non activée" };
   if (isCampaignPauseDay()) return { skipped: "week-end ou jour de fête" };
-  await syncComplaints(db);
   let daily = ownDaily(s);
   let campaign = await ownCampaign(db);
   let relances = 0;

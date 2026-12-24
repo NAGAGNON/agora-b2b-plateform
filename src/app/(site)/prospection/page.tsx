@@ -12,7 +12,7 @@ const FAQ = [
   { q: "Comment les entreprises me contactent-elles ?", a: "Par la messagerie de LinkProB2B : votre annonce ne contient ni téléphone ni e-mail, et chaque message arrive dans votre espace." },
   { q: "Que se passe-t-il si ma campagne n'atteint pas le nombre d'entreprises prévu ?", a: "Elle est prolongée une fois, automatiquement, pour compléter les présentations manquantes." },
   { q: "Puis-je suivre les résultats ?", a: "Oui : votre espace indique combien d'entreprises ont reçu votre présentation, ont ouvert votre fiche, demandent une mise en relation et vous ont écrit. Nous ne comptons jamais une simple ouverture d'e-mail comme un contact." },
-  { q: "Une entreprise peut-elle être contactée plusieurs fois ?", a: "Non : chaque entreprise reçoit au plus 3 messages courts (une présentation, une relance 3 jours plus tard, un dernier message 4 jours après), puis plus rien. La séquence s'arrête dès qu'elle ouvre votre fiche, demande une mise en relation ou se désinscrit." },
+  { q: "Une entreprise peut-elle être contactée plusieurs fois ?", a: "Non : chaque entreprise reçoit un seul message court, sans relance. Si elle répond qu'elle est intéressée, nous lui envoyons votre fiche. Si elle refuse ou se désinscrit, elle ne reçoit plus rien." },
   { q: "Les e-mails sont-ils envoyés en masse ?", a: "Non : ils partent en semaine, hors jours fériés, aux heures de bureau, étalés sur la journée, sous forme de messages courts et personnels, uniquement dans la zone que vous avez choisie." },
 ];
 
@@ -46,7 +46,7 @@ export default async function ProspectionPage() {
           rien inventer. Notre équipe la relit avant le premier envoi.
         </li>
         <li>
-          <strong>Les présentations</strong> : chaque jour ouvré, des entreprises ciblées reçoivent un message court qui présente votre entreprise et renvoie vers votre fiche. Sans réponse, une relance part 3 jours plus tard, puis un dernier message ; jamais plus de 3. Pendant la campagne, votre
+          <strong>Les présentations</strong> : chaque jour ouvré, des entreprises ciblées reçoivent un message court qui présente votre entreprise. Un seul message, sans relance : si l&apos;entreprise est intéressée, elle répond et reçoit votre fiche. Pendant la campagne, votre
           entreprise apparaît aussi sur les pages d&apos;opportunités et sur la page des entreprises disponibles.
         </li>
         <li>
@@ -97,7 +97,7 @@ export default async function ProspectionPage() {
           Voir les tarifs
         </ButtonLink>
       </div>
-      <p className="mt-3 text-sm text-slate-500 not-prose">Annonce relue par notre équipe · Zone strictement respectée · Au plus 3 messages par entreprise</p>
+      <p className="mt-3 text-sm text-slate-500 not-prose">Annonce relue par notre équipe · Zone strictement respectée · Un seul message par entreprise, sans relance</p>
       <JsonLd
         data={[
           breadcrumbLd([

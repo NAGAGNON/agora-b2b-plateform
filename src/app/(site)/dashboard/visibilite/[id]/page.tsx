@@ -378,7 +378,7 @@ export default async function MyCampaignPage(
             {previews.map((m) => (
               <details key={m.step} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200" open={m.step === 1}>
                 <summary className="cursor-pointer font-semibold text-navy">
-                  {m.step === 1 ? "Premier e-mail" : m.step === 2 ? "Relance (3 jours après, sans réponse)" : "Dernier message (7 jours après, sans réponse)"}
+                  {m.step === 1 ? "Le message envoyé (un seul, sans relance)" : m.step === 4 ? "Si l'entreprise répond oui" : m.step === 2 ? "Relance (3 jours après, sans réponse)" : "Dernier message (7 jours après, sans réponse)"}
                   <span className="font-normal text-slate-500"> · Objet : {m.subject}</span>
                 </summary>
                 <p className="mt-3 text-sm leading-6 whitespace-pre-line text-slate-800">{m.text}</p>

@@ -7,11 +7,12 @@ import type { PresentedCompany } from "@/lib/outreach/data";
 import { logServerError } from "@/lib/errors";
 import { senderPerson } from "@/lib/outreach/sender-person";
 import { prettyName } from "@/lib/outreach/names";
+import { FOLLOW_UPS } from "@/lib/outreach/sequence";
 
 type Db = ReturnType<typeof createAdminClient>;
-/** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne (seules les relances de la séquence). */
+/** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne. */
 const NEVER_AGAIN_DAYS = 36500;
-/** Séquence lemlist : relance 3 jours après le premier e-mail, dernier message 4 jours après la relance. */
+/** Délais des relances, coupées depuis le 24/12/2026 (FOLLOW_UPS) : 3 jours après le premier e-mail, puis 4 jours. */
 const FOLLOW_UP_AFTER_DAYS: Record<number, number> = { 1: 3, 2: 4 };
 const parisDay = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 
@@ -178,6 +179,7 @@ export async function reopen(db: Db, campaignId: string) {
 }
 
 export async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<number> {
+  if (!FOLLOW_UPS) return 0;
   let n = 0;
   // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
   const notOlder = new Date(Date.now() - 14 * 86_400_000).toISOString();

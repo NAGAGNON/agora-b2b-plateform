@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 import { admin, RUN } from "./helpers";
 import { ownReport, queueOwnProspecting } from "@/lib/outreach/own";
 import { detectReplies } from "@/lib/outreach/replies";
+import { cancelFollowUps } from "@/lib/outreach/sequence";
 
 const KEY = "outreach.own";
 const CURSOR = "private.outreach_replies_cursor";
@@ -78,6 +79,16 @@ describe("prospection de LinkProB2B", () => {
     // Deuxième passage du jour : jamais la même entreprise deux fois
     await queueOwnProspecting(admin);
     expect(await rows()).toHaveLength(1);
+  });
+  it("sans réponse : aucune relance, et une relance restée en file est retirée", async () => {
+    const [r] = await rows();
+    const old = new Date(Date.now() - 6 * 86_400_000).toISOString();
+    await admin.from("outreach_recipients").update({ status: "SENT", sent_at: old, created_at: old }).eq("id", r.id);
+    await queueOwnProspecting(admin);
+    expect((await rows())[0]).toMatchObject({ status: "SENT", sequence_step: 1 });
+    await admin.from("outreach_recipients").update({ status: "PENDING", sequence_step: 2 }).eq("id", r.id);
+    await cancelFollowUps(admin);
+    expect((await rows())[0]).toMatchObject({ status: "SENT", sequence_step: 1 });
   });
   it("réponse positive, même avec un numéro en signature : le lien de l'annonce part", async () => {
     const [r] = await rows();

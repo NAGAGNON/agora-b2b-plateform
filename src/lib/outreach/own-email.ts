@@ -1,11 +1,12 @@
 import { escapeHtml } from "@/lib/email/templates";
 import { clip, formatDate } from "@/lib/format";
 import { prettyCity, prettyName, sentenceCase } from "@/lib/outreach/names";
+import { FOLLOW_UPS, ONLY_ONE } from "@/lib/outreach/sequence";
 
 /**
  * Prospection de LinkProB2B pour elle-même : e-mails courts, écrits comme un message personnel (même méthode que les
- * campagnes des clients). Un vrai marché ouvert dans le métier de l'entreprise, premier message sans lien, deux relances
- * au plus, puis plus rien. Aucun prix ni gratuité annoncés : l'offre payante démarre le 15 janvier 2027.
+ * campagnes des clients). Un vrai marché ouvert dans le métier de l'entreprise, un seul message sans lien,
+ * puis le lien seulement si elle répond (relances coupées, voir sequence.ts). Aucun prix ni gratuité annoncés : l'offre payante démarre le 15 janvier 2027.
  */
 export type OwnStep = 1 | 2 | 3 | 4;
 
@@ -165,7 +166,7 @@ export function renderOwnEmail(i: OwnEmailInput): { subject: string; html: strin
   const base = `${kind}, ${who}`.length <= 60 ? `${kind}, ${who}` : `${kind} dans votre département`;
   const subject = i.step === 1 ? base : `Re: ${base}`;
   const foot = [
-    `Vous recevez ce message car l'activité de ${them}${place ? ` et sa ville (${place})` : ""} correspondent à ce marché. Au plus 3 messages, puis plus rien.`,
+    `Vous recevez ce message car l'activité de ${them}${place ? ` et sa ville (${place})` : ""} correspondent à ce marché.${FOLLOW_UPS || i.step > 1 ? "" : ` ${ONLY_ONE}`}`,
     i.dataSource,
     ...i.sender,
   ];
@@ -173,7 +174,7 @@ export function renderOwnEmail(i: OwnEmailInput): { subject: string; html: strin
   const body =
     lines.map((l) => (typeof l === "string" ? P(l) : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayLink)}</a></p>`)).join("") +
     `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 0;font-size:11px;line-height:16px;color:#6b7280">${foot.map(escapeHtml).join("<br>")}<br><a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#6b7280">Ne plus recevoir de messages</a></p></div></body></html>`;
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 8px;font-size:13px;line-height:19px;color:#4b5563">Pas intéressé ? <a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#4b5563">Ne plus recevoir de messages</a></p><p style="margin:0;font-size:11px;line-height:16px;color:#6b7280">${foot.map(escapeHtml).join("<br>")}</p></div></body></html>`;
   const text = [...lines.map((l) => (typeof l === "string" ? l : l.link)).flatMap((l) => [l, ""]), ...sig, "", "--", ...foot, `Ne plus recevoir de messages : ${i.unsubscribeUrl}`].join("\n");
   return { subject, html, text, senderName: `${OWN_SIGNER} | LinkProB2B` };
 }
