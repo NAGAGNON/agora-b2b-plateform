@@ -1,3 +1,4 @@
+import { ownDaily, ownSetting } from "@/lib/outreach/own-setting";
 import "server-only";
 import { isCampaignPauseDay } from "@/lib/weekend";
 import { detectReplies } from "@/lib/outreach/replies";
@@ -34,7 +35,7 @@ const chunk = <T,>(arr: T[], n: number) => Array.from({ length: Math.ceil(arr.le
 /** Jour calendaire de Paris (date de campagne, limites quotidiennes). */
 const today = () => parisToday();
 /** Minuit (heure de Paris) du jour en cours, en instant UTC. */
-const startOfParisDay = () => parisDayStart(parisToday()).toISOString();
+export const startOfParisDay = () => parisDayStart(parisToday()).toISOString();
 /** Marge avant la fin du budget (la tâche dispose d'environ 30 s de plus) : un envoi SMTP peut durer jusqu'à une minute. */
 const SEND_SAFETY_MS = 40_000;
 /** Nombre d'e-mails « Visibilité » envoyés par campagne avant de passer à la suivante (tour par tour). */
@@ -744,6 +745,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
 
   const { data: listed } = await db.from("outreach_campaigns").select("id, dry_run, kind, boost_id").in("status", ["VALIDATED", "SENDING"]).order("campaign_date");
   if (!listed?.length) return result;
+  const own = ownDaily(await ownSetting(db));
   // Besoins publiés par des entreprises inscrites d'abord (mise en relation attendue)
   // puis présentations d'entreprises (offre « Visibilité » validée), puis prospection habituelle
   const campaigns = [...listed.filter((c) => c.kind === "NEED"), ...listed.filter((c) => c.kind === "BOOST"), ...listed.filter((c) => c.kind !== "NEED" && c.kind !== "BOOST")];
@@ -774,8 +776,10 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
       continue;
     }
     // Présentations « Visibilité » : même quota que les besoins publiés (service rendu à une entreprise inscrite)
-    const need = c.kind === "NEED" || c.kind === "BOOST";
-    const boost = c.kind === "BOOST";
+    const need = c.kind === "NEED" || c.kind === "BOOST" || c.kind === "OWN";
+    // Séquence en plusieurs messages (heures de bureau, relances, tour par tour) : campagnes des clients, et la nôtre (OWN)
+    const boost = c.kind === "BOOST" || c.kind === "OWN";
+    const ours = c.kind === "OWN";
     const capped = c.kind === "AUTO";
     // Besoins : quota quotidien propre à chaque besoin (chaque besoin publié reçoit sa part, chaque jour)
     if (need && !boost && !simulate) {
@@ -785,11 +789,11 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
     let boostRemaining = Infinity;
     if (boost && !simulate) {
       const { count } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "SENT").eq("sequence_step", 1).gte("sent_at", startOfDay);
-      const { data: bd } = await db.from("visibility_boosts").select("daily_presentations, ends_at, status").eq("id", c.boost_id!).maybeSingle();
+      const { data: bd } = ours ? { data: null } : await db.from("visibility_boosts").select("daily_presentations, ends_at, status").eq("id", c.boost_id!).maybeSingle();
       const perDay = Math.min(bd?.daily_presentations || BOOST_SENT_PER_DAY, 100);
       // Campagne terminée : plus aucune première présentation (seules les relances déjà commencées partent)
       const ended = !bd || bd.status !== "ACTIVE" || (bd.ends_at != null && new Date(bd.ends_at).getTime() <= Date.now());
-      boostRemaining = ended ? 0 : Math.max(0, perDay - (count ?? 0));
+      boostRemaining = ours ? Math.max(0, own - (count ?? 0)) : ended ? 0 : Math.max(0, perDay - (count ?? 0));
     }
     await db.from("outreach_campaigns").update({ status: "SENDING" }).eq("id", c.id);
     while (Date.now() < deadline) {
@@ -834,8 +838,14 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
         // ---- Contrôles avant CHAQUE envoi
         const email = b.recipient.email?.trim().toLowerCase() ?? null;
         const opps = b.opportunities.filter((o) => !o.excluded && o.status === "PUBLISHED" && (!o.response_deadline || new Date(o.response_deadline).getTime() > Date.now()));
-        if (!email || (!boost && opps.length === 0)) {
-          await skip("EXCLUDED", boost ? "Adresse e-mail manquante" : "Plus aucune opportunité ouverte");
+        // Relance de notre prospection dont le marché a fermé entre-temps : la séquence s'arrête, l'entreprise reste « contactée »
+        if (ours && email && opps.length === 0 && (b.recipient.sequence_step ?? 1) > 1) {
+          await db.from("outreach_recipients").update({ status: "SENT", sequence_step: 3, updated_at: now }).eq("id", rid);
+          result.skipped++;
+          continue;
+        }
+        if (!email || ((!boost || ours) && opps.length === 0)) {
+          await skip("EXCLUDED", !email ? "Adresse e-mail manquante" : "Plus aucune opportunité ouverte");
           continue;
         }
         const domain = email.split("@")[1] ?? "";

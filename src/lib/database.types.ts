@@ -2247,6 +2247,9 @@ isOneToOne: false
 { Args: never; Returns: { "total": number,"confirmed": number,"pending": number,"unsubscribed": number,"converted": number,"nudges": number }[] },
 "alert_leads_due_nudge":
 { Args: { "p_limit"?: number }; Returns: { "id": string,"email": string,"token": string,"nudges_sent": number,"sector_slug": string | null,"department_code": string | null,"region": string | null,"buyer_slug": string | null,"buyer_name": string | null }[] },
+"own_pick_prospects":
+{ Args: { "p_limit": number; "p_per_offer"?: number }; Returns: { "prospect_id": string; "email": string; "opportunity_id": string; "trade": string }[]
+                           },
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number; "p_widen"?: number }; Returns: { "id": string,"email": string }[]
                            },

@@ -173,11 +173,11 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
  * La campagne d'une offre active repasse « à envoyer » dès qu'on lui ajoute des e-mails : terminée (SENT)
  * ou annulée lors d'une pause de l'offre (CANCELLED), sinon les e-mails resteraient en attente sans partir.
  */
-async function reopen(db: Db, campaignId: string) {
+export async function reopen(db: Db, campaignId: string) {
   await db.from("outreach_campaigns").update({ status: "VALIDATED", updated_at: new Date().toISOString() }).eq("id", campaignId).in("status", ["SENT", "SIMULATED", "CANCELLED"]);
 }
 
-async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<number> {
+export async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<number> {
   let n = 0;
   // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
   const notOlder = new Date(Date.now() - 14 * 86_400_000).toISOString();

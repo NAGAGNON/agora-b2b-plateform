@@ -6,6 +6,7 @@ import { queueGreetings } from "@/lib/greetings-send";
 import { requestReviewsAfterDeposit } from "@/lib/testimonial-after-deposit";
 import { processAwardWatch } from "@/lib/award-watch";
 import { queueBoostPresentations } from "@/lib/visibility-send";
+import { queueOwnProspecting } from "@/lib/outreach/own";
 import { announceFollowUps, sendVisibilityRecaps } from "@/lib/visibility-report";
 import { remindCampaignReturns } from "@/lib/campaign-returns";
 import { cronPausedResponse } from "@/lib/cron-usage";
@@ -155,6 +156,8 @@ async function run(req: Request) {
     // Puis présentations par e-mail aux entreprises de la base (file d'envoi de l'Outreach)
     return { ...(data as object), prolongees_garantie: prolongees ?? 0, ...(await queueBoostPresentations()) };
   });
+  // Prospection de LinkProB2B pour elle-même (30 entreprises par jour ouvré à partir du 04/01/2027), après celles des clients
+  await step("prospection-linkprob2b", async () => (elapsed() < 200_000 ? queueOwnProspecting(createAdminClient()) : { skipped: "reporté au passage suivant (temps insuffisant)" }));
   // Bilan des campagnes par e-mail chaque soir du lundi au vendredi (choix du fondateur le 04/12)
   if (new URL(req.url).searchParams.get("passe") === "soir") await step("visibilite-bilan", async () => sendVisibilityRecaps());
   await step("visibilite-relance-annonce", async () => announceFollowUps());

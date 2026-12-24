@@ -1,3 +1,4 @@
+import { ownReport } from "@/lib/outreach/own";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -454,6 +455,7 @@ export async function buildDailyFacts(now = new Date()) {
     ).then((data) => ({ data })),
   ]);
   if (todayW.error) throw todayW.error;
+  const own = await ownReport(db).catch((e) => (logServerError("daily report own prospecting", e), null));
   const t = todayW.data as unknown as Window;
   const y = yesterdayW.data as unknown as Window | null;
   const w = weekW.data as unknown as Window | null;
@@ -637,6 +639,8 @@ export async function buildDailyFacts(now = new Date()) {
           ? "en pause volontaire (décision du propriétaire) : les campagnes générales restent sans envoi, c'est normal et il ne faut pas les lancer"
           : "active"
         : null,
+      // Prospection ciblée pour LinkProB2B (depuis le 4 janvier 2027) : distincte de la prospection générale en pause
+      prospection_linkprob2b: own,
       emails_besoins_clients_par_besoin_et_par_jour:
         os?.need_daily_send_cap ?? null,
       limite_envois_par_jour: os?.total_daily_send_cap ?? null,
@@ -654,6 +658,8 @@ export async function buildDailyFacts(now = new Date()) {
         type:
           c.kind === "BOOST"
             ? `campagne de visibilité du client ${(c.boost as { company?: { name?: string } | null } | null)?.company?.name ?? ""}`.trim()
+            : c.kind === "OWN"
+            ? "prospection de LinkProB2B pour elle-même (30 entreprises par jour, décision du propriétaire)"
             : c.kind === "NEED"
             ? "besoin client"
             : c.kind === "AUTO"

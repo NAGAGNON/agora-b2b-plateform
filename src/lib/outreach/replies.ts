@@ -127,7 +127,10 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
     const negative = kind === "NEGATIVE";
     // Un numéro donné, même en signature : le client appelle, on n'envoie pas en plus la page de mise en relation
     // (Solaren, 15/12 : « Vous avez mon numéro. La passerelle de mise en relation m'interroge… »)
-    const phone = kind === "POSITIVE" ? (offeredPhone(excerpt) ?? phoneIn(excerpt)) : null;
+    const given = kind === "POSITIVE" ? (offeredPhone(excerpt) ?? phoneIn(excerpt)) : null;
+    // Notre propre prospection : la personne a demandé l'annonce, on la lui envoie toujours (même avec un numéro en signature)
+    const { data: camp } = await db.from("outreach_campaigns").select("kind").eq("id", r.campaign_id).maybeSingle();
+    const phone = camp?.kind === "OWN" ? null : given;
     // Toute réponse arrête les relances. Intérêt explicite : on lui envoie la page de l'entreprise (étape 4,
     // mise en relation en un clic). Question ou réponse ambiguë : rien d'automatique, le client lui répond.
     // Refus : plus aucun e-mail, adresse retirée des envois.
@@ -151,7 +154,7 @@ export async function detectReplies(db: Db): Promise<{ replies: number; auto: nu
       );
     await db.from("outreach_events").insert({ recipient_id: r.id, campaign_id: r.campaign_id, type: "REPLY", meta: { subject: (m.subject ?? "").slice(0, 120), negative, kind } });
     await notifyClient(db, { campaignId: r.campaign_id, prospectId: r.prospect_id, recipientId: r.id, from: email, at: m.created_at }, excerpt, kind, phone).catch((e) => logServerError("outreach reply notify", e));
-    await notifyFounder(db, r.campaign_id, r.prospect_id, excerpt, kind, m.id, phone).catch((e) => logServerError("outreach reply founder", e));
+    await notifyFounder(db, r.campaign_id, r.prospect_id, excerpt, kind, m.id, given).catch((e) => logServerError("outreach reply founder", e));
     replies++;
   }
   if (fresh.length) await db.from("platform_settings").upsert({ key: CURSOR_KEY, value: { last: fresh[fresh.length - 1].created_at }, description: "Dernière réponse de prospect traitée" });
@@ -206,25 +209,31 @@ async function holdFollowUp(db: Db, recipientId: string) {
 
 /** Le fondateur reçoit un e-mail à chaque vraie réponse d'une entreprise (les réponses automatiques n'en déclenchent pas). */
 async function notifyFounder(db: Db, campaignId: string, prospectId: string, excerpt: string, kind: ReplyKind, receivedId: string, phone: string | null) {
-  const { data: camp } = await db.from("outreach_campaigns").select("boost_id").eq("id", campaignId).maybeSingle();
+  const { data: camp } = await db.from("outreach_campaigns").select("boost_id, kind").eq("id", campaignId).maybeSingle();
+  const own = camp?.kind === "OWN";
   const [{ data: prospect }, boost] = await Promise.all([
     db.from("outreach_prospects").select("name, email, city").eq("id", prospectId).maybeSingle(),
     camp?.boost_id ? db.from("visibility_boosts").select("id, companies(name)").eq("id", camp.boost_id).maybeSingle().then((x) => x.data) : Promise.resolve(null),
   ]);
-  const client = (boost?.companies as { name?: string } | null)?.name ?? "une campagne client";
+  const client = own ? "LinkProB2B" : ((boost?.companies as { name?: string } | null)?.name ?? "une campagne client");
   const who = prospect?.name ?? prospect?.email ?? "Une entreprise";
   const label = kind === "POSITIVE" ? "intéressée" : kind === "NEGATIVE" ? "refus" : "question ou réponse à lire";
-  const action =
-    phone
+  const action = own
+    ? kind === "POSITIVE"
+      ? `Nous lui envoyons automatiquement le lien de l'annonce.${phone ? ` Son numéro : ${phone}. Un appel de ta part aiderait beaucoup.` : ""}`
+      : kind === "NEGATIVE"
+        ? "Plus aucun e-mail ne lui sera envoyé."
+        : "Aucune réponse automatique : réponds-lui directement à son adresse."
+    : phone
       ? `Elle donne un numéro à appeler : ${phone}. Nous l'avons transmis au client.`
       : kind === "POSITIVE"
       ? "Nous lui avons envoyé automatiquement la page du client pour être mis en relation."
       : kind === "NEGATIVE"
         ? "Plus aucun e-mail ne lui sera envoyé."
         : "Aucune réponse automatique : nous avons transmis la question au client par e-mail pour qu'il réponde.";
-  const link = boost?.id ? `${siteUrl()}/admin/visibilite` : `${siteUrl()}/admin`;
+  const link = own ? `${siteUrl()}/outreach/campagnes/${campaignId}` : boost?.id ? `${siteUrl()}/admin/visibilite` : `${siteUrl()}/admin`;
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  const lines = [`${who}${prospect?.city ? ` (${prospect.city})` : ""} a répondu à la campagne de ${client}.`, `Type : ${label}.`, excerpt ? `« ${excerpt.slice(0, 400)} »` : "", prospect?.email ? `Contact : ${prospect.email}` : "", action];
+  const lines = [`${who}${prospect?.city ? ` (${prospect.city})` : ""} a répondu à ${own ? "notre prospection" : `la campagne de ${client}`}.`, `Type : ${label}.`, excerpt ? `« ${excerpt.slice(0, 400)} »` : "", prospect?.email ? `Contact : ${prospect.email}` : "", action];
   const subject = `Réponse à une campagne : ${who} → ${client} (${label})`;
   for (const to of await reportRecipients()) {
     await sendEmail({
