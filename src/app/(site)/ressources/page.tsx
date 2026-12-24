@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { ArticleCard } from "@/components/article/blocks";
 import { GUIDE_CATEGORIES, GUIDE_VISUALS } from "@/content/guide-visuals";
 import { guideCard } from "@/content/guide-cards";
-import { GUIDES } from "@/content/guides";
+import { publishedGuides } from "@/content/guides";
 import { PageHero } from "@/components/layout/page-hero";
 import { anchor, typo } from "@/lib/article-layout";
 import { pageMetadata } from "@/lib/seo";
@@ -15,14 +15,19 @@ export const metadata = pageMetadata({
   path: "/ressources",
 });
 
-/** Autant de colonnes que de guides, pour ne jamais laisser une carte seule sur sa ligne */
-const COLUMNS: Record<number, string> = { 2: "lg:grid-cols-2", 4: "lg:grid-cols-4" };
+// Régénérée chaque heure : les comparatifs programmés apparaissent seuls, le jour prévu
+export const revalidate = 3600;
+
+/** Jamais une carte seule sur la dernière ligne */
+const columns = (n: number) => (n === 2 ? "lg:grid-cols-2" : n % 3 === 1 ? "lg:grid-cols-4" : "lg:grid-cols-3");
 
 const FEATURED = "appels-d-offres-micro-entreprise";
 
 export default function ResourcesPage() {
-  const featured = GUIDES.find((g) => g.slug === FEATURED) ?? GUIDES[0];
-  const groups = GUIDE_CATEGORIES.map((name) => ({ name, id: anchor(name), guides: GUIDES.filter((g) => g !== featured && GUIDE_VISUALS[g.slug].category === name) })).filter((g) => g.guides.length);
+  // Les comparatifs les plus récents d'abord ; les autres guides gardent leur ordre
+  const all = [...publishedGuides()].sort((a, b) => (b.publishOn ?? "").localeCompare(a.publishOn ?? ""));
+  const featured = all.find((g) => g.slug === FEATURED) ?? all[0];
+  const groups = GUIDE_CATEGORIES.map((name) => ({ name, id: anchor(name), guides: all.filter((g) => g !== featured && GUIDE_VISUALS[g.slug].category === name) })).filter((g) => g.guides.length);
   return (
     <>
       <PageHero compact eyebrow="Guides pratiques" title="Ressources" intro="Des guides courts, en mots simples, pour trouver des marchés, y répondre et travailler avec d'autres entreprises.">
@@ -50,7 +55,7 @@ export default function ResourcesPage() {
         {groups.map((g) => (
           <section key={g.id} id={g.id} className="scroll-mt-28">
             <h2 className="text-2xl font-extrabold sm:text-3xl">{g.name}</h2>
-            <ul className={`mt-5 grid gap-3 sm:grid-cols-2 sm:gap-5 ${COLUMNS[g.guides.length] ?? "lg:grid-cols-3"}`}>
+            <ul className={`mt-5 grid gap-3 sm:grid-cols-2 sm:gap-5 ${columns(g.guides.length)}`}>
               {g.guides.map((x) => (
                 <li key={x.slug}>
                   <ArticleCard compact a={{ ...guideCard(x, true), tag: undefined }} />

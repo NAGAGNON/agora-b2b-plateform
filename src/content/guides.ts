@@ -1,4 +1,5 @@
 import { COMPARISONS } from "@/content/comparisons";
+import { WEEKLY_COMPARISONS } from "@/content/weekly-comparisons";
 
 /**
  * Guides pratiques rédigés pour LinkProB2B. Conseils généraux — aucun chiffre,
@@ -17,6 +18,8 @@ export type Guide = {
   table?: { caption: string; head: string[]; rows: string[][] };
   sources?: { label: string; url: string }[];
   related?: { href: string; label: string }[];
+  /** Jour de parution (Paris, AAAA-MM-JJ) : avant cette date, la page n'existe nulle part sur le site */
+  publishOn?: string;
 };
 
 const BASE_GUIDES: Guide[] = [
@@ -259,4 +262,13 @@ const BASE_GUIDES: Guide[] = [
   },
 ];
 
-export const GUIDES: Guide[] = [...BASE_GUIDES, ...COMPARISONS];
+/** Tous les guides, y compris les comparatifs programmés : pour l'affichage, passer par publishedGuides(). */
+export const GUIDES: Guide[] = [...BASE_GUIDES, ...COMPARISONS, ...WEEKLY_COMPARISONS];
+
+const parisDay = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+
+/** Guides déjà parus à cette date. */
+export const publishedGuides = (now = new Date()) => GUIDES.filter((g) => !g.publishOn || g.publishOn <= parisDay(now));
+
+/** Un comparatif paraît-il ce jour-là ? L'analyse automatique du jour est alors laissée de côté. */
+export const comparisonOfDay = (now = new Date()) => GUIDES.find((g) => g.publishOn === parisDay(now)) ?? null;

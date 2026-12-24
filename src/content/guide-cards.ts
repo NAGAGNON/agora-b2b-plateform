@@ -1,4 +1,4 @@
-import { GUIDES, type Guide } from "@/content/guides";
+import { publishedGuides, type Guide } from "@/content/guides";
 import { GUIDE_VISUALS } from "@/content/guide-visuals";
 import type { ArticleCardData } from "@/components/article/blocks";
 
@@ -12,7 +12,8 @@ export function nextGuides(g: Guide): ArticleCardData[] {
   const cited = (g.related ?? []).map((r) => r.href.replace("/ressources/", ""));
   const category = GUIDE_VISUALS[g.slug].category;
   const rank = (x: Guide) => (cited.includes(x.slug) ? 0 : GUIDE_VISUALS[x.slug].category === category ? 1 : 2);
-  return GUIDES.filter((x) => x.slug !== g.slug)
+  return publishedGuides()
+    .filter((x) => x.slug !== g.slug)
     .map((x, i) => ({ x, i }))
     .sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i)
     .slice(0, 3)

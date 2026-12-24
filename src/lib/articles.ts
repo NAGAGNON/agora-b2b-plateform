@@ -11,6 +11,7 @@ import { mergeNames } from "@/lib/article-figures";
 import { factNumbersText } from "@/lib/daily-report";
 import { ARTICLE_FAMILIES, topicSlugs, type GrowthStrategy } from "@/lib/growth/strategy";
 import { currentStrategy } from "@/lib/growth/engine";
+import { comparisonOfDay } from "@/content/guides";
 
 /**
  * Analyses de marché rédigées automatiquement à partir des opportunités réellement
@@ -345,7 +346,9 @@ export async function generateArticles(count: number, opts: { autoPublish: boole
 }
 
 /** Étape de la tâche quotidienne : au moins un article publié par jour (réglable dans Administration → Articles). */
-export async function runDailyArticles({ deadline }: { deadline?: number } = {}) {
+export async function runDailyArticles({ deadline, guideToday = Boolean(comparisonOfDay()) }: { deadline?: number; guideToday?: boolean } = {}) {
+  // Mardi et jeudi : le comparatif du jour remplace l'analyse automatique (demande du fondateur, 24/12)
+  if (guideToday) return { skipped: "comparatif publié aujourd'hui" };
   const db = createAdminClient();
   const { data } = await db.from("platform_settings").select("value").eq("key", "seo").maybeSingle();
   const s = (data?.value ?? {}) as { articles_enabled?: boolean; articles_auto_publish?: boolean; articles_per_day?: number; articles_max_per_day?: number };
