@@ -417,6 +417,8 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
           : null;
   const budget = o.budget_visible ? formatBudget(o.budget_min, o.budget_max) : null;
   const deadline = deadlineLabel(o.response_deadline);
+  // « Jusqu'au 25 janvier » répéterait la date déjà écrite juste avant : on ne garde que le compte à rebours
+  const countdown = deadline && !deadline.startsWith("Jusqu'au") ? deadline.toLowerCase() : null;
   const { crumbs, leadLabel } = await offerCrumbs(o);
   const fitProfile = isOpen ? await getFitProfile() : null;
   const fit = fitProfile ? fitReasons({ ...o, summary: o.summary ?? o.description }, fitProfile) : [];
@@ -687,7 +689,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                   <span className="min-w-0">
                     <span className="opacity-70">Date limite : </span>
                     <strong className="font-semibold">{o.response_deadline ? formatDate(o.response_deadline) : "voir l'annonce"}</strong>
-                    {deadline && <span className="font-semibold opacity-80"> · {deadline.toLowerCase()}</span>}
+                    {countdown && <span className="font-semibold opacity-80"> · {countdown}</span>}
                   </span>
                 </li>
                 {where && (
@@ -723,7 +725,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                   <span className="min-w-0">
                     <span className="opacity-70">Date limite : </span>
                     <strong className="font-semibold">{o.response_deadline ? formatDate(o.response_deadline) : "voir l'annonce"}</strong>
-                    {deadline && <span className="font-semibold opacity-80"> · {deadline.toLowerCase()}</span>}
+                    {countdown && <span className="font-semibold opacity-80"> · {countdown}</span>}
                   </span>
                 </li>
                 {where && (
@@ -980,7 +982,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
               <Fact icon={MapPin} label="Localisation" value={[(await getLocationLabel())(o.city, o.department_code), o.region && `— ${o.region}`].filter(Boolean).join(" ") || "—"} />
               <Fact icon={Tag} label="Secteur" value={sectorLabel(o.sector_slug, await getSectorLabels())} />
               <Fact icon={CalendarDays} label="Publication" value={formatDate(o.published_at)} />
-              <Fact icon={CalendarClock} label="Échéance" value={o.response_deadline ? `${formatDateTime(o.response_deadline)}${deadline ? ` — ${deadline}` : ""}` : "Non précisée"} />
+              <Fact icon={CalendarClock} label="Échéance" value={o.response_deadline ? `${formatDateTime(o.response_deadline)}${countdown ? ` (${countdown})` : ""}` : "Non précisée"} />
               {!external && <Fact icon={Wallet} label="Budget" value={budget ?? (o.budget_visible ? "Non précisé" : "Non communiqué")} />}
               {!external && o.max_suppliers && <Fact icon={Users} label="Fournisseurs souhaités" value={String(o.max_suppliers)} />}
               {o.start_date && <Fact icon={CalendarDays} label="Démarrage souhaité" value={formatDate(o.start_date)} />}

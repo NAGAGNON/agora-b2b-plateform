@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { STATIC_PATHS, siteUrl } from "@/lib/seo";
 import { landingPaths } from "@/lib/indexnow-landings";
-import { GUIDES } from "@/content/guides";
+import { publishedGuides } from "@/content/guides";
 
 /**
  * IndexNow : signale à Bing, Yandex, Seznam, Naver… les pages nouvelles ou modifiées,
@@ -33,7 +33,7 @@ export async function submitChangedUrls() {
   const since = prev?.last_at ?? new Date(Date.now() - 86400_000).toISOString();
   // Pages fixes ajoutées au site depuis le dernier envoi (toutes au premier envoi)
   const knownStatic = new Set(prev?.static_paths ?? []);
-  const fixed = [...STATIC_PATHS, ...GUIDES.map((g) => `/ressources/${g.slug}`)];
+  const fixed = [...STATIC_PATHS, ...publishedGuides().map((g) => `/ressources/${g.slug}`)];
   const newStatic = fixed.filter((p) => !knownStatic.has(p));
   const startedAt = new Date().toISOString();
   // Lecture par pages (1000 lignes au plus par requête), dans l'ordre des modifications : au-delà de

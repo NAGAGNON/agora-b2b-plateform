@@ -31,6 +31,16 @@ describe("prettyName", () => {
   });
 });
 
+describe("sigles", () => {
+  it("un sigle reste en capitales, un vrai mot non", () => {
+    expect(prettyName("ACP")).toBe("ACP");
+    expect(prettyName("ATP DOM")).toBe("ATP Dom");
+    expect(prettyName("SARL AXA")).toBe("AXA");
+    expect(prettyName("LEROUX ART DECO")).toBe("Leroux Art Deco");
+    expect(prettyName("ETS MARTIN")).toBe("Ets Martin");
+  });
+});
+
 describe("prettyCity", () => {
   it("met en forme une ville en capitales", () => {
     expect(prettyCity("SAINT-ETIENNE")).toBe("Saint-Etienne");

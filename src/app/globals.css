@@ -151,6 +151,13 @@
 }
 
 @layer components {
+  /* Boutons flottants : décalage rattrapé et masquage pendant la saisie (voir FloatingGuard) */
+  .floating {
+    margin-bottom: calc(-1 * var(--floating-shift, 0px));
+  }
+  :root[data-keyboard] .floating:not(:focus-within) {
+    visibility: hidden;
+  }
   /* Quadrillage lumineux des fonds sombres, estompé sur les bords */
   .bg-tech-grid {
     background-image:
@@ -224,6 +231,23 @@
   animation: var(--animate-shimmer);
 }
 
+/* Barre de lecture des articles, liée au défilement (sans JavaScript) */
+.read-progress {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  .read-progress {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    height: 3px;
+    transform-origin: left;
+    background: linear-gradient(90deg, var(--color-teal), var(--color-electric));
+    animation: draw-line linear both;
+    animation-timeline: scroll();
+  }
+}
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .reveal {

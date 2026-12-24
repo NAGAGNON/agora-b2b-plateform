@@ -89,7 +89,7 @@ export function GuidedAssistant() {
     "group flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-semibold text-navy transition hover:border-teal hover:bg-teal-50";
 
   return (
-    <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-3 print:hidden">
+    <div className="floating fixed right-4 bottom-4 z-50 flex flex-col items-end gap-3 print:hidden">
       {open && (
         <div
           ref={panel}
@@ -275,6 +275,7 @@ export function GuidedAssistant() {
         type="button"
         onClick={() => (open ? setOpen(false) : openPanel())}
         aria-expanded={open}
+        data-testid="assistant-toggle"
         className="group relative isolate flex items-center gap-2 rounded-full bg-navy p-3 sm:px-4 font-semibold text-white shadow-xl shadow-navy/30 ring-1 ring-white/10 transition hover:-translate-y-0.5 hover:bg-navy-700"
       >
         {!open && <span aria-hidden className="absolute inset-0 -z-10 animate-ping rounded-full bg-teal/40 [animation-duration:2.5s] motion-reduce:animate-none" />}
