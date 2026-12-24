@@ -5,6 +5,7 @@ import { hasDemoData } from "@/lib/queries/platform";
 import { AudienceTracker } from "@/components/audience";
 import { JsonLd, organizationLd } from "@/components/json-ld";
 import { GuidedAssistant } from "@/components/assistant/guided-assistant";
+import { FloatingGuard } from "@/components/layout/floating-guard";
 import { ApplicationPromptCard } from "@/components/applications/application-prompt";
 import { ReturnPointTracker } from "@/components/applications/return-point";
 import { Suspense } from "react";
@@ -32,6 +33,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <Footer />
       <AudienceTracker />
       <GuidedAssistant />
+      <FloatingGuard />
       {session?.activeCompany && <ApplicationPromptCard />}
       <Suspense fallback={null}>
         <ReturnPointTracker />

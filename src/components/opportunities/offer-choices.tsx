@@ -197,10 +197,10 @@ export function OfferChoices({
         createPortal(
           <div
             className={cn(
-              "fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pr-20 pl-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(5,13,29,0.08)] backdrop-blur transition-transform duration-300 sm:hidden",
+              "floating fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pr-20 pl-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-[translate,visibility] duration-300 sm:hidden",
               showBar
-                ? "translate-y-0"
-                : "pointer-events-none translate-y-full",
+                ? "translate-y-0 shadow-[0_-8px_24px_rgba(5,13,29,0.08)]"
+                : "pointer-events-none invisible translate-y-full",
             )}
             aria-hidden={!showBar}
             data-testid="offer-sticky"
