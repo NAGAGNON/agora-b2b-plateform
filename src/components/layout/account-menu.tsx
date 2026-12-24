@@ -43,6 +43,7 @@ export function AccountMenu({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={`Mon compte : ${name}`}
         className="flex items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 hover:bg-sky"
       >
         {avatar ? (
@@ -51,7 +52,7 @@ export function AccountMenu({
         ) : (
           <span className="flex size-8 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">{initials(name)}</span>
         )}
-        <span className="max-w-36 truncate text-sm font-semibold text-navy">{name}</span>
+        <span className="hidden max-w-36 truncate text-sm font-semibold text-navy xl:block">{name}</span>
         <ChevronDown className="size-4 text-slate-500" aria-hidden />
       </button>
       {open && (
