@@ -1,6 +1,7 @@
 import { escapeHtml } from "@/lib/email/escape";
 import { prettyCity, prettyName, sentenceCase } from "@/lib/outreach/names";
 import { activitySentence, pointText, tidyText } from "@/lib/outreach/pitch";
+import { atCity, ofService, type Reason } from "@/lib/outreach/reason";
 import {
   button,
   callout,
@@ -254,6 +255,10 @@ export type CompanyPresentationInput = {
     icebreaker?: string | null;
     publicAwards?: number | null;
   };
+  /** Raison concrète d'écrire à cette entreprise (outreach/reason.ts) ; absente : rédaction générale. */
+  reason?: Reason | null;
+  /** « , de façon ponctuelle ou régulière » quand le client dit faire les deux. */
+  rhythm?: string;
   /** Étape de la séquence : 1 = premier contact, 2 = relance (J+3), 3 = dernier message (J+7) */
   step?: 1 | 2 | 3 | 4;
   subject: string;
@@ -281,7 +286,8 @@ export type CompanyPresentationInput = {
   unsubscribeUrl: string;
   pixelUrl?: string;
   siteUrl: string;
-  reason: string;
+  /** Pied de page : pourquoi cette entreprise reçoit ce message. */
+  notice: string;
   dataSource: string;
   sender: string[];
 };
@@ -316,7 +322,8 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   const step = i.step ?? 1;
   const what = (p.activities[0] ?? "").toLowerCase();
   const place = prettyCity(i.recipient?.city);
-  const where = place ? ` à ${place}` : "";
+  const where = atCity(place);
+  const why = i.reason ?? null;
   const points = (p.points ?? []).slice(0, 3);
   // Signé par une personne quand le client a donné son nom (méthode lemlist) ; l'envoi par LinkProB2B est indiqué en pied de page
   const sig = [
@@ -346,7 +353,17 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
       : awards > 0
         ? `J'ai vu que ${them} a déjà remporté ${awards > 1 ? "plusieurs marchés publics" : "un marché public"}.`
         : null;
-    lines = [
+    // Offre concrète : ce que le client propose gratuitement (« un devis gratuit », une visite…)
+    const free = p.freebie ? `Je peux vous proposer ${pointText(p.freebie)}${/gratuit|offert/i.test(p.freebie) ? "" : ", gratuitement"} et sans engagement.` : null;
+    lines = why ? [
+      "Bonjour,",
+      ...(hook ? [hook] : []),
+      `${me} Je vous écris parce que ${why.because}.`,
+      `Nous proposons ${why.service}${i.rhythm ?? ""}.${place && p.city && place.toLowerCase() !== p.city.toLowerCase() ? " Nous nous déplaçons jusque chez vous." : ""}`,
+      ...(p.proof ? [`Une de nos dernières réalisations : ${pointText(p.proof)}.`] : []),
+      why.question,
+      free ? `${free} Répondez-moi simplement, même en un mot.` : "Si vous voulez en parler, répondez-moi simplement, même en un mot.",
+    ] : [
       "Bonjour,",
       ...(hook
         ? [hook, `${me} Je pense que nous pourrions vous être utiles.`]
@@ -358,14 +375,16 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
       ...(p.proof
         ? [`Une de nos dernières réalisations : ${pointText(p.proof)}.`]
         : []),
-      p.freebie
-        ? `Je peux vous proposer ${pointText(p.freebie)}, gratuitement et sans engagement. Ça vous intéresse ? Si oui, répondez-moi simplement, même en un mot.`
+      free
+        ? `${free} Ça vous intéresse ? Si oui, répondez-moi simplement, même en un mot.`
         : `Je vous propose un premier échange de 10 minutes par téléphone, sans engagement, pour voir si nous pouvons vous être utiles. Ça vous intéresse ? Si oui, répondez-moi simplement, même en un mot.`,
     ];
   } else if (step === 2) {
     lines = [
       "Bonjour,",
-      `Je reviens vers vous, au cas où mon précédent message serait passé inaperçu.`,
+      why
+        ? `Je reviens vers vous au sujet ${ofService(why.service)}, au cas où mon message serait passé inaperçu.`
+        : `Je reviens vers vous, au cas où mon précédent message serait passé inaperçu.`,
       `Si vous voulez voir ce que fait ${p.name} avant d'en parler, tout est sur notre page. Vous pouvez y demander à être recontacté en un clic, sans créer de compte :`,
       { link: p.url },
       `Et bien sûr, vous pouvez aussi me répondre directement.`,
@@ -403,7 +422,7 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
       )
       .join("") +
     `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
-  const foot = [via, i.reason, i.dataSource, ...i.sender]
+  const foot = [via, i.notice, i.dataSource, ...i.sender]
     .map(escapeHtml)
     .join("<br>");
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 8px;font-size:13px;line-height:19px;color:#4b5563">${step < 4 ? "Pas intéressé ? " : ""}<a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#4b5563">Ne plus recevoir de messages</a></p><p style="margin:0;font-size:11px;line-height:16px;color:#6b7280">${foot}</p></div></body></html>`;
@@ -415,7 +434,7 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
     "",
     "--",
     via,
-    i.reason,
+    i.notice,
     i.dataSource,
     ...i.sender,
     `Ne plus recevoir de messages : ${i.unsubscribeUrl}`,

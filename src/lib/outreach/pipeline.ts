@@ -925,7 +925,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
         const done = new Date().toISOString();
         const trace = { smtp_response: r.response?.slice(0, 500) ?? null, transport: r.transport ?? null, updated_at: done };
         if (r.status === "SENT") {
-          await db.from("outreach_recipients").update({ status: "SENT", sent_at: done, provider_id: r.id ?? null, error: null, ...trace }).eq("id", rid);
+          await db.from("outreach_recipients").update({ status: "SENT", sent_at: done, provider_id: r.id ?? null, error: null, ...(boost && !followUp ? { subject: message.subject } : {}), ...trace }).eq("id", rid);
           await db.from("outreach_prospects").update({ last_contacted_at: done, contacts_count: b.prospect.contacts_count + 1, updated_at: done }).eq("id", b.prospect.id);
           await db.from("outreach_events").insert({ recipient_id: rid, campaign_id: c.id, type: "SENT", meta: { transport: r.transport ?? null } });
           // Offre « Visibilité » : présentation comptée dans le suivi de l'entreprise

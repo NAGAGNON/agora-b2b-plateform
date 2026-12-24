@@ -38,7 +38,7 @@ describe("campagnes de visibilité", () => {
       presented: { name: "Chauffage Breizh", tagline: null, city: "Brest", activities: [], description: "Entreprise familiale.", url: "https://www.linkprob2b.com/entreprises/x", sectorSlug: null, headline: "Maintenance de chaudières à Brest", points: ["Intervention sous 48 h"] },
       unsubscribeUrl: "https://www.linkprob2b.com/u",
       siteUrl: "https://www.linkprob2b.com",
-      reason: "r",
+      notice: "r",
       dataSource: "d",
       sender: [],
     });
@@ -80,7 +80,7 @@ describe("présentation coupée", () => {
       unsubscribeUrl: "https://www.linkprob2b.com/u",
       pixelUrl: "https://www.linkprob2b.com/pixel",
       siteUrl: "https://www.linkprob2b.com",
-      reason: "r",
+      notice: "r",
       dataSource: "d",
       sender: [],
     };
