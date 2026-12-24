@@ -16,6 +16,21 @@ describe("classement des métiers : offres auparavant sans métier", () => {
     expect(c("Prestations de collecte et de recyclage de vêtements professionnels usagés")).toBe("dechets-environnement");
     expect(c("Direction artistique du festival")).toBe("communication-evenementiel");
   });
+  it("fourniture et livraison : un marché de fournitures, pas de transport", () => {
+    expect(c("FOURNITURE ET LIVRAISON DE PRODUITS DE PAPETERIE")).toBe("fournitures-industrielles");
+    expect(c("Fourniture et livraison de matériaux de carrière")).toBe("fournitures-industrielles");
+    expect(c("EMISSION, FOURNITURE ET LIVRAISON DES TITRES RESTAURANT")).toBe("services-aux-entreprises");
+    expect(c("Fourniture et livraison de repas en liaison froide")).toBe("restauration-alimentation");
+    expect(c("Fourniture et livraison de véhicules utilitaires")).toBe("transport-logistique");
+    expect(c("Livraison de colis pour les agences")).toBe("transport-logistique");
+  });
+  it("gens du voyage et maintenance de logiciels : ni transport, ni maintenance industrielle", () => {
+    expect(c("Gestion des aires d'accueil des gens du voyage")).toBe("services-aux-entreprises");
+    expect(c("Aménagement d'une aire d'accueil des gens du voyage")).toBe("travaux-btp");
+    expect(c("Tierce maintenance applicative des bases de données")).toBe("informatique");
+    expect(c("Maintenance et suivi des logiciels métiers")).toBe("informatique");
+    expect(c("Maintenance préventive des pompes")).toBe("maintenance-industrielle");
+  });
   it("ne change pas les classements existants", () => {
     expect(c("Maintenance des ascenseurs")).toBe("maintenance-industrielle");
     expect(c("Fourniture de carburant")).toBe("transport-logistique");

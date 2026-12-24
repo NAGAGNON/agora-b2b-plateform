@@ -29,7 +29,7 @@ export function christmasGreeting(p: GreetingPerson): GreetingEmail {
         detail: "Un clic suffit pour garder votre réduction, jusqu'au 14 janvier 2027.",
       }
     : {
-        title: "Une campagne offerte, et la suivante à moitié prix",
+        title: "Une campagne offerte, et la suivante à moitié\u00a0prix",
         text: `Chaque jour de la semaine, du lundi au vendredi, nous écrivons à des entreprises proches de chez vous pour leur présenter ${company}. C'est offert jusqu'au 14 janvier. Si vous voulez continuer ensuite, la suivante est à moitié prix.`,
         detail: "Sans carte bancaire et sans engagement. À ouvrir jusqu'au 14 janvier 2027.",
       };
