@@ -1,10 +1,25 @@
+import { COMPARISONS } from "@/content/comparisons";
+
 /**
  * Guides pratiques rédigés pour LinkProB2B. Conseils généraux — aucun chiffre,
  * témoignage ou cas client n'est inventé.
  */
-export type Guide = { slug: string; title: string; description: string; audience: "Demandeurs" | "Fournisseurs" | "Tous"; sections: { heading: string; paragraphs?: string[]; bullets?: string[] }[]; faq?: { question: string; answer: string }[] };
+export type Guide = {
+  slug: string;
+  title: string;
+  description: string;
+  audience: "Demandeurs" | "Fournisseurs" | "Tous";
+  sections: { heading: string; paragraphs?: string[]; bullets?: string[] }[];
+  faq?: { question: string; answer: string }[];
+  /** Pages de comparaison : date de vérification, avertissement, tableau, sources et liens conseillés */
+  updated?: string;
+  note?: string;
+  table?: { caption: string; head: string[]; rows: string[][] };
+  sources?: { label: string; url: string }[];
+  related?: { href: string; label: string }[];
+};
 
-export const GUIDES: Guide[] = [
+const BASE_GUIDES: Guide[] = [
   {
     slug: "ou-trouver-des-appels-d-offres",
     title: "Où trouver des appels d'offres en 2026 : les meilleurs sites",
@@ -112,7 +127,7 @@ export const GUIDES: Guide[] = [
     sections: [
       { heading: "C'est possible, même seul", paragraphs: ["Les marchés publics ne sont pas réservés aux grandes entreprises. Beaucoup sont découpés en lots (des parties du marché) pour que les petites entreprises puissent répondre à une seule partie. Le dossier se télécharge gratuitement sur le site de l'acheteur."] },
       { heading: "Les 6 étapes", bullets: ["Vérifier que vous pouvez répondre : certifications, chiffre d'affaires minimum, assurances.", "Télécharger le dossier sur le site de l'acheteur, en créant un compte pour être prévenu des changements.", "Poser vos questions avant la date limite des questions, et faire la visite si elle est obligatoire.", "Rassembler les pièces : souvent le DUME (formulaire de candidature en ligne) ou les formulaires DC1 et DC2, un extrait Kbis, les attestations URSSAF et impôts, l'attestation d'assurance.", "Rédiger votre réponse : le mémoire technique (le document où vous expliquez comment vous ferez le travail) et vos prix.", "Déposer en ligne avant la date et l'heure limites : une offre arrivée en retard n'est pas lue."] },
-      { heading: "Comment LinkProB2B vous aide", paragraphs: ["Chaque appel d'offres a une fiche en langage simple : ce que veut l'acheteur, les conditions, les pièces, la notation et où déposer. Le bouton « En savoir plus » ouvre un guide étape par étape, avec un planning jusqu'à la date limite."] },
+      { heading: "Comment LinkProB2B vous aide", paragraphs: ["Chaque appel d'offres a une fiche en langage simple : ce que veut l'acheteur, les conditions, les pièces, la notation et où déposer. Le bouton « Je postule à cette offre » ouvre un guide étape par étape, avec un planning jusqu'à la date limite."] },
     ],
     faq: [
       { question: "Faut-il payer pour répondre à un marché public ?", answer: "Non. Le dossier se télécharge gratuitement sur le site de l'acheteur et l'offre s'y dépose en ligne." },
@@ -243,3 +258,5 @@ export const GUIDES: Guide[] = [
     ],
   },
 ];
+
+export const GUIDES: Guide[] = [...BASE_GUIDES, ...COMPARISONS];

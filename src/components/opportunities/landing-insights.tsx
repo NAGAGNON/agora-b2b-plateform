@@ -85,7 +85,7 @@ export async function LandingInsights({ landing }: { landing: Landing }) {
     },
     {
       question: "Je n'ai jamais répondu : par où commencer ?",
-      answer: "Ouvrez une offre puis « En savoir plus » : les conditions, les pièces à fournir et la date limite sont expliquées simplement, avec les étapes une par une jusqu'au dépôt sur le site de l'acheteur.",
+      answer: "Ouvrez une offre puis « Je postule à cette offre » : les conditions, les pièces à fournir et la date limite sont expliquées simplement, avec les étapes une par une jusqu'au dépôt sur le site de l'acheteur.",
     },
     {
       question: "Il me manque une qualification ou une certification : que faire ?",

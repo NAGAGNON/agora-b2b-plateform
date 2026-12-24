@@ -25,6 +25,7 @@ const COLUMNS = [
       { href: "/demandeurs", label: "Pour les demandeurs" },
       { href: "/ingenieurs-affaires", label: "Pour les ingénieurs d'affaires" },
       { href: "/ressources/ou-trouver-des-appels-d-offres", label: "Où trouver des appels d'offres" },
+      { href: "/ressources/comparatif-sites-appels-d-offres", label: "Comparatif des sites d'appels d'offres" },
       { href: "/ressources", label: "Ressources et guides" },
       { href: "/analyses", label: "Analyses des marchés" },
       { href: "/acheteurs", label: "Acheteurs publics" },

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { login, newPage } from "./helpers";
 
 /** Audit automatique (axe-core, WCAG 2.1 A/AA) : aucune violation grave ou critique. */
-const PUBLIC = ["/", "/publier", "/connexion", "/inscription", "/contact", "/comment-ca-marche", "/tarifs", "/faq", "/analyses", "/mentions-legales", "/cgu", "/confidentialite", "/cookies", "/conditions-abonnement"];
+const PUBLIC = ["/", "/publier", "/connexion", "/inscription", "/contact", "/comment-ca-marche", "/tarifs", "/faq", "/analyses", "/ressources", "/ressources/comparatif-sites-appels-d-offres", "/ressources/dc1-dc2-acte-d-engagement", "/mentions-legales", "/cgu", "/confidentialite", "/cookies", "/conditions-abonnement"];
 const PRIVATE = ["/opportunites", "/entreprises", "/dashboard", "/dashboard/abonnement", "/dashboard/alertes", "/dashboard/recommandations", "/dashboard/messages", "/dashboard/pipeline", "/dashboard/suivies"];
 
 async function audit(page: import("@playwright/test").Page, path: string) {

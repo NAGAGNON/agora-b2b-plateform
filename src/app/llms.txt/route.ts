@@ -35,6 +35,7 @@ ${GUIDES.map((g) => `- [${g.title}](${base}/ressources/${g.slug}) : ${g.descript
 - À quoi servent le DC1, le DC2 et l'acte d'engagement ? → ${base}/ressources/dc1-dc2-acte-d-engagement
 - Comment devenir sous-traitant sur un marché public ? → ${base}/ressources/sous-traitance-marches-publics
 - Qui a gagné tel marché public ? → ${base}/resultats
+- Quel est le meilleur site d'appels d'offres pour un artisan ou une TPE ? → ${base}/ressources/comparatif-sites-appels-d-offres
 - Où trouver des appels d'offres gratuitement ? → ${base}/ressources/appels-d-offres-gratuits
 
 ## Texte complet
