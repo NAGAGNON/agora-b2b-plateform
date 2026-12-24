@@ -44,6 +44,26 @@ export function boostPrice(daily: Daily, featured: Featured, duration: Duration)
 /** Nombre maximal d'entreprises présentées sur toute la durée. */
 export const totalPresentations = (daily: Daily, duration: Duration) => daily * duration;
 
+/**
+ * Avancement d'une campagne. Les campagnes prolongées durent plus que leur formule : on suit alors les vraies dates,
+ * jamais « 772 présentations sur 600 prévues » ni « jour 30 sur 30 » pour une campagne qui continue.
+ */
+export function campaignProgress(
+  b: { starts_at: string | null; ends_at: string | null; duration_days: number; daily_presentations: number },
+  done: number,
+  now: number,
+): { day: number; days: number; planned: number; extended: boolean; pct: number } {
+  const start = b.starts_at ? Date.parse(b.starts_at) : NaN;
+  const end = b.ends_at ? Date.parse(b.ends_at) : NaN;
+  const real = Number.isNaN(start) || Number.isNaN(end) ? b.duration_days : Math.round((end - start) / 86_400_000);
+  const extended = real > b.duration_days + 1;
+  const days = extended ? real : b.duration_days;
+  const day = Number.isNaN(start) ? 0 : Math.min(days, Math.max(1, Math.floor((now - start) / 86_400_000) + 1));
+  const planned = extended ? 0 : totalPresentations(b.daily_presentations as Daily, b.duration_days as Duration);
+  const share = planned ? done / planned : days ? day / days : 0;
+  return { day, days, planned, extended, pct: Math.min(100, Math.round(share * 100)) };
+}
+
 export const BOOST_STATUS_LABEL: Record<string, string> = {
   PENDING: "En attente",
   ACTIVE: "En cours",

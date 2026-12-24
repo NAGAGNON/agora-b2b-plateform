@@ -10,11 +10,16 @@ const SMALL = new Set(["et", "de", "du", "des", "la", "le", "les", "en", "sur", 
 const VOWEL = /[aeiouyàâäéèêëîïôöùûü]/i;
 const FORMS = new Set(["eurl", "sarl", "sasu", "sas", "sa", "sci", "snc", "eirl", "ei", "selarl", "selas", "scop"]);
 
+/** Trois lettres imprononçables (« ATP », « ACP ») : un sigle, sauf ces vrais mots. */
+const SHORT_WORDS = new Set(["art", "arc", "arts", "arcs", "ets", "est", "alp", "and", "elf", "ans", "ors"]);
+const isAcronym = (l: string) => /^[aeiou][^aeiouyàâäéèêëîïôöùûü]{2}$/i.test(l) && !SHORT_WORDS.has(l.toLowerCase());
+
 /** Mot en capitales : « FILS » → « Fils » ; sigle sans voyelle (« JD », « MJ ») ou à points (« A.B. ») gardé. */
 function word(w: string, first: boolean): string {
   if (!w) return w;
   const letters = w.replace(/[^\p{L}]/gu, "");
   if (letters.length > 0 && letters.length <= 4 && !VOWEL.test(letters)) return w.toUpperCase();
+  if (isAcronym(letters)) return w.toUpperCase();
   if (/^(\p{L}\.){2,}\p{L}?\.?$/u.test(w)) return w.toUpperCase();
   // « A.B.MENUISERIE » → « A.B. Menuiserie »
   const initials = w.match(/^((?:\p{L}\.){2,})(\p{L}{2,})$/u);
@@ -44,6 +49,8 @@ export function prettyName(raw: string | null | undefined): string {
   // « SCI DU MOULIN » : sans la forme juridique, le nom ne tiendrait pas debout (« Du Moulin ») → on la garde
   if (SMALL.has(stripped.split(" ")[0].toLowerCase())) stripped = n;
   if (!isUpper(stripped) && !isLower(stripped)) return stripped;
+  // Nom entier de deux ou trois lettres (« AXA », « LEA ») : un sigle ou une marque, gardé tel quel
+  if (/^\p{Lu}{2,3}$/u.test(stripped)) return stripped;
   return stripped
     .split(" ")
     .map((w, i) => word(w, i === 0))

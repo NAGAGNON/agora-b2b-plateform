@@ -9,6 +9,7 @@ import { ReviewAdButtons, ReviewBoostButtons, StopBoostButton } from "@/componen
 import { BOOST_STATUS_LABEL } from "@/lib/visibility";
 import { formatDateTime } from "@/lib/format";
 import { formatEuros } from "@/lib/billing/plans";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata = { title: "Visibilité — demandes" };
 export const dynamic = "force-dynamic";
@@ -35,27 +36,27 @@ export default async function VisibilityAdminPage() {
   const since = parisDayStart(parisDay(new Date())).toISOString();
   const { data: camps } = active.length ? await db.from("outreach_campaigns").select("id, boost_id").eq("kind", "BOOST").in("boost_id", active.map((b) => b.id)) : { data: [] };
   const campIds = (camps ?? []).map((c) => c.id);
-  const [{ data: sentToday }, { data: evToday }, { data: waiting }] = campIds.length
+  const [sentToday, evToday, waiting] = campIds.length
     ? await Promise.all([
-        db.from("outreach_recipients").select("campaign_id, sequence_step").in("campaign_id", campIds).eq("status", "SENT").gte("sent_at", since).limit(20_000),
-        db.from("outreach_events").select("campaign_id, type, recipient_id, meta").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).limit(20_000),
-        db.from("outreach_recipients").select("campaign_id").in("campaign_id", campIds).in("status", ["PENDING", "QUEUED"]).limit(20_000),
+        allRows((x, y) => db.from("outreach_recipients").select("campaign_id, sequence_step").in("campaign_id", campIds).eq("status", "SENT").gte("sent_at", since).order("id").range(x, y)),
+        allRows((x, y) => db.from("outreach_events").select("campaign_id, type, recipient_id, meta").in("campaign_id", campIds).in("type", ["CLICK", "REPLY"]).gte("created_at", since).order("id").range(x, y)),
+        allRows((x, y) => db.from("outreach_recipients").select("campaign_id").in("campaign_id", campIds).in("status", ["PENDING", "QUEUED"]).order("id").range(x, y)),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }];
+    : [[], [], []];
   const boostOf = new Map((camps ?? []).map((c) => [c.id, c.boost_id as string]));
   type T = { first: number; follow: number; clicks: Set<string>; replies: Set<string>; waiting: number };
   const t = new Map<string, T>(active.map((b) => [b.id, { first: 0, follow: 0, clicks: new Set(), replies: new Set(), waiting: 0 }]));
-  for (const r of sentToday ?? []) {
+  for (const r of sentToday) {
     const x = t.get(boostOf.get(r.campaign_id) ?? "");
     if (x && (r.sequence_step ?? 1) > 1) x.follow++;
     else if (x) x.first++;
   }
-  for (const e of evToday ?? []) {
+  for (const e of evToday) {
     const x = t.get(boostOf.get(e.campaign_id ?? "") ?? "");
     // Un refus n'est pas un retour
     if (x && e.recipient_id && (e.meta as { kind?: string } | null)?.kind !== "NEGATIVE") (e.type === "CLICK" ? x.clicks : x.replies).add(e.recipient_id);
   }
-  for (const r of waiting ?? []) {
+  for (const r of waiting) {
     const x = t.get(boostOf.get(r.campaign_id) ?? "");
     if (x) x.waiting++;
   }

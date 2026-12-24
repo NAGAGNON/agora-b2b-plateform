@@ -35,11 +35,11 @@ import {
 } from "@/lib/billing/plans";
 import {
   BOOST_STATUS_LABEL,
+  campaignProgress,
   reachLabel,
-  totalPresentations,
-  type Daily,
-  type Duration,
 } from "@/lib/visibility";
+import { incomingConversations, notAProspect } from "@/lib/campaign-messages";
+import { allRows } from "@/lib/supabase/all-rows";
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { formatDate } from "@/lib/format";
 import { getSectors } from "@/lib/queries/platform";
@@ -181,11 +181,8 @@ export default async function VisibilityPage(
     })),
   };
 
-  const { data: members } = await admin
-    .from("company_members")
-    .select("user_id")
-    .eq("company_id", company.id);
-  const memberIds = (members ?? []).map((m) => m.user_id).filter(Boolean);
+  // Ni nos propres messages ni ceux de l'équipe LinkProB2B : seulement ceux d'autres entreprises
+  const excluded = await notAProspect(admin, company.id);
   // Suivi réel par offre : présentations par jour (14 derniers jours), vues depuis le démarrage
   const now = nowMs();
   const stats = new Map(
@@ -196,13 +193,17 @@ export default async function VisibilityPage(
           const path = b.opportunity_id
             ? `/opportunites/${b.opportunity_id}`
             : `/entreprises/${company.slug}`;
-          const [{ data: pres }, { count: views }, { data: camp }] =
+          const [pres, { count: views }, { data: camp }] =
             await Promise.all([
-              admin
-                .from("boost_presentations")
-                .select("created_at, prospect_id")
-                .eq("boost_id", b.id)
-                .limit(10_000),
+              allRows((x, y) =>
+                admin
+                  .from("boost_presentations")
+                  .select("created_at, prospect_id")
+                  .eq("boost_id", b.id)
+                  .order("created_at", { ascending: false })
+                  .order("id")
+                  .range(x, y),
+              ),
               admin
                 .from("page_views_human")
                 .select("id", { count: "exact", head: true })
@@ -245,18 +246,7 @@ export default async function VisibilityPage(
                 .gte("created_at", b.starts_at!),
             ]);
           // Messages reçus depuis le début : conversations ouvertes par d'autres entreprises
-          const { count: messages } = await admin
-            .from("conversations")
-            .select("id", { count: "exact", head: true })
-            .or(
-              `buyer_company_id.eq.${company.id},supplier_company_id.eq.${company.id}`,
-            )
-            .gte("created_at", b.starts_at!)
-            .not(
-              "created_by",
-              "in",
-              `(${memberIds.join(",") || "00000000-0000-0000-0000-000000000000"})`,
-            );
+          const messages = await incomingConversations(admin, company.id, b.starts_at!, excluded);
           const clicks = new Set(
             (ev ?? [])
               .filter((e) => e.type === "CLICK")
@@ -266,19 +256,19 @@ export default async function VisibilityPage(
             const d = new Date(now - (13 - i) * DAY).toISOString().slice(0, 10);
             return {
               d,
-              n: (pres ?? []).filter((p) => p.created_at.slice(0, 10) === d)
+              n: pres.filter((p) => p.created_at.slice(0, 10) === d)
                 .length,
             };
           });
           return [
             b.id,
             {
-              members: (pres ?? []).filter((p) => !p.prospect_id).length,
-              emails: (pres ?? []).filter((p) => p.prospect_id).length,
+              members: pres.filter((p) => !p.prospect_id).length,
+              emails: pres.filter((p) => p.prospect_id).length,
               views: views ?? 0,
               clicks,
               intros: intros ?? 0,
-              messages: (messages ?? 0) + (replies ?? 0),
+              messages: messages + (replies ?? 0),
               days,
             },
           ] as const;
@@ -338,7 +328,7 @@ export default async function VisibilityPage(
         title="Campagnes de visibilité"
         description={
           free
-            ? "On présente votre entreprise chaque jour aux entreprises que vous choisissez. Gratuit actuellement — deviendra payant après le lancement."
+            ? "On présente votre entreprise chaque jour aux entreprises que vous choisissez. Gratuit en ce moment, payant après le lancement."
             : "On présente votre entreprise chaque jour aux entreprises que vous choisissez."
         }
       />
@@ -357,23 +347,8 @@ export default async function VisibilityPage(
           <ul className="mt-4 space-y-5">
             {boosts.map((b, i) => {
               const s = stats.get(b.id);
-              const planned = totalPresentations(
-                b.daily_presentations as Daily,
-                b.duration_days as Duration,
-              );
               const done = (s?.members ?? 0) + (s?.emails ?? 0);
-              const pct = planned
-                ? Math.min(100, Math.round((done / planned) * 100))
-                : 0;
-              const elapsed = b.starts_at
-                ? Math.min(
-                    b.duration_days,
-                    Math.max(
-                      0,
-                      Math.floor((now - new Date(b.starts_at).getTime()) / DAY),
-                    ),
-                  )
-                : 0;
+              const { day, days, planned, pct } = campaignProgress(b, done, now);
               const max = Math.max(1, ...(s?.days.map((d) => d.n) ?? [1]));
               const tags = chips(b.targeting);
               return (
@@ -396,8 +371,7 @@ export default async function VisibilityPage(
                         {b.daily_presentations > 0 && (
                           <span className="inline-flex items-center gap-1">
                             <Users className="size-4" aria-hidden />{" "}
-                            {b.daily_presentations} / jour · {b.duration_days}{" "}
-                            jours
+                            {b.daily_presentations} / jour · {days} jours
                           </span>
                         )}
                         {b.featured_days > 0 && (
@@ -570,8 +544,8 @@ export default async function VisibilityPage(
                                 },
                                 {
                                   icon: CalendarDays,
-                                  l: "Jours écoulés",
-                                  v: `${elapsed} / ${b.duration_days}`,
+                                  l: "Jour de campagne",
+                                  v: `${day} sur ${days}`,
                                 },
                               ].map(({ icon: Icon, l, v }) => (
                                 <div

@@ -12,6 +12,7 @@ import { campaignReport } from "@/lib/visibility-report";
 import { PresentedByDay } from "@/components/visibility/presented-by-day";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { parisDay } from "@/lib/prospection-hub";
+import { allRows } from "@/lib/supabase/all-rows";
 
 export const metadata = { title: "Visibilité — suivi d'une campagne" };
 export const dynamic = "force-dynamic";
@@ -30,32 +31,31 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
   const { data: b } = await db.from("visibility_boosts").select("*").eq("id", id).maybeSingle();
   if (!b) notFound();
 
-  const [{ data: company }, { data: need }, { data: logsBoost }, { data: logsCompany }, { data: members }, { data: pres }, { data: camp }] = await Promise.all([
+  const [{ data: company }, { data: need }, { data: logsBoost }, { data: logsCompany }, { data: members }, list, { data: camp }] = await Promise.all([
     db.from("companies").select("id, name, slug, city").eq("id", b.company_id).maybeSingle(),
     b.opportunity_id ? db.from("opportunities").select("title").eq("id", b.opportunity_id).maybeSingle() : Promise.resolve({ data: null }),
     db.from("audit_logs").select("action, created_at, metadata").eq("entity_type", "visibility_boost").eq("entity_id", id).order("created_at"),
     db.from("audit_logs").select("action, created_at, metadata").like("action", "visibility.%").eq("metadata->>boost_id", id).order("created_at"),
     db.from("company_members").select("user_id").eq("company_id", b.company_id),
-    db.from("boost_presentations").select("created_at, prospect_id").eq("boost_id", id).order("created_at").limit(10_000),
+    allRows((x, y) => db.from("boost_presentations").select("created_at, prospect_id").eq("boost_id", id).order("created_at").order("id").range(x, y)),
     db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", id).maybeSingle(),
   ]);
   const memberIds = (members ?? []).map((m) => m.user_id).filter(Boolean);
   const path = b.opportunity_id ? `/opportunites/${b.opportunity_id}` : company ? `/entreprises/${company.slug}` : null;
-  const [{ data: notes }, { data: ev }, { count: views }] = await Promise.all([
+  const [{ data: notes }, ev, { count: views }] = await Promise.all([
     memberIds.length
       ? db.from("notifications").select("created_at, read_at, type").in("user_id", memberIds).in("type", ["visibility_ad_approved", "visibility_ad_rejected"]).gte("created_at", b.created_at).order("created_at")
       : Promise.resolve({ data: [] as { created_at: string; read_at: string | null; type: string }[] }),
     camp
-      ? db.from("outreach_events").select("recipient_id, type, created_at, meta").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK", "REPLY", "AUTO_REPLY", "UNSUBSCRIBE", "BOUNCE", "BOUNCED"]).limit(20_000)
-      : Promise.resolve({ data: [] as { recipient_id: string; type: string; created_at: string; meta: unknown }[] }),
+      ? allRows((x, y) => db.from("outreach_events").select("recipient_id, type, created_at, meta").eq("campaign_id", camp.id).in("type", ["OPEN", "CLICK", "REPLY", "AUTO_REPLY", "UNSUBSCRIBE", "BOUNCE", "BOUNCED"]).order("created_at").order("id").range(x, y))
+      : Promise.resolve([]),
     path && b.starts_at ? db.from("page_views_human").select("id", { count: "exact", head: true }).eq("path", path).gte("created_at", b.starts_at) : Promise.resolve({ count: 0 }),
   ]);
 
-  const list = pres ?? [];
   // Envois jour par jour (premier e-mail / relances), à partir des destinataires de la campagne
-  const { data: sentRows } = camp
-    ? await db.from("outreach_recipients").select("sent_at, sequence_step").eq("campaign_id", camp.id).eq("status", "SENT").not("sent_at", "is", null).limit(20_000)
-    : { data: [] as { sent_at: string; sequence_step: number | null }[] };
+  const sentRows = camp
+    ? await allRows((x, y) => db.from("outreach_recipients").select("sent_at, sequence_step").eq("campaign_id", camp.id).eq("status", "SENT").not("sent_at", "is", null).order("sent_at").order("id").range(x, y))
+    : [];
   type Day = { first: number; follow: number; clicks: number; replies: number; stops: number; bounces: number };
   const days = new Map<string, Day>();
   const day = (d: string) => {
@@ -63,13 +63,14 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
     if (!days.has(k)) days.set(k, { first: 0, follow: 0, clicks: 0, replies: 0, stops: 0, bounces: 0 });
     return days.get(k)!;
   };
-  for (const r of sentRows ?? []) {
+  for (const r of sentRows) {
+    if (!r.sent_at) continue;
     if ((r.sequence_step ?? 1) > 1) day(r.sent_at).follow++;
     else day(r.sent_at).first++;
   }
   // Un refus compte comme un arrêt, pas comme une réponse
   const refused = (e: { meta: unknown }) => (e.meta as { kind?: string } | null)?.kind === "NEGATIVE";
-  for (const e of ev ?? []) {
+  for (const e of ev) {
     if (e.type === "CLICK") day(e.created_at).clicks++;
     else if (e.type === "REPLY" && !refused(e)) day(e.created_at).replies++;
     else if (e.type === "UNSUBSCRIBE" || e.type === "REPLY") day(e.created_at).stops++;
@@ -82,11 +83,11 @@ export default async function CampaignFollowPage(props: PageProps<"/admin/visibi
   const stats = [
     { label: "Présentations dans l'espace des membres", value: list.filter((p) => !p.prospect_id).length },
     { label: "Présentations par e-mail", value: list.filter((p) => p.prospect_id).length },
-    { label: "Entreprises qui ont cliqué vers la fiche", value: new Set((ev ?? []).filter((e) => e.type === "CLICK").map((e) => e.recipient_id)).size },
-    { label: "Réponses par e-mail", value: new Set((ev ?? []).filter((e) => e.type === "REPLY" && !refused(e)).map((e) => e.recipient_id)).size },
+    { label: "Entreprises qui ont cliqué vers la fiche", value: new Set(ev.filter((e) => e.type === "CLICK").map((e) => e.recipient_id)).size },
+    { label: "Réponses par e-mail", value: new Set(ev.filter((e) => e.type === "REPLY" && !refused(e)).map((e) => e.recipient_id)).size },
     { label: "Messages reçus sur LinkPro", value: report.messages },
     { label: "Visites de la fiche depuis le début", value: views ?? 0 },
-    { label: "Ouvertures d'e-mail (indicatif, peu fiable)", value: new Set((ev ?? []).filter((e) => e.type === "OPEN").map((e) => e.recipient_id)).size },
+    { label: "Ouvertures d'e-mail (indicatif, peu fiable)", value: new Set(ev.filter((e) => e.type === "OPEN").map((e) => e.recipient_id)).size },
   ];
 
   return (
