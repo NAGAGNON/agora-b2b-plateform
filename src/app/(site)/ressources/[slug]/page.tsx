@@ -7,7 +7,7 @@ import { nextGuides } from "@/content/guide-cards";
 import { ArticlePage } from "@/components/article/article-page";
 import { ArticleFaq, ArticleSection, ArticleText, KeyPoints, PhotoCta, SmartList } from "@/components/article/blocks";
 import { ComparisonTable } from "@/components/comparison-table";
-import { anchor, readingMinutes, splitNumber } from "@/lib/article-layout";
+import { anchor, readingMinutes, splitNumber, typo } from "@/lib/article-layout";
 import { ARTICLE_AUTHOR, pageMetadata } from "@/lib/seo";
 import { JsonLd, articleLd, breadcrumbLd, faqLd } from "@/components/json-ld";
 
@@ -54,7 +54,7 @@ export default async function GuidePage(props: PageProps<"/ressources/[slug]">) 
   const links = (g.related ?? []).filter((r) => !r.href.startsWith("/ressources/"));
   const toc = [
     ...(g.table ? [{ id: "comparatif", label: "Le comparatif" }] : []),
-    ...g.sections.map((s) => ({ id: anchor(s.heading), label: splitNumber(s.heading).title })),
+    ...g.sections.map((s) => ({ id: anchor(s.heading), label: typo(splitNumber(s.heading).title) })),
     ...(g.faq?.length ? [{ id: "questions-frequentes", label: "Questions fréquentes" }] : []),
   ];
   return (
