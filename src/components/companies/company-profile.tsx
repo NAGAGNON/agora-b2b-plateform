@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, Award, CalendarDays, Camera, Check, Clock, Globe, Lock, Mail, MapPin, Phone, ShieldCheck, Users } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { PhotoGallery, type GalleryPhoto } from "@/components/companies/photo-gallery";
+import { SafeImage } from "@/components/ui/safe-image";
 import { SectionTabs } from "@/components/companies/section-tabs";
 import { DemoBadge } from "@/components/demo";
 import { openingText } from "@/components/opportunities/offer-facts";
@@ -127,8 +128,7 @@ export function CompanyProfile({
     <>
       <header className="relative isolate overflow-hidden rounded-[2rem] bg-navy text-white shadow-xl">
         {photos[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element -- photo servie par /api/photos
-          <img src={photos[0].url} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+          <SafeImage src={photos[0].url} fallbackSrc={photos[0].small} alt="" fetchPriority="high" className="absolute inset-0 -z-10 size-full object-cover" />
         ) : (
           <Image src={sectorPhoto(main)} alt="" fill unoptimized priority sizes="(min-width: 1280px) 1200px, 100vw" className="-z-10 object-cover" />
         )}

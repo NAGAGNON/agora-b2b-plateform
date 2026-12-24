@@ -27,6 +27,16 @@ test("annuaire sans compte : première page ouverte, recherche et suite après i
   await expect(page).toHaveURL(/\/inscription\?suite=/);
 });
 
+test("annuaire : une image refusée une fois revient toute seule", async ({ browser }) => {
+  const page = await newPage(browser);
+  let asked = 0;
+  await page.route(/\/images\/secteurs\/industrie\.webp/, (route) => (asked++ === 0 ? route.fulfill({ status: 403, body: "" }) : route.continue()));
+  await page.goto("/entreprises");
+  const loaded = () => page.evaluate(() => [...document.images].some((i) => i.src.includes("/images/secteurs/industrie.webp") && i.naturalWidth > 0));
+  await expect.poll(loaded, { timeout: 15_000 }).toBe(true);
+  expect(asked).toBeGreaterThan(1);
+});
+
 test("fiche entreprise : coordonnées réservées aux membres, mise en relation en un clic, une seule demande", async ({ browser }) => {
   const target = await companyOf("fournisseur2@demo.linkprob2b.test");
   const me = await companyOf("acheteur@demo.linkprob2b.test");

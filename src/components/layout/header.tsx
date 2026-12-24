@@ -17,9 +17,9 @@ export const PUBLIC_NAV = [
   { href: "/publier", label: "Publier un besoin" },
   { href: "/entreprises", label: "Annuaire" },
   { href: "/disponibilites", label: "Disponibilités", wide: true },
-  { href: "/analyses", label: "Analyses", wider: true },
+  { href: "/analyses", label: "Analyses", footer: true },
   { href: "/ressources", label: "Ressources", wide: true },
-  { href: "/a-propos", label: "À propos", wider: true },
+  { href: "/a-propos", label: "À propos", footer: true },
 ];
 
 export const ACCOUNT_NAV = [
@@ -66,8 +66,9 @@ export async function Header() {
         <nav aria-label="Navigation principale" className="ml-4 hidden items-center gap-1 lg:flex">
           {session && <NavLink href="/dashboard">Tableau de bord</NavLink>}
           {PUBLIC_NAV.map((l) => (
-            // Liens secondaires affichés sur les grands écrans seulement (toujours présents dans le menu mobile et le pied de page)
-            <NavLink key={l.href} href={l.href} className={"wider" in l ? "hidden 2xl:inline-block" : "wide" in l ? "hidden xl:inline-block" : undefined}>
+            // La barre fait 1 216 px au plus : seuls les liens qui y tiennent sur une ligne sont affichés, les autres restent
+            // dans le menu mobile et le pied de page. Connecté, le compte prend la place des liens secondaires.
+            <NavLink key={l.href} href={l.href} className={"footer" in l || ("wide" in l && session) ? "hidden" : "wide" in l ? "hidden xl:inline-block" : undefined}>
               {l.label}
             </NavLink>
           ))}

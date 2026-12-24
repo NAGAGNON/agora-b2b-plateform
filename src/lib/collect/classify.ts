@@ -72,6 +72,7 @@ const CPV_RULES: [prefix: string, sector: string][] = [
 ];
 
 const KEYWORD_RULES: [RegExp, string][] = [
+  [/\b(titres? restaurants?|cheques? (d accompagnement|emploi|vacances|cadeaux?))\b/, "services-aux-entreprises"],
   [/\b(assurances?|mutuelles?|courtage)\b/, "assurances-finance"],
   // Ajouts du 25/11 (offres restées sans métier) : expressions précises, avant les règles générales
   [/\b(videos?|audiovisuel\w*|films?|festivals?|spectacles?|direction artistique|scenographie|expositions?|animations? (culturelles?|estivales?)|sites? (internet|web))\b/, "communication-evenementiel"],
@@ -93,6 +94,8 @@ const KEYWORD_RULES: [RegExp, string][] = [
   [/\b(nettoyage|proprete|entretien des locaux|hygiene|deratisation)\b/, "nettoyage-proprete"],
   [/\b(formation|habilitation|caces|sst)\b/, "formation"],
   [/\b(automate|automatisme|instrumentation|electricite industrielle|armoire electrique|haute tension|basse tension|courants? faibles?|electricite travaux|asi)\b/, "electricite-automatisme"],
+  // Logiciels et parcs informatiques : leur maintenance n'est pas de la maintenance industrielle
+  [/\b(maintenance (applicative|informatique|logicielle)|tma|logiciels?|progiciels?|materiels? informatiques?)\b/, "informatique"],
   [/\b(maintenance|depannage|entretien preventif|maintenance preventive|maintenance corrective|compresseur|pompes?|groupe electrogene|ascenseurs?)\b/, "maintenance-industrielle"],
   [/\b(chauffage|climatisation|ventilation|cvc|plomberie|genie climatique|multitechnique)\b/, "batiment-technique"],
   [/\b(energie|photovoltaique|chaufferie|eclairage public|electricite (fourniture|acheminement)|gaz naturel)\b/, "energie"],
@@ -100,7 +103,11 @@ const KEYWORD_RULES: [RegExp, string][] = [
   [/\b(maitrise d oeuvre|bureau d etudes|etudes? techniques?|diagnostic|controle technique|assistance a maitrise d ouvrage|amo|ingenierie)\b/, "ingenierie-etudes"],
   [/\b(logiciel|informatique|infogerance|serveurs?|postes? de travail|progiciel|applicatif|cloud|licences?)\b/, "informatique"],
   [/\b(telecom|telephonie|fibre optique|reseau radio|radiocommunication|wifi)\b/, "telecoms"],
-  [/\b(transport|logistique|demenagement|messagerie|livraison|vehicules?|carburant|voyages?)\b/, "transport-logistique"],
+  [/\b(gestion|exploitation)\b.*\bgens du voyage\b|\bgens du voyage\b.*\bgestion\b/, "services-aux-entreprises"],
+  [/\b(transport|logistique|demenagement|messagerie|vehicules?|carburant|(?<!gens du )voyages?)\b/, "transport-logistique"],
+  // « Fourniture et livraison de papeterie » : un marché de fournitures, pas de transport
+  [/\b(fournitures?|achats?|acquisitions?)\b.*\blivraisons?\b/, "fournitures-industrielles"],
+  [/\blivraisons?\b/, "transport-logistique"],
   [/\b(gros oeuvre|maconnerie|genie civil|terrassement|voirie|tous corps d etat|couverture|etancheite|menuiseries?|metallerie|serrurerie|demolition|reseaux humides|assainissement|eau potable|canalisations?|digues?|ouvrages? d (art|infrastructure)|construction|rehabilitation|renovation|amenagement|travaux)\b/, "travaux-btp"],
   [/\b(fourniture|equipements?|materiels?|outillage|pieces detachees|epi)\b/, "fournitures-industrielles"],
   [/\b(conseil|audit|accompagnement)\b/, "conseil"],

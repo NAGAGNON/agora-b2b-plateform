@@ -1,9 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Camera, MapPin, MessageSquareText, ShieldCheck } from "lucide-react";
 import { DemoBadge } from "@/components/demo";
 import { sectorLabel, type CompanyKind, type CompanySize } from "@/lib/constants";
 import { CompanyLogo } from "@/components/companies/company-logo";
+import { SafeImage } from "@/components/ui/safe-image";
 import { sectorPhoto } from "@/components/opportunities/sector-visual";
 import { cleanItems, cleanTagline, placeLabel } from "@/lib/company-display";
 import { mainSector } from "@/lib/sector-families";
@@ -34,10 +34,11 @@ export type CompanyCardData = {
 /**
  * Carte d'une entreprise de l'annuaire : sa première réalisation en photo (ou la photo de son métier), son logo,
  * ce qu'elle fait, ses certifications et prestations. Uniquement les informations déclarées par l'entreprise.
+ * `eager` : carte visible dès l'ouverture de la page, sa photo est chargée en premier.
  */
-export function CompanyCard({ c }: { c: CompanyCardData }) {
+export function CompanyCard({ c, eager = false }: { c: CompanyCardData; eager?: boolean }) {
   const main = mainSector(c.sectors);
-  const photo = companyPhotoUrl(c.photo_path, 640);
+  const photo = companyPhotoUrl(c.photo_path, "card");
   const skills = cleanItems(c.skills);
   const tagline = cleanTagline(c.tagline) || (skills.length > 1 ? skills.slice(0, 3).join(", ") : main ? sectorLabel(main) : "");
   const chips = [...cleanItems(c.certifications), ...(cleanTagline(c.tagline) ? skills : skills.slice(3)), ...c.sectors.map((s) => sectorLabel(s))].filter((x, i, l) => x.length <= 28 && l.indexOf(x) === i).slice(0, 3);
@@ -47,13 +48,15 @@ export function CompanyCard({ c }: { c: CompanyCardData }) {
   return (
     <article className="group reveal relative flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-24px_rgb(11_27_52/0.35)] hover:ring-teal/40">
       <div className="relative h-48 shrink-0">
-        <div aria-hidden className="absolute inset-0 overflow-hidden bg-navy">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- photo servie par /api/photos
-            <img src={photo} alt="" loading="lazy" className="size-full object-cover transition duration-700 group-hover:scale-105" />
-          ) : (
-            <Image src={sectorPhoto(main)} alt="" fill unoptimized sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" className="object-cover opacity-90 transition duration-700 group-hover:scale-105" />
-          )}
+        <div aria-hidden className={`absolute inset-0 overflow-hidden ${photo ? "bg-gradient-to-br from-teal-50 to-slate-200" : "bg-navy"}`}>
+          <SafeImage
+            src={photo ?? sectorPhoto(main)}
+            fallbackSrc={photo ? sectorPhoto(main) : undefined}
+            alt=""
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            className={`size-full object-cover transition duration-700 group-hover:scale-105 ${photo ? "" : "opacity-90"}`}
+          />
         </div>
         {c.available && (
           <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-teal-800 shadow">
