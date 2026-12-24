@@ -170,11 +170,11 @@ export function renderOwnEmail(i: OwnEmailInput): { subject: string; html: strin
     i.dataSource,
     ...i.sender,
   ];
-  const P = (t: string) => `<p style="margin:0 0 14px">${escapeHtml(t)}</p>`;
+  const P = (t: string) => `<p style="margin:0 0 14px">${escapeHtml(t).replace(/« /g, "«&nbsp;").replace(/ »/g, "&nbsp;»")}</p>`;
   const body =
     lines.map((l) => (typeof l === "string" ? P(l) : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayLink)}</a></p>`)).join("") +
     `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 8px;font-size:13px;line-height:19px;color:#4b5563">Pas intéressé ? <a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#4b5563">Ne plus recevoir de messages</a></p><p style="margin:0;font-size:11px;line-height:16px;color:#6b7280">${foot.map(escapeHtml).join("<br>")}</p></div></body></html>`;
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 8px;font-size:13px;line-height:19px;color:#4b5563">${i.step === 1 ? "Pas intéressé ? " : ""}<a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#4b5563">Ne plus recevoir de messages</a></p><p style="margin:0;font-size:11px;line-height:16px;color:#6b7280">${foot.map(escapeHtml).join("<br>")}</p></div></body></html>`;
   const text = [...lines.map((l) => (typeof l === "string" ? l : l.link)).flatMap((l) => [l, ""]), ...sig, "", "--", ...foot, `Ne plus recevoir de messages : ${i.unsubscribeUrl}`].join("\n");
   return { subject, html, text, senderName: `${OWN_SIGNER} | LinkProB2B` };
 }

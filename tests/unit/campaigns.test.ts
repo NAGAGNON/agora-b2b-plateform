@@ -96,6 +96,8 @@ describe("présentation coupée", () => {
     expect(second.html).toContain("www.linkprob2b.com/entreprises/x");
     const answer = renderCompanyPresentationEmail({ ...base, step: 4 });
     expect(answer.text).toContain("Merci pour votre réponse");
+    expect(answer.html).not.toContain("Pas intéressé");
+    expect(answer.html).toContain("&nbsp;»");
     expect(answer.html).toContain("www.linkprob2b.com/entreprises/x");
     const third = renderCompanyPresentationEmail({ ...base, step: 3 });
     expect(third.text).toContain("mon dernier message");
