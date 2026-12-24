@@ -8,6 +8,7 @@ import { LEGAL } from "@/lib/legal";
 import { clip, formatDate } from "@/lib/format";
 import { fillTemplate, renderCompanyPresentationEmail, renderNeedEmail, renderOutreachEmail, type EmailOpportunity } from "@/lib/outreach/email";
 import { recipientToken } from "@/lib/outreach/token";
+import { renderOwnEmail, type OwnStep } from "@/lib/outreach/own-email";
 
 export type Db = SupabaseClient<Database>;
 
@@ -216,6 +217,7 @@ export function templateVars(b: RecipientBundle, ref: Referentials, opps: Recipi
 export function buildEmail(b: RecipientBundle, ref: Referentials, { withPixel = true }: { withPixel?: boolean } = {}) {
   if (b.campaign.kind === "NEED") return buildNeedEmail(b, ref, { withPixel });
   if (b.campaign.kind === "BOOST") return buildPresentationEmail(b);
+  if (b.campaign.kind === "OWN") return buildOwnEmail(b);
   const urls = outreachUrls(b.recipient.id);
   const opps = b.opportunities.filter((o) => !o.excluded);
   const vars = templateVars(b, ref, opps);
@@ -337,6 +339,25 @@ function buildPresentationEmail(b: RecipientBundle) {
     sender: senderLines(),
   });
   return { ...email, urls, opportunities: [] as EmailOpportunity[], senderName: p.slug ? (p.person ? `${prettyName(p.person)} | ${prettyName(p.name)}` : prettyName(p.name)).replace(/[<>"]/g, "").slice(0, 60) : undefined };
+}
+
+/** Prospection de LinkProB2B pour elle-même : un marché ouvert, cité dans un message court (own-email.ts). */
+function buildOwnEmail(b: RecipientBundle) {
+  const urls = outreachUrls(b.recipient.id);
+  const o = b.opportunities.filter((x) => !x.excluded)[0];
+  const email = renderOwnEmail({
+    step: Math.min(4, Math.max(1, b.recipient.sequence_step ?? 1)) as OwnStep,
+    companyName: b.prospect.name,
+    city: b.prospect.city,
+    naf: b.prospect.naf_code || b.prospect.naf_hint,
+    market: { title: o?.title ?? "", buyer: o?.external_buyer_name ?? "Un acheteur public", deadline: o?.response_deadline ?? null },
+    link: o ? urls.opportunity(o.id) : urls.landingTracked,
+    displayLink: `${siteUrl().replace(/^https?:\/\//, "")}/opportunites`,
+    unsubscribeUrl: urls.unsubscribePage,
+    dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
+    sender: senderLines(),
+  });
+  return { ...email, urls, opportunities: [] as EmailOpportunity[] };
 }
 
 /** E-mail d'une campagne dédiée à un besoin (une seule annonce, action « Envoyer un message »). */
