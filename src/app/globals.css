@@ -151,6 +151,13 @@
 }
 
 @layer components {
+  /* Boutons flottants : décalage rattrapé et masquage pendant la saisie (voir FloatingGuard) */
+  .floating {
+    margin-bottom: calc(-1 * var(--floating-shift, 0px));
+  }
+  :root[data-keyboard] .floating:not(:focus-within) {
+    visibility: hidden;
+  }
   /* Quadrillage lumineux des fonds sombres, estompé sur les bords */
   .bg-tech-grid {
     background-image:
