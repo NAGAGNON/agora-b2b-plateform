@@ -51,12 +51,11 @@ export function LinkedinToday({
         </p>
       </div>
       <p className="mt-1 text-sm text-slate-600">
-        Ces entreprises ont reçu votre e-mail (celles qui ont ouvert votre fiche
-        d&apos;abord). Le plus efficace : les appeler, quand leur numéro est
-        affiché. Sinon, LinkedIn : visiter le profil le lendemain de l&apos;e-mail
-        (votre nom devient familier), inviter le jour suivant, puis un message
-        court une fois l&apos;invitation acceptée. Un clic copie le message et
-        ouvre LinkedIn : collez, envoyez, cochez. Environ 5 minutes par jour.
+        Ces entreprises ont reçu votre e-mail. Le plus efficace&nbsp;: les
+        appeler, quand leur numéro est affiché. Sinon, LinkedIn&nbsp;: visitez
+        le profil, invitez le lendemain, puis envoyez un message court une fois
+        l&apos;invitation acceptée. Un clic copie le message et ouvre
+        LinkedIn&nbsp;: collez, envoyez, cochez.
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {[
