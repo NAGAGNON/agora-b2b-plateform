@@ -4,8 +4,8 @@ import { prettyCity, prettyName, sentenceCase } from "@/lib/outreach/names";
 
 /**
  * Prospection de LinkProB2B pour elle-même : e-mails courts, écrits comme un message personnel (même méthode que les
- * campagnes des clients). Un vrai marché ouvert dans le métier de l'entreprise, premier message sans lien, deux relances
- * au plus, puis plus rien. Aucun prix ni gratuité annoncés : l'offre payante démarre le 15 janvier 2027.
+ * campagnes des clients). Un vrai marché ouvert dans le métier de l'entreprise, premier message sans lien,
+ * deux relances au plus avec le lien, puis plus rien. Aucun prix ni gratuité annoncés : l'offre payante démarre le 15 janvier 2027.
  */
 export type OwnStep = 1 | 2 | 3 | 4;
 
@@ -15,6 +15,20 @@ const TRADES: [RegExp, { subject: string; work: string }][] = [
   [/^43\.22B/, { subject: "de chauffage", work: "le chauffage et la climatisation" }],
   [/^43\.22A/, { subject: "de plomberie", work: "la plomberie et le chauffage" }],
   [/^43\.21/, { subject: "d'électricité", work: "l'électricité" }],
+  [/^43\.32A/, { subject: "de menuiserie", work: "la menuiserie" }],
+  [/^43\.32B/, { subject: "de serrurerie et métallerie", work: "la serrurerie et la métallerie" }],
+  [/^43\.91A/, { subject: "de charpente", work: "la charpente" }],
+  [/^43\.91B/, { subject: "de couverture", work: "la couverture" }],
+  [/^43\.99C/, { subject: "de maçonnerie", work: "la maçonnerie" }],
+  [/^43\.31/, { subject: "de plâtrerie", work: "la plâtrerie" }],
+  [/^43\.34/, { subject: "de peinture", work: "la peinture" }],
+  [/^43\.33/, { subject: "de revêtement de sols", work: "les revêtements de sols" }],
+  [/^43\.29A/, { subject: "d'isolation", work: "l'isolation" }],
+  [/^81\.30/, { subject: "d'espaces verts", work: "les espaces verts" }],
+  [/^45\.20/, { subject: "d'entretien de véhicules", work: "l'entretien des véhicules" }],
+  [/^71\.11/, { subject: "de maîtrise d'œuvre", work: "l'architecture" }],
+  [/^78\.20/, { subject: "d'intérim", work: "l'intérim" }],
+  [/^80\.10/, { subject: "de sécurité", work: "la sécurité" }],
   [/^(62\.|95\.11)/, { subject: "informatique", work: "l'informatique" }],
   [/^49\.3/, { subject: "de transport de personnes", work: "le transport de personnes" }],
   [/^49\.42/, { subject: "de déménagement", work: "le déménagement" }],
@@ -55,7 +69,7 @@ export function cityName(raw: string | null | undefined): string {
 
 /** « COMMUNE DE HEM » → « la commune de Hem », « Vendée Habitat » → « Vendée Habitat ». */
 export function buyerWithArticle(raw: string): string {
-  const name = prettyName(raw.split(/\s+[-:–]\s+/)[0].replace(/\s*\(\s*\d{2,3}\s*\)/g, "").replace(/\s+/g, " ").replace(/^cc\s+/i, "Communauté de communes ").trim());
+  const name = prettyName(raw.split(/\s+[-:–]\s+/)[0].replace(/\s*\(\s*\d{2,3}\s*\)/g, "").replace(/\s+/g, " ").replace(/^cc\s+/i, "Communauté de communes ").replace(/^maire(?=\s)/i, "Mairie").trim());
   if (/^(sdis|chu|chru|ccas|sivom|crous)\s/i.test(name)) return `le ${name.replace(/^\S+/, (w) => w.toUpperCase())}`;
   const start = /^(commune|ville|mairie|m[ée]tropole|communaut[ée]|r[ée]gion|caisse|chambre)(?![\p{L}])/iu.test(name)
     ? "la "
@@ -79,6 +93,7 @@ export function atCity(raw: string | null | undefined): string {
 /** Intitulé du marché : espaces et numéro de référence retirés, première lettre en majuscule, longueur limitée. */
 export function marketTitle(raw: string): string {
   const t = sentenceCase(raw.replace(/^\s*(?:march[ée]\s+)?n°\s*\S+\s*[-:]\s*/i, "")).replace(/[«»"]/g, "").replace(/\s+[–—-]\s+/g, ", ").replace(/[\s.;,:]+$/, "")
+    .replace(/(?<![\p{L}])([dl]['’])\s+(?=\p{L})/giu, "$1")
     // Sigles du métier abîmés par la source, et ville en capitales au milieu d'un texte normal (« la Ville d'ANNECY »)
     .replace(/\b(cvc|vmc|ecs)\b/gi, (m) => m.toUpperCase())
     .replace(/(?<=\b(?:de|à|d['’])\s?)\p{Lu}{5,}(?![\p{L}])/gu, (m) => m.charAt(0) + m.slice(1).toLowerCase());
@@ -99,7 +114,7 @@ export type OwnEmailInput = {
   sender: string[];
 };
 
-export const OWN_SIGNER = "Guy-Roland Yeo";
+export const OWN_SIGNER = "Guy-Roland";
 
 export function renderOwnEmail(i: OwnEmailInput): { subject: string; html: string; text: string; senderName: string } {
   const trade = ownTrade(i.naf);
@@ -154,11 +169,11 @@ export function renderOwnEmail(i: OwnEmailInput): { subject: string; html: strin
     i.dataSource,
     ...i.sender,
   ];
-  const P = (t: string) => `<p style="margin:0 0 14px">${escapeHtml(t)}</p>`;
+  const P = (t: string) => `<p style="margin:0 0 14px">${escapeHtml(t).replace(/« /g, "«&nbsp;").replace(/ »/g, "&nbsp;»")}</p>`;
   const body =
     lines.map((l) => (typeof l === "string" ? P(l) : `<p style="margin:0 0 14px"><a href="${escapeHtml(l.link)}" style="color:#1a56db">${escapeHtml(i.displayLink)}</a></p>`)).join("") +
     `<p style="margin:0 0 14px">${sig.map(escapeHtml).join("<br>")}</p>`;
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 0;font-size:11px;line-height:16px;color:#6b7280">${foot.map(escapeHtml).join("<br>")}<br><a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#6b7280">Ne plus recevoir de messages</a></p></div></body></html>`;
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 8px;font-size:13px;line-height:19px;color:#4b5563">${i.step < 4 ? "Pas intéressé ? " : ""}<a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#4b5563">Ne plus recevoir de messages</a></p><p style="margin:0;font-size:11px;line-height:16px;color:#6b7280">${foot.map(escapeHtml).join("<br>")}</p></div></body></html>`;
   const text = [...lines.map((l) => (typeof l === "string" ? l : l.link)).flatMap((l) => [l, ""]), ...sig, "", "--", ...foot, `Ne plus recevoir de messages : ${i.unsubscribeUrl}`].join("\n");
   return { subject, html, text, senderName: `${OWN_SIGNER} | LinkProB2B` };
 }

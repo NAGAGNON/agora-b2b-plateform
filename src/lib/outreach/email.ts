@@ -374,7 +374,7 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
     lines = [
       "Bonjour,",
       `Je ne veux pas encombrer votre boîte, c'est donc mon dernier message.`,
-      `Si ${what || "ce sujet"} devient d'actualité pour ${them} plus tard, vous pourrez toujours nous retrouver ici :`,
+      `Si un besoin se présente plus tard, vous pourrez toujours nous retrouver ici :`,
       { link: p.url },
     ];
   } else {
@@ -393,7 +393,7 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
     : i.subject;
   const subject = step === 1 ? cleanSubject : `Re: ${cleanSubject}`;
   const P = (t: string) =>
-    `<p style="margin:0 0 14px">${escapeHtml(t).replace(/\n/g, "<br>")}</p>`;
+    `<p style="margin:0 0 14px">${escapeHtml(t).replace(/« /g, "«&nbsp;").replace(/ »/g, "&nbsp;»").replace(/\n/g, "<br>")}</p>`;
   const body =
     lines
       .map((l) =>
@@ -406,7 +406,7 @@ export function renderCompanyPresentationEmail(i: CompanyPresentationInput): {
   const foot = [via, i.reason, i.dataSource, ...i.sender]
     .map(escapeHtml)
     .join("<br>");
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 0;font-size:11px;line-height:16px;color:#9ca3af">${foot}<br><a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#9ca3af">Ne plus recevoir de messages</a></p></div></body></html>`;
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:16px;background:#ffffff"><div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1f2937">${body}<p style="margin:28px 0 8px;font-size:13px;line-height:19px;color:#4b5563">${step < 4 ? "Pas intéressé ? " : ""}<a href="${escapeHtml(i.unsubscribeUrl)}" style="color:#4b5563">Ne plus recevoir de messages</a></p><p style="margin:0;font-size:11px;line-height:16px;color:#6b7280">${foot}</p></div></body></html>`;
   const text = [
     ...lines
       .map((l) => (typeof l === "string" ? l : l.link))

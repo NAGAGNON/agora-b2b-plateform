@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 import { admin, RUN } from "./helpers";
 import { ownReport, queueOwnProspecting } from "@/lib/outreach/own";
 import { detectReplies } from "@/lib/outreach/replies";
+import { queueFollowUps } from "@/lib/visibility-send";
 
 const KEY = "outreach.own";
 const CURSOR = "private.outreach_replies_cursor";
@@ -78,6 +79,25 @@ describe("prospection de LinkProB2B", () => {
     // Deuxième passage du jour : jamais la même entreprise deux fois
     await queueOwnProspecting(admin);
     expect(await rows()).toHaveLength(1);
+  });
+  it("sans réponse : une relance après 3 jours, dans la limite du jour ; aucune si l'entreprise s'est désinscrite", async () => {
+    const [r] = await rows();
+    const campaign = (await must(admin.from("outreach_recipients").select("campaign_id").eq("id", r.id).single())).campaign_id;
+    const sentDaysAgo = (d: number, over = {}) => {
+      const at = new Date(Date.now() - d * 86_400_000).toISOString();
+      return admin.from("outreach_recipients").update({ status: "SENT", sequence_step: 1, sent_at: at, created_at: at, unsubscribed_at: null, ...over }).eq("id", r.id);
+    };
+    await sentDaysAgo(2);
+    expect(await queueFollowUps(admin, campaign, 10)).toBe(0);
+    await sentDaysAgo(4, { unsubscribed_at: new Date().toISOString() });
+    expect(await queueFollowUps(admin, campaign, 10)).toBe(0);
+    await sentDaysAgo(4);
+    expect(await queueFollowUps(admin, campaign, 0)).toBe(0);
+    await queueOwnProspecting(admin);
+    expect((await rows())[0]).toMatchObject({ status: "PENDING", sequence_step: 2 });
+    // La relance en file compte dans la limite du jour
+    expect(await queueFollowUps(admin, campaign, 1)).toBe(0);
+    await sentDaysAgo(0);
   });
   it("réponse positive, même avec un numéro en signature : le lien de l'annonce part", async () => {
     const [r] = await rows();

@@ -7,12 +7,18 @@ import type { PresentedCompany } from "@/lib/outreach/data";
 import { logServerError } from "@/lib/errors";
 import { senderPerson } from "@/lib/outreach/sender-person";
 import { prettyName } from "@/lib/outreach/names";
+import { startOfParisDay } from "@/lib/outreach/pipeline";
 
 type Db = ReturnType<typeof createAdminClient>;
 /** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne (seules les relances de la séquence). */
 const NEVER_AGAIN_DAYS = 36500;
 /** Séquence lemlist : relance 3 jours après le premier e-mail, dernier message 4 jours après la relance. */
 const FOLLOW_UP_AFTER_DAYS: Record<number, number> = { 1: 3, 2: 4 };
+/**
+ * Relances par jour et par campagne : 2 fois le nombre de nouvelles entreprises (chacune reçoit au plus 2 relances).
+ * C'est le rythme normal ; après un week-end ou une pause, les relances en retard s'étalent au lieu de partir d'un coup.
+ */
+export const followUpsPerDay = (daily: number) => 2 * Math.max(1, Math.min(300, Math.round(daily)));
 const parisDay = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 
 /**
@@ -69,7 +75,7 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
       // Relances d'abord (elles ne comptent pas comme de nouvelles entreprises présentées)
       // Relances : hors budget (le budget ne compte que les nouvelles entreprises, décision du 10/12)
       if (campaign) {
-        const f = await queueFollowUps(db, campaign.id, BOOST_NEW_PER_DAY);
+        const f = await queueFollowUps(db, campaign.id, followUpsPerDay(Math.min(b.daily_presentations, BOOST_NEW_PER_DAY)));
         if (f) await reopen(db, campaign.id);
         queued += f;
       }
@@ -177,8 +183,20 @@ export async function reopen(db: Db, campaignId: string) {
   await db.from("outreach_campaigns").update({ status: "VALIDATED", updated_at: new Date().toISOString() }).eq("id", campaignId).in("status", ["SENT", "SIMULATED", "CANCELLED"]);
 }
 
-export async function queueFollowUps(db: Db, campaignId: string, max: number): Promise<number> {
+export async function queueFollowUps(db: Db, campaignId: string, perDay: number): Promise<number> {
   let n = 0;
+  // Relances déjà en file ou parties aujourd'hui : elles comptent dans la limite du jour
+  const { count: already, error: countError } = await db
+    .from("outreach_recipients")
+    .select("id", { count: "exact", head: true })
+    .eq("campaign_id", campaignId)
+    .in("sequence_step", [2, 3])
+    .or(`status.in.(PENDING,QUEUED,SENDING),and(status.eq.SENT,sent_at.gte.${startOfParisDay()})`);
+  if (countError) {
+    logServerError(`visibility follow-ups count ${campaignId}`, countError);
+    return 0;
+  }
+  const max = perDay - (already ?? 0);
   // Seulement les e-mails récents : pas de relance d'un premier contact vieux de plusieurs semaines
   const notOlder = new Date(Date.now() - 14 * 86_400_000).toISOString();
   // Relances seulement pour les premiers e-mails envoyés avec le ciblage précis (à partir du 11/12/2026) :
@@ -199,7 +217,7 @@ export async function queueFollowUps(db: Db, campaignId: string, max: number): P
     const before = new Date(Date.now() - FOLLOW_UP_AFTER_DAYS[step] * 86_400_000).toISOString();
     const { data: due } = await db
       .from("outreach_recipients")
-      .select("id, prospect:outreach_prospects(postal_code)")
+      .select("id, prospect:outreach_prospects(postal_code, department_code)")
       .eq("campaign_id", campaignId)
       .eq("status", "SENT")
       .eq("sequence_step", step)
@@ -221,7 +239,11 @@ export async function queueFollowUps(db: Db, campaignId: string, max: number): P
       .gt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
       .in("recipient_id", due.map((d) => d.id));
     const awaySet = new Set((away ?? []).map((a) => a.recipient_id));
-    const inZone = (d: (typeof due)[number]) => !deps.length || deps.includes(depOf((d.prospect as { postal_code?: string | null } | null)?.postal_code));
+    const inZone = (d: (typeof due)[number]) => {
+      // Même règle que le choix des entreprises : le département connu, sinon le code postal
+      const p = d.prospect as { postal_code?: string | null; department_code?: string | null } | null;
+      return !deps.length || deps.includes(p?.department_code || depOf(p?.postal_code));
+    };
     const ready = due.filter((d) => !awaySet.has(d.id) && inZone(d));
     if (!ready.length) continue;
     const { data, error } = await db
