@@ -215,7 +215,7 @@ export function computeCompatibility(o: CompatOffer, c: CompatCompany, req: Comp
       if (blockers.length || toCheck.length) advice.push("Si vous avez ces certifications, ajoutez-les à votre fiche. Sinon, répondez avec un partenaire qui les a (groupement ou sous-traitance).");
     }
   } else {
-    items.push({ key: "certifications", status: "unknown", label: "Certifications exigées à vérifier", detail: "Ouvrez « En savoir plus » : la fiche de l'appel d'offres les liste", basis: ["notice"], mandatory: true });
+    items.push({ key: "certifications", status: "unknown", label: "Certifications exigées à vérifier", detail: "Vérifiez la liste dans l'annonce officielle", basis: ["notice"], mandatory: true });
   }
 
   // 4. Autres conditions de participation : OBLIGATOIRES, comptées seulement quand le membre a répondu

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { PageHero } from "@/components/layout/page-hero";
 import { notFound } from "next/navigation";
-import Image from "next/image";
-import { BarChart3 } from "lucide-react";
+import { ArticleCard } from "@/components/article/blocks";
 import { createClient } from "@/lib/supabase/server";
 import { listingIndexing, pageMetadata } from "@/lib/seo";
 import { Pagination } from "@/components/ui/pagination";
@@ -71,35 +70,20 @@ export default async function AnalysesPage(props: PageProps<"/analyses">) {
         </ul>
       </nav>
       {data && data.length > 0 ? (
-        <ul className="mt-10 grid gap-4 md:grid-cols-2">
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((a) => (
             <li key={a.slug}>
-              <Link
-                href={`/analyses/${a.slug}`}
-                className="group reveal glow-card flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-              >
-                <Image
-                  src={`/visuels/analyses/${a.slug}`}
-                  alt=""
-                  width={1200}
-                  height={630}
-                  unoptimized
-                  className="h-auto w-full border-b border-slate-100"
-                />
-                <div className="flex flex-1 flex-col p-6">
-                  <div className="flex items-center gap-2 text-sm text-slate-500">
-                    <BarChart3 className="size-5 text-teal-600" aria-hidden />
-                    {a.published_at && formatDate(a.published_at)}
-                  </div>
-                  <h2 className="mt-3 text-xl font-bold group-hover:text-teal-700">
-                    {a.title}
-                  </h2>
-                  <p className="mt-2 text-slate-600">{a.description}</p>
-                  <span className="mt-auto pt-4 text-sm font-semibold text-teal-700">
-                    Lire l&apos;analyse →
-                  </span>
-                </div>
-              </Link>
+              <ArticleCard
+                level="h2"
+                a={{
+                  href: `/analyses/${a.slug}`,
+                  title: a.title,
+                  text: a.description,
+                  image: `/visuels/analyses/${a.slug}`,
+                  cover: true,
+                  tag: a.published_at ? formatDate(a.published_at) : undefined,
+                }}
+              />
             </li>
           ))}
         </ul>

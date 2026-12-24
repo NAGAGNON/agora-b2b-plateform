@@ -2,20 +2,6 @@ import type { NamedCount } from "@/lib/article-figures";
 
 const nf = new Intl.NumberFormat("fr-FR");
 
-/** Chiffres clés d'une analyse (valeurs réelles du jeu de faits). */
-export function KeyFigures({ items }: { items: { label: string; value: number }[] }) {
-  return (
-    <div className="my-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {items.map((k) => (
-        <div key={k.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="font-heading text-3xl font-bold text-navy tabular-nums">{nf.format(k.value)}</div>
-          <div className="mt-1 text-sm text-slate-600">{k.label}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /**
  * Barres horizontales, une seule série (une teinte), libellés et valeurs écrits en
  * clair ; tableau équivalent pour les lecteurs d'écran.
@@ -24,7 +10,7 @@ export function BarChart({ title, data, unit = "opportunités" }: { title: strin
   if (data.length === 0) return null;
   const max = Math.max(1, ...data.map((d) => d.count));
   return (
-    <figure className="my-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <figure className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <figcaption className="mb-4 font-semibold text-navy">{title}</figcaption>
       <div className="space-y-3" aria-hidden>
         {data.map((d) => (
@@ -39,7 +25,9 @@ export function BarChart({ title, data, unit = "opportunités" }: { title: strin
           </div>
         ))}
       </div>
-      <table className="sr-only">
+      {/* Un tableau ignore la largeur « sr-only » et élargirait la page sur téléphone : c'est le bloc autour qui est masqué */}
+      <div className="sr-only">
+      <table>
         <caption>{title}</caption>
         <tbody>
           {data.map((d) => (
@@ -52,6 +40,7 @@ export function BarChart({ title, data, unit = "opportunités" }: { title: strin
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

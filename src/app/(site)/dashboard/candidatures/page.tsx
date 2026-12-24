@@ -122,7 +122,7 @@ export default async function ApplicationsPage() {
         <section className="plan-in rounded-3xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200">
           <Sparkles className="mx-auto size-10 text-teal-700" aria-hidden />
           <h2 className="mt-3 font-heading text-xl font-bold text-navy">Aucune candidature pour l&apos;instant</h2>
-          <p className="mx-auto mt-1 max-w-md text-slate-600">Sur un appel d&apos;offres qui vous plaît, cliquez sur « En savoir plus », puis « Oui, je prépare » ou « Je la garde pour plus tard » : il arrive ici avec tout ce qu&apos;il faut pour y répondre.</p>
+          <p className="mx-auto mt-1 max-w-md text-slate-600">Sur un appel d&apos;offres qui vous plaît, cliquez sur « Je postule à cette offre » : votre dossier arrive ici, avec tout ce qu&apos;il faut pour y répondre.</p>
           <Link href="/opportunites" className="btn-shine mt-6 inline-flex items-center gap-2 rounded-xl bg-navy px-5 py-3 font-semibold text-white transition hover:-translate-y-0.5">
             <Search className="size-4" aria-hidden /> Trouver un appel d&apos;offres
           </Link>

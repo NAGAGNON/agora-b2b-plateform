@@ -4,12 +4,14 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { pageMetadata } from "@/lib/seo";
 import { formatDate } from "@/lib/format";
-import { ContentPage } from "@/components/content-page";
+import { ArrowRight } from "lucide-react";
+import { ArticlePage } from "@/components/article/article-page";
+import { ArticleFaq, ArticleSection, ArticleText, KeyNumbers } from "@/components/article/blocks";
+import { anchor, dateTile, readingMinutes, tidyText } from "@/lib/article-layout";
 import { JsonLd, articleLd, breadcrumbLd, faqLd } from "@/components/json-ld";
-import Image from "next/image";
 import type { ArticleBody } from "@/lib/articles";
 import { articleFigures, type ArticleFacts } from "@/lib/article-figures";
-import { BarChart, KeyFigures } from "@/components/article-charts";
+import { BarChart } from "@/components/article-charts";
 import { buttonClasses } from "@/components/ui/button";
 import { REGIONS } from "@/lib/geo";
 import { ARTICLE_AUTHOR } from "@/lib/seo";
@@ -73,23 +75,49 @@ export default async function AnalysePage(
   const facts = a.facts as unknown as Facts;
   const path = `/analyses/${a.slug}`;
   const fig = articleFigures(facts);
-  const charts = (
-    <>
-      <BarChart title={fig.breakdownTitle} data={fig.breakdown} />
-      <BarChart
-        title="Principaux acheteurs publics"
-        data={fig.buyers}
-        unit="consultations"
-      />
-    </>
-  );
+  const { data: others } = await (await createClient())
+    .from("articles")
+    .select("slug, title, published_at")
+    .eq("status", "PUBLISHED")
+    .neq("slug", a.slug)
+    .order("published_at", { ascending: false })
+    .limit(3);
+  const buyersChart = <BarChart key="acheteurs" title="Principaux acheteurs publics" data={fig.buyers} unit="consultations" />;
+  const breakdownChart = <BarChart key="repartition" title={fig.breakdownTitle} data={fig.breakdown} />;
+  // Chaque graphique est placé dans la partie qui en parle ; à défaut, dans la première
+  const find = (re: RegExp) => Math.max(0, body.sections.findIndex((s) => re.test(s.heading)));
+  const breakdownAt = find(/région|département|secteur|où |répart|zone|territoire|géograph/i);
+  const buyersAt = find(/acheteur/i);
+  const faq = (body.faq ?? []).map((f) => ({ question: f.question, answer: tidyText(f.answer) }));
+  const offers = facts.prochaines_dates_limites ?? [];
+  const platform = facts.page_de_la_plateforme ? internal(facts.page_de_la_plateforme) : "/opportunites";
+  const toc = [
+    ...body.sections.map((s) => ({ id: anchor(s.heading), label: s.heading })),
+    ...(offers.length ? [{ id: "offres-ouvertes", label: "Offres ouvertes, par date limite" }] : []),
+    ...(faq.length ? [{ id: "questions-frequentes", label: "Questions fréquentes" }] : []),
+  ];
   return (
-    <ContentPage
-      eyebrow="Analyse des marchés"
+    <ArticlePage
+      parent={{ href: "/analyses", label: "Analyses des marchés" }}
+      tag={fig.label || "Analyse"}
       title={a.title}
       intro={body.intro}
-      updated={a.published_at ? formatDate(a.published_at) : undefined}
-      dateLabel="Publié le"
+      {...(a.status === "PUBLISHED" ? { image: `/visuels/analyses/${a.slug}`, imageAlt: `${a.title} — ${fig.total} opportunités ouvertes`, cover: true } : {})}
+      minutes={readingMinutes([body.intro, ...body.sections.flatMap((s) => s.paragraphs), ...faq.flatMap((f) => [f.question, f.answer])])}
+      date={a.published_at ? `Publié le ${formatDate(a.published_at)}` : undefined}
+      toc={toc}
+      cta={{
+        title: "Recevez les nouvelles offres de votre métier",
+        text: "Les offres sont actualisées chaque jour. Choisissez votre métier et votre zone : vous êtes prévenu dès qu'une annonce vous correspond.",
+        primary: { href: "/inscription", label: "Créer une alerte gratuite" },
+        secondary: { href: platform, label: "Voir les offres" },
+      }}
+      related={(others ?? []).map((o) => ({ href: `/analyses/${o.slug}`, title: o.title, image: `/visuels/analyses/${o.slug}`, cover: true, tag: o.published_at ? formatDate(o.published_at) : undefined }))}
+      notice={
+        a.status !== "PUBLISHED" ? (
+          <p className="rounded-2xl bg-sky p-4 text-sm font-semibold text-navy">Brouillon : visible uniquement par l&apos;équipe.</p>
+        ) : undefined
+      }
     >
       <JsonLd
         data={[
@@ -105,130 +133,80 @@ export default async function AnalysePage(
             { name: "Analyses des marchés", path: "/analyses" },
             { name: a.title, path },
           ]),
-          ...(body.faq?.length ? [faqLd(body.faq)] : []),
+          ...(faq.length ? [faqLd(faq)] : []),
         ]}
       />
-      {a.status !== "PUBLISHED" && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          Brouillon : visible uniquement par l&apos;équipe.
-        </p>
-      )}
-      {a.status === "PUBLISHED" && (
-        <Image
-          src={`/visuels/analyses/${a.slug}`}
-          alt={`${a.title} — ${fig.total} opportunités ouvertes`}
-          width={1200}
-          height={630}
-          unoptimized
-          priority
-          className="mb-6 h-auto w-full rounded-2xl shadow-sm"
-        />
-      )}
-      {/* La couverture porte déjà les chiffres clés ; ils restent affichés en texte pour les brouillons. */}
-      {a.status !== "PUBLISHED" && (
-        <KeyFigures
-          items={[
-            { label: "opportunités ouvertes", value: fig.total },
-            ...(fig.within30
-              ? [
-                  {
-                    label: "avec une date limite sous 30 jours",
-                    value: fig.within30,
-                  },
-                ]
-              : []),
-            ...(fig.publicTenders
-              ? [
-                  {
-                    label: "marchés publics (BOAMP, TED)",
-                    value: fig.publicTenders,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      )}
+      <KeyNumbers
+        items={[
+          { label: "offres ouvertes", value: fig.total },
+          { label: "publiées ces 7 derniers jours", value: facts.publiees_ces_7_derniers_jours ?? 0 },
+          { label: "à rendre sous 30 jours", value: fig.within30 },
+        ].filter((k) => k.value > 0)}
+      />
       {body.sections.map((s, i) => (
-        <section key={s.heading}>
-          <h2>{s.heading}</h2>
+        <ArticleSection key={s.heading} id={anchor(s.heading)} heading={s.heading}>
           {s.paragraphs.map((p) => (
-            <p key={p}>{p}</p>
+            <ArticleText key={p}>{tidyText(p)}</ArticleText>
           ))}
-          {i === 0 && charts}
-        </section>
+          {i === breakdownAt && breakdownChart}
+          {i === buyersAt && buyersChart}
+        </ArticleSection>
       ))}
 
-      {facts.prochaines_dates_limites &&
-        facts.prochaines_dates_limites.length > 0 && (
-          <section>
-            <h2>Opportunités ouvertes, par date limite</h2>
-            <ul>
-              {facts.prochaines_dates_limites.map((o) => (
+      {offers.length > 0 && (
+        <ArticleSection id="offres-ouvertes" heading="Offres ouvertes, par date limite">
+          <ul className="space-y-2.5">
+            {offers.map((o) => {
+              const tile = dateTile(o.date_limite);
+              const place = [o.acheteur, o.ville].filter(Boolean).join(", ");
+              return (
                 <li key={o.lien}>
-                  <Link href={internal(o.lien)}>{o.intitule}</Link>
-                  {[o.acheteur, o.ville].filter(Boolean).length > 0 &&
-                    ` — ${[o.acheteur, o.ville].filter(Boolean).join(", ")}`}{" "}
-                  · date limite : {o.date_limite}
+                  <Link href={internal(o.lien)} className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition hover:border-teal">
+                    <span className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-sky py-2 text-navy">
+                      <span className="sr-only">Date limite : {o.date_limite}</span>
+                      <span aria-hidden className="font-heading text-xl leading-none font-extrabold">{tile?.day ?? "–"}</span>
+                      <span aria-hidden className="mt-1 text-xs font-semibold">{tile?.month}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 leading-6 font-semibold text-navy group-hover:text-teal-700">{o.intitule}</span>
+                      {place && <span className="mt-0.5 block truncate text-sm text-slate-600">{place}</span>}
+                    </span>
+                    <ArrowRight className="size-5 shrink-0 text-teal-700 transition group-hover:translate-x-1" aria-hidden />
+                  </Link>
                 </li>
-              ))}
-            </ul>
-            {facts.page_de_la_plateforme && (
-              <p>
-                <Link href={internal(facts.page_de_la_plateforme)}>
-                  Voir toutes les opportunités correspondantes et créer une
-                  alerte →
-                </Link>
-              </p>
-            )}
-          </section>
-        )}
-
-      {body.faq?.length > 0 && (
-        <section>
-          <h2>Questions fréquentes</h2>
-          {body.faq.map((f) => (
-            <div key={f.question}>
-              <h3>{f.question}</h3>
-              <p>{f.answer}</p>
-            </div>
-          ))}
-        </section>
+              );
+            })}
+          </ul>
+          <Link href={platform} className={buttonClasses({ variant: "secondary" })}>
+            Voir toutes les offres correspondantes
+          </Link>
+        </ArticleSection>
       )}
 
-      <p className="mt-10 border-t border-slate-200 pt-4 text-sm text-slate-500">
-        Rédigé par <strong className="text-navy">{ARTICLE_AUTHOR}</strong>
-        {facts.date_des_donnees ? `, d'après les données publiées sur LinkProB2B au ${facts.date_des_donnees}` : ""}. Sources :{" "}
-        {(facts.sources ?? "BOAMP et TED").replace(/\.\s*$/, "")}. Vérifiez toujours les conditions sur l&apos;avis officiel avant de répondre.
-      </p>
-      <aside className="not-prose mt-8 rounded-2xl bg-sky p-6">
-        <p className="font-heading text-lg font-bold text-navy">Recevez les opportunités de votre secteur</p>
-        <p className="mt-1 text-sm text-slate-700">
-          Les opportunités citées sont actualisées chaque jour sur LinkProB2B. Créez votre profil pour être alerté des nouvelles publications
-          correspondant à votre activité et à votre zone.
+      {faq.length > 0 && (
+        <ArticleSection id="questions-frequentes" heading="Questions fréquentes">
+          <ArticleFaq items={faq} />
+        </ArticleSection>
+      )}
+
+      <footer className="space-y-3 border-t border-slate-200 pt-6 text-sm leading-6 text-slate-600">
+        <p>
+          Rédigé par <strong className="text-navy">{ARTICLE_AUTHOR}</strong>
+          {facts.date_des_donnees ? `, d'après les données publiées sur LinkProB2B au ${facts.date_des_donnees}` : ""}. Sources :{" "}
+          {(facts.sources ?? "BOAMP et TED").replace(/\.\s*$/, "")}. Vérifiez toujours les conditions sur l&apos;avis officiel avant de répondre.
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link href={facts.page_de_la_plateforme ? internal(facts.page_de_la_plateforme) : "/opportunites"} className={buttonClasses({ size: "sm", className: "no-underline" })}>
-            Voir les opportunités correspondantes
-          </Link>
-          <Link href="/inscription" className={buttonClasses({ size: "sm", variant: "outline", className: "no-underline" })}>
-            Créer une alerte gratuite
-          </Link>
-        </div>
-        <p className="mt-4 text-sm text-slate-600">
+        <p>
           Par région :{" "}
           {REGIONS.slice(0, 13).map((r, i) => (
             <span key={r.slug}>
               {i > 0 && " · "}
-              <Link href={`/opportunites/${r.slug}`} className="text-teal-700 underline">
+              <Link href={`/opportunites/${r.slug}`} className="font-medium text-teal-700 underline underline-offset-2">
                 {r.name}
               </Link>
             </span>
           ))}
         </p>
-      </aside>
-      <p>
-        <Link href="/analyses">← Toutes les analyses</Link>
-      </p>
-    </ContentPage>
+      </footer>
+    </ArticlePage>
   );
 }
