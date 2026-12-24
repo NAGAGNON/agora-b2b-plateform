@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GUIDES } from "@/content/guides";
 import { ContentPage } from "@/components/content-page";
+import { ComparisonTable } from "@/components/comparison-table";
+import { ButtonLink } from "@/components/ui/button";
 import { ARTICLE_AUTHOR, pageMetadata } from "@/lib/seo";
 import { JsonLd, articleLd, breadcrumbLd, faqLd } from "@/components/json-ld";
 
@@ -21,7 +23,7 @@ export default async function GuidePage(props: PageProps<"/ressources/[slug]">) 
   const g = GUIDES.find((x) => x.slug === slug);
   if (!g) notFound();
   return (
-    <ContentPage eyebrow="Guide pratique" title={g.title} intro={g.description}>
+    <ContentPage eyebrow={g.table ? "Comparatif" : "Guide pratique"} title={g.title} intro={g.description} updated={g.updated} dateLabel="Informations vérifiées">
       <JsonLd
         data={[
           articleLd({ title: g.title, description: g.description, path: `/ressources/${g.slug}` }),
@@ -32,6 +34,7 @@ export default async function GuidePage(props: PageProps<"/ressources/[slug]">) 
           ...(g.faq?.length ? [faqLd(g.faq)] : []),
         ]}
       />
+      {g.table && <ComparisonTable {...g.table} />}
       {g.sections.map((s) => (
         <section key={s.heading}>
           <h2>{s.heading}</h2>
@@ -54,6 +57,49 @@ export default async function GuidePage(props: PageProps<"/ressources/[slug]">) 
               <p>{q.answer}</p>
             </div>
           ))}
+        </section>
+      )}
+      {g.table && (
+        <section className="mt-10 rounded-3xl bg-sky p-6 text-center sm:p-8">
+          <p className="text-xl font-bold text-navy">Essayez avec votre métier et votre département</p>
+          <p>L&apos;inscription est gratuite et prend quelques minutes.</p>
+          <div className="flex flex-wrap justify-center gap-3 [&_a]:no-underline [&_a]:text-navy">
+            <ButtonLink href="/inscription">Créer mon compte gratuit</ButtonLink>
+            <ButtonLink href="/opportunites" variant="outline">
+              Voir les offres ouvertes
+            </ButtonLink>
+          </div>
+        </section>
+      )}
+      {g.related && (
+        <section>
+          <h2>À lire aussi</h2>
+          <ul>
+            {g.related.map((r) => (
+              <li key={r.href}>
+                <Link href={r.href}>{r.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {g.sources && (
+        <section className="text-sm">
+          <h2>Sources</h2>
+          <ul>
+            {g.sources.map((x) => (
+              <li key={x.url}>
+                <a href={x.url} target="_blank" rel="nofollow noopener noreferrer">
+                  {x.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          {g.note && (
+            <p className="text-slate-600">
+              {g.note} <Link href="/contact">Nous écrire</Link>
+            </p>
+          )}
         </section>
       )}
       <p className="mt-10 border-t border-slate-200 pt-4 text-sm text-slate-500">

@@ -1,10 +1,25 @@
+import { COMPARISONS } from "@/content/comparisons";
+
 /**
  * Guides pratiques rédigés pour LinkProB2B. Conseils généraux — aucun chiffre,
  * témoignage ou cas client n'est inventé.
  */
-export type Guide = { slug: string; title: string; description: string; audience: "Demandeurs" | "Fournisseurs" | "Tous"; sections: { heading: string; paragraphs?: string[]; bullets?: string[] }[]; faq?: { question: string; answer: string }[] };
+export type Guide = {
+  slug: string;
+  title: string;
+  description: string;
+  audience: "Demandeurs" | "Fournisseurs" | "Tous";
+  sections: { heading: string; paragraphs?: string[]; bullets?: string[] }[];
+  faq?: { question: string; answer: string }[];
+  /** Pages de comparaison : date de vérification, avertissement, tableau, sources et liens conseillés */
+  updated?: string;
+  note?: string;
+  table?: { caption: string; head: string[]; rows: string[][] };
+  sources?: { label: string; url: string }[];
+  related?: { href: string; label: string }[];
+};
 
-export const GUIDES: Guide[] = [
+const BASE_GUIDES: Guide[] = [
   {
     slug: "ou-trouver-des-appels-d-offres",
     title: "Où trouver des appels d'offres en 2026 : les meilleurs sites",
@@ -243,3 +258,5 @@ export const GUIDES: Guide[] = [
     ],
   },
 ];
+
+export const GUIDES: Guide[] = [...BASE_GUIDES, ...COMPARISONS];
