@@ -48,7 +48,8 @@ const SECTOR_BY_TAG: Record<string, string> = {
   "craft=carpenter": "travaux-btp", "craft=builder": "travaux-btp", "craft=roofer": "travaux-btp", "craft=painter": "travaux-btp", "craft=tiler": "travaux-btp",
   "craft=stonemason": "travaux-btp", "craft=plasterer": "travaux-btp", "craft=window_construction": "travaux-btp", "craft=joiner": "travaux-btp", "craft=metal_construction": "travaux-btp",
   "craft=gardener": "espaces-verts", "craft=landscaper": "espaces-verts", "shop=garden_centre": "espaces-verts",
-  "craft=cleaning": "nettoyage-proprete", "shop=dry_cleaning": "nettoyage-proprete", "shop=laundry": "nettoyage-proprete",
+  // Pressings et laveries : ils lavent du linge, ils ne sont ni clients ni partenaires d'une entreprise de propreté
+  "craft=cleaning": "nettoyage-proprete",
   "shop=doityourself": "fournitures-industrielles", "shop=hardware": "fournitures-industrielles", "shop=trade": "fournitures-industrielles",
   "craft=locksmith": "securite-surete", "office=security": "securite-surete",
 };

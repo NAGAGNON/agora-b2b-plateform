@@ -6,6 +6,9 @@ import { C, button, note, shell } from "@/lib/email/design";
 import { siteUrl } from "@/lib/seo";
 import { logServerError } from "@/lib/errors";
 import { isCampaignPauseDay } from "@/lib/weekend";
+import { incomingConversations, notAProspect } from "@/lib/campaign-messages";
+import { ownWebsite } from "@/lib/outreach/own-website";
+import { allRows, rowsByIds } from "@/lib/supabase/all-rows";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -59,83 +62,41 @@ export async function campaignReport(
   since?: string,
 ): Promise<CampaignReport> {
   const from = since ?? b.starts_at ?? new Date(0).toISOString();
-  const [{ data: pres }, { data: camp }, { data: members }] = await Promise.all(
-    [
+  const [rows, { data: camp }, excluded] = await Promise.all([
+    allRows((x, y) =>
       db
         .from("boost_presentations")
         .select("created_at, presented_to, prospect_id, channel")
         .eq("boost_id", b.id)
         .gte("created_at", from)
         .order("created_at", { ascending: false })
-        .limit(2000),
-      db
-        .from("outreach_campaigns")
-        .select("id")
-        .eq("kind", "BOOST")
-        .eq("boost_id", b.id)
-        .maybeSingle(),
-      db
-        .from("company_members")
-        .select("user_id")
-        .eq("company_id", b.company_id),
-    ],
-  );
-  const rows = pres ?? [];
-  const companyIds = [
-    ...new Set(
-      rows.map((r) => r.presented_to).filter((x): x is string => Boolean(x)),
+        .order("id")
+        .range(x, y),
     ),
-  ];
-  const prospectIds = [
-    ...new Set(
-      rows.map((r) => r.prospect_id).filter((x): x is string => Boolean(x)),
-    ),
-  ];
-  const [{ data: cos }, { data: pros }, { data: recips }] = await Promise.all([
-    companyIds.length
-      ? db.from("companies").select("id, name, city").in("id", companyIds)
-      : Promise.resolve({
-          data: [] as { id: string; name: string; city: string | null }[],
-        }),
-    prospectIds.length
-      ? db
-          .from("outreach_prospects")
-          .select("id, name, city, email, website, phone, naf_label, activity, public_awards_count")
-          .in("id", prospectIds)
-      : Promise.resolve({
-          data: [] as {
-            id: string;
-            name: string;
-            city: string | null;
-            email: string | null;
-            website: string | null;
-            phone: string | null;
-            naf_label: string | null;
-            activity: string | null;
-            public_awards_count: number | null;
-          }[],
-        }),
-    camp && prospectIds.length
-      ? db
-          .from("outreach_recipients")
-          .select("prospect_id, opened_at, clicked_at, replied_at, refused_at, converted_at, status")
-          .eq("campaign_id", camp.id)
-          .in("prospect_id", prospectIds)
-      : Promise.resolve({
-          data: [] as {
-            prospect_id: string;
-            opened_at: string | null;
-            clicked_at: string | null;
-            replied_at: string | null;
-            refused_at: string | null;
-            converted_at: string | null;
-            status: string;
-          }[],
-        }),
+    db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", b.id).maybeSingle(),
+    notAProspect(db, b.company_id),
   ]);
-  const co = new Map((cos ?? []).map((c) => [c.id, c]));
-  const pr = new Map((pros ?? []).map((p) => [p.id, p]));
-  const rc = new Map((recips ?? []).map((r) => [r.prospect_id, r]));
+  const companyIds = [...new Set(rows.map((r) => r.presented_to).filter((x): x is string => Boolean(x)))];
+  const prospectIds = [...new Set(rows.map((r) => r.prospect_id).filter((x): x is string => Boolean(x)))];
+  // Lecture par groupes : une campagne de plus de 640 entreprises tenait dans une seule adresse, refusée par la base
+  const [cos, pros, recips] = await Promise.all([
+    rowsByIds(companyIds, (part) => db.from("companies").select("id, name, city").in("id", part)),
+    rowsByIds(prospectIds, (part) =>
+      db.from("outreach_prospects").select("id, name, city, email, website, phone, naf_label, activity, public_awards_count").in("id", part),
+    ),
+    camp
+      ? rowsByIds(prospectIds, (part) =>
+          db
+            .from("outreach_recipients")
+            .select("prospect_id, opened_at, clicked_at, replied_at, refused_at, converted_at, status")
+            .eq("campaign_id", camp.id)
+            .in("prospect_id", part),
+        )
+      : Promise.resolve([]),
+  ]);
+  const co = new Map(cos.map((c) => [c.id, c]));
+  const pr = new Map(pros.map((p) => [p.id, p]));
+  const rc = new Map(recips.map((r) => [r.prospect_id, r]));
   const presented: Presented[] = rows.map((r) => {
     if (r.prospect_id) {
       const p = pr.get(r.prospect_id);
@@ -157,29 +118,10 @@ export async function campaignReport(
       state: "presented",
     };
   });
-  // Les messages de l'équipe LinkPro B2B (comptes internes) ne sont pas des entreprises qui écrivent au client.
-  const { data: internalUsers } = await db
-    .from("users")
-    .select("id")
-    .eq("is_internal", true);
-  const memberIds = [
-    ...(members ?? []).map((m) => m.user_id),
-    ...(internalUsers ?? []).map((u) => u.id),
-  ].filter(Boolean);
-  const { count: messages } = await db
-    .from("conversations")
-    .select("id", { count: "exact", head: true })
-    .or(
-      `buyer_company_id.eq.${b.company_id},supplier_company_id.eq.${b.company_id}`,
-    )
-    .gte("created_at", from)
-    .not(
-      "created_by",
-      "in",
-      `(${memberIds.join(",") || "00000000-0000-0000-0000-000000000000"})`,
-    );
+  // Les messages de l'équipe LinkProB2B (comptes internes) ne sont pas des entreprises qui écrivent au client.
+  const messages = await incomingConversations(db, b.company_id, from, excluded);
   const followUps: FollowUp[] = [];
-  for (const r of recips ?? []) {
+  for (const r of recips) {
     const p = pr.get(r.prospect_id);
     if (r.clicked_at && !r.refused_at && p?.email)
       followUps.push({
@@ -188,7 +130,7 @@ export async function campaignReport(
         email: p.email.toLowerCase(),
         viewedAt: r.clicked_at,
         phone: p.phone ?? null,
-        website: p.website ?? null,
+        website: ownWebsite(p.website),
         activity: p.activity ?? p.naf_label ?? null,
         awards: p.public_awards_count ?? 0,
         meeting: Boolean(r.converted_at),
@@ -196,7 +138,7 @@ export async function campaignReport(
   }
   followUps.sort((a, b2) => b2.viewedAt.localeCompare(a.viewedAt));
   const replies: FollowUp[] = [];
-  for (const r of recips ?? []) {
+  for (const r of recips) {
     const p = pr.get(r.prospect_id);
     // Un refus n'est jamais annoncé au client comme une réponse
     if (r.replied_at && !r.refused_at && r.replied_at >= from && p?.email)
@@ -206,7 +148,7 @@ export async function campaignReport(
         email: p.email.toLowerCase(),
         viewedAt: r.replied_at,
         phone: p.phone ?? null,
-        website: p.website ?? null,
+        website: ownWebsite(p.website),
         activity: p.activity ?? p.naf_label ?? null,
         awards: p.public_awards_count ?? 0,
         meeting: Boolean(r.converted_at),
@@ -248,17 +190,17 @@ export async function campaignReport(
     clicked: presented.filter((p) => p.state === "clicked").length,
     // Messages sur LinkProB2B + réponses directes aux e-mails de la campagne
     messages:
-      (messages ?? 0) + (recips ?? []).filter((r) => r.replied_at && !r.refused_at).length,
+      messages + recips.filter((r) => r.replied_at && !r.refused_at).length,
     introductions: introductions ?? 0,
     later,
     replies,
     funnel: {
       contacted: presented.filter((p) => p.channel === "PROSPECT").length,
-      delivered: (recips ?? []).filter((r) => !["FAILED", "BOUNCED", "PENDING", "QUEUED", "SENDING", "EXCLUDED"].includes(r.status)).length,
-      clicked: (recips ?? []).filter((r) => r.clicked_at).length,
-      replied: (recips ?? []).filter((r) => r.replied_at && !r.refused_at).length,
+      delivered: recips.filter((r) => !["FAILED", "BOUNCED", "PENDING", "QUEUED", "SENDING", "EXCLUDED"].includes(r.status)).length,
+      clicked: recips.filter((r) => r.clicked_at).length,
+      replied: recips.filter((r) => r.replied_at && !r.refused_at).length,
       introductions: introductions ?? 0,
-      meetings: (recips ?? []).filter((r) => r.converted_at).length,
+      meetings: recips.filter((r) => r.converted_at).length,
     },
   };
 }

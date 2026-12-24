@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Building2, Mail, MousePointerClick } from "lucide-react";
 import type { Presented } from "@/lib/visibility-report";
 import { cn } from "@/lib/cn";
+import { prettyCity, prettyName } from "@/lib/outreach/names";
 
 const DAY = 86_400_000;
 export const parisDay = (d: Date | string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(d));
@@ -54,8 +55,8 @@ export function PresentedByDay({ presented, startsAt, basePath, day: wanted, now
                 {p.channel === "PROSPECT" ? <Mail className="size-5" /> : <Building2 className="size-5" />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold break-words text-navy">{p.name}</p>
-                <p className="text-xs text-slate-500">{[p.city, p.channel === "PROSPECT" ? "par e-mail" : "dans son espace LinkProB2B"].filter(Boolean).join(" · ")}</p>
+                <p className="font-semibold break-words text-navy">{prettyName(p.name)}</p>
+                <p className="text-xs text-slate-500">{[prettyCity(p.city), p.channel === "PROSPECT" ? "par e-mail" : "dans son espace LinkProB2B"].filter(Boolean).join(" · ")}</p>
                 <span className={cn("mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold sm:hidden", STATE[p.state].style)}>
                   {p.state === "clicked" && <MousePointerClick className="size-3.5" aria-hidden />}
                   {STATE[p.state].label}

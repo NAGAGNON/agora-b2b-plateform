@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { prettyCity, prettyName } from "@/lib/outreach/names";
 import { activitySentence, lowerFirst, tidyText } from "@/lib/outreach/pitch";
+import { allRows } from "@/lib/supabase/all-rows";
 
 /**
  * LinkedIn assisté (méthode multicanal type lemlist, sans enfreindre les règles de LinkedIn) :
@@ -136,24 +137,27 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
   const { count: meetings } = await db.from("outreach_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).not("converted_at", "is", null);
   stats.meetings = meetings ?? 0;
 
-  const { data: recips } = await db
-    .from("outreach_recipients")
-    .select("id, prospect_id, sent_at, clicked_at, replied_at, unsubscribed_at, converted_at, status")
-    .eq("campaign_id", campaignId)
-    .not("sent_at", "is", null)
-    .is("unsubscribed_at", null)
-    // A répondu non : on ne propose pas de la relancer autrement
-    .is("refused_at", null)
-    .order("sent_at", { ascending: false })
-    .limit(3000);
-  const byId = new Map((recips ?? []).map((r) => [r.id as string, r]));
+  const recips = await allRows((x, y) =>
+    db
+      .from("outreach_recipients")
+      .select("id, prospect_id, sent_at, clicked_at, replied_at, unsubscribed_at, converted_at, status")
+      .eq("campaign_id", campaignId)
+      .not("sent_at", "is", null)
+      .is("unsubscribed_at", null)
+      // A répondu non : on ne propose pas de la relancer autrement
+      .is("refused_at", null)
+      .order("sent_at", { ascending: false })
+      .order("id")
+      .range(x, y),
+  );
+  const byId = new Map(recips.map((r) => [r.id as string, r]));
   const known = new Map(steps.map((s) => [s.recipient_id, s]));
 
   const due = steps
     .filter((s) => ["VISIT", "INVITE", "WAITING", "MESSAGE", "FOLLOWUP"].includes(s.stage) && new Date(s.due_at).getTime() <= now && byId.has(s.recipient_id))
     .sort((a, b) => a.due_at.localeCompare(b.due_at));
   const rank = (r: { replied_at: string | null; clicked_at: string | null }) => (r.replied_at ? 3 : r.clicked_at ? 2 : 1);
-  const fresh = (recips ?? [])
+  const fresh = recips
     .filter((r) => !known.has(r.id) && !r.converted_at && r.status !== "BOUNCED" && (r.replied_at || r.clicked_at || now - new Date(r.sent_at as string).getTime() >= DAY))
     .sort((a, b) => rank(b) - rank(a) || String(b.sent_at).localeCompare(String(a.sent_at)));
   const room = Math.max(0, LINKEDIN_INVITES_PER_DAY - invitesToday);

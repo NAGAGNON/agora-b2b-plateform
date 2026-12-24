@@ -8,6 +8,7 @@ import { logServerError } from "@/lib/errors";
 import { senderPerson } from "@/lib/outreach/sender-person";
 import { prettyName } from "@/lib/outreach/names";
 import { startOfParisDay } from "@/lib/outreach/pipeline";
+import { allRows } from "@/lib/supabase/all-rows";
 
 type Db = ReturnType<typeof createAdminClient>;
 /** Une entreprise déjà contactée ne l'est plus jamais par une nouvelle campagne (seules les relances de la séquence). */
@@ -57,9 +58,9 @@ export async function queueBoostPresentations(db: Db = createAdminClient()) {
   // Méthode lemlist : un volume maîtrisé, étalé aux heures de bureau, plutôt qu'une rafale (réputation de l'adresse d'envoi)
   const budget = Number(process.env.VISIBILITY_DAILY_BUDGET ?? 1000);
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const { data: recent } = await db.from("boost_presentations").select("boost_id, created_at").gte("created_at", since).limit(20_000);
+  const recent = await allRows((x, y) => db.from("boost_presentations").select("boost_id, created_at").gte("created_at", since).order("created_at", { ascending: false }).order("id").range(x, y));
   const todayBy = new Map<string, number>();
-  for (const r of recent ?? []) if (parisDay(new Date(r.created_at)) === today) todayBy.set(r.boost_id, (todayBy.get(r.boost_id) ?? 0) + 1);
+  for (const r of recent) if (parisDay(new Date(r.created_at)) === today) todayBy.set(r.boost_id, (todayBy.get(r.boost_id) ?? 0) + 1);
   let left = budget - [...todayBy.values()].reduce((t, n) => t + n, 0);
   const pickVariant = await variantPicker(db);
   boosts.sort((a, b) => (todayBy.get(a.id) ?? 0) / a.daily_presentations - (todayBy.get(b.id) ?? 0) / b.daily_presentations);
@@ -267,15 +268,19 @@ const SEQUENCE_SINCE = "2026-12-10T23:00:00.000Z";
  */
 async function variantPicker(db: Db): Promise<() => 1 | 2> {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { data } = await db
-    .from("outreach_recipients")
-    .select("variant, clicked_at, replied_at, refused_at, converted_at")
-    .not("variant", "is", null)
-    .eq("sequence_step", 1)
-    .gte("sent_at", since)
-    .limit(20_000);
+  const data = await allRows((x, y) =>
+    db
+      .from("outreach_recipients")
+      .select("variant, clicked_at, replied_at, refused_at, converted_at")
+      .not("variant", "is", null)
+      .eq("sequence_step", 1)
+      .gte("sent_at", since)
+      .order("sent_at")
+      .order("id")
+      .range(x, y),
+  );
   const stat = { 1: { n: 0, ok: 0 }, 2: { n: 0, ok: 0 } } as Record<1 | 2, { n: number; ok: number }>;
-  for (const r of data ?? []) {
+  for (const r of data) {
     const v = r.variant === 2 ? 2 : 1;
     stat[v].n++;
     if (r.clicked_at || (r.replied_at && !r.refused_at) || r.converted_at) stat[v].ok++;

@@ -15,10 +15,10 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   BOOST_STATUS_LABEL,
-  totalPresentations,
-  type Daily,
-  type Duration,
+  campaignProgress,
 } from "@/lib/visibility";
+import { formatDate } from "@/lib/format";
+import { prettyCity, prettyName } from "@/lib/outreach/names";
 import { campaignReport, nothingReason } from "@/lib/visibility-report";
 import { PresentedByDay } from "@/components/visibility/presented-by-day";
 import { LiveRefresh } from "@/components/visibility/live-refresh";
@@ -34,7 +34,6 @@ import { siteUrl } from "@/lib/seo";
 export const metadata = { title: "Suivi de ma campagne" };
 export const dynamic = "force-dynamic";
 
-const DAY = 86_400_000;
 const nowMs = () => Date.now();
 
 /** Suivi d'une campagne pour l'entreprise : à qui elle a été présentée, jour par jour, et les retours. */
@@ -95,21 +94,8 @@ export default async function MyCampaignPage(
   ];
 
   const now = nowMs();
-  const planned =
-    b.daily_presentations > 0
-      ? totalPresentations(
-          b.daily_presentations as Daily,
-          b.duration_days as Duration,
-        )
-      : 0;
   const done = report.presented.length;
-  const pct = planned ? Math.min(100, Math.round((done / planned) * 100)) : 0;
-  const dayN = b.starts_at
-    ? Math.min(
-        b.duration_days,
-        Math.floor((now - new Date(b.starts_at).getTime()) / DAY) + 1,
-      )
-    : 0;
+  const { day: dayN, days, planned, pct } = campaignProgress(b, done, now);
   const waiting =
     b.ad_title && b.ad_status !== "APPROVED" ? nothingReason(b) : null;
 
@@ -146,13 +132,13 @@ export default async function MyCampaignPage(
         </h1>
         {b.starts_at && b.status === "ACTIVE" && (
           <p className="mt-1 text-sm text-slate-300">
-            Jour {dayN} sur {b.duration_days}
+            Jour {dayN} sur {days}
             {b.daily_presentations > 0
               ? ` · ${b.daily_presentations} entreprises par jour`
               : ""}
           </p>
         )}
-        {planned > 0 && (
+        {b.daily_presentations > 0 && b.starts_at && (
           <div className="mt-4">
             <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
               <div
@@ -161,7 +147,9 @@ export default async function MyCampaignPage(
               />
             </div>
             <p className="mt-1.5 text-xs text-slate-300">
-              {done} présentation{done > 1 ? "s" : ""} sur {planned} prévues
+              {planned > 0
+                ? `${done} présentation${done > 1 ? "s" : ""} sur ${planned} prévues`
+                : `${done} présentation${done > 1 ? "s" : ""} depuis le début, campagne prolongée jusqu'au ${formatDate(b.ends_at!)}`}
             </p>
           </div>
         )}
@@ -252,11 +240,11 @@ export default async function MyCampaignPage(
               >
                 <div className="min-w-0">
                   <p className="font-semibold text-navy">
-                    {f.name}
+                    {prettyName(f.name)}
                     {f.city ? (
                       <span className="font-normal text-slate-500">
                         {" "}
-                        · {f.city}
+                        · {prettyCity(f.city)}
                       </span>
                     ) : null}
                   </p>
@@ -346,7 +334,7 @@ export default async function MyCampaignPage(
                 <p className="font-heading text-2xl font-extrabold text-navy">{n}</p>
                 <p className="text-xs text-slate-600">{label}</p>
                 {i > 0 && report.funnel!.contacted > 0 ? (
-                  <p className="text-[11px] text-slate-500">{Math.round((n / report.funnel!.contacted) * 1000) / 10} % des contactées</p>
+                  <p className="text-[11px] text-slate-500">{(Math.round((n / report.funnel!.contacted) * 1000) / 10).toLocaleString("fr-FR")} % des contactées</p>
                 ) : null}
               </li>
             ))}
