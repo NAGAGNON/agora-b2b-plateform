@@ -62,7 +62,7 @@ describe("accroche personnalisée", () => {
       },
       unsubscribeUrl: "u",
       siteUrl: "u",
-      reason: "r",
+      notice: "r",
       dataSource: "d",
       sender: [],
     });

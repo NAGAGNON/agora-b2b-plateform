@@ -59,7 +59,7 @@ export default async function MyCampaignPage(
   const { data: sampleRec } = oc
     ? await admin.from("outreach_recipients").select("prospect_id").eq("campaign_id", oc.id).not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
-  const { data: sample } = sampleRec ? await admin.from("outreach_prospects").select("name, city").eq("id", sampleRec.prospect_id).maybeSingle() : { data: null };
+  const { data: sample } = sampleRec ? await admin.from("outreach_prospects").select("name, city, naf_code, naf_hint").eq("id", sampleRec.prospect_id).maybeSingle() : { data: null };
   // « Modifier mon e-mail » : administrateur de l'entreprise, campagne en cours
   const canEdit = session.activeCompany.role === "COMPANY_ADMIN" && (b.status === "ACTIVE" || b.status === "PENDING");
   let presented: Partial<PresentedCompany> = {};
@@ -83,7 +83,7 @@ export default async function MyCampaignPage(
           siteUrl: siteUrl(),
         })
       : null;
-  const previews = oc?.intro_template ? presentationPreview(oc.intro_template, sample ?? { name: "Entreprise Exemple", city: null }) : [];
+  const previews = oc?.intro_template ? presentationPreview(oc.intro_template, sample ? { ...sample, naf: sample.naf_code ?? sample.naf_hint } : { name: "Entreprise Exemple", city: null }) : [];
   // Entreprises à contacter (multicanal) : celles qui ont répondu d'abord, puis celles qui ont ouvert la fiche
   const replied = (report.replies ?? []).map((r) => ({ ...r, replied: true }));
   const contacts = [
