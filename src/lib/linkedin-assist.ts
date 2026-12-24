@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { prettyCity, prettyName } from "@/lib/outreach/names";
 import { activitySentence, lowerFirst, tidyText } from "@/lib/outreach/pitch";
+import { phoneIn } from "@/lib/campaign-returns-text";
 import { allRows } from "@/lib/supabase/all-rows";
 
 /**
@@ -27,6 +28,9 @@ export type LinkedinItem = {
   /** Pourquoi elle est dans la liste aujourd'hui */
   signal: "replied" | "clicked" | "emailed";
   profileUrl: string | null;
+  /** Numéro publié par l'entreprise (jamais surtaxé), avec la phrase d'ouverture */
+  phone: string | null;
+  callScript: string;
   searchPeopleUrl: string;
   searchCompanyUrl: string;
   searchWebUrl: string;
@@ -84,6 +88,18 @@ export function linkedinMessage(stage: LinkedinItem["stage"], to: { company: str
     "Si ce n'est pas le moment, aucun souci : bonne continuation.",
     sign,
   ].join("\n\n");
+}
+
+/** Numéro à appeler : format français, sans les numéros surtaxés en 08. */
+export function callablePhone(raw: string | null | undefined): string | null {
+  const n = phoneIn(raw ?? "");
+  return n && !n.startsWith("08") ? n : null;
+}
+
+/** Phrase d'ouverture au téléphone après l'e-mail : courte, prête à lire. */
+export function firstCallScript(from: Pick<Sender, "person" | "company" | "activity">): string {
+  const who = from.person ? `${from.person}, de ${prettyName(from.company)}` : prettyName(from.company);
+  return `Bonjour, ${who}. Je vous ai écrit il y a quelques jours pour vous proposer nos services${from.activity ? ` (${lower1(from.activity)})` : ""}. Qui s'occupe de ce sujet chez vous ?`;
 }
 
 /** Recherches ouvertes par le client dans son propre navigateur (aucune collecte de notre côté). */
@@ -168,7 +184,7 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
   if (!pick.length) return { items: [], stats };
 
   const prospectIds = pick.map((p) => byId.get(p.id)?.prospect_id).filter(Boolean) as string[];
-  const { data: prospects } = await db.from("outreach_prospects").select("id, name, city, contact_name").in("id", prospectIds);
+  const { data: prospects } = await db.from("outreach_prospects").select("id, name, city, contact_name, phone").in("id", prospectIds);
   const pr = new Map((prospects ?? []).map((p) => [p.id as string, p]));
   const items: LinkedinItem[] = [];
   for (const p of pick) {
@@ -186,6 +202,8 @@ export async function linkedinQueue(db: SupabaseClient, boostId: string, campaig
       contactName,
       signal: r.replied_at ? "replied" : r.clicked_at ? "clicked" : "emailed",
       profileUrl: p.step?.profile_url ?? null,
+      phone: callablePhone(prospect.phone as string | null),
+      callScript: firstCallScript(from),
       ...linkedinSearches(to.company, to.city, contactName),
       message: linkedinMessage(stage, to, from),
     });

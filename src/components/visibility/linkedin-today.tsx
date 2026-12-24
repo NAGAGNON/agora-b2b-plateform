@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Copy, ExternalLink, Search, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Phone, Search, X } from "lucide-react";
 import { linkedinStep } from "@/app/actions/linkedin";
+import { telHref } from "@/lib/campaign-returns-text";
 import type { LinkedinItem, LinkedinStats } from "@/lib/linkedin-assist";
 
 const STAGE_LABEL: Record<LinkedinItem["stage"], string> = {
@@ -41,7 +42,7 @@ export function LinkedinToday({
           id="linkedin"
           className="font-heading text-lg font-extrabold text-navy"
         >
-          LinkedIn du jour
+          À contacter aujourd&apos;hui
         </h2>
         <p className="text-sm text-slate-600">
           Invitations aujourd&apos;hui :{" "}
@@ -50,12 +51,11 @@ export function LinkedinToday({
         </p>
       </div>
       <p className="mt-1 text-sm text-slate-600">
-        Nous choisissons chaque jour les entreprises à travailler sur LinkedIn
-        (celles qui ont ouvert votre fiche d&apos;abord) et rédigeons les
-        messages. La méthode : visiter le profil le lendemain de l&apos;e-mail
-        (votre nom devient familier), inviter le jour suivant, puis un message
-        court une fois l&apos;invitation acceptée. Un clic copie le message et
-        ouvre LinkedIn : collez, envoyez, cochez. Environ 5 minutes par jour.
+        Ces entreprises ont reçu votre e-mail. Le plus efficace&nbsp;: les
+        appeler, quand leur numéro est affiché. Sinon, LinkedIn&nbsp;: visitez
+        le profil, invitez le lendemain, puis envoyez un message court une fois
+        l&apos;invitation acceptée. Un clic copie le message et ouvre
+        LinkedIn&nbsp;: collez, envoyez, cochez.
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {[
@@ -175,6 +175,21 @@ function Task({
           {STAGE_LABEL[item.stage]}
         </span>
       </div>
+
+      {item.phone && (
+        <div className="mt-3 rounded-xl bg-teal-50 p-3">
+          <a
+            href={telHref(item.phone)}
+            className={`${btn} bg-teal-700 text-white hover:bg-teal-800`}
+            data-testid="linkedin-call"
+          >
+            <Phone className="size-4" aria-hidden /> Appeler le {item.phone}
+          </a>
+          <p className="mt-2 text-sm leading-6 text-slate-700">
+            À dire : « {item.callScript} »
+          </p>
+        </div>
+      )}
 
       {!savedProfile && (
         <div className="mt-3 flex flex-wrap gap-2 text-sm">

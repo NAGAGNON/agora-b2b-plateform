@@ -129,20 +129,22 @@ export function isGenericCompanyEmail(email: string, siteHost: string | null, co
 
 /** Numéro de téléphone professionnel publié sur une page (lien « tel: » d'abord, sinon numéro français écrit). */
 export function extractPhone(html: string): string | null {
-  const clean = (raw: string) => {
+  const clean = (raw: string, link: boolean) => {
     let d = raw.replace(/[^\d+]/g, "");
     if (d.startsWith("+33")) d = "0" + d.slice(3);
     else if (d.startsWith("0033")) d = "0" + d.slice(4);
-    if (!/^0[1-59]\d{8}$/.test(d)) return null; // fixes et 09 ; pas de 08 surtaxés ni de mobiles devinés
+    if (!(link ? /^0[1-79]\d{8}$/ : /^0[1-59]\d{8}$/).test(d)) return null; // pas de 08 surtaxés ; mobiles seulement en lien « tel: »
+    if (d === "0123456789" || /(\d)\1{4}/.test(d)) return null; // numéros d'exemple laissés par un modèle de site
     return d.replace(/(\d{2})(?=\d)/g, "$1 ");
   };
   for (const m of html.matchAll(/href=["']tel:([^"']+)["']/gi)) {
-    const n = clean(decodeURIComponent(m[1]));
+    const n = clean(m[1].replace(/%2B/gi, "+").replace(/%20/g, " "), true);
     if (n) return n;
   }
-  const text = html.replace(/<[^>]+>/g, " ");
-  for (const m of text.matchAll(/(?:\+33\s?|0)[1-59](?:[\s.-]?\d{2}){4}/g)) {
-    const n = clean(m[0]);
+  // Texte visible seulement, numéro écrit par groupes de deux : une suite de chiffres d'un script n'est pas un téléphone
+  const text = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+  for (const m of text.matchAll(/(?<![\d.,+-])(?:\+33\s?|0)[1-59](?:[\s.-]\d{2}){4}(?![\d]|[.,]\d)/g)) {
+    const n = clean(m[0], false);
     if (n) return n;
   }
   return null;
