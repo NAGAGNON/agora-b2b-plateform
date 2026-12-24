@@ -1,6 +1,5 @@
 import { ownDaily, ownSetting } from "@/lib/outreach/own-setting";
 import { syncComplaints } from "@/lib/outreach/sending-health";
-import { cancelFollowUps } from "@/lib/outreach/sequence";
 import "server-only";
 import { isCampaignPauseDay } from "@/lib/weekend";
 import { detectReplies } from "@/lib/outreach/replies";
@@ -688,9 +687,8 @@ export const isSendPauseDay = isCampaignPauseDay;
 export async function processSendQueue(db: Db, { deadline = Date.now() + 60_000, sleep = wait }: { deadline?: number; sleep?: (ms: number) => Promise<void> } = {}) {
   // Réponses des entreprises : leur séquence s'arrête avant toute relance (méthode lemlist)
   await detectReplies(db).catch((e) => logServerError("outreach replies", e));
-  // Personnes qui nous ont signalés comme indésirables : exclues avant tout envoi ; relances coupées : retirées de la file
+  // Personnes qui nous ont signalés comme indésirables : exclues avant tout envoi, relances comprises
   await syncComplaints(db);
-  await cancelFollowUps(db);
   if (isSendPauseDay()) return { sent: 0, simulated: 0, failed: 0, skipped: 0, remaining_cap: 0, stopped: "pause (week-end ou jour de fête) : les e-mails partent le prochain jour ouvré" as string | null };
   // Un seul envoi à la fois (tâches planifiées qui se chevauchent, lancement manuel) : limites et
   // intervalle entre deux e-mails respectés globalement. Verrou libéré à la fin, ou expiré si la

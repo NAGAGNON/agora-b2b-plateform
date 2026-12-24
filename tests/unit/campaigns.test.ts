@@ -71,7 +71,7 @@ describe("présentation coupée", () => {
     expect(AD_LIMITS.text).toBe(800);
   });
 
-  it("message court sans pixel ni image ni lien, désinscription bien visible", () => {
+  it("séquence lemlist : premier message sans lien, relances avec le lien, désinscription bien visible", () => {
     const base = {
       companyName: "Acheteur SAS",
       subject: "Chauffage à Brest",
@@ -94,6 +94,7 @@ describe("présentation coupée", () => {
     expect(second.subject).toBe("Re: Chauffage à Brest");
     expect(second.text).toContain("reviens vers vous");
     expect(second.html).toContain("www.linkprob2b.com/entreprises/x");
+    expect(second.html).toContain("Pas intéressé ?");
     const answer = renderCompanyPresentationEmail({ ...base, step: 4 });
     expect(answer.text).toContain("Merci pour votre réponse");
     expect(answer.html).not.toContain("Pas intéressé");
@@ -101,5 +102,6 @@ describe("présentation coupée", () => {
     expect(answer.html).toContain("www.linkprob2b.com/entreprises/x");
     const third = renderCompanyPresentationEmail({ ...base, step: 3 });
     expect(third.text).toContain("mon dernier message");
+    expect(third.text).toContain("Si un besoin se présente plus tard, vous pourrez toujours nous retrouver ici");
   });
 });

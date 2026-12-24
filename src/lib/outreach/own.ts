@@ -1,7 +1,7 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { loadSettings } from "@/lib/outreach/data";
-import { queueFollowUps, reopen } from "@/lib/visibility-send";
+import { followUpsPerDay, queueFollowUps, reopen } from "@/lib/visibility-send";
 import { isCampaignPauseDay } from "@/lib/weekend";
 import { startOfParisDay } from "@/lib/outreach/pipeline";
 import { OWN_KEY, ownDaily, ownHold, ownNextDaily, ownSetting } from "@/lib/outreach/own-setting";
@@ -67,7 +67,7 @@ export async function queueOwnProspecting(db: Db) {
   let campaign = await ownCampaign(db);
   let relances = 0;
   if (campaign) {
-    relances = await queueFollowUps(db, campaign.id, 200);
+    relances = await queueFollowUps(db, campaign.id, followUpsPerDay(s.daily ?? 0));
     if (relances) await reopen(db, campaign.id);
   }
   if (!daily) return { relances, skipped: s.enabled ? "pas encore commencée" : s.paused_reason };
