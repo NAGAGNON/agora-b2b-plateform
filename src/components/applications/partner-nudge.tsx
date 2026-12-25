@@ -207,7 +207,7 @@ function PartnerFace({ partner, logo, big = false }: { partner: Partner; logo: s
       <img src={partner.photo} alt={partner.person} className={`${size} rounded-full object-cover ring-2 ring-white shadow-md`} />
       {logo && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt={partner.brand} className="absolute -right-1 -bottom-1 size-7 rounded-full bg-white object-contain p-0.5 shadow ring-1 ring-slate-200" />
+        <img src={logo} alt={partner.brand} className="absolute -right-1 -bottom-1 size-7 keep-light rounded-full bg-white object-contain p-0.5 shadow ring-1 ring-slate-200" />
       )}
     </span>
   );

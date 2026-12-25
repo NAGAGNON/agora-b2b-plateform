@@ -7,19 +7,22 @@ import { cn } from "@/lib/cn";
 
 export const metadata = { title: "Évolution" };
 export const dynamic = "force-dynamic";
+/** Teinte de la courbe, éclaircie en mode sombre (`--chart-own`, voir dark.css). */
+const chartColor = (hex: string) => `color-mix(in oklab, ${hex} var(--chart-own, 100%), white)`;
+
 const nowMs = () => Date.now();
 
 type Row = { bucket: string; inscriptions: number; entreprises: number; visites: number; actifs: number; revenants: number; candidatures: number; messages: number; revenus_cents: number };
 
 const SERIES: { key: keyof Omit<Row, "bucket">; title: string; unit: string; color: string; money?: boolean; help: string }[] = [
-  { key: "inscriptions", title: "Inscriptions", unit: "inscriptions", color: "#2bb3a3", help: "Nouveaux comptes (hors comptes internes et de démonstration)." },
-  { key: "entreprises", title: "Entreprises créées", unit: "entreprises", color: "#3b6cff", help: "Fiches entreprise créées par les inscrits." },
-  { key: "visites", title: "Visites humaines", unit: "visites", color: "#6d5dfc", help: "Visites du site, robots exclus." },
-  { key: "actifs", title: "Membres actifs", unit: "membres actifs", color: "#0f766e", help: "Membres connectés ayant fait au moins une action (recherche, consultation…), par tranche." },
-  { key: "revenants", title: "Membres qui reviennent", unit: "membres revenus", color: "#1d4ed8", help: "Membres actifs inscrits depuis plus d'un jour : ils reviennent d'eux-mêmes." },
-  { key: "candidatures", title: "Candidatures suivies", unit: "candidatures", color: "#7c3aed", help: "Offres ajoutées au suivi des candidatures." },
-  { key: "messages", title: "Messages entre entreprises", unit: "messages", color: "#0891b2", help: "Messages envoyés via la messagerie du site." },
-  { key: "revenus_cents", title: "Revenus encaissés (HT)", unit: "de revenus", color: "#059669", money: true, help: "Factures payées (Stripe). Restera à 0 tant que l'offre payante n'est pas lancée." },
+  { key: "inscriptions", title: "Inscriptions", unit: "inscriptions", color: chartColor("#2bb3a3"), help: "Nouveaux comptes (hors comptes internes et de démonstration)." },
+  { key: "entreprises", title: "Entreprises créées", unit: "entreprises", color: chartColor("#3b6cff"), help: "Fiches entreprise créées par les inscrits." },
+  { key: "visites", title: "Visites humaines", unit: "visites", color: chartColor("#6d5dfc"), help: "Visites du site, robots exclus." },
+  { key: "actifs", title: "Membres actifs", unit: "membres actifs", color: chartColor("#0f766e"), help: "Membres connectés ayant fait au moins une action (recherche, consultation…), par tranche." },
+  { key: "revenants", title: "Membres qui reviennent", unit: "membres revenus", color: chartColor("#1d4ed8"), help: "Membres actifs inscrits depuis plus d'un jour : ils reviennent d'eux-mêmes." },
+  { key: "candidatures", title: "Candidatures suivies", unit: "candidatures", color: chartColor("#7c3aed"), help: "Offres ajoutées au suivi des candidatures." },
+  { key: "messages", title: "Messages entre entreprises", unit: "messages", color: chartColor("#0891b2"), help: "Messages envoyés via la messagerie du site." },
+  { key: "revenus_cents", title: "Revenus encaissés (HT)", unit: "de revenus", color: chartColor("#059669"), money: true, help: "Factures payées (Stripe). Restera à 0 tant que l'offre payante n'est pas lancée." },
 ];
 
 const fmtBucket = (iso: string, stepHours: number) => {
@@ -37,14 +40,14 @@ function Chart({ values, labels, color, money }: { values: number[]; labels: str
     <svg viewBox={`0 0 ${W} ${H + 24}`} className="h-auto w-full" role="img" aria-label="Graphique">
       {[0.5, 1].map((t) => (
         <g key={t}>
-          <line x1={pad} x2={W - pad} y1={H - (H - 10) * t} y2={H - (H - 10) * t} stroke="#e2e8f0" strokeDasharray="4 4" />
-          <text x={2} y={H - (H - 10) * t + 4} fontSize="10" fill="#64748b">
+          <line x1={pad} x2={W - pad} y1={H - (H - 10) * t} y2={H - (H - 10) * t} stroke="var(--color-slate-200)" strokeDasharray="4 4" />
+          <text x={2} y={H - (H - 10) * t + 4} fontSize="10" fill="var(--text-color-slate-500)">
             {Math.round(max * t)}
             {money ? "€" : ""}
           </text>
         </g>
       ))}
-      <line x1={pad} x2={W - pad} y1={H} y2={H} stroke="#cbd5e1" />
+      <line x1={pad} x2={W - pad} y1={H} y2={H} stroke="var(--color-slate-300)" />
       {values.map((v, i) => {
         const h = ((H - 10) * v) / max;
         return (
@@ -58,7 +61,7 @@ function Chart({ values, labels, color, money }: { values: number[]; labels: str
       {[0, Math.floor(values.length / 2), values.length - 1]
         .filter((i, k, a) => i >= 0 && a.indexOf(i) === k)
         .map((i) => (
-          <text key={i} x={pad + i * bw + bw / 2} y={H + 16} fontSize="10" fill="#64748b" textAnchor="middle">
+          <text key={i} x={pad + i * bw + bw / 2} y={H + 16} fontSize="10" fill="var(--text-color-slate-500)" textAnchor="middle">
             {labels[i]}
           </text>
         ))}

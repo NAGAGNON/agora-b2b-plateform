@@ -6,6 +6,7 @@ import { Menu, LogOut, Shield } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { buttonClasses } from "@/components/ui/button";
 import { signOut } from "@/app/actions/auth";
+import { ThemeChoiceControl } from "@/components/theme/theme-choice";
 
 type L = { href: string; label: string };
 
@@ -75,6 +76,10 @@ export function MobileMenu({
             </Link>
           </div>
         )}
+        <div className="mt-6 border-t border-slate-200 px-3 pt-4">
+          <p className="mb-2 text-sm font-semibold text-navy">Thème</p>
+          <ThemeChoiceControl className="flex w-full" />
+        </div>
       </Drawer>
     </div>
   );

@@ -9,6 +9,7 @@ import { NotificationCenter, type NotificationItem } from "@/components/layout/n
 import { AccountMenu } from "@/components/layout/account-menu";
 import { avatarUrl } from "@/lib/storage-urls";
 import { NavLink } from "@/components/layout/nav-link";
+import { ThemeButton } from "@/components/theme/theme-choice";
 import { RealtimeRefresh } from "@/components/realtime";
 import { env } from "@/lib/env";
 
@@ -82,6 +83,7 @@ export async function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <ThemeButton className="hidden lg:block" />
           {session ? (
             <>
               <RealtimeRefresh

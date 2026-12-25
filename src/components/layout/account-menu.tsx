@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, LogOut, Settings, Shield } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { initials } from "@/lib/format";
+import { ThemeChoiceControl } from "@/components/theme/theme-choice";
 
 export function AccountMenu({
   name,
@@ -76,6 +77,9 @@ export function AccountMenu({
                 <Shield className="size-4" aria-hidden /> Administration
               </Link>
             )}
+          </div>
+          <div className="border-t border-slate-100 px-1 py-2">
+            <ThemeChoiceControl className="flex w-full" />
           </div>
           <form action={signOut} className="border-t border-slate-100 pt-1">
             <button type="submit" role="menuitem" className={`${item} w-full text-red-700`}>
