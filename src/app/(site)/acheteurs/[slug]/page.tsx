@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -308,7 +309,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
               )}
             </div>
             <h3 className="mt-3 leading-snug font-semibold text-navy [overflow-wrap:anywhere] group-hover:underline">
-              {o.title}
+              {offerTitle(o.title)}
             </h3>
             <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
               {where && (

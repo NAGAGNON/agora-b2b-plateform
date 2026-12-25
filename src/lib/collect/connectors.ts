@@ -1,3 +1,4 @@
+import { frenchNature } from "@/lib/readable-offer";
 import { classifySector, extractKeywords } from "@/lib/collect/classify";
 import { asArray, cleanString, isSafeUrl, toDate, toIsoDeadline, type MapResult } from "@/lib/collect/normalize";
 import { departmentFromPostcode, locateNuts, normalizeDepartment } from "@/lib/geo";
@@ -182,7 +183,7 @@ export function mapTedNotice(n: Record<string, unknown>, nutsFilter: string[]): 
   const segments = rawTitle.split(/\s[–-]\s/);
   const tail = cleanString(segments.length >= 3 ? segments.slice(2).join(" – ") : rawTitle, 300);
   const buyer = cleanString(tedText(n["buyer-name"]), 200);
-  const natureLabel = cleanString(asArray(n["contract-nature"])[0], 60);
+  const natureLabel = frenchNature(cleanString(asArray(n["contract-nature"])[0], 60));
   // Titre de l'acheteur trop court : titre TED complet, sinon un intitulé factuel (nature + acheteur)
   const full = cleanString(rawTitle, 300);
   const title =
@@ -197,7 +198,7 @@ export function mapTedNotice(n: Record<string, unknown>, nutsFilter: string[]): 
   const buyerDep = located.departmentCode || located.region ? null : departmentFromPostcode(asArray(n["organisation-post-code-buyer"])[0]);
   const department = located.departmentCode ?? buyerDep;
   const region = buyerDep ? null : located.region;
-  const nature = cleanString(asArray(n["contract-nature"])[0], 60);
+  const nature = frenchNature(cleanString(asArray(n["contract-nature"])[0], 60));
   const { sector } = classifySector(cpv, title);
   const url = `https://ted.europa.eu/fr/notice/-/detail/${encodeURIComponent(pub)}`;
   return {

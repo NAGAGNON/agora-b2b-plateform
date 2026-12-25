@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { CalendarClock, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +45,7 @@ export async function SinceLastVisit({ userId, companyId, supplier, since, now, 
               {fresh.slice(0, 3).map((o) => (
                 <li key={o.id}>
                   <Link href={`/opportunites/${o.id}`} className="font-medium text-teal-800 hover:underline">
-                    {o.title}
+                    {offerTitle(o.title)}
                   </Link>
                   {o.response_deadline && <span className="text-slate-500"> · avant le {formatDate(o.response_deadline)}</span>}
                 </li>
@@ -64,7 +65,7 @@ export async function SinceLastVisit({ userId, companyId, supplier, since, now, 
               {endingList.slice(0, 3).map((o) => (
                 <li key={o.id}>
                   <Link href={`/opportunites/${o.id}`} className="font-medium text-teal-800 hover:underline">
-                    {o.title}
+                    {offerTitle(o.title)}
                   </Link>
                   <span className="text-slate-500"> · avant le {formatDate(o.response_deadline)}</span>
                 </li>

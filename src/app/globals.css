@@ -93,6 +93,11 @@
 }
 
 @layer base {
+  /* Grille sans colonnes définies : une seule colonne à la largeur de l'écran. Sans cela, un texte long
+     élargit la colonne et les cartes débordent sur téléphone. Les classes grid-cols-* gardent la priorité. */
+  :where(.grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }

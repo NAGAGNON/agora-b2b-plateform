@@ -21,7 +21,7 @@ export default async function SubcontractHubPage() {
       <JsonLd data={breadcrumbLd([{ name: "Sous-traitance", path: "/sous-traitance" }])} />
       <SubcontractHero
         eyebrow="Sous-traitance des marchés publics"
-        title="Trop petit pour un appel d'offres ?"
+        title="Trop petit pour un appel d'offres ?"
         accent="Devenez sous-traitant."
         intro="Chaque jour, des entreprises remportent des marchés publics de travaux près de chez vous. Elles ont souvent besoin de renfort : nettoyage, second œuvre, transport, maintenance… Repérez-les et proposez vos services."
         stats={total ? [{ icon: "building", value: total, label: "entreprises titulaires" }, { icon: "trophy", value: departments.length, label: "départements" }, { icon: "mail", value: 12, label: "mois d'avis officiels" }] : undefined}

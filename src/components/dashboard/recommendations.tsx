@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { SectorVisual } from "@/components/opportunities/sector-visual";
 import { Info } from "lucide-react";
@@ -44,7 +45,7 @@ export function RecommendationList({ items, sectorLabels }: { items: Recommendat
                 {o.is_demo && <DemoBadge />}
               </div>
               <Link href={`/opportunites/${o.id}`} className="mt-1 block font-semibold text-navy hover:text-teal-700">
-                {o.title}
+                {offerTitle(o.title)}
               </Link>
               <p className="text-xs text-slate-500">
                 {[o.city, o.sector_slug && sectorLabel(o.sector_slug, sectorLabels), deadlineLabel(o.response_deadline)].filter(Boolean).join(" · ")}

@@ -1,3 +1,4 @@
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Lock } from "lucide-react";
@@ -25,8 +26,8 @@ export default async function AnnonceLimite({ params }: { params: Promise<{ id: 
           20 candidatures guidées et recevez les nouvelles offres de votre métier chaque matin.
         </p>
         <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
-          <span className="font-semibold text-navy">{o.title}</span>
-          {o.external_buyer_name ? <span className="block">{o.external_buyer_name}</span> : null}
+          <span className="font-semibold text-navy">{offerTitle(o.title)}</span>
+          {o.external_buyer_name ? <span className="block">{buyerLabel(o.external_buyer_name)}</span> : null}
         </p>
         <div className="mt-6 flex flex-col gap-2">
           <Link href="/essai" className="inline-flex items-center justify-center rounded-xl bg-teal-600 px-5 py-3 font-semibold text-white hover:bg-teal-700">
