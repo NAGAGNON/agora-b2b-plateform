@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/go/[id]">) {
     return NextResponse.redirect(new URL(`/opportunites/${id}`, _req.url), { status: 302, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
   }
   const supabase = await createClient();
-  // Lancement payant : Gratuit = 2 annonces officielles par mois (en sommeil tant que le payant est éteint)
+  // Lancement payant : l'annonce officielle suit la même règle que la fiche (en sommeil tant que le payant est éteint)
   const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean } | null }> }).rpc("consume_official_link", { p_opportunity_id: id });
   if (q && q.allowed === false) {
     return NextResponse.redirect(new URL(`/annonce-limite/${id}`, _req.url), { status: 302, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BellRing, Check, FileText, Rocket, Sparkles, Target } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
 import { cardTrial, firstChargeDate } from "@/lib/billing/card-trial";
+import { welcomePrice } from "@/lib/billing/discovery";
 import { yearlyAvailable } from "@/lib/billing/stripe";
 import { Notice } from "@/components/ui/notice";
 import { TrialCheckout } from "@/components/billing/trial-checkout";
@@ -27,6 +28,7 @@ export default async function TrialPage(props: PageProps<"/essai">) {
   const session = await requireCompany("/essai");
   const trial = await cardTrial();
   if (!trial.enabled && !session.isStaff) redirect("/dashboard");
+  const welcome = await welcomePrice(session.userId, session.activeCompany.company.id);
   const plan = sp.offre === "BUSINESS" ? "BUSINESS" : "PRO";
   const count = await getOpenCounts().catch(() => null);
   const total = count ? count("total", "") : 0;
@@ -54,7 +56,7 @@ export default async function TrialPage(props: PageProps<"/essai">) {
           </h1>
           <p className="mt-3 text-slate-600">Choisissez votre offre : rien n&apos;est débité aujourd&apos;hui. Vous pouvez résilier à tout moment avant la fin de l&apos;essai.</p>
           <div className="mt-8">
-            <TrialCheckout days={trial.days} firstCharge={first} yearly={yearlyAvailable("PRO")} initialPlan={plan} />
+            <TrialCheckout days={trial.days} firstCharge={first} yearly={yearlyAvailable("PRO")} initialPlan={plan} welcome={welcome} />
           </div>
           <p className="mt-6 text-center text-sm text-slate-500">
             <Link href="/dashboard?offre=gratuite" className="font-semibold text-slate-600 underline-offset-2 hover:underline">

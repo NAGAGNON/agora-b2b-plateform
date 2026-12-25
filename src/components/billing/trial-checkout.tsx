@@ -7,6 +7,7 @@ import { startCardTrial } from "@/app/actions/billing";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
+import { WELCOME_MONTHS, WELCOME_PRO_HT } from "@/lib/billing/offer";
 import { PLANS, formatEuros, priceTTC, yearlyMonthlyHT, type PlanCode } from "@/lib/billing/plans";
 
 type Paid = Exclude<PlanCode, "FREE">;
@@ -15,12 +16,13 @@ type Paid = Exclude<PlanCode, "FREE">;
  * Choix de l'offre et démarrage de l'essai : 0 € aujourd'hui, premier paiement à la date indiquée
  * sauf résiliation. Le montant n'est jamais transmis par le navigateur (offre + périodicité seulement).
  */
-export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO" }: { days: number; firstCharge: string; yearly: boolean; initialPlan?: Paid }) {
+export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", welcome = false }: { days: number; firstCharge: string; yearly: boolean; initialPlan?: Paid; /** Tarif de bienvenue (Pro au mois) : affichage seulement, revérifié au paiement */ welcome?: boolean }) {
   const [state, action] = useActionState(startCardTrial, null);
   const [plan, setPlan] = useState<Paid>(initialPlan);
   const [interval, setInterval] = useState<"month" | "year">("month");
   const info = PLANS.find((p) => p.code === plan)!;
-  const ht = interval === "year" ? info.yearlyPriceHT : info.priceHT;
+  const reduced = welcome && plan === "PRO" && interval === "month";
+  const ht = interval === "year" ? info.yearlyPriceHT : reduced ? WELCOME_PRO_HT : info.priceHT;
   const reminder = new Date(new Date(firstCharge).getTime() - 3 * 86_400_000);
   const fmt = (d: Date | string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 
@@ -69,7 +71,8 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO" }
                 </span>
               </span>
               <span className="mt-1 block text-sm text-slate-500">
-                puis {formatEuros(interval === "year" ? yearlyMonthlyHT(p) : p.priceHT)} HT / mois
+                puis {formatEuros(interval === "year" ? yearlyMonthlyHT(p) : welcome && p.code === "PRO" ? WELCOME_PRO_HT : p.priceHT)} HT / mois
+                {welcome && p.code === "PRO" && interval === "month" && <span className="ml-1 text-slate-400 line-through">{formatEuros(p.priceHT)}</span>}
               </span>
             </button>
           );
@@ -86,6 +89,7 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO" }
             puis {formatEuros(ht)} HT ({formatEuros(priceTTC(ht))} TTC)
             <br />
             {interval === "year" ? "par an" : "par mois"}, à partir du {fmt(firstCharge)}
+            {reduced && <span className="block font-semibold text-teal">{WELCOME_MONTHS} mois à ce tarif, puis {formatEuros(info.priceHT)} HT</span>}
           </p>
         </div>
         <ol className="mt-5 space-y-3 border-t border-white/10 pt-5 text-sm">

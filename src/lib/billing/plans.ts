@@ -29,10 +29,10 @@ export const PLANS: PlanInfo[] = [
     highlights: [
       "Votre entreprise dans l'annuaire",
       "Les 3 meilleures offres pour votre métier, expliquées",
-      "La fiche synthèse : le résumé de chaque appel d'offres",
+      "La fiche synthèse : le résumé des offres que vous ouvrez",
       "1 alerte e-mail sur les nouvelles offres",
       "Publier 1 besoin et recevoir des réponses",
-      "5 fiches d'offres détaillées et 2 liens vers l'annonce officielle par mois (recherche sans limite)",
+      "5 fiches d'offres pour découvrir, sur 3 jours, avec l'annonce officielle (recherche sans limite)",
       "2 candidatures guidées par mois · 3 prises de contact par mois",
     ],
     cta: "Créer mon compte gratuitement",

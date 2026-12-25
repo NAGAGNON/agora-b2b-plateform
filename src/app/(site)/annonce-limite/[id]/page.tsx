@@ -8,7 +8,7 @@ import { TRIAL_DAYS } from "@/lib/billing/offer";
 
 export const metadata = { title: "Limite du gratuit atteinte", robots: { index: false } };
 
-/** 3e annonce officielle du mois en Gratuit (lancement payant) : on explique et on propose l'essai. Le lien n'est jamais flouté. */
+/** Annonce officielle d'une nouvelle offre après la découverte gratuite (lancement payant) : on explique et on propose l'essai. Le lien n'est jamais flouté. */
 export default async function AnnonceLimite({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
@@ -20,9 +20,9 @@ export default async function AnnonceLimite({ params }: { params: Promise<{ id: 
         <span className="flex size-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
           <Lock className="size-5" aria-hidden />
         </span>
-        <h1 className="mt-4 font-heading text-2xl font-bold text-navy">Limite du gratuit atteinte</h1>
+        <h1 className="mt-4 font-heading text-2xl font-bold text-navy">Votre accès gratuit est terminé</h1>
         <p className="mt-2 text-slate-700">
-          Vous avez déjà ouvert 2 annonces officielles ce mois-ci avec l&apos;offre Gratuite. Avec Pro, ouvrez toutes les annonces, préparez jusqu&apos;à
+          Avec Pro, ouvrez toutes les annonces officielles, préparez jusqu&apos;à
           20 candidatures guidées et recevez les nouvelles offres de votre métier chaque matin.
         </p>
         <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
@@ -37,7 +37,7 @@ export default async function AnnonceLimite({ params }: { params: Promise<{ id: 
             Plus tard, revenir à la fiche <ExternalLink className="size-4 rotate-180" aria-hidden />
           </Link>
         </div>
-        <p className="mt-3 text-center text-xs text-slate-500">Carte demandée, aucun prélèvement pendant {TRIAL_DAYS} jours, arrêt en un clic. Le compteur repart à zéro le 1er du mois.</p>
+        <p className="mt-3 text-center text-xs text-slate-500">Carte demandée, aucun prélèvement pendant {TRIAL_DAYS} jours, arrêt en un clic.</p>
       </div>
     </div>
   );

@@ -2,8 +2,9 @@ import { Bell, MessageSquare } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { CompatibilityCard, CompatibilityTeaser } from "@/components/opportunities/compatibility-card";
 import type { CompatCompany, CompatOffer } from "@/lib/compatibility";
+import { OfferQuotaWall } from "@/components/billing/offer-quota-wall";
 import { PRIVATE_METADATA } from "@/lib/seo";
-import { CandidatureFreeLimits, CreditBadge, CreditsPricing, CreditSummaryCard, FreeTeasers, FreeWelcome, LegacyLaunchBanner, ProUpgradePage, OutOfCredits, PlanChoice, SubscriptionCredits, TrialSummary } from "@/components/billing/credits";
+import { CandidatureFreeLimits, CreditBadge, CreditsPricing, CreditSummaryCard, FreeTeasers, FreeWelcome, ProUpgradePage, OutOfCredits, PlanChoice, SubscriptionCredits, TrialSummary } from "@/components/billing/credits";
 
 export const metadata = { ...PRIVATE_METADATA, title: "Aperçu de l'offre payante" };
 
@@ -109,7 +110,14 @@ export default async function OfferPreviewPage() {
           </div>,
         )}
 
-        {frame("anciens", "6. Anciens inscrits, le jour du lancement (tableau de bord)", <LegacyLaunchBanner until={day(-26 + 3)} />)}
+        {frame(
+          "limite",
+          "6. Fiche d'offre : fin de la découverte gratuite (nouveaux), puis anciens inscrits",
+          <div className="grid gap-5 lg:grid-cols-2">
+            <OfferQuotaWall title={compatOffer.title} buyer="Ville de Brest" deadline={day(20)} used={5} limit={5} plan="FREE" reason="VIEWS" welcome missed={12} />
+            <OfferQuotaWall title={compatOffer.title} buyer="Ville de Brest" deadline={day(20)} used={0} limit={5} plan="FREE" reason="FORMER" missed={12} />
+          </div>,
+        )}
 
         {frame(
           "fondateur",
