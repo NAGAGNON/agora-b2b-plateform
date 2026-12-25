@@ -25,7 +25,7 @@ export async function CampaignResults() {
       <h2 id="bilan-campagnes" className="text-lg font-bold text-navy">
         Ce que nos campagnes apportent
       </h2>
-      <p className="mt-1 text-sm text-slate-600">Depuis le début, tous clients confondus. Les refus ({nf.format(t.refused)}) et les messages d&apos;absence ne comptent pas comme des retours.</p>
+      <p className="mt-1 text-sm text-slate-600">Visible seulement ici, jamais par les clients. Depuis le début, tous clients confondus. Les refus ({nf.format(t.refused)}) et les messages d&apos;absence ne comptent pas comme des retours.</p>
       <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((x) => (
           <div key={x.l} className={x.strong ? "flex flex-col-reverse justify-end rounded-xl bg-navy p-4 text-white" : "flex flex-col-reverse justify-end rounded-xl bg-sky p-4 text-navy"}>

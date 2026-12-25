@@ -18,12 +18,10 @@ export function campaignTotals(rows: Row[]): CampaignTotals {
 
 const nf = new Intl.NumberFormat("fr-FR");
 
-/** Phrase prête à réutiliser (rendez-vous, LinkedIn, comité) : rien tant qu'il n'y a pas de vrai retour à montrer. */
+/** Phrase prête à réutiliser : seulement les retours obtenus, jamais le nombre d'entreprises contactées (demande du fondateur). */
 export function campaignPitch(t: CampaignTotals): string | null {
-  if (!t.since || !t.presented || !t.useful) return null;
+  if (!t.since || !t.useful) return null;
   const since = new Date(`${t.since}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }).replace(/^1 /, "1er ");
-  const clients = `${nf.format(t.clients)} entreprise${t.clients > 1 ? "s clientes" : " cliente"}`;
-  const visits = t.visits ? `${nf.format(t.visits)} ${t.visits > 1 ? "ont" : "a"} regardé une fiche et ` : "";
-  const answers = t.useful > 1 ? `${nf.format(t.useful)} ont répondu pour échanger ou demandé une mise en relation` : "1 a répondu pour échanger ou demandé une mise en relation";
-  return `Depuis le ${since}, LinkProB2B a présenté ${clients} à ${nf.format(t.presented)} professionnels : ${visits}${answers}.`;
+  const n = t.useful;
+  return `Depuis le ${since}, les campagnes de visibilité LinkProB2B ont déjà apporté ${nf.format(n)} prise${n > 1 ? "s" : ""} de contact à nos clients : réponses favorables, questions et demandes de mise en relation.`;
 }
