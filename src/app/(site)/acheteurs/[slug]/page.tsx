@@ -1,4 +1,4 @@
-import { offerTitle } from "@/lib/readable-offer";
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -715,7 +715,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                           className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-px hover:border-teal hover:shadow-md"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate font-semibold text-navy group-hover:underline">{x.name}</span>
+                            <span className="block truncate font-semibold text-navy group-hover:underline">{buyerLabel(x.name)}</span>
                             <span className="text-sm text-slate-500">
                               {nf.format(x.open)} appel{x.open > 1 ? "s" : ""} d&apos;offres ouvert{x.open > 1 ? "s" : ""}
                             </span>
@@ -742,7 +742,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                       className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-px hover:border-teal hover:shadow-md"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold text-navy group-hover:underline">{x.name}</span>
+                        <span className="block truncate font-semibold text-navy group-hover:underline">{buyerLabel(x.name)}</span>
                         <span className="text-sm text-slate-500">
                           {x.open > 0 ? `${nf.format(x.open)} ouvert${x.open > 1 ? "s" : ""} · ` : ""}
                           {nf.format(x.total)} annonce{x.total > 1 ? "s" : ""}
