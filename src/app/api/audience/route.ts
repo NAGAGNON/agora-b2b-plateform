@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { INTERNAL_VISIT_COOKIE, INTERNAL_VISIT_MAX_AGE, isInternalVisitor } from "@/lib/audience-exclusion";
 import { rateLimit } from "@/lib/rate-limit";
 import { siteUrl } from "@/lib/seo";
-import { AUTOMATED_VISIT_COOKIE } from "@/lib/outreach/tracking";
+import { confirmCampaignVisit } from "@/lib/outreach/confirmed-visit";
+import { AUTOMATED_VISIT_COOKIE, OUTREACH_COOKIE } from "@/lib/outreach/tracking";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,8 @@ export async function POST(req: Request) {
         return res;
       }
     }
+    // Fiche ouverte depuis un e-mail de campagne : c'est ici, et seulement ici, que la visite est confirmée
+    await confirmCampaignVisit(jar.get(OUTREACH_COOKIE)?.value, path);
     const { data, error } = await db
       .from("page_views")
       .insert({ session_id: v.data.sid, path, referrer_host: referrerHost(v.data.ref), source: v.data.src ?? null, device: device(v.data.w) })
