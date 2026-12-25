@@ -1,7 +1,7 @@
 import "server-only";
 import { decodeEntities } from "@/lib/html-entities";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CONNECTORS, type FetchLike, type SourceConfig } from "@/lib/collect/connectors";
+import { CONNECTORS, skipsToReport, type FetchLike, type SourceConfig } from "@/lib/collect/connectors";
 import { contentHash, dedupKey, isSameConsultation, type NormalizedOpportunity } from "@/lib/collect/normalize";
 import { logServerError } from "@/lib/errors";
 import type { Database, Json } from "@/lib/database.types";
@@ -190,10 +190,10 @@ export async function runSource(
   const departments = new Set((deptRows ?? []).map((d) => d.code));
   const seenInBatch = new Set<string>();
   const valid: NormalizedOpportunity[] = [];
+  stats.errors.push(...skipsToReport(batch.mapped).slice(0, 50));
   for (const m of batch.mapped) {
     if (!m.ok) {
       stats.skipped++;
-      if (!m.reason.startsWith("hors zone") && stats.errors.length < 50) stats.errors.push(m.reason);
       continue;
     }
     if (seenInBatch.has(m.item.externalId)) continue;

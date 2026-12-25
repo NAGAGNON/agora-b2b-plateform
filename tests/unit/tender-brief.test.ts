@@ -151,6 +151,15 @@ describe("réécriture des fiches en langage simple", () => {
     expect(isCurrentBrief(BriefSchema.parse(old))).toBe(false);
   });
 
+  it("laisse assez de place pour finir la fiche (réflexion comprise dans la limite)", async () => {
+    vi.stubGlobal("fetch", vi.fn(notice));
+    const limits: number[] = [];
+    const parse = async (p: { max_tokens: number }) => (limits.push(p.max_tokens), { stop_reason: "end_turn", parsed_output: structuredClone(simple) });
+    const { db } = fakeDb({ briefs: { a: old }, sources: { a: ["https://www.boamp.fr/pages/avis/?q=idweb:26-1"] }, pipeline: {}, queue: ["a"] });
+    await rewriteBriefs(db, { client: { beta: { messages: { parse } } } as never, deadline: Date.now() + 10_000 });
+    expect(limits[0]).toBeGreaterThanOrEqual(16_000);
+  });
+
   it("les cases déjà cochées par un membre gardent leur sens (listes conservées)", async () => {
     vi.stubGlobal("fetch", vi.fn(notice));
     const { db, writes } = fakeDb({ briefs: { b: old }, sources: { b: ["https://www.boamp.fr/pages/avis/?q=idweb:26-2"] }, pipeline: { b: [{ brief_done: [0, 1], docs_done: [] }] }, queue: ["b"] });
