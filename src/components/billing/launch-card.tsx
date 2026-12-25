@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import type { CompanyOfferState, MarketPulse } from "@/lib/billing/founder";
-import { FOUNDER_PRICE_HT, ON_DEMAND_TRIAL_DAYS, daysLeft } from "@/lib/billing/founder";
+import { FOUNDER_PRICE_HT, daysLeft } from "@/lib/billing/founder";
 import { formatEuros } from "@/lib/billing/plans";
 import { buttonClasses } from "@/components/ui/button";
-import { StartTrialForm } from "@/components/dashboard/billing-forms";
 
 const nf = new Intl.NumberFormat("fr-FR");
 
@@ -18,7 +17,7 @@ export type LaunchCardProps = {
 
 /**
  * Encart de l'espace membre pendant l'offre de lancement : une phrase, un bouton.
- * Essai en cours (avec barre des jours restants), essai à démarrer, essai terminé, sans entreprise.
+ * Pro déjà offert (avec barre des jours restants), tarif fondateur à prendre, sans entreprise.
  */
 export function LaunchCard({ state, pulse, seatsLeft, now }: LaunchCardProps) {
   if (state?.paid) return null;
@@ -31,11 +30,11 @@ export function LaunchCard({ state, pulse, seatsLeft, now }: LaunchCardProps) {
   let action: React.ReactNode;
   let progress: number | null = null;
   if (!state) {
-    title = `Pro offert ${ON_DEMAND_TRIAL_DAYS} jours`;
-    sub = "Créez votre profil en 30 secondes pour l'activer.";
+    title = "Votre tarif fondateur vous attend";
+    sub = `Créez votre fiche en 30 secondes, puis prenez Pro à ${price}.`;
     action = (
       <Link href="/onboarding/entreprise?suite=%2Fdashboard" className={buttonClasses({ size: "sm", className: "btn-shine shrink-0" })}>
-        Activer
+        Créer ma fiche
       </Link>
     );
   } else if (state.trialActive) {
@@ -48,20 +47,12 @@ export function LaunchCard({ state, pulse, seatsLeft, now }: LaunchCardProps) {
         Garder Pro
       </Link>
     );
-  } else if (!state.trialUsed) {
-    title = `Essayez Pro ${ON_DEMAND_TRIAL_DAYS} jours, gratuitement`;
-    sub = "Fiches synthèse, besoins en avant-première, alertes illimitées. Sans carte.";
-    action = (
-      <div className="w-full shrink-0 sm:w-60">
-        <StartTrialForm suite="/dashboard" label="Essayer Pro" hint={false} />
-      </div>
-    );
   } else {
-    title = "Votre essai Pro est terminé";
-    sub = `Réactivez-le à ${price}.`;
+    title = `Pro à ${price}`;
+    sub = "La période gratuite se termine bientôt : gardez tout à moitié prix.";
     action = (
       <Link href="/offre-fondateur" className={buttonClasses({ size: "sm", className: "btn-shine shrink-0" })}>
-        Réactiver Pro
+        En profiter
       </Link>
     );
   }

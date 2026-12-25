@@ -10,7 +10,7 @@ import { siteUrl } from "@/lib/seo";
 /**
  * « Le point de la semaine » : chaque vendredi à partir de 18 h (Paris), à chaque membre qui a fait
  * au moins une action sur le site dans la semaine. Uniquement des faits réels : marchés suivis,
- * alertes, résultat des campagnes (entreprises qui ont lu la présentation), et une recommandation
+ * alertes, résultat des campagnes (entreprises qui ont ouvert la fiche), et une recommandation
  * sur une action pas encore faite. Ce qui a déjà été cité n'est pas répété la semaine suivante
  * (sauf une date limite proche).
  */
@@ -277,7 +277,7 @@ async function buildRecap(db: Db, userId: string, since: string, base: string): 
     if (count && items.length) fresh = { count, scope: fDeps.length ? `votre métier dans votre zone` : `votre métier`, items };
   }
 
-  // Campagnes : entreprises qui ont lu la présentation (jamais le nombre d'e-mails envoyés)
+  // Campagnes : entreprises qui ont ouvert la fiche (jamais le nombre d'e-mails envoyés)
   const campaigns: string[] = [];
   let hasBoost = false;
   if (co) {
@@ -287,12 +287,12 @@ async function buildRecap(db: Db, userId: string, since: string, base: string): 
       const name = b.ad_title ? `« ${cut(b.ad_title.replace(new RegExp(`^${co.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[–-]\\s*`, "i"), ""), 90)} »` : "";
       const { data: oc } = await db.from("outreach_campaigns").select("id").eq("kind", "BOOST").eq("boost_id", b.id);
       const cids = (oc ?? []).map((c) => c.id);
-      let read = 0;
+      let opened = 0;
       if (cids.length) {
-        const { count } = await db.from("outreach_recipients").select("prospect_id", { count: "exact", head: true }).in("campaign_id", cids).or("opened_at.not.is.null,clicked_at.not.is.null");
-        read = count ?? 0;
+        const { count } = await db.from("outreach_recipients").select("prospect_id", { count: "exact", head: true }).in("campaign_id", cids).not("clicked_at", "is", null);
+        opened = count ?? 0;
       }
-      if (read > 0) campaigns.push(`La présentation de ${co.name} ${name} a été lue par ${read} ${plural(read, "entreprise", "entreprises")}.`.replace(/\s+/g, " "));
+      if (opened > 0) campaigns.push(`Votre campagne ${name} : ${opened} ${plural(opened, "entreprise a", "entreprises ont")} ouvert la fiche de ${co.name}.`.replace(/\s+/g, " "));
       else if (b.starts_at && b.starts_at >= since) campaigns.push(`Votre nouvelle campagne ${name} démarre : ${co.name} sera présentée chaque jour aux entreprises choisies.`.replace(/\s+/g, " "));
     }
   }

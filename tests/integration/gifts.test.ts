@@ -24,8 +24,8 @@ describe("cadeau de Noël", () => {
     expect((await claimChristmasGift(admin, other.client, { companyId: id, userId: other.id, now: DAY })).ok).toBe(false);
     expect((await christmasGift(admin, id)).claimed).toBe(false);
 
-    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toMatchObject({ ok: true, mode: "NEW" });
-    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toMatchObject({ ok: true, mode: "NEW" });
+    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toMatchObject({ ok: true, mode: "NEW", first: true });
+    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toMatchObject({ ok: true, mode: "NEW", first: false });
     const { data } = await admin.from("visibility_boosts").select("status, daily_presentations, ends_at, price_ht").eq("company_id", id);
     expect(data).toHaveLength(1);
     expect(data![0]).toMatchObject({ status: "ACTIVE", daily_presentations: 20 });
@@ -46,7 +46,7 @@ describe("cadeau de Noël", () => {
     await admin.from("visibility_boosts").insert({ company_id: id, target: "COMPANY", daily_presentations: 20, duration_days: 30, status: "ACTIVE", starts_at: new Date().toISOString(), ends_at: ends, free_launch: true });
     const other = await user("gift-keep-other");
     expect((await claimChristmasGift(admin, other.client, { companyId: id, userId: other.id, now: DAY })).ok).toBe(false);
-    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toEqual({ ok: true, mode: "KEEP" });
+    expect(await claimChristmasGift(admin, u.client, { companyId: id, userId: u.id, now: DAY })).toEqual({ ok: true, mode: "KEEP", first: true });
     const { data } = await admin.from("visibility_boosts").select("ends_at").eq("company_id", id);
     expect(data).toHaveLength(1);
     expect(new Date(data![0]!.ends_at!).toISOString()).toBe(ends);

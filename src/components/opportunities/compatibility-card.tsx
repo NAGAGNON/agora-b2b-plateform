@@ -109,7 +109,7 @@ function Question({ q, onAnswer, canEdit, added, onAdd, adding }: { q: CompatQue
       aria-pressed={q.answer === value}
       className={cn(
         "h-8 rounded-lg px-3 text-xs font-bold ring-1 transition",
-        q.answer === value ? (value ? "bg-teal-600 text-white ring-teal-600" : "bg-slate-700 text-white ring-slate-700") : "bg-white text-navy ring-slate-300 hover:ring-teal",
+        q.answer === value ? (value ? "bg-teal-700 text-white ring-teal-600" : "bg-slate-700 text-white ring-slate-700") : "bg-white text-navy ring-slate-300 hover:ring-teal",
       )}
     >
       {label}
@@ -270,7 +270,7 @@ export function CompatibilityCard({
       else setError(r.error ?? "Enregistrement impossible.");
     });
   };
-  const fixBtn = "mt-1.5 inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-bold text-white disabled:opacity-60";
+  const fixBtn = "mt-1.5 inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-bold text-white disabled:opacity-60";
   const fixFor = (i: CompatItem): React.ReactNode => {
     if (locked) return null;
     if (!canEdit && (i.status === "missing" || i.status === "unknown") && (i.key === "trade" || i.key === "zone"))

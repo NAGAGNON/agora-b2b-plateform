@@ -1,3 +1,4 @@
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { ExternalLink, Trophy } from "lucide-react";
 import type { AwardItem } from "@/lib/queries/awards";
@@ -9,15 +10,15 @@ export function AwardList({ awards, linkWinners = true, linkBuyer = true }: { aw
     <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
       {awards.map((a) => (
         <li key={a.idweb} className="p-4 sm:p-5">
-          <p className="font-semibold text-navy [overflow-wrap:anywhere]">{a.title}</p>
+          <p className="font-semibold text-navy [overflow-wrap:anywhere]">{offerTitle(a.title, a.buyer_name)}</p>
           <p className="mt-1 text-sm text-slate-600">
             {a.buyer_name &&
               (linkBuyer && a.buyer_key ? (
                 <Link href={`/acheteurs/${a.buyer_key}`} className="font-medium text-teal-800 hover:underline">
-                  {a.buyer_name}
+                  {buyerLabel(a.buyer_name)}
                 </Link>
               ) : (
-                <span>{a.buyer_name}</span>
+                <span>{buyerLabel(a.buyer_name)}</span>
               ))}
             {a.department_code ? ` · ${a.department_code}` : ""} · {formatDate(a.published_on)}
           </p>

@@ -1,6 +1,5 @@
 "use server";
 
-import { cardTrial } from "@/lib/billing/card-trial";
 import { STARTER_BOOST, boostPrice } from "@/lib/visibility";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -74,8 +73,7 @@ export async function createCompany(_prev: ActionResult | null, fd: FormData): P
   await requestStarterBoost(fd, companyId);
   (await cookies()).set(ACTIVE_COMPANY_COOKIE, companyId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   revalidatePath("/", "layout");
-  // Lancement payant ouvert : la création de l'entreprise mène au choix de l'offre (essai de 3 jours) (sinon tableau de bord)
-  redirect(safeNext(fd.get("suite"), (await cardTrial()).enabled ? "/essai" : "/dashboard?bienvenue=1"));
+  redirect(safeNext(fd.get("suite"), "/dashboard?bienvenue=1"));
 }
 
 const expressSchema = z.object({
@@ -131,7 +129,7 @@ export async function createCompanyExpress(_prev: ActionResult | null, fd: FormD
   // Alerte de départ sur ce métier et ce département, si la personne n'en a pas encore
   await createStarterAlert(session.userId, { sector: d.sector, department: await ensureCompanyDepartment(companyId), skills });
   revalidatePath("/", "layout");
-  redirect(safeNext(fd.get("suite"), (await cardTrial()).enabled ? "/essai" : "/dashboard/recommandations?bienvenue=1"));
+  redirect(safeNext(fd.get("suite"), "/dashboard/recommandations?bienvenue=1"));
 }
 
 export async function switchCompany(companyId: string) {

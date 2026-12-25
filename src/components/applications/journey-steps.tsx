@@ -21,7 +21,7 @@ import {
 import { cn } from "@/lib/cn";
 
 const TONE: Record<CheckStatus, { on: string; icon: typeof CheckCircle2 }> = {
-  yes: { on: "bg-teal-600 text-white ring-teal-600", icon: CheckCircle2 },
+  yes: { on: "bg-teal-700 text-white ring-teal-600", icon: CheckCircle2 },
   no: { on: "bg-rose-600 text-white ring-rose-600", icon: XCircle },
   check: { on: "bg-violet-600 text-white ring-violet-600", icon: CircleHelp },
   na: { on: "bg-slate-500 text-white ring-slate-500", icon: CircleSlash },

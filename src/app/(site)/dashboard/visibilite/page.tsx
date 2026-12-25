@@ -23,6 +23,7 @@ import { NewCampaign } from "@/components/dashboard/new-campaign";
 import {
   CancelBoostButton,
   EditAdForm,
+  PayBoostButton,
 } from "@/components/dashboard/boost-actions";
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +43,9 @@ import { incomingConversations, notAProspect } from "@/lib/campaign-messages";
 import { allRows } from "@/lib/supabase/all-rows";
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { formatDate } from "@/lib/format";
+import { formatEuros } from "@/lib/billing/plans";
+import { boostPaymentOpen } from "@/lib/billing/boost-checkout";
+import { confirmBoostSession } from "@/lib/billing/sync";
 import { getSectors } from "@/lib/queries/platform";
 import { groupSectors, mainSector } from "@/lib/sector-families";
 import { REGIONS } from "@/lib/geo";
@@ -73,6 +77,12 @@ export default async function VisibilityPage(
   const company = session.activeCompany.company;
   const supabase = await createClient();
   const admin = createAdminClient();
+  const payOpen = boostPaymentOpen(session.isStaff);
+  // Retour de la page de paiement : la campagne démarre tout de suite, sans attendre
+  const paid =
+    sp.paiement === "succes" && typeof sp.session_id === "string" && payOpen
+      ? await confirmBoostSession(sp.session_id, company.id)
+      : null;
   const [
     { data: needs },
     { data: boosts },
@@ -107,7 +117,7 @@ export default async function VisibilityPage(
   ]);
   const reach = reachRaw as { total?: number; reachable?: number } | null;
   // Annonce pré-remplie depuis la fiche ; taux réels des derniers envois pour une estimation honnête
-  const [{ data: prof }, { data: co }, rates] = await Promise.all([
+  const [{ data: prof }, { data: co }, rates, returns] = await Promise.all([
     supabase
       .from("company_profiles")
       .select(
@@ -121,6 +131,7 @@ export default async function VisibilityPage(
       .eq("id", company.id)
       .single(),
     recentEmailRates(admin),
+    returnsObtained(admin),
   ]);
   const firstSector = mainSector(prof?.sectors);
   // Département de l'entreprise (outre-mer sur 3 chiffres) : zone proposée par défaut aux nouvelles campagnes
@@ -332,6 +343,23 @@ export default async function VisibilityPage(
             : "On présente votre entreprise chaque jour aux entreprises que vous choisissez."
         }
       />
+      {paid === "ok" && (
+        <Notice tone="success" title="Paiement confirmé, votre campagne est lancée">
+          Votre facture arrive par e-mail. Notre équipe relit votre annonce
+          avant les premiers envois, en général sous 24 h ouvrées.
+        </Notice>
+      )}
+      {paid === "pending" && (
+        <Notice title="Paiement en cours de confirmation">
+          Votre campagne démarre dès que la banque confirme le paiement.
+        </Notice>
+      )}
+      {sp.paiement === "annule" && (
+        <Notice title="Paiement non terminé">
+          Rien n&apos;a été débité. Votre campagne est gardée ci-dessous, vous
+          pouvez la régler quand vous voulez.
+        </Notice>
+      )}
       <section aria-labelledby="mes-offres" hidden={!boosts?.length}>
         <h2
           id="mes-offres"
@@ -465,10 +493,25 @@ export default async function VisibilityPage(
                       </div>
                     )}
                     {b.status === "PENDING" && (
-                      <p className="text-sm text-slate-600">
-                        En attente de démarrage. Le suivi apparaîtra ici dès le
-                        démarrage.
-                      </p>
+                      <div className="space-y-3" data-testid="boost-to-pay">
+                        <p className="text-sm text-slate-600">
+                          {Number(b.price_ht) < 0.5
+                            ? "Cette campagne est incluse dans votre abonnement : il ne reste qu'à la démarrer."
+                            : payOpen
+                              ? "Votre campagne démarre dès le paiement. La facture vous est envoyée par e-mail."
+                              : "Le paiement en ligne ouvre très bientôt. Votre campagne est enregistrée et démarrera dès qu'elle sera réglée."}
+                        </p>
+                        {isAdmin && payOpen && (
+                          <PayBoostButton
+                            id={b.id}
+                            label={
+                              Number(b.price_ht) < 0.5
+                                ? "Démarrer ma campagne"
+                                : `Régler ${formatEuros(Number(b.price_ht))} HT et démarrer`
+                            }
+                          />
+                        )}
+                      </div>
                     )}
                     {s && (
                       <>
@@ -679,6 +722,7 @@ export default async function VisibilityPage(
             defaultTarget={typeof sp.cible === "string" ? sp.cible : undefined}
             adDefaults={adDefaults}
             rates={rates}
+            returns={returns}
             profileChecks={profileChecks}
             ownSector={firstSector ?? null}
             ownDepartment={ownDepartment}
@@ -702,6 +746,14 @@ export default async function VisibilityPage(
 const BOOST_METHOD_SINCE = "2026-12-14T00:00:00+01:00";
 /** Pas d'estimation chiffrée avant assez d'envois avec la méthode actuelle. */
 const MIN_SENDS_FOR_ESTIMATE = 3000;
+/** Ni avant assez de réponses : sur 3 ou 4 réponses, une moyenne ne veut rien dire. */
+const MIN_REPLIES_FOR_ESTIMATE = 20;
+
+/** Retours utiles déjà obtenus pour nos clients (réponse favorable, question, demande de mise en relation). */
+async function returnsObtained(db: ReturnType<typeof createAdminClient>): Promise<number> {
+  const { count } = await db.from("company_contacts").select("id", { count: "exact", head: true }).not("outreach_recipient_id", "is", null);
+  return count ?? 0;
+}
 
 async function recentEmailRates(
   db: ReturnType<typeof createAdminClient>,
@@ -716,8 +768,8 @@ async function recentEmailRates(
     .from("outreach_recipients")
     .select("id", { count: "exact", head: true })
     .in("campaign_id", cids)
-    .eq("status", "SENT")
-    .eq("sequence_step", 1)
+    // Toutes les entreprises contactées, y compris celles qui en sont à la relance
+    .neq("status", "FAILED")
     .gte("sent_at", since);
   if (!sent || sent < MIN_SENDS_FOR_ESTIMATE) return null;
   const { data: ev } = await db
@@ -731,5 +783,6 @@ async function recentEmailRates(
   const visited = new Set<string>();
   const replied = new Set<string>();
   for (const e of ev ?? []) if (e.recipient_id) (e.type === "CLICK" ? visited : replied).add(e.recipient_id);
+  if (replied.size < MIN_REPLIES_FOR_ESTIMATE) return null;
   return { visit: visited.size / sent, reply: replied.size / sent };
 }

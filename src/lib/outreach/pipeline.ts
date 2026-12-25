@@ -925,7 +925,7 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
         const done = new Date().toISOString();
         const trace = { smtp_response: r.response?.slice(0, 500) ?? null, transport: r.transport ?? null, updated_at: done };
         if (r.status === "SENT") {
-          await db.from("outreach_recipients").update({ status: "SENT", sent_at: done, provider_id: r.id ?? null, error: null, ...trace }).eq("id", rid);
+          await db.from("outreach_recipients").update({ status: "SENT", sent_at: done, provider_id: r.id ?? null, error: null, ...(boost && !followUp ? { subject: message.subject } : {}), ...trace }).eq("id", rid);
           await db.from("outreach_prospects").update({ last_contacted_at: done, contacts_count: b.prospect.contacts_count + 1, updated_at: done }).eq("id", b.prospect.id);
           await db.from("outreach_events").insert({ recipient_id: rid, campaign_id: c.id, type: "SENT", meta: { transport: r.transport ?? null } });
           // Offre « Visibilité » : présentation comptée dans le suivi de l'entreprise
@@ -985,6 +985,17 @@ async function sendQueue(db: Db, deadline: number, sleep: (ms: number) => Promis
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Deux éléments de la première liste, un de la seconde, jusqu'à épuisement des deux. */
+export function twoForOne<T>(a: T[], b: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0, j = 0; i < a.length || j < b.length; ) {
+    out.push(...a.slice(i, i + 2), ...b.slice(j, j + 1));
+    i += 2;
+    j += 1;
+  }
+  return out;
+}
 
 /**
  * Recherche des adresses génériques des entreprises sélectionnées sans e-mail
@@ -1066,23 +1077,31 @@ export async function enrichProspects(db: Db, { campaignId = null, deadline = Da
   const rank = (p: Row) => (p.is_individual_entrepreneur ? 2 : hasEmployees(p.size_range) ? 0 : 1);
   const queue = rows.filter(searchable).sort((a, b) => rank(a) - rank(b));
   result.already_searched = rows.length - queue.length;
-  // Titulaires de marchés publics (page Sous-traitance) : leurs adresses sont cherchées en priorité
+  // À chaque passage : deux recherches pour les acheteurs prioritaires des campagnes clients (dans leur zone, chaque
+  // client a sa part), une pour les titulaires de marchés publics (page Sous-traitance)
   if (queue.length < budget && settings.enrichment_enabled) {
-    const { data: links } = await db.from("award_winner_links").select("prospect_id").eq("status", "FOUND").not("prospect_id", "is", null).order("checked_at", { ascending: false }).limit(1000);
-    const wIds = (links ?? []).map((l) => l.prospect_id!).filter((id) => !queue.some((x) => x.id === id));
-    for (const part of chunk(wIds, 200)) {
+    const load = async (ids: string[]) => {
+      const byId = new Map<string, Row>();
+      for (const part of chunk(ids, 200)) {
+        const { data } = await db.from("outreach_prospects").select(ENRICH_FIELDS).in("id", part).is("email", null).eq("status", "ACTIVE");
+        for (const p of data ?? []) if (searchable(p)) byId.set(p.id, p);
+      }
+      return ids.map((id) => byId.get(id)).filter((p) => p !== undefined);
+    };
+    const [{ data: targets, error: targetsError }, { data: links }] = await Promise.all([
+      db.rpc("boost_enrich_targets", { p_limit: Math.min(budget, 1000) }),
+      db.from("award_winner_links").select("prospect_id").eq("status", "FOUND").not("prospect_id", "is", null).order("checked_at", { ascending: false }).limit(1000),
+    ]);
+    // Une panne ici prive les campagnes de nouvelles adresses : elle doit se voir
+    if (targetsError) logServerError("outreach enrich targets", targetsError);
+    const [forClients, winners] = await Promise.all([load((targets ?? []).map((t: { id: string }) => t.id)), load((links ?? []).map((l) => l.prospect_id!))]);
+    const known = new Set(queue.map((x) => x.id));
+    for (const p of twoForOne(forClients, winners)) {
       if (queue.length >= budget) break;
-      const { data } = await db.from("outreach_prospects").select(ENRICH_FIELDS).in("id", part).is("email", null).eq("status", "ACTIVE");
-      for (const p of data ?? []) if (searchable(p) && queue.length < budget) queue.push(p);
-    }
-  }
-  // Acheteurs prioritaires des campagnes clients (raison concrète d'acheter), dans leur zone : cherchés en premier
-  if (queue.length < budget && settings.enrichment_enabled) {
-    const { data: targets } = await db.rpc("boost_enrich_targets", { p_limit: Math.min(budget - queue.length, 2000) });
-    const tIds = (targets ?? []).map((t: { id: string }) => t.id).filter((id: string) => !queue.some((x) => x.id === id));
-    for (const part of chunk(tIds, 200)) {
-      const { data } = await db.from("outreach_prospects").select(ENRICH_FIELDS).in("id", part).is("email", null).eq("status", "ACTIVE");
-      for (const p of data ?? []) if (searchable(p) && queue.length < budget) queue.push(p);
+      if (!known.has(p.id)) {
+        known.add(p.id);
+        queue.push(p);
+      }
     }
   }
   // Hors campagne : d'abord les entreprises avec salariés, puis les autres

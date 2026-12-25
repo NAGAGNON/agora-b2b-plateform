@@ -34,11 +34,10 @@ export default async function FounderOfferPage(props: PageProps<"/offre-fondateu
         <div className="container-page space-y-4 pt-6">
           <Notice tone="info" title="Aperçu (exemples fictifs)">
             L&apos;offre telle que la verront les membres une fois lancée. Rien n&apos;est payable ici. Ci-dessous, l&apos;encart affiché dans l&apos;espace membre selon la
-            situation : essai en cours, essai à démarrer, essai terminé, compte sans entreprise.
+            situation : Pro déjà offert, tarif fondateur à prendre, compte sans entreprise.
           </Notice>
           <LaunchCard state={{ ...free, plan: "PRO", trialActive: true, trialUsed: true, trialEndsAt: new Date(now + 12 * DAY).toISOString() }} pulse={pulse} seatsLeft={23} endsAt={endsAt} now={now} />
           <LaunchCard state={free} pulse={pulse} seatsLeft={23} endsAt={endsAt} now={now} />
-          <LaunchCard state={{ ...free, trialUsed: true }} pulse={pulse} seatsLeft={9} endsAt={endsAt} now={now} />
           <LaunchCard state={null} pulse={null} seatsLeft={23} endsAt={endsAt} now={now} />
         </div>
         <FounderOfferView firstName="Camille" endsAt={endsAt} seatsLeft={23} action={<FounderCheckoutForm label="Devenir membre fondateur" disabled />} />

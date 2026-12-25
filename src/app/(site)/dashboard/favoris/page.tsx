@@ -1,3 +1,5 @@
+import { plural } from "@/lib/plural";
+import { offerTitle } from "@/lib/readable-offer";
 import { getSectorLabels } from "@/lib/queries/platform";
 import { Heart as PageIcon } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
@@ -45,7 +47,7 @@ export default async function FavoritesPage() {
     <div className="space-y-6">
       <DashboardPageHeader icon={<PageIcon />} image="/images/illustrations/poignee-de-main.webp" title="Favoris" description="Les opportunités et les entreprises que vous avez mises de côté." />
       <Card>
-        <CardHeader title={<span className="flex items-center gap-2"><Heart className="size-5 text-teal-600" aria-hidden /> Opportunités</span>} description={`${opps.length} enregistrée(s)`} />
+        <CardHeader title={<span className="flex items-center gap-2"><Heart className="size-5 text-teal-600" aria-hidden /> Opportunités</span>} description={plural(opps.length, "enregistrée")} />
         {opps.length === 0 ? (
           <Empty text="Aucune opportunité enregistrée." href="/opportunites" cta="Explorer les opportunités" />
         ) : (
@@ -59,7 +61,7 @@ export default async function FavoritesPage() {
                     {o.is_demo && <DemoBadge />}
                   </div>
                   <Link href={`/opportunites/${o.id}`} className="mt-1 block font-semibold text-navy hover:text-teal-700">
-                    {o.title}
+                    {offerTitle(o.title)}
                   </Link>
                   {o.response_deadline && <p className="text-xs text-slate-500">{deadlineLabel(o.response_deadline)}</p>}
                 </div>
@@ -70,7 +72,7 @@ export default async function FavoritesPage() {
         )}
       </Card>
       <Card>
-        <CardHeader title="Entreprises" description={`${companies.length} enregistrée(s)`} />
+        <CardHeader title="Entreprises" description={plural(companies.length, "enregistrée")} />
         {companies.length === 0 ? (
           <Empty text="Aucune entreprise enregistrée." href="/entreprises" cta="Parcourir l'annuaire" />
         ) : (

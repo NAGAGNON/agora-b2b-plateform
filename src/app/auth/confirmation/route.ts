@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bootstrapInitialAdmin } from "@/lib/email/auth-emails";
 import { welcomeNewMember } from "@/lib/starter-alert";
+import { planStep } from "@/lib/billing/plan-step";
 import { safeInternalPath } from "@/lib/safe-path";
 import { trackReferral } from "@/lib/outreach/tracking";
 
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   if (isNew && data.user && !next.startsWith("/onboarding")) {
     const { count } = await supabase.from("company_members").select("company_id", { count: "exact", head: true }).eq("user_id", data.user.id);
     // Page demandée (offre, acheteur) gardée en « suite » : ouverte juste après la fiche express, ou en la passant
-    if (!count) return NextResponse.redirect(new URL(`/onboarding/entreprise?${new URLSearchParams({ bienvenue: "1", ...(searchParams.get("suite") ? { suite: next } : {}) })}`, origin));
+    if (!count) return NextResponse.redirect(new URL(await planStep(`/onboarding/entreprise?${new URLSearchParams({ bienvenue: "1", ...(searchParams.get("suite") ? { suite: next } : {}) })}`), origin));
   }
-  return NextResponse.redirect(new URL(next, origin));
+  return NextResponse.redirect(new URL(isNew ? await planStep(next) : next, origin));
 }

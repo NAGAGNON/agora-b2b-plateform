@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -230,7 +231,7 @@ export default async function HomePage(props: PageProps<"/">) {
                       <span className="inline-flex w-fit items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
                         <Building2 className="size-3.5" aria-hidden /> Besoin d&apos;entreprise
                       </span>
-                      <span className="mt-2 line-clamp-3 font-semibold [overflow-wrap:anywhere] text-navy group-hover:text-teal-700">{o.title}</span>
+                      <span className="mt-2 line-clamp-3 font-semibold [overflow-wrap:anywhere] text-navy group-hover:text-teal-700">{offerTitle(o.title)}</span>
                       {o.company_name && <span className="mt-1 truncate text-sm text-slate-600">{o.company_name}</span>}
                       <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-3 text-xs text-slate-600">
                         {place && (
@@ -287,7 +288,7 @@ export default async function HomePage(props: PageProps<"/">) {
                     <SectorVisual sector={o.sector_slug} className="w-24 shrink-0 sm:w-28" />
                     <span className="flex min-w-0 flex-1 flex-col p-4">
                       {o.sector_slug && <span className="text-xs font-semibold text-teal-700">{sectorLabel(o.sector_slug, labels)}</span>}
-                      <span className="mt-1 line-clamp-2 font-semibold [overflow-wrap:anywhere] text-navy group-hover:text-teal-700">{o.title}</span>
+                      <span className="mt-1 line-clamp-2 font-semibold [overflow-wrap:anywhere] text-navy group-hover:text-teal-700">{offerTitle(o.title)}</span>
                       {by && <span className="mt-1 truncate text-sm text-slate-600">{by}</span>}
                       <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-3 text-xs text-slate-600">
                         {place && (
@@ -448,7 +449,7 @@ export default async function HomePage(props: PageProps<"/">) {
             </h2>
             <p className="mt-4 text-slate-200">
               Créez votre profil gratuitement : secteur, zone et compétences. LinkProB2B vous recommande les opportunités correspondantes, vous alerte des
-              nouvelles publications et vous aide à suivre vos démarches. Toutes les fonctionnalités sont gratuites pendant la phase de lancement, et les inscrits de cette période auront un tarif fondateur réservé.
+              nouvelles publications et vous aide à suivre vos démarches. Toutes les fonctionnalités sont gratuites pendant la phase de lancement, et le tarif fondateur est réservé aux membres qui le demandent avant l&apos;ouverture des offres payantes.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <TrackedButtonLink cta="home_final_inscription" href="/inscription" size="lg">

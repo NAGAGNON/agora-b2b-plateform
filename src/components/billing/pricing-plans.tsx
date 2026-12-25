@@ -94,7 +94,7 @@ function PlanCard({ p, index, yearly, launch, paidOpen, trialDays }: { p: PlanIn
         <h3 className={cn("font-heading text-xl font-extrabold", dark ? "text-white" : "text-navy")}>{p.name}</h3>
         {dark && (
           <span className="inline-flex items-center gap-1 rounded-full bg-teal px-2.5 py-1 text-[11px] font-bold tracking-wide text-navy uppercase">
-            <Sparkles className="size-3" aria-hidden /> {trialDays ? "Le plus choisi" : "Recommandé"}
+            <Sparkles className="size-3" aria-hidden /> {trialDays ? "Conseillé" : "Recommandé"}
           </span>
         )}
       </div>

@@ -190,11 +190,11 @@ export function PriceForm({ id, kind, onClose }: { id: string; kind: "quote" | "
               <span />
             )}
             {step === 0 ? (
-              <button type="button" onClick={() => setStep(1)} className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid="price-next">
+              <button type="button" onClick={() => setStep(1)} className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white" data-testid="price-next">
                 Signer et voir l&apos;aperçu
               </button>
             ) : (
-              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="price-download">
+              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="price-download">
                 <Download className="size-4" aria-hidden /> Télécharger en PDF
               </button>
             )}

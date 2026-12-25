@@ -7,6 +7,7 @@ import { siteUrl } from "@/lib/seo";
 import { LEGAL } from "@/lib/legal";
 import { clip, formatDate } from "@/lib/format";
 import { fillTemplate, renderCompanyPresentationEmail, renderNeedEmail, renderOutreachEmail, type EmailOpportunity } from "@/lib/outreach/email";
+import { freeQuote, reasonFor, rhythm } from "@/lib/outreach/reason";
 import { recipientToken } from "@/lib/outreach/token";
 import { renderOwnEmail, type OwnStep } from "@/lib/outreach/own-email";
 
@@ -301,6 +302,26 @@ export function subjectActivity(activities: string[], texts: (string | null | un
   return cited.at === Infinity ? null : cited.a;
 }
 
+/**
+ * Ce qui change d'un destinataire à l'autre : raison concrète, objet et offre. Tout vient des textes du client
+ * (annonce, fiche) et de l'activité publique du destinataire ; sans correspondance, rédaction générale.
+ */
+export function tailor(p: PresentedCompany, to: { name: string; naf: string | null; label?: string | null; city: string | null; variant?: number | null }) {
+  const texts = [p.headline, p.tagline, p.description, ...(p.points ?? [])].map((t) => t?.trim() || null);
+  const reason = reasonFor({ sector: p.sectorSlug, texts, naf: to.naf, label: `${to.name} ${to.label ?? ""}`, city: to.city ? cityCase(to.city) : null });
+  const what = subjectActivity(p.activities, [p.headline, p.tagline]);
+  const names = `${prettyName(to.name).slice(0, 40)} x ${prettyName(p.name)}`;
+  // Test de deux versions d'objet (méthode lemlist) : A = le besoin du destinataire (sinon métier et ville), B = « Destinataire x Entreprise »
+  const subject = to.variant === 2 ? names : (reason?.subject ?? (what ? `${what}${p.city ? ` à ${p.city}` : ""}` : names));
+  return { reason, rhythm: rhythm(texts), freebie: p.freebie ?? freeQuote(texts), subject: subject.slice(0, 70) };
+}
+
+/** Objet du premier e-mail, gardé à l'envoi : les relances le reprennent (« Re: … »). Les anciens « Client pour X » n'ont jamais été envoyés tels quels. */
+export const sentSubject = (b: Pick<RecipientBundle, "recipient">) => {
+  const s = b.recipient.subject?.trim();
+  return (b.recipient.sequence_step ?? 1) > 1 && s && !s.includes(" pour ") ? s : null;
+};
+
 /** E-mail de présentation d'une entreprise inscrite (offre « Visibilité » en cours). */
 function buildPresentationEmail(b: RecipientBundle) {
   const urls = outreachUrls(b.recipient.id);
@@ -314,27 +335,27 @@ function buildPresentationEmail(b: RecipientBundle) {
   // Métier le plus précis d'abord (« Nettoyage » plutôt que « Services aux entreprises »)
   const generic = /^services aux entreprises$/i;
   p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
-  // Objet court (3 à 5 mots) et concret : le métier et la ville de l'entreprise présentée
+  const t = tailor(p, { name: b.prospect.name, naf: b.prospect.naf_code ?? b.prospect.naf_hint, label: b.prospect.naf_label, city: b.prospect.city, variant: b.recipient.variant });
+  // Relance : même objet et même sujet que le premier e-mail ; un premier e-mail parti avant cette rédaction garde l'ancienne
+  const step = Math.min(4, Math.max(1, b.recipient.sequence_step ?? 1)) as 1 | 2 | 3 | 4;
+  const kept = sentSubject(b);
+  const old = step > 1 && !kept;
   const what = subjectActivity(p.activities, [p.headline, p.tagline]);
-  // Test de deux versions d'objet (méthode lemlist) : A = métier et ville, B = « Destinataire x Entreprise »
-  const shortSubject =
-    b.recipient.variant === 2
-      ? `${prettyName(b.prospect.name).slice(0, 40)} x ${prettyName(p.name)}`
-      : what
-        ? `${what}${p.city ? ` à ${p.city}` : ""}`
-        : `${prettyName(b.prospect.name).slice(0, 40)} x ${prettyName(p.name)}`;
+  const oldSubject = b.recipient.variant === 2 || !what ? `${prettyName(b.prospect.name).slice(0, 40)} x ${prettyName(p.name)}` : `${what}${p.city ? ` à ${p.city}` : ""}`;
   const email = renderCompanyPresentationEmail({
     companyName: b.prospect.name,
     recipient: { activity: b.prospect.naf_label ?? null, city: b.prospect.city ? cityCase(b.prospect.city) : null, icebreaker: b.prospect.icebreaker, publicAwards: b.prospect.public_awards_count },
-    step: Math.min(4, Math.max(1, b.recipient.sequence_step ?? 1)) as 1 | 2 | 3 | 4,
+    reason: old ? null : t.reason,
+    rhythm: t.rhythm,
+    step,
     displayUrl: p.slug ? `${siteUrl().replace(/^https?:\/\//, "")}/entreprises/${p.slug}` : undefined,
-    subject: shortSubject.slice(0, 70),
-    presented: { ...p, url: p.slug ? `${urls.landingTracked}?p=1` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
+    subject: kept ?? (old ? oldSubject.slice(0, 70) : t.subject),
+    presented: { ...p, url: p.slug ? `${urls.landingTracked}?p=1` : `${siteUrl()}/entreprises`, freebie: t.freebie, description: p.description ? clip(p.description, 260) : null },
     replyReaches: true,
     unsubscribeUrl: urls.unsubscribePage,
     pixelUrl: undefined, // aucun pixel de suivi (méthode lemlist)
     siteUrl: siteUrl(),
-    reason: `Vous recevez ce message car l'activité de l'entreprise ${prettyName(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${prettyName(p.name)} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
+    notice: `Vous recevez ce message car l'activité de l'entreprise ${prettyName(b.prospect.name.replace(/^entreprise\s+/i, ""))}${activity ? ` (${activity})` : ""}${b.prospect.department_code ? ` et sa localisation (${b.prospect.department_code})` : ""} correspondent aux entreprises que ${prettyName(p.name)} souhaite rencontrer. Au plus 3 messages, puis plus rien.`,
     dataSource: `Coordonnées professionnelles de votre entreprise : ${b.prospect.source}${b.prospect.email_source && !b.prospect.email_source.toLowerCase().startsWith(b.prospect.source.toLowerCase().split(" (")[0]) ? ` ; adresse e-mail : ${b.prospect.email_source}` : ""}.`,
     sender: senderLines(),
   });
@@ -409,7 +430,7 @@ export function budgetLabel(min: number | null, max: number | null): string | nu
  * Aperçu, pour le client, des 3 e-mails de sa campagne tels qu'ils partent (même rédaction),
  * adressés à une entreprise réellement contactée (ou à un exemple). Rien n'est envoyé.
  */
-export function presentationPreview(introTemplate: string, prospect: { name: string; city: string | null }): { step: 1 | 2 | 3; subject: string; text: string }[] {
+export function presentationPreview(introTemplate: string, prospect: { name: string; city: string | null; naf?: string | null }): { step: 1 | 2 | 3; subject: string; text: string }[] {
   let p: PresentedCompany;
   try {
     p = JSON.parse(introTemplate) as PresentedCompany;
@@ -418,21 +439,22 @@ export function presentationPreview(introTemplate: string, prospect: { name: str
   }
   const generic = /^services aux entreprises$/i;
   p = { ...p, city: p.city ? cityCase(p.city) : null, activities: [...p.activities.filter((a) => !generic.test(a)), ...p.activities.filter((a) => generic.test(a))] };
-  const what = subjectActivity(p.activities, [p.headline, p.tagline]);
-  const subject = (what ? `${what}${p.city ? ` à ${p.city}` : ""}` : `${prettyName(prospect.name).slice(0, 40)} x ${prettyName(p.name)}`).slice(0, 70);
+  const t = tailor(p, { name: prospect.name, naf: prospect.naf ?? null, city: prospect.city });
   return ([1, 2, 3] as const).map((step) => {
     const mail = renderCompanyPresentationEmail({
       companyName: prospect.name,
       recipient: { activity: null, city: prospect.city ? cityCase(prospect.city) : null },
+      reason: t.reason,
+      rhythm: t.rhythm,
       step,
       displayUrl: p.slug ? `${siteUrl().replace(/^https?:\/\//, "")}/entreprises/${p.slug}` : undefined,
-      subject,
-      presented: { ...p, url: p.slug ? `${siteUrl()}/entreprises/${p.slug}` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
+      subject: t.subject,
+      presented: { ...p, freebie: t.freebie, url: p.slug ? `${siteUrl()}/entreprises/${p.slug}` : `${siteUrl()}/entreprises`, description: p.description ? clip(p.description, 260) : null },
       replyReaches: true,
       unsubscribeUrl: `${siteUrl()}/desinscription`,
       pixelUrl: undefined,
       siteUrl: siteUrl(),
-      reason: "",
+      notice: "",
       dataSource: "",
       sender: [],
     });

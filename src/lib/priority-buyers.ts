@@ -6,11 +6,12 @@
  */
 const OFFICES = ["69.10Z", "69.20Z", "70.22Z", "66.22Z", "82.11Z", "71.11Z", "86.21Z", "86.23Z", "64.19Z"]; // cabinets, bureaux, santé
 const PROPERTY = ["68.32A", "68.31Z", "68.20%"]; // syndics, agences, bailleurs
+const STAYS = ["55.20Z", "55.10Z", "55.30Z"]; // gîtes, hôtels, résidences et campings
 const BUILDERS = ["41.20%", "41.10%"];
 const INDUSTRY = ["10.%", "11.%", "20.%", "22.%", "23.%", "24.%", "25.%", "27.%", "28.%", "29.%", "30.%"];
 
 const BY_SECTOR: Record<string, string[]> = {
-  "nettoyage-proprete": [...PROPERTY, ...OFFICES, "55.10Z", "41.20%"],
+  "nettoyage-proprete": [...PROPERTY, ...OFFICES, "55.10Z", "55.20Z", "41.20%"],
   "travaux-btp": [...PROPERTY, ...BUILDERS, "55.10Z"],
   "batiment-technique": [...PROPERTY, ...BUILDERS, "55.10Z", "86.10Z"],
   "espaces-verts": [...PROPERTY, "55.10Z", "55.30Z", "93.11Z", "87.10%", "41.20%", "86.10Z"],
@@ -57,5 +58,7 @@ export function priorityBuyers(sectors: string[] | null | undefined, text?: stri
   if (!keys.length) keys = own;
   const out: string[] = [];
   for (const k of keys) for (const n of BY_SECTOR[k] ?? []) if (!out.includes(n)) out.push(n);
-  return out.slice(0, 16);
+  // Le client fait le ménage de locations de courte durée : hôtels, gîtes et résidences passent en tête
+  if (keys.includes("nettoyage-proprete") && text && /airbnb|courte dur[ée]e|g[îi]tes?\b|locations? saisonni/i.test(text)) out.unshift(...STAYS);
+  return [...new Set(out)].slice(0, 16);
 }

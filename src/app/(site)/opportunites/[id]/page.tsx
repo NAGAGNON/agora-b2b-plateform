@@ -1,3 +1,4 @@
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import { primaryOf } from "@/lib/duplicates";
 import Link from "next/link";
 import { ContactTeamButton } from "@/components/contact-team-button";
@@ -44,8 +45,9 @@ import { getOpportunityDetail } from "@/lib/queries/opportunities";
 import { visitorRpc } from "@/lib/queries/public-cache";
 import { buyerSlug } from "@/lib/buyer-slug";
 import { fitReasons, getCompatCompany, getFitProfile } from "@/lib/fit";
+import { discoveryOf, welcomePrice, type Discovery } from "@/lib/billing/discovery";
 import { proLockedForMe } from "@/lib/billing/credits-switch";
-import { OfferQuotaWall } from "@/components/billing/offer-quota-wall";
+import { DiscoveryCounter, OfferQuotaWall, type QuotaReason } from "@/components/billing/offer-quota-wall";
 import { CompatibilityCard, CompatibilityTeaser } from "@/components/opportunities/compatibility-card";
 import { buyerRegistryUrl } from "@/components/buyers/buyer-official";
 import { CampaignCompanies } from "@/components/campaign-companies";
@@ -58,6 +60,7 @@ import { PartnerNudge } from "@/components/applications/partner-nudge";
 import { CERESIO } from "@/lib/partners";
 import { logoUrl } from "@/lib/storage-urls";
 import { boampId, ensureBrief, isCurrentBrief, storedBrief, tedId } from "@/lib/tender-brief";
+import { freeLaunch } from "@/lib/billing/entitlements";
 import { offerWhat } from "@/lib/offer-what";
 import type { NoticeFacts } from "@/lib/notice-facts";
 import { cache } from "react";
@@ -135,7 +138,7 @@ export async function generateMetadata(props: PageProps<"/opportunites/[id]">): 
   }
   // Mot-clé recherché (« appel d'offres ») dans le titre quand il tient en entier (65 signes au plus)
   // Intitulés tout en majuscules (fréquents au BOAMP) : écrits normalement dans Google, plus lisibles
-  const t = /[A-Z]/.test(o.title) && o.title === o.title.toUpperCase() ? o.title.charAt(0) + o.title.slice(1).toLowerCase() : o.title;
+  const t = offerTitle(o.title, o.external_buyer_name, o.city);
   const keyworded = upcoming
     ? (location && `${t} – Projet à venir ${location}`.length <= 65 ? `${t} – Projet à venir ${location}` : `${clip(t, 46)} – Projet à venir`)
     : o.origin === "EXTERNAL" && location && `${t} – Appel d'offres ${location}`.length <= 65 && !/appel d.offres/i.test(t) ? `${t} – Appel d'offres ${location}` : null;
@@ -287,14 +290,20 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
   const visitor = await outreachVisitor((await cookies()).get(OUTREACH_COOKIE)?.value);
   const h = await headers();
   const prefetch = Boolean(h.get("next-router-prefetch")) || h.get("purpose") === "prefetch";
-  // Quota de fiches détaillées (Gratuit 5, Pro 100, Business illimité) : actif seulement une fois l'offre payante lancée
+  // Gratuit : 5 fiches ou 3 jours, au premier des deux ; Pro 100 par mois ; Business illimité : actif seulement une fois l'offre payante lancée
+  let discovery: Discovery | null = null;
   if (session && !prefetch && o.origin === "EXTERNAL") {
     const supabase = await createClient();
-    const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean; used?: number; limit?: number; plan?: string } | null }> }).rpc("consume_offer_view", { p_opportunity_id: o.id });
+    const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean; used?: number; limit?: number; plan?: string; reason?: QuotaReason; former?: boolean } | null }> }).rpc("consume_offer_view", { p_opportunity_id: o.id });
     if (q && q.allowed === false) {
-      const { data: missed } = await (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month");
-      return <OfferQuotaWall title={o.title} buyer={o.external_buyer_name} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} missed={missed} />;
+      const [{ data: missed }, welcome] = await Promise.all([
+        (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month"),
+        q.plan !== "PRO" && welcomePrice(session.userId, session.activeCompany?.company.id ?? null),
+      ]);
+      return <OfferQuotaWall id={o.id} location={(await getLocationLabel())(o.city, o.department_code)} sector={o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null} title={offerTitle(o.title, o.external_buyer_name, o.city)} buyer={o.external_buyer_name ? buyerLabel(o.external_buyer_name) : null} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} reason={q.reason ?? null} welcome={welcome} missed={missed} />;
     }
+    // Compteur de la découverte gratuite (nouveaux inscrits, offre payante ouverte)
+    if (q?.reason !== undefined && q.former === false) discovery = await discoveryOf(session.userId);
   }
   if (!session) {
     // Besoin publié par une entreprise inscrite, encore ouvert : réponse possible sans compte
@@ -502,6 +511,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
           tradeName: o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null,
         }
       : null;
+    const allFree = await freeLaunch();
     const compatLocked = compatInput ? await proLockedForMe() : false;
     // Partenaire Céresio (Régine Moullet) : proposé sur la fiche, avant « Je postule » (une fois, puis petit bouton)
     const partnerCo =
@@ -532,13 +542,14 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
             ))}
           </nav>
           <div className="mx-auto max-w-3xl">
+            {discovery && <DiscoveryCounter d={discovery} />}
             {effectiveStatus === "EXPIRED" && (
               <Notice tone="warning" title="EXPIRÉE" className="mb-6">
                 La date limite de cette opportunité est dépassée : elle n&apos;est plus active. Elle reste consultable pour information.{" "}
                 {o.origin === "EXTERNAL" && o.external_buyer_name && (
                   <>
                     <Link href={`/acheteurs/${buyerSlug(o.external_buyer_name)}`} className="font-semibold underline">
-                      Les appels d&apos;offres en cours de {o.external_buyer_name}
+                      Les appels d&apos;offres en cours de {buyerLabel(o.external_buyer_name)}
                     </Link>
                     {" · "}
                   </>
@@ -587,15 +598,15 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 </div>
               </div>
 
-              <h1 className="mt-4 font-heading text-[1.4rem] leading-tight font-extrabold text-balance text-navy sm:mt-5 sm:text-3xl">{o.title}</h1>
+              <h1 className="mt-4 font-heading text-[1.4rem] leading-tight font-extrabold text-balance text-navy sm:mt-5 sm:text-3xl">{offerTitle(o.title)}</h1>
               <p className="mt-2 text-slate-600">
                 {o.external_buyer_name ? (
                   buyerSlug(o.external_buyer_name) ? (
                     <Link href={`/acheteurs/${buyerSlug(o.external_buyer_name)}`} className="font-semibold text-navy underline-offset-2 hover:underline">
-                      {o.external_buyer_name}
+                      {buyerLabel(o.external_buyer_name)}
                     </Link>
                   ) : (
-                    <strong className="text-navy">{o.external_buyer_name}</strong>
+                    <strong className="text-navy">{buyerLabel(o.external_buyer_name)}</strong>
                   )
                 ) : (
                   "Acheteur indiqué dans l'annonce officielle"
@@ -629,6 +640,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       </p>
                     )}
                     <OfferChoices
+                      free={allFree}
                       opportunityId={o.id}
                       signedIn={Boolean(session)}
                       hasCompany={Boolean(session?.activeCompany)}
@@ -753,6 +765,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       </p>
                     )}
                     <OfferChoices
+                      free={allFree}
                       opportunityId={o.id}
                       signedIn={Boolean(session)}
                       hasCompany={Boolean(session?.activeCompany)}
@@ -953,7 +966,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                 </div>
               </div>
             </div>
-            <h1 className="mt-5 text-xl leading-snug font-semibold tracking-tight text-navy [overflow-wrap:anywhere] sm:text-2xl lg:text-[1.75rem]">{o.title}</h1>
+            <h1 className="mt-5 text-xl leading-snug font-semibold tracking-tight text-navy [overflow-wrap:anywhere] sm:text-2xl lg:text-[1.75rem]">{offerTitle(o.title)}</h1>
             {fit.length > 0 && (
               <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-teal-800" data-testid="fit-reasons">
                 <Sparkles className="size-4 text-teal-600" aria-hidden /> Pourquoi cette offre vous concerne :

@@ -232,6 +232,11 @@ describe("cycle d'abonnement piloté par les webhooks", () => {
     expect(sub?.status).toBe("active");
     const { data: n } = await admin.from("notifications").select("type").eq("user_id", owner.id).eq("type", "payment_succeeded");
     expect(n?.length).toBe(1);
+    // La facture part par e-mail, avec son numéro et le PDF à joindre
+    const { data: mail } = await admin.from("email_outbox").select("subject, payload").eq("to_email", owner.email).like("subject", "Votre facture LinkProB2B%");
+    expect(mail?.length).toBe(1);
+    expect(mail![0].subject).toContain("IT-0001");
+    expect(mail![0].payload).toMatchObject({ invoice: { number: "IT-0001", pdf: "https://pay.stripe.com/invoice/test/pdf" } });
   });
 
   it("résiliation programmée puis fin d'abonnement : retour au Gratuit, données conservées", async () => {
@@ -275,6 +280,46 @@ describe("cycle d'abonnement piloté par les webhooks", () => {
     expect(r.status).toBe(200);
     expect(spy).toHaveBeenCalledWith(`sub_${RUN}_2`);
     expect(await planOf(coId)).toBe("PRO");
+  });
+
+  it("campagne réglée : démarre une seule fois, facture enregistrée et envoyée au client et à l'équipe", async () => {
+    const { data: b, error } = await admin
+      .from("visibility_boosts")
+      .insert({ company_id: coId, target: "COMPANY", daily_presentations: 20, featured_days: 7, duration_days: 14, price_ht: 149, free_launch: false, status: "PENDING", stripe_session_id: `cs_${RUN}_b` })
+      .select("id")
+      .single();
+    expect(error).toBeNull();
+    const cs = { id: `cs_${RUN}_b`, object: "checkout.session", mode: "payment", payment_status: "unpaid", client_reference_id: coId, metadata: { boost_id: b!.id }, amount_total: 17880, currency: "eur" };
+    const statut = async () => (await admin.from("visibility_boosts").select("status, paid_at, ends_at").eq("id", b!.id).single()).data!;
+    // Pas encore payée, puis réglée par une autre entreprise : rien ne démarre
+    await send("checkout.session.completed", cs);
+    await send("checkout.session.completed", { ...cs, payment_status: "paid", client_reference_id: otherCo });
+    expect((await statut()).status).toBe("PENDING");
+    // Un client ne peut pas démarrer lui-même sa campagne sans payer
+    expect((await owner.client.rpc("start_paid_boost", { p_id: b!.id, p_paid: true })).error).not.toBeNull();
+    expect((await admin.rpc("start_paid_boost", { p_id: b!.id, p_paid: false })).error).not.toBeNull();
+    await send("checkout.session.completed", { ...cs, payment_status: "paid" });
+    const first = await statut();
+    expect(first.status).toBe("ACTIVE");
+    expect(first.paid_at).not.toBeNull();
+    // Même paiement signalé deux fois : la campagne n'est pas prolongée, aucune fausse alerte
+    await send("checkout.session.async_payment_succeeded", { ...cs, payment_status: "paid" });
+    expect(await statut()).toEqual(first);
+    const { count } = await admin.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", owner.id).eq("title", "Votre campagne a démarré");
+    expect(count).toBe(1);
+
+    const boss = await user("admin-facture-campagne", "ADMIN");
+    await send("invoice.paid", {
+      id: `in_${RUN}_b`, object: "invoice", customer: `cus_${RUN}`, number: `IT-B-${RUN}`, status: "paid", amount_due: 17880, amount_paid: 17880, currency: "eur", billing_reason: "manual",
+      period_start: now, period_end: now, hosted_invoice_url: null, invoice_pdf: "https://pay.stripe.com/invoice/test-b/pdf", metadata: { boost_id: b!.id, company_id: coId },
+      lines: { data: [{ description: "Campagne de visibilité, 20 entreprises par jour pendant 14 jours" }] }, parent: null,
+    });
+    const { data: mails } = await admin.from("email_outbox").select("to_email, payload").like("subject", `%IT-B-${RUN}%`).in("to_email", [owner.email, boss.email]);
+    expect(mails?.map((m) => m.to_email).sort()).toEqual([owner.email, boss.email].sort());
+    for (const m of mails!) {
+      expect(m.payload).toMatchObject({ invoice: { pdf: "https://pay.stripe.com/invoice/test-b/pdf" } });
+      expect(JSON.stringify(m.payload)).toContain("20 entreprises par jour pendant 14 jours");
+    }
   });
 
   it("retour de paiement : une session d'une autre entreprise est refusée", async () => {

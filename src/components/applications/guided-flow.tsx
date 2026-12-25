@@ -383,7 +383,7 @@ export function GuidedFlow({
                           onDeposited();
                         } else yes();
                       }}
-                      className="rounded-xl bg-teal-600 px-4 py-2.5 font-semibold text-white"
+                      className="rounded-xl bg-teal-700 px-4 py-2.5 font-semibold text-white"
                       data-testid="guided-back-yes"
                     >
                       {away === "deposit"
@@ -620,7 +620,7 @@ export function GuidedFlow({
                         <button
                           type="button"
                           onClick={yes}
-                          className="rounded-xl bg-teal-600 px-4 py-2.5 font-semibold text-white"
+                          className="rounded-xl bg-teal-700 px-4 py-2.5 font-semibold text-white"
                         >
                           Oui, c&apos;est fait
                         </button>

@@ -1,13 +1,13 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatEuros } from "@/lib/billing/plans";
-import { FOUNDER_PRICE_HT, LAUNCH_TRIAL_DAYS, REFUND_DAYS, REGULAR_PRICE_HT, founderOffer, founderOpen, founderSeatsTaken, seatsLeft, type FounderOffer } from "@/lib/billing/founder";
+import { FOUNDER_PRICE_HT, REFUND_DAYS, REGULAR_PRICE_HT, founderOffer, founderOpen, founderSeatsTaken, seatsLeft, type FounderOffer } from "@/lib/billing/founder";
 import { flushEmailsAfterResponse } from "@/lib/email/flush";
 import { logServerError } from "@/lib/errors";
 import type { OfferEmail } from "@/lib/email/offer-template";
 import { loadBuyerProfiles } from "@/lib/buyer-profiles";
 
-export type FounderStep = "ANNONCE" | "RAPPEL" | "FIN_ESSAI" | "DERNIER";
+export type FounderStep = "ANNONCE" | "DERNIER";
 
 const DAY = 86_400_000;
 const dateFr = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" }).format(new Date(iso));
@@ -53,7 +53,7 @@ function benefitsFor(p: FounderProfile | null | undefined, base: string[]): stri
 /**
  * E-mails de l'offre de lancement, envoyés aux membres inscrits avant le lancement. Courts : un titre,
  * deux lignes, le prix, trois avantages, un bouton.
- *  ANNONCE (jour 1) · RAPPEL (7 jours avant la fin de l'essai) · FIN_ESSAI · DERNIER (2 jours avant la fin).
+ *  ANNONCE (jour 1) · DERNIER (2 jours avant la fin). Aucun essai : ces membres ont déjà profité du gratuit.
  */
 export function founderEmail(step: FounderStep, c: Ctx): OfferEmail {
   const end = c.offer.endsAt ? dateFr(c.offer.endsAt) : null;
@@ -82,43 +82,19 @@ export function founderEmail(step: FounderStep, c: Ctx): OfferEmail {
       };
     return {
       subject: top && p?.sector && p.openInSector
-        ? `${hi}${nf(p.openInSector)} marchés ${p.sector.toLowerCase()} vous attendent : Pro offert ${LAUNCH_TRIAL_DAYS} jours`.replace(/^./, (x) => x.toUpperCase())
-        : `${hi}Pro vous est offert pendant ${LAUNCH_TRIAL_DAYS} jours`.replace(/^./, (x) => x.toUpperCase()),
+        ? `${hi}${nf(p.openInSector)} marchés ${p.sector.toLowerCase()} vous attendent : Pro à ${formatEuros(FOUNDER_PRICE_HT)}`.replace(/^./, (x) => x.toUpperCase())
+        : `${hi}votre tarif fondateur : Pro à moitié prix`.replace(/^./, (x) => x.toUpperCase()),
       kicker: top ? "Vous êtes parmi nos membres les plus actifs" : "Merci d'être parmi les premiers",
-      title: `Pro vous est offert ${LAUNCH_TRIAL_DAYS} jours`,
+      title: `Pro à ${formatEuros(FOUNDER_PRICE_HT)} pendant 3 mois`,
       intro: withUsage(
-        c.hasCompany
-          ? "Pro est déjà activé sur votre compte. Sans carte, sans engagement, rien à faire."
-          : "Créez votre profil d'entreprise en 30 secondes pour l'activer. Sans carte, sans engagement.",
+        `La période gratuite se termine bientôt. Gardez tout à moitié prix les 3 premiers mois${end ? `, à prendre avant le ${end}` : ""}.${c.hasCompany ? "" : " Créez d'abord votre fiche entreprise, en 30 secondes."}`,
       ),
       benefits: mine,
       price,
-      cta: c.hasCompany ? "Découvrir Pro" : "Activer mon essai",
+      cta: c.hasCompany ? "Prendre le tarif fondateur" : "Créer ma fiche entreprise",
       foot,
     };
   }
-  if (step === "RAPPEL")
-    return {
-      subject: "Plus que 7 jours d'essai Pro",
-      kicker: "Votre essai Pro",
-      title: "Plus que 7 jours de Pro",
-      intro: withUsage("Ensuite, votre compte repasse en Gratuit : 1 alerte et des recherches limitées. Gardez tout au tarif fondateur."),
-      benefits: mine,
-      price,
-      cta: "Garder Pro",
-      foot,
-    };
-  if (step === "FIN_ESSAI")
-    return {
-      subject: `Votre essai est terminé : gardez Pro à ${formatEuros(FOUNDER_PRICE_HT)}`,
-      kicker: "Votre essai Pro",
-      title: "Votre essai Pro est terminé",
-      intro: withUsage(`Réactivez Pro au tarif fondateur${end ? `, jusqu'au ${end}` : ""}.`),
-      benefits: mine,
-      price,
-      cta: "Réactiver Pro",
-      foot,
-    };
   return {
     subject: `Dernier rappel : le tarif fondateur se termine le ${end ?? "bientôt"}`,
     kicker: "Dernier rappel",
@@ -134,11 +110,8 @@ export function founderEmail(step: FounderStep, c: Ctx): OfferEmail {
 /** Étape due (une seule à la fois) selon le temps écoulé depuis le lancement. */
 export function dueStep(offer: FounderOffer, now = Date.now()): FounderStep | null {
   if (!founderOpen(offer, now) || !offer.launchedAt) return null;
-  const since = now - new Date(offer.launchedAt).getTime();
   const left = offer.endsAt ? new Date(offer.endsAt).getTime() - now : Infinity;
   if (left <= 2 * DAY) return "DERNIER";
-  if (since >= LAUNCH_TRIAL_DAYS * DAY) return "FIN_ESSAI";
-  if (since >= (LAUNCH_TRIAL_DAYS - 2) * DAY) return "RAPPEL";
   return "ANNONCE";
 }
 

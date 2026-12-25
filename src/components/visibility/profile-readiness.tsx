@@ -13,10 +13,12 @@ export async function ProfileReadiness({ companyId, hasLogo, context }: { compan
   const missing = [noPhotos && "des photos de vos prestations", !hasLogo && "votre logo"].filter(Boolean).join(" et ");
   return (
     <section className="rounded-2xl border-2 border-rose-300 bg-rose-50 p-5" data-testid="profile-readiness">
-      <p className="flex items-center gap-2 font-heading text-lg font-bold text-navy">
-        <Camera className="size-5 text-rose-600" aria-hidden />
-        {context === "launch" ? "Avant de lancer : ajoutez " : "Pour avoir des retours : ajoutez "}
-        {missing}
+      <p className="flex items-start gap-2 font-heading text-lg font-bold text-navy">
+        <Camera className="mt-1 size-5 shrink-0 text-rose-600" aria-hidden />
+        <span>
+          {context === "launch" ? "Avant de lancer : ajoutez " : "Pour avoir des retours : ajoutez "}
+          {missing}
+        </span>
       </p>
       <p className="mt-2 text-sm text-slate-700">
         Chaque entreprise qui clique sur votre présentation arrive sur votre fiche. <strong>C&apos;est elle que le client voit en premier.</strong> Une fiche sans
@@ -24,9 +26,9 @@ export async function ProfileReadiness({ companyId, hasLogo, context }: { compan
         {noPhotos && !hasLogo ? " ni" : ""}
         {!hasLogo ? " logo" : ""} inspire beaucoup moins confiance, et les entreprises repartent sans vous écrire.
       </p>
-      <ul className="mt-3 space-y-1 text-sm text-slate-700">
-        {noPhotos && <li>• Photos : réalisations, chantiers, avant / après, équipe au travail, véhicules, matériel (jusqu&apos;à 8, prises par vous).</li>}
-        {!hasLogo && <li>• Logo : celui de vos devis, factures ou de votre véhicule suffit.</li>}
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm marker:text-rose-400 text-slate-700">
+        {noPhotos && <li>Photos : réalisations, chantiers, avant / après, équipe au travail, véhicules, matériel (jusqu&apos;à 8, prises par vous).</li>}
+        {!hasLogo && <li>Logo : celui de vos devis, factures ou de votre véhicule suffit.</li>}
       </ul>
       <div className="mt-4 flex flex-wrap gap-2">
         {noPhotos && (

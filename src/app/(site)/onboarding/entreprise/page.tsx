@@ -18,6 +18,8 @@ export default async function OnboardingCompanyPage(props: PageProps<"/onboardin
   const sp = await props.searchParams;
   const next = typeof sp.suite === "string" ? sp.suite : undefined;
   const [places, departments, sectors, week] = await Promise.all([getPlaces(), getDepartments(), getSectors(), getWeekCompanies()]);
+  // En route vers le paiement : l'étape reste courte, sans autre proposition, et ne peut pas être passée
+  const paying = safeInternalPath(next).startsWith("/essai");
   // Par défaut, profil express (4 informations) ; formulaire complet sur demande
   const full = sp.complet === "1";
   const qs = (extra: Record<string, string>) => `?${new URLSearchParams({ ...(next ? { suite: next } : {}), ...extra })}`;
@@ -29,32 +31,33 @@ export default async function OnboardingCompanyPage(props: PageProps<"/onboardin
             <CheckCircle2 className="size-4" aria-hidden /> Adresse confirmée, bienvenue sur LinkProB2B
           </p>
         )}
-        <p className="text-sm font-semibold tracking-wide text-teal-700 uppercase">Dernière étape · 30 secondes</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Quelles offres vous intéressent ?</h1>
+        <p className="text-sm font-semibold tracking-wide text-teal-700 uppercase">{paying ? "Avant le paiement · 30 secondes" : "Dernière étape · 30 secondes"}</p>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{paying ? "Quelle est votre entreprise ?" : "Quelles offres vous intéressent ?"}</h1>
         <p className="mt-2 text-slate-600">
-          Indiquez votre métier et votre ville : nous vous montrons tout de suite les appels d&apos;offres et besoins qui correspondent à votre entreprise, et
-          vous recevez les nouveaux par e-mail.
+          {paying
+            ? "L'abonnement est pris au nom de votre entreprise. Votre métier et votre ville servent à choisir vos offres. La page de paiement s'ouvre juste après."
+            : "Indiquez votre métier et votre ville : nous vous montrons tout de suite les appels d'offres et besoins qui correspondent à votre entreprise, et vous recevez les nouveaux par e-mail."}
         </p>
-        <ul className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-3">
+        {!paying && <ul className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-3">
           {["Offres triées par pertinence", "Pourquoi chaque offre vous concerne", "Alerte e-mail automatique"].map((t) => (
             <li key={t} className="flex items-center gap-1.5">
               <CheckCircle2 className="size-4 shrink-0 text-teal-700" aria-hidden /> {t}
             </li>
           ))}
-        </ul>
+        </ul>}
         {session.memberships.length > 0 && (
           <Notice tone="info" className="mt-6">
             Vous êtes déjà membre de {session.memberships.map((m) => m.company.name).join(", ")}. Vous pouvez créer une entreprise supplémentaire.
           </Notice>
         )}
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-          <ExpressCompanyForm sectors={sectors} places={places} next={next} freeLaunch={await freeLaunch()} baseLabel={await baseReachLabel()} />
+          <ExpressCompanyForm paying={paying} sectors={sectors} places={places} next={next} freeLaunch={await freeLaunch()} baseLabel={await baseReachLabel()} />
         </div>
-        <div className="mt-8">
+        {!paying && <div className="mt-8">
           <WeekCompaniesTicker data={week} />
-        </div>
+        </div>}
         <p className="mt-6 text-center text-sm text-slate-600">
-          {next && (
+          {next && !paying && (
             <>
               <Link href={safeInternalPath(next)} className="font-semibold text-slate-700 underline" data-testid="onboarding-skip">
                 Passer cette étape

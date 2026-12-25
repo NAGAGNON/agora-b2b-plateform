@@ -1,3 +1,4 @@
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import { BellRing, CalendarClock, Check, FileText, Landmark, MapPin, Quote, Sparkles, Star } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { MemberProofCompact } from "@/components/home/member-proof";
@@ -86,10 +87,10 @@ export async function SignupAside({ total, latest, live, companies, stats }: { t
             <ul className="mt-4 space-y-3">
               {latest.map((o) => (
                 <li key={o.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-                  <p className="line-clamp-2 font-semibold text-navy">{o.title}</p>
+                  <p className="line-clamp-2 font-semibold text-navy">{offerTitle(o.title)}</p>
                   {o.buyer_name && (
                     <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
-                      <Landmark className="size-3.5 shrink-0 text-teal-700" aria-hidden /> <span className="truncate">{o.buyer_name}</span>
+                      <Landmark className="size-3.5 shrink-0 text-teal-700" aria-hidden /> <span className="truncate">{buyerLabel(o.buyer_name)}</span>
                     </p>
                   )}
                   <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-slate-500">

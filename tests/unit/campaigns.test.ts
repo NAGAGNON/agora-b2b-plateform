@@ -24,11 +24,11 @@ describe("campagnes de visibilité", () => {
 
   it("estimation : fourchette tirée des taux réels, rien sans données", () => {
     expect(campaignEstimate(140, null)).toBeNull();
-    const e = campaignEstimate(1000, { visit: 0.01, reply: 0.002 })!;
-    expect(e.visits.low).toBeLessThanOrEqual(10);
-    expect(e.visits.high).toBeGreaterThanOrEqual(10);
-    expect(e.replies.low).toBeLessThanOrEqual(2);
-    expect(e.replies.high).toBeGreaterThanOrEqual(2);
+    expect(campaignEstimate(1000, { visit: 0.05, reply: 0.01 })).toEqual({ visits: { low: 35, high: 65 }, replies: { low: 7, high: 13 } });
+  });
+  it("estimation : cachée quand elle annoncerait « 0 à 1 réponse »", () => {
+    expect(campaignEstimate(200, { visit: 0.01, reply: 0.002 })).toBeNull();
+    expect(campaignEstimate(1000, { visit: 0.01, reply: 0.002 })).toBeNull();
   });
 
   it("l'e-mail montre l'annonce validée (titre et points forts)", () => {
@@ -38,7 +38,7 @@ describe("campagnes de visibilité", () => {
       presented: { name: "Chauffage Breizh", tagline: null, city: "Brest", activities: [], description: "Entreprise familiale.", url: "https://www.linkprob2b.com/entreprises/x", sectorSlug: null, headline: "Maintenance de chaudières à Brest", points: ["Intervention sous 48 h"] },
       unsubscribeUrl: "https://www.linkprob2b.com/u",
       siteUrl: "https://www.linkprob2b.com",
-      reason: "r",
+      notice: "r",
       dataSource: "d",
       sender: [],
     });
@@ -80,7 +80,7 @@ describe("présentation coupée", () => {
       unsubscribeUrl: "https://www.linkprob2b.com/u",
       pixelUrl: "https://www.linkprob2b.com/pixel",
       siteUrl: "https://www.linkprob2b.com",
-      reason: "r",
+      notice: "r",
       dataSource: "d",
       sender: [],
     };

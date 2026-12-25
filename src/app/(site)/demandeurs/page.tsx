@@ -1,4 +1,6 @@
-import { ContentPage } from "@/components/content-page";
+import { Coins, Eye, FileLock2, ListChecks, MessagesSquare, Scale, StickyNote, Users } from "lucide-react";
+import { PageHero } from "@/components/layout/page-hero";
+import { CardGrid, CtaBand, Section, Steps } from "@/components/page-blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 
@@ -10,28 +12,49 @@ export const metadata = pageMetadata({
 
 export default function BuyersPage() {
   return (
-    <ContentPage eyebrow="Acheteurs et donneurs d'ordres" image="/images/illustrations/reunion.webp" title="Pour les demandeurs" intro="Décrivez votre besoin une fois, recevez des réponses comparables, choisissez en confiance.">
-      <h2>Publier</h2>
-      <p>Un formulaire en six étapes vous guide : type de demande, informations, besoin technique, conditions, aperçu, publication.</p>
-      <h2>Gérer vos consultations</h2>
-      <ul>
-        <li>Voir les fournisseurs intéressés et les réponses reçues ;</li>
-        <li>Comparer prix, délais et validité dans un tableau ;</li>
-        <li>Noter chaque réponse en interne (non visible du fournisseur) ;</li>
-        <li>Présélectionner, demander des informations, accepter, décliner, sélectionner ;</li>
-        <li>Échanger par messagerie, puis clôturer en indiquant le résultat si vous le souhaitez.</li>
-      </ul>
-      <h2>Confidentialité</h2>
-      <p>
-        Vous choisissez si votre publication est publique ou réservée aux membres connectés. Le budget peut rester interne. Les documents ne sont accessibles
-        qu&apos;aux membres connectés.
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <ButtonLink href="/publier">Publier un besoin</ButtonLink>
-        <ButtonLink href="/entreprises" variant="outline">
-          Parcourir l&apos;annuaire
-        </ButtonLink>
-      </div>
-    </ContentPage>
+    <>
+      <PageHero eyebrow="Acheteurs et donneurs d'ordres" image="/images/illustrations/reunion.webp" title="Pour les demandeurs" intro="Décrivez votre besoin une fois, recevez des réponses comparables, choisissez en confiance.">
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href="/publier" size="lg">Publier un besoin</ButtonLink>
+          <ButtonLink href="/entreprises" size="lg" variant="outline">Parcourir l&apos;annuaire</ButtonLink>
+        </div>
+      </PageHero>
+      <Section id="publier" split title="Publier en six étapes" intro="Un formulaire vous guide du début à la fin.">
+        <Steps
+          items={[
+            { title: "Type", text: "Besoin, demande de devis, consultation privée ou appel d'offres privé." },
+            { title: "Informations", text: "Titre, description, secteur, lieu, budget et date de démarrage souhaitée." },
+            { title: "Besoin technique", text: "Compétences recherchées, prestations attendues et contraintes (horaires, sécurité, accès…)." },
+            { title: "Conditions", text: "Date limite de réponse, nombre de fournisseurs souhaités, critères de sélection et confidentialité." },
+            { title: "Aperçu", text: "Vous relisez votre annonce avant de l'envoyer." },
+            { title: "Publication", text: "Notre équipe de modération relit l'annonce avant sa diffusion." },
+          ]}
+        />
+      </Section>
+      <Section id="gerer" tone="soft" title="Gérer vos consultations">
+        <CardGrid
+          cols={5}
+          items={[
+            { icon: Users, title: "Voir qui répond", text: "Les fournisseurs intéressés et les réponses reçues." },
+            { icon: Scale, title: "Comparer", text: "Prix, délais et validité dans un tableau." },
+            { icon: StickyNote, title: "Noter", text: "Chaque réponse en interne, sans que le fournisseur le voie." },
+            { icon: ListChecks, title: "Choisir", text: "Présélectionner, demander des informations, accepter, décliner, sélectionner." },
+            { icon: MessagesSquare, title: "Échanger", text: "Par messagerie, puis clôturer en indiquant le résultat si vous le souhaitez." },
+          ]}
+        />
+      </Section>
+      <Section id="confidentialite" title="Vous gardez la main sur ce qui est visible">
+        <CardGrid
+          items={[
+            { icon: Eye, title: "Publication", text: "Vous choisissez si elle est publique ou réservée aux membres connectés." },
+            { icon: Coins, title: "Budget", text: "Il peut rester interne." },
+            { icon: FileLock2, title: "Documents", text: "Ils ne sont accessibles qu'aux membres connectés." },
+          ]}
+        />
+      </Section>
+      <CtaBand title="Décrivez votre besoin, les entreprises du métier vous répondent">
+        <ButtonLink href="/publier" size="lg">Publier un besoin</ButtonLink>
+      </CtaBand>
+    </>
   );
 }

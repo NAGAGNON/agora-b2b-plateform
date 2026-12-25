@@ -13,7 +13,7 @@ export function LogoImage({ url, name, size, sector }: { url: string; name: stri
       height={size}
       loading="lazy"
       decoding="async"
-      className="shrink-0 rounded-xl border border-slate-200 bg-white object-contain"
+      className="keep-light shrink-0 rounded-xl border border-slate-200 bg-white object-contain"
       style={{ width: size, height: size }}
       fallback={<CompanyEmblem name={name} size={size} sector={sector} />}
     />

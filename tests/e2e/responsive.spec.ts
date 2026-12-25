@@ -46,6 +46,9 @@ test("administration sans défilement horizontal sur mobile", async ({ browser }
 test("menu burger et filtres en tiroir sur mobile", async ({ browser }) => {
   const page = await memberPage(browser, { width: 375, height: 800 });
   await page.goto("/opportunites");
+  // Une annonce au titre très long ne doit jamais élargir sa carte au-delà de l'écran
+  const widest = await page.locator("article").evaluateAll((cards) => Math.max(0, ...cards.map((c) => c.getBoundingClientRect().right)));
+  expect(widest, "carte d'annonce plus large que l'écran").toBeLessThanOrEqual(375);
   await page.getByRole("button", { name: "Ouvrir le menu" }).click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Annuaire" })).toBeVisible();
   await page.getByRole("button", { name: "Fermer" }).click();

@@ -8,6 +8,7 @@ import { logServerError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appSendsAuthEmails, bootstrapInitialAdmin, resendSignupConfirmation, sendPasswordReset } from "@/lib/email/auth-emails";
 import { welcomeNewMember } from "@/lib/starter-alert";
+import { planStep } from "@/lib/billing/plan-step";
 import { safeInternalPath } from "@/lib/safe-path";
 import { recipientFromReferral, referralStillTrusted, trackReferral, trackSignupReferral } from "@/lib/outreach/tracking";
 import { newPasswordSchema, parseForm, resetRequestSchema, signInSchema, signUpSchema, type ActionResult } from "@/lib/validation";
@@ -97,7 +98,7 @@ export async function signUp(_prev: ActionResult | null, formData: FormData): Pr
     await supabase.rpc("track_event", { p_event_name: "create_account" });
     await trackSignupReferral(formData.get("ref"), created.user?.id ?? null);
     if (created.user) await welcomeNewMember({ id: created.user.id, email: parsed.data.email }, next, formData.get("ref"), formData.get("visite"));
-    redirect(next);
+    redirect(await planStep(next));
   }
 
   // 1. Fournisseur e-mail configuré : compte activé tout de suite, sans attendre la confirmation de
@@ -122,7 +123,7 @@ export async function signUp(_prev: ActionResult | null, formData: FormData): Pr
     await supabase.rpc("track_event", { p_event_name: "create_account" });
     await trackSignupReferral(formData.get("ref"), created.user?.id ?? null);
     if (created.user) await welcomeNewMember({ id: created.user.id, email: parsed.data.email }, next, formData.get("ref"), formData.get("visite"));
-    redirect(landing);
+    redirect(await planStep(landing));
   }
 
   // 2. Prévisualisation / développement sans fournisseur e-mail : activation immédiate.
@@ -145,7 +146,7 @@ export async function signUp(_prev: ActionResult | null, formData: FormData): Pr
     await supabase.rpc("track_event", { p_event_name: "create_account" });
     await trackSignupReferral(formData.get("ref"), created.user?.id ?? null);
     if (created.user) await welcomeNewMember({ id: created.user.id, email: parsed.data.email }, next, formData.get("ref"), formData.get("visite"));
-    redirect(landing);
+    redirect(await planStep(landing));
   }
 
   // 3. Production sans Resend : service d'envoi configuré dans Supabase (SMTP du projet).
@@ -172,7 +173,7 @@ export async function signUp(_prev: ActionResult | null, formData: FormData): Pr
     return { ok: true, message };
   }
   await bootstrapInitialAdmin(parsed.data.email);
-  redirect(landing);
+  redirect(await planStep(landing));
 }
 
 export async function signOut() {

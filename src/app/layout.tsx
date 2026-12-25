@@ -2,11 +2,13 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 import "./globals.css";
+import "./dark.css";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ToastProvider } from "@/components/ui/toast";
 import { siteUrl } from "@/lib/seo";
 import { SLOGAN } from "@/lib/constants";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -37,8 +39,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr">
+    // data-theme est posé par le script ci-dessous, avant l'affichage : la différence avec le serveur est attendue
+    <html lang="fr" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <link rel="alternate" type="application/rss+xml" title="LinkProB2B — Appels d'offres et opportunités B2B" href="/flux/opportunites.xml" />
       </head>
       <body className="flex min-h-dvh flex-col">

@@ -4,7 +4,7 @@ import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { freeLaunch } from "@/lib/billing/entitlements";
 import { companyPlan } from "@/lib/billing/entitlements";
-import { DAILY_PRESENTATION_CAP, PLAN_LABEL, type PlanCode } from "@/lib/billing/plans";
+import { PLAN_LABEL, type PlanCode } from "@/lib/billing/plans";
 import { getSectors } from "@/lib/queries/platform";
 import { COMPANY_KIND_LABELS, COMPANY_SIZE_LABELS } from "@/lib/constants";
 import { loadHub, parisDay, type Contacted } from "@/lib/prospection-hub";
@@ -22,7 +22,6 @@ const nf = (n: number) => n.toLocaleString("fr-FR");
 const STATE: Record<Contacted["state"], { label: string; style: string }> = {
   member: { label: "Vue dans son espace", style: "bg-slate-100 text-slate-700" },
   sent: { label: "E-mail envoyé", style: "bg-sky text-navy" },
-  read: { label: "A lu", style: "bg-teal-50 text-teal-800 ring-1 ring-teal-200" },
   clicked: { label: "A ouvert votre fiche", style: "bg-teal text-navy" },
 };
 const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
@@ -54,7 +53,6 @@ export default async function ProspectionHubPage() {
     return parts.length ? parts.join(" · ") : "Toutes entreprises";
   };
   const hub = await loadHub(company.id, label);
-  const cap = free ? DAILY_PRESENTATION_CAP.BUSINESS : (DAILY_PRESENTATION_CAP[plan as PlanCode] ?? DAILY_PRESENTATION_CAP.FREE);
   const planName = free ? "Business" : (PLAN_LABEL[plan as PlanCode] ?? plan);
   const live = hub.campaigns.filter((c) => c.status === "ACTIVE" || c.status === "PENDING");
 
@@ -64,8 +62,8 @@ export default async function ProspectionHubPage() {
 
   const d = hub.days;
   const last7 = d.slice(-7), prev7 = d.slice(-14, -7);
-  const sum = (a: typeof d, k: "sent" | "read" | "clicked") => a.reduce((t, p) => t + p[k], 0);
-  const spark = (k: "sent" | "read" | "clicked") => d.slice(-7).map((p) => p[k]);
+  const sum = (a: typeof d, k: "sent" | "clicked") => a.reduce((t, p) => t + p[k], 0);
+  const spark = (k: "sent" | "clicked") => d.slice(-7).map((p) => p[k]);
   const recent = hub.contacted.slice(0, 8);
   const today = parisDay(new Date());
 
@@ -80,7 +78,7 @@ export default async function ProspectionHubPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-3xl font-extrabold text-navy">Votre prospection</h1>
-          <p className="mt-1 text-slate-600">Qui vous avez contacté, qui vous a lu, qui vous a écrit. Chiffres réels, mis à jour en continu.</p>
+          <p className="mt-1 text-slate-600">Qui nous avons contacté pour vous, qui a ouvert votre fiche, qui vous a écrit. Chiffres réels, mis à jour en continu.</p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-teal-200">
           <span className="grid size-9 place-items-center rounded-xl bg-teal-50 text-teal-700" aria-hidden><Sparkles className="size-5" /></span>
@@ -109,7 +107,7 @@ export default async function ProspectionHubPage() {
             <ActivityChart
               days={d.map((p) => p.day)}
               series={[
-                { key: "sent", label: "Entreprises contactées", color: "#0f2742", values: d.map((p) => p.sent) },
+                { key: "sent", label: "Entreprises contactées", color: "var(--chart-navy, #0f2742)", values: d.map((p) => p.sent) },
                 { key: "clicked", label: "Ont ouvert votre fiche", color: "#8b5cf6", values: d.map((p) => p.clicked) },
               ]}
             />
@@ -123,9 +121,8 @@ export default async function ProspectionHubPage() {
           </div>
           <Funnel
             steps={[
-              { label: "E-mails envoyés", value: hub.totals.sent, color: "#0f2742" },
-              { label: "Ont lu", value: hub.totals.read, color: "#14b8a6" },
-              { label: "Ont ouvert votre fiche", value: hub.totals.clicked, color: "#8b5cf6" },
+              { label: "E-mails envoyés", value: hub.totals.sent, color: "var(--chart-navy, #0f2742)" },
+              { label: "Ont ouvert votre fiche", value: hub.totals.clicked, color: "#14b8a6" },
               { label: "Vous ont écrit", value: hub.totals.messages, color: "#f43f5e" },
             ]}
           />
@@ -142,17 +139,16 @@ export default async function ProspectionHubPage() {
             </div>
             <Link href="/dashboard/prospection/entreprises" className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700">Tout voir <ArrowRight className="size-4" aria-hidden /></Link>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-3 gap-3">
             {[
               ["Contactées aujourd'hui", hub.today.sent, hub.yesterday.sent],
-              ["Lectures aujourd'hui", hub.today.read, hub.yesterday.read],
               ["Fiches ouvertes", hub.today.clicked, hub.yesterday.clicked],
               ["Messages reçus", hub.today.messages, null],
             ].map(([l, v, y]) => (
               <div key={l as string} className="rounded-2xl bg-slate-50 p-3">
                 <p className="font-heading text-2xl font-extrabold text-navy tabular-nums">{nf(v as number)}</p>
                 <p className="text-xs font-semibold text-slate-600">{l}</p>
-                {y !== null && <p className="text-[11px] text-slate-400">Hier : {nf(y as number)}</p>}
+                {y !== null && <p className="text-xs text-slate-500">Hier : {nf(y as number)}</p>}
               </div>
             ))}
           </div>
@@ -191,7 +187,7 @@ export default async function ProspectionHubPage() {
               {live.slice(0, 3).map((c) => (
                 <li key={c.id} className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15">
                   <p className="truncate text-sm font-bold">{c.label}</p>
-                  <p className="mt-1 text-xs text-white/75">{c.daily} entreprises / jour · {nf(c.sent)} contactées · {nf(c.read)} lectures</p>
+                  <p className="mt-1 text-xs text-white/75">{c.daily} entreprises / jour · {nf(c.sent)} contactées · {nf(c.clicked)} {c.clicked > 1 ? "fiches ouvertes" : "fiche ouverte"}</p>
                 </li>
               ))}
             </ul>
@@ -231,7 +227,7 @@ export default async function ProspectionHubPage() {
         <ol className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {[
             { icon: Target, title: "1. Vous choisissez votre cible", text: "Métier, région, taille d'entreprise. Vous voyez tout de suite combien d'entreprises correspondent.", href: "/dashboard/visibilite", cta: "Mes campagnes" },
-            { icon: Send, title: "2. On les contacte pour vous", text: "Chaque jour, un e-mail de présentation part de notre adresse, dans la limite de votre formule. Vous recevez une copie de chaque envoi.", href: "/dashboard/visibilite", cta: "Voir mes campagnes" },
+            { icon: Send, title: "2. On les contacte pour vous", text: "Chaque jour, un e-mail de présentation part de notre adresse, dans la limite de votre formule. Vous voyez ici la liste des entreprises contactées.", href: "/dashboard/visibilite", cta: "Voir mes campagnes" },
             { icon: Eye, title: "3. Vous suivez les résultats", text: "Qui a reçu l'e-mail, qui a ouvert votre fiche, qui demande une mise en relation. Les réponses vous arrivent directement.", href: "/dashboard/prospection/entreprises", cta: "Entreprises contactées" },
             { icon: Contact, title: "4. Vous transformez en clients", text: `Notez vos contacts et où en est chacun (${nf(contacts ?? 0)} enregistré${(contacts ?? 0) > 1 ? "s" : ""}) : à relancer, intéressé, client.`, href: "/dashboard/prospection/contacts", cta: "Mes contacts" },
           ].map((s) => (

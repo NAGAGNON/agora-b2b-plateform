@@ -726,7 +726,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             stage === "DETECTED" || stage === "INTERESTED" ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-sky/60 p-3 text-sm ring-1 ring-teal/30" data-testid="offer-decision">
                 <span className="mr-1 font-semibold text-navy">Cette offre vous intéresse ?</span>
-                <button type="button" disabled={pending} onClick={prepare} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50" data-testid="decision-yes">
+                <button type="button" disabled={pending} onClick={prepare} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 font-semibold text-white disabled:opacity-50" data-testid="decision-yes">
                   <ThumbsUp className="size-4" aria-hidden /> Oui, j&apos;y réponds
                 </button>
                 <button type="button" onClick={keep} aria-pressed={later} className={cn("inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-semibold ring-1", later ? "bg-teal-50 text-teal-800 ring-teal" : "bg-white text-navy ring-slate-300")} data-testid="decision-later">
@@ -1256,7 +1256,7 @@ function MemoirPdfPanel({ text, meta, onDownload, onClose }: { text: string; met
           <iframe title="Aperçu du mémoire" srcDoc={preview} sandbox="" className="h-[28rem] w-full rounded-xl bg-white ring-1 ring-slate-200" />
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-5 py-3">
-          <button type="button" disabled={missing.length > 0} onClick={onDownload} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-pdf-download">
+          <button type="button" disabled={missing.length > 0} onClick={onDownload} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-pdf-download">
             <Download className="size-4" aria-hidden /> Télécharger en PDF
           </button>
         </div>
@@ -2331,7 +2331,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
             <div className="mt-3 rounded-xl bg-teal-50 p-3 ring-1 ring-teal/30" data-testid="account-question">
               <p className="font-semibold text-navy">Vous revenez du site de l&apos;acheteur : votre compte est-il créé ?</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={() => { markDone(1); setOpen(2); setAskAccount(false); const li = document.querySelector('[data-testid="deposit-step-3"]'); if (li instanceof HTMLElement) keepInView(li); }} className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white" data-testid="account-yes">Oui, c&apos;est fait</button>
+                <button type="button" onClick={() => { markDone(1); setOpen(2); setAskAccount(false); const li = document.querySelector('[data-testid="deposit-step-3"]'); if (li instanceof HTMLElement) keepInView(li); }} className="rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white" data-testid="account-yes">Oui, c&apos;est fait</button>
                 <button type="button" onClick={() => setAskAccount(false)} className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-navy ring-1 ring-slate-300">Je le ferai plus tard</button>
               </div>
             </div>
@@ -2494,7 +2494,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
               <div className="px-4 pb-4 text-sm text-slate-700 sm:pl-14">
                 {st.body}
                 {i < steps.length - 1 && (
-                  <button type="button" onClick={(e) => { markDone(i); setOpen(i + 1); const li = e.currentTarget.closest("li")?.nextElementSibling; if (li instanceof HTMLElement) keepInView(li); }} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid={`deposit-next-${i + 1}`}>
+                  <button type="button" onClick={(e) => { markDone(i); setOpen(i + 1); const li = e.currentTarget.closest("li")?.nextElementSibling; if (li instanceof HTMLElement) keepInView(li); }} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white" data-testid={`deposit-next-${i + 1}`}>
                     <Check className="size-4" aria-hidden /> C&apos;est fait : étape suivante
                   </button>
                 )}

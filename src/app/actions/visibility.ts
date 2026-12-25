@@ -6,6 +6,8 @@ import { DAILY_PRESENTATION_CAP, type PlanCode } from "@/lib/billing/plans";
 import { freeLaunch } from "@/lib/billing/entitlements";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { redirect } from "next/navigation";
+import { boostCheckout, boostPaymentOpen, closeBoostCheckout } from "@/lib/billing/boost-checkout";
 import { requireCompany, requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/errors";
@@ -40,6 +42,8 @@ function readTargeting(fd: FormData) {
     kinds: list("t_kind", /^(SUPPLIER|BUYER|BOTH)$/),
   };
 }
+
+const payerOf = (s: Awaited<ReturnType<typeof requireCompany>>) => ({ companyId: s.activeCompany.company.id, companyName: s.activeCompany.company.name, email: s.email, userId: s.userId });
 
 /** Aperçu : nombre d'entreprises inscrites correspondant au ciblage (aucune donnée nominative). */
 export async function boostAudience(targeting: { sectors?: string[]; regions?: string[]; departments?: string[]; sizes?: string[]; kinds?: string[] }): Promise<{ members: number; prospects: number }> {
@@ -128,6 +132,14 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
   }
   revalidatePath("/dashboard/visibilite");
   revalidatePath("/admin/visibilite");
+  // Hors période offerte, la campagne attend son paiement (ou démarre aussitôt si l'abonnement la couvre)
+  if (boostId && !(await freeLaunch())) {
+    if (price >= 0.5 && !boostPaymentOpen(session.isStaff))
+      return { ok: true, message: "Votre campagne est enregistrée. Le paiement en ligne ouvre très bientôt : vous pourrez la régler et la démarrer depuis cette page." };
+    const pay = await boostCheckout(boostId, payerOf(session));
+    if ("url" in pay) redirect(pay.url);
+    if ("error" in pay) return { ok: true, message: `Votre campagne est enregistrée. ${pay.error}` };
+  }
   return {
     ok: true,
     message: withAd
@@ -136,10 +148,25 @@ export async function requestBoost(_prev: ActionResult | null, fd: FormData): Pr
   };
 }
 
+/** Régler une campagne en attente : ouvre la page de paiement (montant relu en base). */
+export async function payBoost(id: string): Promise<ActionResult> {
+  const session = await requireCompany("/dashboard/visibilite");
+  if (session.activeCompany.role !== "COMPANY_ADMIN") return { ok: false, error: "Seul un administrateur de l'entreprise peut régler une campagne." };
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: "Campagne introuvable." };
+  if (!boostPaymentOpen(session.isStaff)) return { ok: false, error: "Le paiement en ligne n'est pas encore ouvert." };
+  if (!(await rateLimit("billing-checkout", 10, 3600))) return { ok: false, error: "Trop de tentatives. Réessayez dans quelques minutes." };
+  const pay = await boostCheckout(id, payerOf(session));
+  if ("url" in pay) redirect(pay.url);
+  if ("error" in pay) return { ok: false, error: pay.error };
+  revalidatePath("/dashboard/visibilite");
+  return { ok: true, message: "Votre campagne a démarré." };
+}
+
 export async function cancelBoost(id: string): Promise<ActionResult> {
   await requireCompany("/dashboard/visibilite");
   const { error } = await (await createClient()).rpc("cancel_visibility_boost", { p_id: id });
   if (error) return { ok: false, error: error.code === "P0001" ? error.message : "Annulation impossible pour le moment." };
+  await closeBoostCheckout(id);
   revalidatePath("/dashboard/visibilite");
   return { ok: true, message: "Demande annulée." };
 }

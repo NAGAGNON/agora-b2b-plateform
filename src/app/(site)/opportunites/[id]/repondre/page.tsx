@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -35,7 +36,7 @@ export default async function RespondPage(props: PageProps<"/opportunites/[id]/r
         <ArrowLeft className="size-4" aria-hidden /> Retour à l&apos;opportunité
       </Link>
       <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{existing ? "Modifier ma réponse" : "Répondre à la consultation"}</h1>
-      <p className="mt-1 text-slate-600">{o.title}</p>
+      <p className="mt-1 text-slate-600">{offerTitle(o.title)}</p>
       <p className="mt-1 text-sm text-slate-500">
         Au nom de <strong>{session.activeCompany.company.name}</strong>
         {o.response_deadline ? ` · Date limite : ${formatDateTime(o.response_deadline)}` : ""}

@@ -65,7 +65,7 @@ export function campaignProgress(
 }
 
 export const BOOST_STATUS_LABEL: Record<string, string> = {
-  PENDING: "En attente",
+  PENDING: "À régler",
   ACTIVE: "En cours",
   ENDED: "Terminée",
   REJECTED: "Non retenue",
@@ -135,9 +135,12 @@ export function adIssues(ad: { title: string; points: string[]; text: string }):
   return issues;
 }
 
+/** Pas d'estimation affichée si elle annonce moins de réponses que cela : le formulaire montre alors les retours déjà obtenus. */
+const MIN_REPLIES_SHOWN = 2;
+
 /**
- * Estimation honnête d'une campagne à partir des vrais résultats des derniers envois du site
- * (taux d'ouverture et de clic mesurés) : fourchette, jamais une promesse.
+ * Estimation d'une campagne à partir des vrais résultats des derniers envois du site (visites et
+ * réponses mesurées) : fourchette, jamais une promesse. Rien si le résultat attendu est trop faible.
  */
 export function campaignEstimate(presentations: number, rates: { visit: number; reply: number } | null) {
   if (!rates || presentations <= 0) return null;
@@ -145,7 +148,8 @@ export function campaignEstimate(presentations: number, rates: { visit: number; 
     const mid = presentations * r;
     return { low: Math.floor(mid * 0.7), high: Math.max(1, Math.ceil(mid * 1.3)) };
   };
-  return { visits: range(rates.visit), replies: range(rates.reply) };
+  const replies = range(rates.reply);
+  return replies.low < MIN_REPLIES_SHOWN ? null : { visits: range(rates.visit), replies };
 }
 
 /** Entreprises réellement contactées : envois du lundi au vendredi seulement. */

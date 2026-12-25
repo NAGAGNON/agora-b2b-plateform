@@ -10,6 +10,7 @@
   --color-navy-900: #050d1d;
   --color-petrol: #0c3b66;
   --color-teal: #14c2ad;
+  --color-pine: #0b4b46;
   --color-teal-400: #3ddbc6;
   --color-teal-600: #0d9488;
   --color-teal-700: #0f766e;
@@ -22,6 +23,8 @@
   --color-amber-800: #92400e;
   --color-sky: #edf4fb;
   --color-canvas: #f3f6fb;
+  /* Gris des petits textes : un ton plus foncé que celui de Tailwind, lisible aussi sur fond teinté (4,5:1) */
+  --color-slate-500: #566479;
   --color-slate: #2b3a48;
   --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-heading: "Manrope Variable", Manrope, ui-sans-serif, system-ui, sans-serif;
@@ -92,7 +95,80 @@
   }
 }
 
+/*
+ * Mode sombre. Les couleurs de texte et de fond portent des noms différents (« --text-color-* », « --background-color-* »),
+ * pour s'inverser séparément : le texte marine devient clair, les panneaux marine restent foncés.
+ * En mode clair, chaque nom reprend exactement la couleur d'origine.
+ */
+@theme {
+  --text-color-navy: var(--color-navy);
+  --text-color-slate: var(--color-slate);
+  --text-color-slate-500: var(--color-slate-500);
+  --text-color-slate-600: var(--color-slate-600);
+  --text-color-slate-700: var(--color-slate-700);
+  --text-color-slate-800: var(--color-slate-800);
+  --text-color-slate-900: var(--color-slate-900);
+  --text-color-teal-600: var(--color-teal-600);
+  --text-color-teal-700: var(--color-teal-700);
+  --text-color-teal-800: var(--color-teal-800);
+  --text-color-teal-900: var(--color-teal-900);
+  --text-color-rose-500: var(--color-rose-500);
+  --text-color-rose-600: var(--color-rose-600);
+  --text-color-rose-700: var(--color-rose-700);
+  --text-color-rose-800: var(--color-rose-800);
+  --text-color-rose-900: var(--color-rose-900);
+  --text-color-red-600: var(--color-red-600);
+  --text-color-red-700: var(--color-red-700);
+  --text-color-red-800: var(--color-red-800);
+  --text-color-violet: var(--color-violet);
+  --text-color-violet-600: var(--color-violet-600);
+  --text-color-violet-700: var(--color-violet-700);
+  --text-color-violet-800: var(--color-violet-800);
+  --text-color-violet-900: var(--color-violet-900);
+  --text-color-amber-600: var(--color-amber-600);
+  --text-color-amber-700: var(--color-amber-700);
+  --text-color-amber-800: var(--color-amber-800);
+  --text-color-amber-900: var(--color-amber-900);
+  --text-color-amber-950: var(--color-amber-950);
+  --text-color-emerald-600: var(--color-emerald-600);
+  --text-color-emerald-700: var(--color-emerald-700);
+  --text-color-emerald-800: var(--color-emerald-800);
+  --text-color-orange-700: var(--color-orange-700);
+  --text-color-orange-800: var(--color-orange-800);
+  --text-color-sky-600: var(--color-sky-600);
+  --text-color-sky-700: var(--color-sky-700);
+  --text-color-sky-800: var(--color-sky-800);
+  --text-color-sky-900: var(--color-sky-900);
+  --text-color-blue-800: var(--color-blue-800);
+  /* Textes clairs posés sur fond foncé : valeur propre, car le fond de même nom s'assombrit en mode sombre */
+  --text-color-slate-100: oklch(96.8% 0.007 247.896);
+  --text-color-slate-200: oklch(92.9% 0.013 255.508);
+  --text-color-slate-300: oklch(86.9% 0.022 252.894);
+  --text-color-teal-50: #e7f8f6;
+  --text-color-teal-100: oklch(95.3% 0.051 180.801);
+  --text-color-teal-200: oklch(91% 0.096 180.426);
+  --text-color-teal-300: oklch(85.5% 0.138 181.071);
+  --text-color-rose-200: oklch(89.2% 0.058 10.001);
+  --text-color-rose-300: oklch(81% 0.117 11.638);
+  --text-color-violet-100: oklch(94.3% 0.029 294.588);
+  --text-color-violet-200: oklch(89.4% 0.057 293.283);
+  --text-color-violet-300: oklch(81.1% 0.111 293.571);
+  --text-color-emerald-300: oklch(84.5% 0.143 164.978);
+  --text-color-sky-300: oklch(82.8% 0.111 230.318);
+  --background-color-white: var(--color-white);
+  --background-color-navy: var(--color-navy);
+  --background-color-navy-700: var(--color-navy-700);
+  --background-color-navy-900: var(--color-navy-900);
+  --border-color-navy: var(--color-navy);
+  --ring-color-navy: var(--color-navy);
+}
+
 @layer base {
+  /* Grille sans colonnes définies : une seule colonne à la largeur de l'écran. Sans cela, un texte long
+     élargit la colonne et les cartes débordent sur téléphone. Les classes grid-cols-* gardent la priorité. */
+  :where(.grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }
@@ -558,8 +634,8 @@
 .nav-underline::after {
   content: "";
   position: absolute;
-  left: 0.75rem;
-  right: 0.75rem;
+  left: 0.625rem;
+  right: 0.625rem;
   bottom: 0.3rem;
   height: 2px;
   border-radius: 2px;

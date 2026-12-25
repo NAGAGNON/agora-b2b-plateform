@@ -114,7 +114,7 @@ export function Funnel({ steps }: { steps: { label: string; value: number; color
   const top = Math.max(1, steps[0]?.value ?? 1);
   return (
     <ol className="space-y-3">
-      {steps.map((s, i) => {
+      {steps.map((s) => {
         const pct = Math.round((s.value / top) * 100);
         return (
           <li key={s.label}>
@@ -122,7 +122,6 @@ export function Funnel({ steps }: { steps: { label: string; value: number; color
               <span className="font-semibold text-navy">{s.label}</span>
               <span className="tabular-nums text-slate-600">
                 <b className="text-navy">{nf(s.value)}</b>
-                {i > 0 && <span className="ml-1 text-xs">({pct} %)</span>}
               </span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-slate-100">

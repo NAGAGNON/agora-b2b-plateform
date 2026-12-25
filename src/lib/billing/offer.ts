@@ -24,6 +24,12 @@ export const FREE_CREDITS = 2;
 export const PRO_CREDITS = 20;
 /** Essai avec carte : 7 jours (recommandation acceptée le 26/11 : 3 jours trop courts pour préparer un appel d'offres) */
 export const TRIAL_DAYS = 7;
+/** Gratuit : découverte des fiches, une seule fois (décision du 25/12) : 5 fiches ou 3 jours, au premier des deux. */
+export const FREE_VIEWS = 5;
+export const FREE_DAYS = 3;
+/** Nouveaux inscrits arrivés au bout de la découverte : Pro à 19,99 € HT les 3 premiers mois, puis le prix normal. */
+export const WELCOME_PRO_HT = 19.99;
+export const WELCOME_MONTHS = 3;
 export const FOUNDER_PRO_HT = 14.5;
 export const FOUNDER_MONTHS = 3;
 /** Offre fondateur : à prendre AVANT le lancement du payant (décision du 16/12). Après, tout le monde paie le prix normal. */
@@ -39,13 +45,13 @@ export const OFFER_PLANS: OfferPlan[] = [
     pitch: "Pour découvrir : trouver les appels d'offres de votre métier et essayer le parcours sur une ou deux candidatures.",
     includes: [
       `${FREE_CREDITS} candidatures par mois`,
-      "5 fiches d'offres détaillées par mois (recherche et liste sans limite)",
-      "Le résumé « En bref » de chaque appel d'offres",
-      "Votre note de compatibilité avec chaque offre (le détail est réservé à Pro)",
+      `${FREE_VIEWS} fiches d'offres pour découvrir, sur ${FREE_DAYS} jours, avec l'annonce officielle`,
+      "Recherche et liste des offres sans limite",
+      "Le résumé « En bref » des offres que vous ouvrez",
+      "Votre note de compatibilité avec ces offres (le détail est réservé à Pro)",
       "1 alerte : les nouvelles offres de votre métier chaque matin",
       "Notes et journal de suivi sans limite sur vos candidatures",
       "3 questions par mois à l'assistant de candidature",
-      "2 liens vers l'annonce officielle par mois",
       "Votre entreprise dans l'annuaire, 3 prises de contact par mois",
       "Un aperçu flouté de ce que Pro débloque",
     ],

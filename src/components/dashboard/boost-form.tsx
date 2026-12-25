@@ -1,8 +1,8 @@
 "use client";
 
-import { TYPICAL_REPLY, buyerAdvice } from "@/lib/campaign-advice";
+import { MARKET_REPLIES, buyerAdvice } from "@/lib/campaign-advice";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { Building2, CalendarDays, Check, Crown, Eye, Gift, Mail, Megaphone, MousePointerClick, PenLine, Rocket, Sparkles, Target as TargetIcon, Users, X, Zap } from "lucide-react";
+import { Building2, CalendarDays, Check, Crown, Eye, Gift, Mail, Megaphone, MessageCircleReply, MousePointerClick, PenLine, Rocket, Sparkles, Target as TargetIcon, Users, X, Zap } from "lucide-react";
 import { boostAudience, improveCampaignAd, requestBoost } from "@/app/actions/visibility";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Notice } from "@/components/ui/notice";
@@ -81,6 +81,11 @@ function Step({ n, icon: Icon, title, hint, children, delay = 0, show = true }: 
   );
 }
 
+/** En dessous, on n'affiche pas le nombre de retours obtenus : trop peu pour convaincre. */
+const MIN_RETURNS_SHOWN = 5;
+/** Formule affichée à l'ouverture. */
+const START = FORMULAS.find((f) => f.recommended) ?? FORMULAS[0];
+
 /**
  * Offre « Visibilité » : cible, ciblage (métiers, régions, tailles, type), volume, mise en avant et durée.
  * Audience réelle recalculée à chaque choix (entreprises inscrites + entreprises de la base joignables par
@@ -100,6 +105,7 @@ export function BoostForm({
   baseLabel,
   adDefaults,
   rates,
+  returns = 0,
   profileChecks = [],
   ownSector = null,
   ownDepartment = null,
@@ -122,6 +128,8 @@ export function BoostForm({
   adDefaults: { company: string; city: string | null; title: string; text: string; points: string[] };
   /** Taux réels d'ouverture et de clic des derniers envois du site (estimation honnête) */
   rates: { visit: number; reply: number } | null;
+  /** Retours utiles déjà obtenus pour nos clients (chiffre réel) */
+  returns?: number;
   /** Éléments de la fiche entreprise utiles à la campagne (logo, présentation, métier, ville) */
   profileChecks?: { label: string; ok: boolean }[];
   /** Métier de l'entreprise : sert à conseiller les entreprises qui achètent ce service */
@@ -133,9 +141,10 @@ export function BoostForm({
   // Assistant : une étape à la fois (objectif, cible, formule, annonce, récapitulatif)
   const [step, setStep] = useState(1);
   const [target, setTarget] = useState(defaultTarget && targets.some((t) => t.value === defaultTarget) ? defaultTarget : (targets[0]?.value ?? "COMPANY"));
-  const [daily, setDaily] = useState<Daily>(300);
-  const [featured, setFeatured] = useState<Featured>(7);
-  const [duration, setDuration] = useState<Duration>(14);
+  // Départ sur la formule recommandée : jamais un volume qui n'est plus proposé
+  const [daily, setDaily] = useState<Daily>(START.daily);
+  const [featured, setFeatured] = useState<Featured>(START.featured);
+  const [duration, setDuration] = useState<Duration>(START.duration);
   // Ciblage proposé d'emblée (méthode lemlist : une cible précise) : les métiers qui achètent ce service, dans son département
   const [sectors, setSectors] = useState<string[]>(() => buyerAdvice(ownSector)?.sectors ?? []);
   const [regions, setRegions] = useState<string[]>([]);
@@ -192,7 +201,7 @@ export function BoostForm({
         <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-teal text-navy shadow-lg shadow-teal/30">
           <Rocket className="size-7" aria-hidden />
         </span>
-        <p className="mt-4 font-heading text-xl font-extrabold text-navy">Campagne lancée</p>
+        <p className="mt-4 font-heading text-xl font-extrabold text-navy">{state.message?.startsWith("C'est parti") ? "Campagne lancée" : "Campagne enregistrée"}</p>
         <p className="mt-1 text-slate-600">{state.message}</p>
       </div>
     );
@@ -641,9 +650,18 @@ export function BoostForm({
                   </li>
                 </>
               )}
+              {!estimate && daily > 0 && !need && returns >= MIN_RETURNS_SHOWN && (
+                <li className="flex gap-2" data-testid="returns-proof">
+                  <MessageCircleReply className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
+                  <span>
+                    <strong className="text-white">{nf(returns)} prises de contact</strong> déjà obtenues pour nos clients
+                    <span className="block text-xs text-slate-400">réponses favorables, questions et demandes de mise en relation</span>
+                  </span>
+                </li>
+              )}
               {!estimate && daily > 0 && !need && (
                 <li className="rounded-xl bg-white/10 p-3 text-xs leading-relaxed text-teal-100">
-                  Vous voyez ici, jour après jour, les entreprises contactées, celles qui visitent votre fiche et celles qui répondent. Pour en tirer des clients : appelez celles qui ont visité votre fiche et invitez-les sur LinkedIn. Une campagne attire l&apos;attention ; c&apos;est votre relance qui transforme.
+                  Dès qu&apos;une entreprise répond ou demande à vous parler, vous êtes prévenu avec ses coordonnées. Rappelez-la vite : c&apos;est là que la campagne devient des clients.
                 </li>
               )}
               <li className="flex gap-2">
@@ -652,7 +670,7 @@ export function BoostForm({
               {daily > 0 && !need && (
                 <li className="flex gap-2">
                   <Check className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
-                  <span>Si le nombre d&apos;entreprises prévu n&apos;est pas atteint, la campagne est prolongée gratuitement. Nous ne garantissons pas de réponses ni de clients : à vous d&apos;appeler les entreprises qui consultent votre fiche.</span>
+                  <span>Si le nombre d&apos;entreprises prévu n&apos;est pas atteint, la campagne est prolongée gratuitement. Nous ne garantissons ni réponses ni clients.</span>
                 </li>
               )}
             </ul>
@@ -724,10 +742,12 @@ function CampaignAdvice({ ownSector, sectors, onApply }: { ownSector: string | n
           (ex. « devis sous 48 h », « intervention dès la semaine prochaine »), avec une preuve réelle (références, années d&apos;expérience).
         </li>
         <li>
-          <span className="font-semibold text-navy">Soyez réaliste :</span> en prospection par e-mail entre entreprises, une campagne bien ciblée obtient en général{" "}
-          {TYPICAL_REPLY.targeted} de réponses ; mal ciblée, {TYPICAL_REPLY.untargeted}. Pour 1 000 entreprises présentées, comptez donc plutôt 10 à 30 contacts
-          dans le meilleur des cas.
-          {" "}Ce sont des moyennes observées, pas une garantie.
+          <span className="font-semibold text-navy">Rappelez vite :</span> appelez le jour même une entreprise qui répond ou qui regarde votre fiche, puis invitez-la sur
+          LinkedIn. C&apos;est là que la campagne se transforme en clients.
+        </li>
+        <li data-testid="market-benchmark">
+          <span className="font-semibold text-navy">Repère du marché :</span> {MARKET_REPLIES.low} à {MARKET_REPLIES.high} réponses pour 1 000 entreprises contactées, selon les études publiées
+          sur la prospection B2B par e-mail ({MARKET_REPLIES.sources}). Ce sont des moyennes du marché, ni nos propres résultats ni une garantie.
         </li>
       </ul>
     </div>

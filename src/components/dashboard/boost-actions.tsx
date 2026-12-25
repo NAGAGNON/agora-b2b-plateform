@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { cancelBoost, reviewBoost, reviewBoostAd, stopBoost, updateBoostAd, updateCampaignEmail } from "@/app/actions/visibility";
+import { cancelBoost, payBoost, reviewBoost, reviewBoostAd, stopBoost, updateBoostAd, updateCampaignEmail } from "@/app/actions/visibility";
 import { AD_LIMITS } from "@/lib/visibility";
 
 export function CancelBoostButton({ id }: { id: string }) {
@@ -16,6 +16,34 @@ export function CancelBoostButton({ id }: { id: string }) {
     >
       {msg ?? (pending ? "Annulation…" : "Annuler")}
     </button>
+  );
+}
+
+/** Régler une campagne en attente : ouvre la page de paiement. */
+export function PayBoostButton({ id, label }: { id: string; label: string }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await payBoost(id);
+            setError(r && !r.ok ? r.error : null);
+          })
+        }
+        className="inline-flex min-h-11 items-center rounded-xl bg-teal-700 px-5 font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+      >
+        {pending ? "Ouverture du paiement…" : label}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-rose-700">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
