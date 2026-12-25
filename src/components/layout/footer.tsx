@@ -16,7 +16,7 @@ const COLUMNS = [
     ],
   },
   {
-    title: "Trouver une entreprise",
+    title: "Trouver un prestataire",
     links: [
       { href: "/publier", label: "Publier un besoin" },
       { href: "/entreprises", label: "Annuaire des entreprises" },

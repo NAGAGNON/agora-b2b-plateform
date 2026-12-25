@@ -144,7 +144,7 @@ export function shell(i: ShellInput): string {
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">
 <tr><td style="border-radius:16px 16px 0 0;${solid(C.navy)};padding:20px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td><a href="${escapeHtml(i.base)}" style="text-decoration:none"><img src="${escapeHtml(i.base)}/brand/logo-white.png" width="160" height="32" alt="LinkProB2B" style="display:block;border:0;width:160px;height:32px;color:#ffffff;font-size:20px;font-weight:700"></a></td>
+<td><a href="${escapeHtml(i.base)}" style="text-decoration:none"><img src="${escapeHtml(i.base)}/email/logo-white.png" width="160" height="32" alt="LinkProB2B" style="display:block;border:0;width:160px;height:32px;color:#ffffff;font-size:20px;font-weight:700"></a></td>
 <td align="right" style="font-size:12px;line-height:16px;color:#CBD5E1">Opportunités B2B<br>partout en France</td>
 </tr></table></td></tr>
 ${i.heroImage ? `<tr><td style="background:#ffffff;line-height:0;font-size:0"><img src="${escapeHtml(i.heroImage)}" width="600" alt="${escapeHtml(i.heroAlt ?? "")}" style="display:block;border:0;width:100%;max-width:600px;height:auto"></td></tr>` : ""}
@@ -156,7 +156,7 @@ ${
   i.signature === false
     ? ""
     : `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 18px"><tr>
-<td valign="middle" style="padding-right:12px"><img src="${escapeHtml(i.base)}/brand/logo-mark.png" width="38" height="28" alt="" style="display:block;border:0;width:38px;height:28px"></td>
+<td valign="middle" style="padding-right:12px"><img src="${escapeHtml(i.base)}/email/logo-mark.png" width="38" height="28" alt="LinkProB2B" style="display:block;border:0;width:38px;height:28px"></td>
 <td valign="middle" style="font-size:14px;line-height:20px;color:${C.slate}">À bientôt,<br><strong style="color:${C.navy}">L'équipe LinkProB2B</strong></td></tr></table>`
 }
 </td></tr>
