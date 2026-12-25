@@ -107,7 +107,7 @@ export default async function ProspectionHubPage() {
             <ActivityChart
               days={d.map((p) => p.day)}
               series={[
-                { key: "sent", label: "Entreprises contactées", color: "#0f2742", values: d.map((p) => p.sent) },
+                { key: "sent", label: "Entreprises contactées", color: "var(--chart-navy, #0f2742)", values: d.map((p) => p.sent) },
                 { key: "clicked", label: "Ont ouvert votre fiche", color: "#8b5cf6", values: d.map((p) => p.clicked) },
               ]}
             />
@@ -121,7 +121,7 @@ export default async function ProspectionHubPage() {
           </div>
           <Funnel
             steps={[
-              { label: "E-mails envoyés", value: hub.totals.sent, color: "#0f2742" },
+              { label: "E-mails envoyés", value: hub.totals.sent, color: "var(--chart-navy, #0f2742)" },
               { label: "Ont ouvert votre fiche", value: hub.totals.clicked, color: "#14b8a6" },
               { label: "Vous ont écrit", value: hub.totals.messages, color: "#f43f5e" },
             ]}

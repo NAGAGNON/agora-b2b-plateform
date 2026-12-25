@@ -1,0 +1,200 @@
+/* À l'écran seulement : une page imprimée reste sur fond blanc */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d1522;
+    --background-color-white: #16202f;
+    --background-color-navy: #15294a;
+    --background-color-navy-700: #1f3c68;
+    --background-color-navy-900: #0a1526;
+    --border-color-navy: #8fa3bb;
+    --ring-color-navy: #8fa3bb;
+
+    --text-color-navy: #eef3f8;
+    --text-color-slate: #c5cfdb;
+    --text-color-slate-500: #9fadc0;
+    --text-color-slate-600: #b6c2d0;
+    --text-color-slate-700: #ccd6e1;
+    --text-color-slate-800: #e0e7ee;
+    --text-color-slate-900: #eef3f8;
+    --text-color-teal-600: #2dd4bf;
+    --text-color-teal-700: #5eead4;
+    --text-color-teal-800: #99f6e4;
+    --text-color-teal-900: #ccfbf1;
+    --text-color-rose-500: #fb7185;
+    --text-color-rose-600: #fb8a9b;
+    --text-color-rose-700: #fda4af;
+    --text-color-rose-800: #fecdd3;
+    --text-color-rose-900: #ffe4e6;
+    --text-color-red-600: #fb8a8a;
+    --text-color-red-700: #fca5a5;
+    --text-color-red-800: #fecaca;
+    --text-color-violet-600: #a99cff;
+    --text-color-violet-700: #c4b5fd;
+    --text-color-violet-800: #ddd6fe;
+    --text-color-violet-900: #ede9fe;
+    --text-color-amber-600: #fdba74;
+    --text-color-amber-700: #fdba74;
+    --text-color-amber-800: #fed7aa;
+    --text-color-amber-900: #ffedd5;
+    --text-color-amber-950: #ffedd5;
+    --text-color-emerald-600: #34d399;
+    --text-color-emerald-700: #6ee7b7;
+    --text-color-emerald-800: #a7f3d0;
+    --text-color-orange-700: #fdba74;
+    --text-color-orange-800: #fed7aa;
+    --text-color-sky-600: #38bdf8;
+    --text-color-sky-700: #7dd3fc;
+    --text-color-sky-800: #bae6fd;
+    --text-color-sky-900: #e0f2fe;
+    --text-color-blue-800: #bfdbfe;
+
+    /* Fonds légers, traits et séparateurs */
+    --color-canvas: #0d1522;
+    --color-sky: #192a3d;
+    --color-slate-50: #1b2737;
+    --color-slate-100: #223044;
+    --color-slate-200: #2c3c53;
+    --color-slate-300: #3d506b;
+    --color-teal-50: #12302f;
+    --color-teal-100: #17403d;
+    --color-rose-50: #371a24;
+    --color-rose-100: #4a2230;
+    --color-rose-200: #6d3345;
+    --color-rose-300: #8b4358;
+    --color-red-50: #391a1c;
+    --color-red-100: #4c2225;
+    --color-red-200: #703436;
+    --color-violet-50: #262244;
+    --color-violet-100: #322c5a;
+    --color-violet-200: #4b4283;
+    --color-violet-300: #6357a8;
+    --color-amber-50: #35261a;
+    --color-amber-100: #473222;
+    --color-amber-200: #6a4a30;
+    --color-amber-300: #855c3b;
+    --color-orange-50: #35261a;
+    --color-orange-100: #473222;
+    --color-orange-200: #6a4a30;
+    --color-emerald-50: #12302a;
+    --color-emerald-100: #184239;
+    --color-emerald-200: #235c50;
+    --color-sky-50: #172b3d;
+    --color-sky-100: #1d374e;
+    --color-sky-200: #2a4d6b;
+    --color-blue-50: #1a2a46;
+  }
+
+  [data-theme="dark"] body {
+    background-color: var(--page);
+  }
+  [data-theme="dark"] ::selection {
+    background: #1d5a55;
+  }
+  /* Fonds turquoise vifs : le texte posé dessus reste marine */
+  [data-theme="dark"] :is(.bg-teal, .bg-teal-300, .bg-teal-400, .from-teal) {
+    --text-color-navy: #0a1a33;
+  }
+  /* Traits turquoise clair (les textes de cette teinte, posés sur fond foncé, ne changent pas) */
+  [data-theme="dark"] :is(.ring-teal-100, .ring-teal-200, .border-teal-200, .border-teal-200\/70) {
+    --tw-ring-color: #25625d;
+    border-color: #25625d;
+  }
+  /* Voiles blancs des panneaux foncés : ils éclaircissent toujours */
+  [data-theme="dark"] .bg-white\/10 {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  [data-theme="dark"] .bg-white\/12 {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+  [data-theme="dark"] .bg-white\/15 {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+  [data-theme="dark"] .bg-white\/30 {
+    background-color: rgb(255 255 255 / 0.3);
+  }
+  [data-theme="dark"] .bg-white\/5 {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+  [data-theme="dark"] .bg-white\/\[0\.04\] {
+    background-color: rgb(255 255 255 / 0.04);
+  }
+  [data-theme="dark"] .bg-white\/\[0\.06\] {
+    background-color: rgb(255 255 255 / 0.06);
+  }
+  [data-theme="dark"] .bg-white\/\[0\.07\] {
+    background-color: rgb(255 255 255 / 0.07);
+  }
+  [data-theme="dark"] .group:hover .group-hover\:bg-white\/20 {
+    background-color: rgb(255 255 255 / 0.2);
+  }
+  [data-theme="dark"] .hover\:bg-white\/10:hover {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  [data-theme="dark"] .hover\:bg-white\/15:hover {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+  [data-theme="dark"] .hover\:bg-white\/20:hover {
+    background-color: rgb(255 255 255 / 0.2);
+  }
+  [data-theme="dark"] .hover\:bg-white\/5:hover {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+  [data-theme="dark"] .hover\:bg-white\/8:hover {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+  [data-theme="dark"] .hover\:bg-white\/\[0\.12\]:hover {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+  /* Bas de page : plus foncé que la page, pas plus clair */
+  [data-theme="dark"] footer.bg-navy {
+    background-color: #0a111c;
+  }
+  /* Cadres blancs autour des pastilles : couleur de la carte */
+  [data-theme="dark"] .ring-white {
+    --tw-ring-color: var(--background-color-white);
+  }
+  /* Graphiques : repères discrets, légendes lisibles, série marine éclaircie */
+  [data-theme="dark"] {
+    --chart-navy: #7dd3fc;
+  }
+  [data-theme="dark"] svg [stroke="#e2e8f0" i],
+  [data-theme="dark"] svg [stroke="#cbd5e1" i] {
+    stroke: #2c3c53;
+  }
+  [data-theme="dark"] svg [fill="#64748b" i] {
+    fill: #9fadc0;
+  }
+  [data-theme="dark"] .text-\[\#0A66C2\] {
+    color: #7cb8f2;
+  }
+  /* Logos, codes QR et signatures : toujours sur fond blanc, comme leurs auteurs les ont dessinés */
+  [data-theme="dark"] .keep-light {
+    background-color: #fff;
+    color-scheme: light;
+  }
+  /* Titres en dégradé : teintes claires */
+  [data-theme="dark"] .text-gradient-dark {
+    background-image: linear-gradient(90deg, #5eead4, #67e8f9, #93c5fd, #5eead4);
+  }
+  [data-theme="dark"] .text-flow {
+    background-image: linear-gradient(90deg, #5eead4, #67e8f9, #c4b5fd, #67e8f9, #5eead4);
+  }
+  [data-theme="dark"] .bg-tech-grid-light {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  }
+  /* Deux versions d'une même image (logo) : une seule visible */
+  [data-theme="dark"] .theme-light {
+    display: none;
+  }
+}
+:root:not([data-theme="dark"]) .theme-dark {
+  display: none;
+}
+@media print {
+  .theme-dark {
+    display: none;
+  }
+}

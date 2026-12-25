@@ -9,6 +9,7 @@ import { NewPasswordForm } from "@/components/auth/forms";
 import { DeleteAccountForm } from "@/components/dashboard/profile-forms";
 import { MfaManager } from "@/components/dashboard/security-forms";
 import { buttonClasses } from "@/components/ui/button";
+import { ThemeChoiceControl } from "@/components/theme/theme-choice";
 
 export const metadata = { title: "Paramètres" };
 
@@ -26,6 +27,12 @@ export default async function SettingsPage(props: PageProps<"/dashboard/parametr
           L&apos;accès à l&apos;administration exige la double authentification. Activez-la ci-dessous.
         </Notice>
       )}
+      <Card>
+        <CardHeader title="Thème" description="Clair, sombre, ou comme votre appareil. Le choix est gardé sur cet appareil." />
+        <div className="p-5">
+          <ThemeChoiceControl />
+        </div>
+      </Card>
       <Card>
         <CardHeader title="Mot de passe" />
         <div className="max-w-md p-5">
