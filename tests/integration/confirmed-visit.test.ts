@@ -8,6 +8,7 @@ import { recipientToken } from "@/lib/outreach/token";
 
 const slug = `visite-${RUN}`.toLowerCase().replace(/[^a-z0-9-]/g, "-");
 let clientId = "";
+let companySlug = "";
 let campaignId = "";
 let prospectId = "";
 let recipientId = "";
@@ -26,6 +27,7 @@ beforeAll(async () => {
   const c = await user("visite");
   clientId = c.id;
   const co = await company(c.client, `Visite ${RUN}`, "SUPPLIER");
+  companySlug = (await must(admin.from("companies").select("slug").eq("id", co).single())).slug;
   const boost = await must(admin.from("visibility_boosts").insert({ company_id: co, target: "COMPANY", status: "ACTIVE", duration_days: 30, starts_at: days(-1), ends_at: days(20) }).select("id").single());
   const camp = await must(admin.from("outreach_campaigns").insert({ kind: "BOOST", boost_id: boost.id, status: "VALIDATED", campaign_date: new Date().toISOString().slice(0, 10), min_score: 0, subject_template: "x", intro_template: JSON.stringify({ slug }) }).select("id").single());
   campaignId = camp.id;
@@ -70,7 +72,7 @@ describe("visite de la fiche depuis une campagne", () => {
 
   it("bilan des campagnes : entreprise contactée et visite comptées pour ce client, fonction fermée au public", async () => {
     const { data } = await admin.rpc("campaign_results");
-    expect(data?.find((r) => r.company === `Visite ${RUN}`)).toMatchObject({ presented: 1, visits: 1, useful: 0, handled: 0, refused: 0 });
+    expect(data?.find((r) => r.slug === companySlug)).toMatchObject({ presented: 1, visits: 1, useful: 0, handled: 0, refused: 0 });
     const { error } = await anon().rpc("campaign_results");
     expect(error).not.toBeNull();
   });
