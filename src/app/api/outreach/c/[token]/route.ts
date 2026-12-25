@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isUuid } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notifyHotLead } from "@/lib/outreach/hot-lead";
+import { campaignSlug } from "@/lib/outreach/confirmed-visit";
 import { AUTOMATED_VISIT_COOKIE, OUTREACH_COOKIE, OUTREACH_COOKIE_MAX_AGE, isAutomatedHit, recipientFromToken, track } from "@/lib/outreach/tracking";
 
 /**
@@ -26,20 +26,11 @@ export async function GET(req: Request, ctx: RouteContext<"/api/outreach/c/[toke
   const sp = new URL(req.url).searchParams;
   // Offre « Visibilité » : lien vers la fiche de l'entreprise présentée (uniquement celle de la campagne)
   if (sp.get("p") === "1") {
-    const { data: camp } = await createAdminClient().from("outreach_campaigns").select("kind, intro_template").eq("id", r.campaign_id).maybeSingle();
-    let slug: string | null = null;
-    try {
-      slug = camp?.kind === "BOOST" ? ((JSON.parse(camp.intro_template ?? "{}") as { slug?: string }).slug ?? null) : null;
-    } catch {
-      slug = null;
-    }
-    if (slug && /^[a-z0-9-]+$/.test(slug)) {
+    const slug = await campaignSlug(r.campaign_id);
+    if (slug) {
       const dest = `${base}/entreprises/${slug}?${sp.get("m") === "1" ? "message=1&" : ""}utm_source=linkprob2b&utm_medium=email&utm_campaign=visibilite`;
-      if (!isAutomatedHit(req, r.sent_at)) {
-        await track(r, "CLICK", { meta: { to: sp.get("m") === "1" ? "message" : "fiche" } });
-        await notifyHotLead(createAdminClient(), r);
-      }
       const out = NextResponse.redirect(dest, { status: 302, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+      // Rien n'est compté ici : la visite l'est quand une vraie personne est vue sur la fiche (confirmed-visit.ts)
       // Parcours mémorisé : la fiche s'affiche en entier et le message peut être envoyé sans compte
       out.cookies.set(OUTREACH_COOKIE, token, { httpOnly: true, secure: base.startsWith("https://"), sameSite: "lax", path: "/", maxAge: OUTREACH_COOKIE_MAX_AGE });
       return out;

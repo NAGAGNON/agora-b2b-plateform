@@ -12,7 +12,7 @@ const ITEMS = [
     name: "lp_prospection",
     kind: "Cookie",
     category: "Strictement nécessaire",
-    purpose: "Uniquement après un clic dans une sélection d'opportunités reçue par e-mail : retrouver l'offre demandée et la page d'accès, puis l'ouvrir après inscription ou connexion",
+    purpose: "Uniquement après un clic dans une sélection d'opportunités reçue par e-mail : retrouver l'offre demandée et la page d'accès, puis l'ouvrir après inscription ou connexion. Après un clic vers la fiche d'une entreprise présentée par e-mail : permettre de lui écrire sans compte, et lui signaler que sa fiche a été consultée",
     duration: "30 jours",
   },
   { name: "lp-visite, lp-visite-ref", kind: "Stockage de session (onglet)", category: "Mesure d'audience exemptée", purpose: "Identifiant aléatoire reliant les pages d'une même visite, sans donnée personnelle", duration: "Effacé à la fermeture de l'onglet" },
