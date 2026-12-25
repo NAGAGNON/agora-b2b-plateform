@@ -1,6 +1,6 @@
 import { decodeEntities } from "@/lib/html-entities";
 import { prettyName } from "@/lib/outreach/names";
-import { ACCENTED, ACRONYM_WORDS, PROPER_NOUNS } from "@/lib/title-words";
+import { ACCENTED, ACRONYM_WORDS, EVERYDAY_WORDS, PROPER_NOUNS } from "@/lib/title-words";
 
 /**
  * Titres et acheteurs des avis officiels, souvent publiés tout en capitales et sans accents : rendus lisibles
@@ -70,6 +70,44 @@ function readable(part: string, proper: Set<string>): string {
   return proper.has(key) ? cap(out) : out;
 }
 
+/** Petits mots de liaison : deux d'entre eux avec une majuscule suffisent à reconnaître un titre « Écrit Comme Ça ». */
+const LINKS = new Set("a au aux avec dans de des du en et la le les leur leurs par pour sans sous sur un une d l".split(" "));
+const EVERYDAY = new Set(EVERYDAY_WORDS);
+
+const isTitleCase = (t: string) => {
+  const words = t.split(/[^\p{L}]+/u).filter((w) => w.length > 1);
+  const up = words.filter((w) => /^\p{Lu}\p{Ll}+$/u.test(w));
+  return words.length >= 4 && up.length / words.length > 0.6 && up.filter((w) => LINKS.has(plain(w))).length >= 2;
+};
+
+/** Mot du vocabulaire courant (et non un nom de lieu, de personne ou de marque). */
+const usual = (w: string) => {
+  const key = plain(w);
+  return EVERYDAY.has(key) || SHORT.has(key) || COMMON.has(key) || ACCENTS.has(key) || accent(w.toLowerCase()) !== w.toLowerCase();
+};
+
+/** « Travaux De Réfection A Bagnères-De-Bigorre » → « Travaux de réfection à Bagnères-de-Bigorre » : un mot inconnu garde sa majuscule. */
+function calmTitle(source: string, proper: Set<string>): string {
+  const parts = source.split(/([^\p{L}\p{N}]+)/u);
+  const out = parts.map((part, i) => {
+    if (/\d/.test(part) || !/^\p{Lu}/u.test(part)) return part;
+    const key = plain(part);
+    const elided = /^['’]/.test(parts[i + 1] ?? "");
+    if (part.length === 1) {
+      if (elided) return part.toLowerCase();
+      return part === "A" && /^\s/.test(parts[i + 1] ?? "") && (parts[i + 2] ?? "").length > 1 && !LABEL.test(parts[i - 2] ?? "") ? "à" : part;
+    }
+    if (part === part.toUpperCase()) return part;
+    if (ACRONYMS.has(part.toUpperCase()) && !SHORT.has(key) && !EVERYDAY.has(key)) return part.toUpperCase();
+    if (LINKS.has(key)) return part.toLowerCase();
+    // Dans un nom composé (« Saint-Laurent », « Ville-la-Grand »), seules les liaisons passent en minuscule
+    const joined = [parts[i - 1] === "-" ? parts[i - 2] : null, parts[i + 1] === "-" ? parts[i + 2] : null].filter((w): w is string => Boolean(w));
+    if (joined.some((w) => !usual(w) || LINKS.has(plain(w)) || plain(w) === "val") || PROPER.has(key) || proper.has(key) || key === "val") return part;
+    return usual(part) ? accent(part.toLowerCase()) : part;
+  });
+  return cap(out.join("")).replace(/([.?!] )(\p{Ll})/gu, (_, a: string, l: string) => a + l.toUpperCase());
+}
+
 /** « A » seul : « à » devant un mot, sauf quand il désigne un lot, un bâtiment, une classe… */
 const LABEL = /^(lot|lots|tranche|classe|type|zone|b[âa]timent|b[âa]t|groupe|cat[ée]gorie|bloc|hall|secteur|partie|phase|poste|section|annexe|option|aile|quai|et|ou|terminal)$/i;
 
@@ -79,9 +117,11 @@ const nb = (t: string) => t.replace(/ (?=[:;?!»](\s|$))/g, "\u00a0").replace(/�
 /** Titre d'offre lisible. `places` : acheteur, ville… dont les noms propres gardent leur majuscule. */
 export function offerTitle(raw: string | null | undefined, ...places: (string | null | undefined)[]): string {
   const source = decodeEntities((raw ?? "").replace(/\s+/g, " ").trim());
-  if (!isShouting(source)) return nb(source);
+  const shouting = isShouting(source);
+  if (!shouting && !isTitleCase(source)) return nb(source);
   const proper = new Set<string>();
   for (const p of places) for (const w of decodeEntities(p ?? "").split(/[^\p{L}]+/u)) if (w.length > 2 && !COMMON.has(plain(w)) && !SHORT.has(plain(w)) && !ACCENTS.has(plain(w))) proper.add(plain(w));
+  if (!shouting) return nb(calmTitle(source, proper));
   const parts = source.replace(/_+/g, " ").replace(/\s+/g, " ").trim().split(/([^\p{L}\p{N}]+)/u);
   const words = parts.map((part, i) => {
     if (part === "A" && /\s$/.test(parts[i - 1] ?? "") && /^\s/.test(parts[i + 1] ?? "") && ((parts[i + 2] ?? "").length > 1 || /^['’]/.test(parts[i + 3] ?? "")) && !LABEL.test(parts[i - 2] ?? "")) return "à";

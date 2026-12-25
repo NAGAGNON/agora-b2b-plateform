@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/errors";
 import { PUBLIC_CACHE_TAG } from "@/lib/queries/public-cache";
 import { deadlineLabel } from "@/lib/format";
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import { ALL_FREELANCE_TERMS, FREELANCE_TRADES, freelanceTrade } from "@/lib/freelance";
 import { cn } from "@/lib/cn";
 import { JsonLd, breadcrumbLd } from "@/components/json-ld";
@@ -151,8 +152,8 @@ export default async function FreelancePage({ params, searchParams }: Props) {
                         <Briefcase className="size-3.5" aria-hidden /> Mission courte
                       </span>
                     )}
-                    <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere] text-navy group-hover:text-teal-700">{o.title}</span>
-                    {o.buyer && <span className="mt-1 truncate text-sm text-slate-600">{o.buyer}</span>}
+                    <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere] text-navy group-hover:text-teal-700">{offerTitle(o.title, o.buyer)}</span>
+                    {o.buyer && <span className="mt-1 truncate text-sm text-slate-600">{buyerLabel(o.buyer)}</span>}
                     <span className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-3 text-xs text-slate-600">
                       {place && (
                         <span className="inline-flex items-center gap-1">

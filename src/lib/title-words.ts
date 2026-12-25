@@ -5,7 +5,7 @@
 
 /** Mots accentués (la forme sans accent est celle des titres en capitales). */
 export const ACCENTED = (
-  "marché réalisation équipements bâtiments réhabilitation aménagement département rénovation matériels véhicules déchets sécurité réseaux réseau " +
+  "maîtrise thème thèmes marché réalisation équipements bâtiments réhabilitation aménagement département rénovation matériels véhicules déchets sécurité réseaux réseau " +
   "communauté bâtiment création système associées métropole contrôle établissements région systèmes préventive opération santé marchés réparation pièces " +
   "associés agglomération matériel énergétique opérations université départemental électriques réfection présent détachées denrées présente hébergement " +
   "pôle activités accès usées destinés délégation résidence vêtements ménagers collège lycée contrôles réaménagement développement aménagements exécution " +
@@ -170,3 +170,41 @@ export const PROPER_NOUNS = (
   "vaast valduc vals vauban angresse angoumé amboise verdon abeau verneuil alouettes vésinet albigny vidourle albâtre alain villepinte gosier glières " +
   "villette guiche gilles gif guyon hastingues bassens pau quimper lyonnaise parisienne"
 ).split(" ");
+
+/** Mots courants des titres (relevés dans les avis bien écrits) : en minuscule quand un titre met Une Majuscule Partout. */
+export const EVERYDAY_WORDS = (
+  "abords accessoires accompagnement accueil achat achats acheminement actions adaptation administratif administratifs administration administrative " +
+  "agence agents aide ainsi aire aires alimentaires alimentation amiable amiante analyse analyses ancien ancienne animation animaux annexes appareils " +
+  "appel application applications appui aquatique arbres archives articles ascenseurs assainissement assistance assurance assurances atelier ateliers " +
+  "attributaire attributaires audiovisuels audit automatiques automobile autonomie autres avant avec avenue bacs barrage base bassin bassins bennes " +
+  "besoins biens blanchisserie bois boissons bornes boues briques bureau bureaux cadre cadres camion campus carburant carburants cartes centrale centre " +
+  "centres chaleur chantier charge charges chaude chauffage chaufferie chimiques civil civile climatisation collecte collectif collectifs collective " +
+  "collectives colonnes commande commandes communal communautaire communautaires communaux commune communes communication complexe compris compte comptes " +
+  "conception concertation condition conditionnement conditions conduite confortement conseil consommables construction consultation contenants " +
+  "conteneurs contrat contrats coordination corps corrective cour courant courants cours couverture cuisine culturel curage curative dangereux dans " +
+  "demande destination deux diagnostic diagnostics diffus dispositif dispositifs disposition distributeurs distribution divers diverses documents domaine " +
+  "domicile dommages droit dynamique eaux emballages emploi enfance enfants engins ensemble entre entreprises entretien environnement environnementale " +
+  "espace espaces examens existant expertise exploitation exposition extension fabrication ferme flotte flux fonctionnement formation formations " +
+  "fourniture fournitures frais froid garantie gardiennage gare gestion global globale groupe groupement groupes gymnase habitants handicap hors " +
+  "hydrauliques immeuble immeubles immobilier immobiliers impression incendie individuelle individuelles individuels industriel information informatique " +
+  "informatiques infructueux infrastructure infrastructures insertion inspection installation installations intellectuelles intercommunal intercommunaux " +
+  "internet intervention interventions intrusion issus jeunes jeux jour juridique justice laboratoire lavage leur leurs liaison licences ligne lignes " +
+  "linge livraison livres local locatifs location locaux logements logiciel logiciels logistique loisirs lots lutte maintenance maintien maison " +
+  "manageriale manifestations marquage maternelle membres menuiseries mesure mesures mise missions mixte mobile mobiles mobilier mobiliers mode " +
+  "modernisation modes modification modulaire modulaires montage moyens multitechnique municipal municipale municipaux national nationale naturels " +
+  "nettoyage neuf neufs niveau normes nouveau nouvelle objet offres ordures organisation outil outils ouvrage ouvrages panneaux papier parc parcs parking " +
+  "parkings partie parties passages passation patrimoine paysagers peinture permanente performance personnel personnels personnes petite petits phase " +
+  "pilotage piscine place places plan plans plateforme plomb plomberie pluviales pluviaux pneumatiques poids points police pompes pont port portails " +
+  "portant porte portes pose poste postes potable pour presse prestations production produits professionnelle professionnels programmation programme " +
+  "projet projets protection public publicitaires publics publique publiques quartier raccordement rampe recharge recherche reconstruction relance " +
+  "relatif relatifs relative relatives relevant remise remplacement renforcement renouvellement repas reprise requalification ressources restaurant " +
+  "restaurants restauration restructuration risques route routes routier routiers salle salles sanitaire sanitaires sans scolaire scolaires secours " +
+  "secteur service services signalisation site sites situation social sociale sociaux soins sols solution solutions sous sport sportif sportifs stade " +
+  "stand station stationnement stations stockage structure structures suite suivi superieurs supervision support supports surface surfaces surveillance " +
+  "technique techniques temporaire terrain terrains terrasses territoire territorial thermique thermiques titre titres toboggan toiture toitures " +
+  "topographiques tous traitement traiteur transfert transformation transport transports travail travaux trois tunnel turbines type unique universitaire " +
+  "urbain urbaine urbains urgences usage usine vacances valorisation vannes ventilation vers verticale verts vestiaires directeurs doux foraines pris syndicats vidange ville visuelle vitrerie " +
+  "voie voies voirie voiries volontaire voyage voyageurs zone zones "
+)
+  .trim()
+  .split(" ");

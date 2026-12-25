@@ -294,7 +294,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean; used?: number; limit?: number; plan?: string } | null }> }).rpc("consume_offer_view", { p_opportunity_id: o.id });
     if (q && q.allowed === false) {
       const { data: missed } = await (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month");
-      return <OfferQuotaWall title={o.title} buyer={o.external_buyer_name} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} missed={missed} />;
+      return <OfferQuotaWall title={offerTitle(o.title, o.external_buyer_name, o.city)} buyer={o.external_buyer_name} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} missed={missed} />;
     }
   }
   if (!session) {
