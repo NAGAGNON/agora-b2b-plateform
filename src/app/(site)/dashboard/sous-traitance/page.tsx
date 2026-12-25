@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/states";
 import { ButtonLink } from "@/components/ui/button";
 import { WinnerContact } from "@/components/dashboard/winner-contact";
 import { SubcontractFilters } from "@/components/dashboard/subcontract-filters";
-import { DEPARTMENT_NAMES } from "@/lib/departments";
+import { departmentName } from "@/lib/departments";
 
 export const metadata = { title: "Sous-traitance" };
 
@@ -56,7 +56,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
 
   const withContact = winners.filter((w) => w.reachable).length;
   const totalWins = winners.reduce((n, w) => n + w.count, 0);
-  const depName = DEPARTMENT_NAMES[dep] ?? `département ${dep}`;
+  const depName = departmentName(dep) ?? `département ${dep}`;
   const initials = (n: string) => n.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
   const sectorsList = Object.entries(labels).sort((a, b) => a[1].localeCompare(b[1])) as [string, string][];
 

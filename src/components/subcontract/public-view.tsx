@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Building2, CalendarDays, Handshake, Lock, MailCheck, MapPin, Search, Trophy } from "lucide-react";
 import { JsonLd, breadcrumbLd } from "@/components/json-ld";
-import { DEPARTMENT_NAMES } from "@/lib/departments";
+import { departmentName } from "@/lib/departments";
 import type { SubcontractWinner } from "@/lib/queries/subcontract";
 
 
@@ -150,7 +150,7 @@ export function DepartmentGrid({ departments, current }: { departments: { dep: s
           >
             <span className="flex min-w-0 items-center gap-2">
               <MapPin className="size-3.5 shrink-0 text-teal-600" aria-hidden />
-              <span className="truncate font-semibold">{d.dep} · {DEPARTMENT_NAMES[d.dep] ?? d.dep}</span>
+              <span className="truncate font-semibold">{d.dep} · {departmentName(d.dep) ?? d.dep}</span>
             </span>
             <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-800">{d.winners}</span>
           </Link>

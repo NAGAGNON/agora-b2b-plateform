@@ -18,3 +18,25 @@ export const DEPARTMENT_NAMES: Record<string, string> = {
   "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise", "971": "Guadeloupe", "972": "Martinique",
   "973": "Guyane", "974": "La Réunion", "975": "Saint-Pierre-et-Miquelon", "976": "Mayotte",
 };
+
+/** Autres codes présents dans les avis officiels (Corse d'avant 1976, collectivités d'outre-mer) : affichés, mais pas dans les menus. */
+const OTHER_TERRITORIES: Record<string, string> = {
+  "20": "Corse", "977": "Saint-Barthélemy", "978": "Saint-Martin", "986": "Wallis-et-Futuna", "987": "Polynésie française", "988": "Nouvelle-Calédonie",
+};
+
+export const departmentName = (code: string): string | undefined => DEPARTMENT_NAMES[code] ?? OTHER_TERRITORIES[code];
+
+const PREPOSITIONS: [string, string][] = [
+  ["à ", "75 974 975 976 977 978 986"],
+  ["dans l'", "01 02 03 10 11 12 27 34 36 38 60 61 89 91"],
+  ["dans le ", "14 15 18 25 29 30 32 39 41 45 46 47 56 59 62 63 67 68 69 81 82 83 84 90 94 95"],
+  ["dans les ", "04 05 06 08 13 22 40 64 65 66 78 79 88 92"],
+  ["dans la ", "23 26 42 50 51 55 58 72 80 86"],
+];
+const PREPOSITION = new Map(PREPOSITIONS.flatMap(([p, codes]) => codes.split(" ").map((c) => [c, p] as const)));
+
+/** « dans le Rhône », « à Paris », « en Ille-et-Vilaine » : null si le code est inconnu. */
+export function inDepartment(code: string): string | null {
+  const name = departmentName(code);
+  return name ? `${PREPOSITION.get(code) ?? "en "}${name}` : null;
+}
