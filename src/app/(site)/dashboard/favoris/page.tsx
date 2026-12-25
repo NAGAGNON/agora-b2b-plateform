@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import { getSectorLabels } from "@/lib/queries/platform";
 import { Heart as PageIcon } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
@@ -59,7 +60,7 @@ export default async function FavoritesPage() {
                     {o.is_demo && <DemoBadge />}
                   </div>
                   <Link href={`/opportunites/${o.id}`} className="mt-1 block font-semibold text-navy hover:text-teal-700">
-                    {o.title}
+                    {offerTitle(o.title)}
                   </Link>
                   {o.response_deadline && <p className="text-xs text-slate-500">{deadlineLabel(o.response_deadline)}</p>}
                 </div>

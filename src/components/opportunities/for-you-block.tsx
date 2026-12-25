@@ -1,3 +1,4 @@
+import { offerTitle } from "@/lib/readable-offer";
 import { mainSector } from "@/lib/sector-families";
 import Link from "next/link";
 import { ArrowRight, MapPin, Sparkles } from "lucide-react";
@@ -73,7 +74,7 @@ export async function ForYouBlock({ filters, rawParams, basePath }: { filters: O
               <Link href={`/opportunites/${o.id}`} className="flex items-start gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200 transition hover:ring-teal/50">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-teal-600" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 font-semibold text-navy">{o.title}</span>
+                  <span className="line-clamp-2 font-semibold text-navy">{offerTitle(o.title)}</span>
                   <span className="mt-0.5 block text-xs text-slate-500">
                     {[o.city, o.response_deadline ? `Date limite : ${formatDate(o.response_deadline)}` : null].filter(Boolean).join(" · ")}
                   </span>

@@ -1,3 +1,4 @@
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Bookmark, Heart, CalendarClock, CheckCircle2, ClipboardList, MapPinned, Search, Sparkles, Trophy } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
@@ -60,8 +61,8 @@ export default async function ApplicationsPage() {
     const next = APPLICATION_GUIDE.findIndex((_, i) => !done.includes(i));
     return {
       id: o.id,
-      title: o.title,
-      buyer: o.external_buyer_name ?? "Besoin publié sur LinkProB2B",
+      title: offerTitle(o.title, o.external_buyer_name),
+      buyer: buyerLabel(o.external_buyer_name) || "Besoin publié sur LinkProB2B",
       place: [o.city, o.department_code ? `(${o.department_code})` : null].filter(Boolean).join(" "),
       stage: r.stage,
       sent,
@@ -301,7 +302,7 @@ export default async function ApplicationsPage() {
               return (
                 <div key={o.id} className="plan-in flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" style={{ animationDelay: `${i * 60}ms` }}>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 font-semibold text-navy">{o.title}</p>
+                    <p className="line-clamp-2 font-semibold text-navy">{offerTitle(o.title)}</p>
                     <p className="mt-0.5 truncate text-sm text-slate-500">{o.external_buyer_name ?? "Besoin publié sur LinkProB2B"}</p>
                     {d !== null && (
                       <p className={cn("mt-1 inline-flex items-center gap-1 text-xs font-semibold", d <= 5 ? "text-rose-700" : "text-teal-800")}>

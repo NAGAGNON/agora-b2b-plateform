@@ -89,7 +89,7 @@ export default function BusinessEngineersPage() {
             <Star className="size-3.5" aria-hidden /> Espace ingénieurs d&apos;affaires
           </p>
           <h1 className="mt-4 max-w-3xl text-3xl leading-tight font-extrabold text-white sm:text-5xl">
-            Vous êtes ingénieur d&apos;affaires ? <span className="text-teal">Passez moins de temps à chercher</span>, plus à répondre.
+            Vous êtes ingénieur d&apos;affaires&nbsp;? <span className="text-teal">Passez moins de temps à chercher</span>, plus à répondre.
           </h1>
           <p className="mt-4 max-w-2xl text-base text-slate-200 sm:text-lg">
             Appels d&apos;offres publics (BOAMP, TED) et besoins d&apos;entreprises réunis au même endroit, filtrés sur vos secteurs et votre zone, avec les
