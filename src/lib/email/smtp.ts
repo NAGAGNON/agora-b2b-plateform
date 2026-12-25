@@ -1,6 +1,6 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
-import type { SendResult } from "@/lib/email/send";
+import type { EmailAttachment, SendResult } from "@/lib/email/send";
 import { env } from "@/lib/env";
 
 /**
@@ -25,6 +25,7 @@ export type SmtpMessage = {
   replyTo?: string | null;
   headers?: Record<string, string>;
   messageId?: string;
+  attachments?: EmailAttachment[];
 };
 
 export type SmtpResult = SendResult & { response?: string; permanent?: boolean };
@@ -102,6 +103,7 @@ export async function sendSmtp(msg: SmtpMessage): Promise<SmtpResult> {
       replyTo: msg.replyTo ?? undefined,
       headers: msg.headers,
       messageId: msg.messageId,
+      attachments: msg.attachments?.length ? msg.attachments : undefined,
     });
     const rejected = (info.rejected ?? []).map(String);
     if (rejected.length) return { status: "FAILED", error: `Adresse refusée par le serveur : ${rejected.join(", ")}`, permanent: true, retryable: false, response: info.response };

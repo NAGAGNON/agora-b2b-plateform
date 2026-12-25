@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/billing/stripe";
 import { handleStripeEvent } from "@/lib/billing/sync";
+import { flushEmailsAfterResponse } from "@/lib/email/flush";
 import { logServerError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,12 @@ export async function POST(req: Request) {
 
   try {
     const processed = await handleStripeEvent(event);
+    // La facture part tout de suite ; à défaut, la tâche planifiée l'envoie
+    try {
+      if (processed) flushEmailsAfterResponse();
+    } catch (e) {
+      logServerError("stripe webhook e-mails", e);
+    }
     return NextResponse.json({ received: true, processed });
   } catch (e) {
     logServerError(`stripe webhook ${event.type} ${event.id}`, e);

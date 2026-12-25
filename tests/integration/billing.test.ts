@@ -232,6 +232,11 @@ describe("cycle d'abonnement piloté par les webhooks", () => {
     expect(sub?.status).toBe("active");
     const { data: n } = await admin.from("notifications").select("type").eq("user_id", owner.id).eq("type", "payment_succeeded");
     expect(n?.length).toBe(1);
+    // La facture part par e-mail, avec son numéro et le PDF à joindre
+    const { data: mail } = await admin.from("email_outbox").select("subject, payload").eq("to_email", owner.email).like("subject", "Votre facture LinkProB2B%");
+    expect(mail?.length).toBe(1);
+    expect(mail![0].subject).toContain("IT-0001");
+    expect(mail![0].payload).toMatchObject({ invoice: { number: "IT-0001", pdf: "https://pay.stripe.com/invoice/test/pdf" } });
   });
 
   it("résiliation programmée puis fin d'abonnement : retour au Gratuit, données conservées", async () => {

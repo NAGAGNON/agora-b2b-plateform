@@ -4,7 +4,8 @@ import { env } from "@/lib/env";
 /** `important` : e-mail de connexion (confirmation d'inscription, mot de passe, lien de connexion) : seul à passer
  * par Resend en priorité. Tous les autres partent par le SMTP (la boîte de l'entreprise), Resend en secours.
  * `bulk` : gardé pour compatibilité (même traitement que les e-mails non importants). */
-export type EmailMessage = { to: string; subject: string; html: string; text: string; idempotencyKey?: string; fromName?: string; headers?: Record<string, string>; bulk?: boolean; important?: boolean };
+export type EmailAttachment = { filename: string; content: Buffer; contentType: string };
+export type EmailMessage = { attachments?: EmailAttachment[]; to: string; subject: string; html: string; text: string; idempotencyKey?: string; fromName?: string; headers?: Record<string, string>; bulk?: boolean; important?: boolean };
 /** `retryable` : erreur temporaire (réseau, 429, 5xx) — la file réessaiera. */
 export type SendResult = { status: "SENT" | "SKIPPED" | "FAILED"; error?: string; retryable?: boolean; id?: string };
 
@@ -41,7 +42,7 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
   // SMTP du domaine en priorité (aucun coût par e-mail)
   if (env.emailTransport === "smtp") {
     const { sendSmtp } = await import("@/lib/email/smtp");
-    const r = await sendSmtp({ from: env.emailFrom, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text });
+    const r = await sendSmtp({ from: env.emailFrom, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text, attachments: msg.attachments });
     return { status: r.status, error: r.error, retryable: r.retryable, id: r.id };
   }
   const key = env.resendApiKey;
@@ -50,7 +51,7 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
     const { sendSmtp } = await import("@/lib/email/smtp");
     const address = (env.emailFrom.match(/<(.+)>/)?.[1] ?? env.emailFrom).trim();
     const from = msg.fromName ? `"${msg.fromName.replace(/["<>]/g, "")}" <${address}>` : env.emailFrom;
-    const s = await sendSmtp({ from, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text, headers: msg.headers });
+    const s = await sendSmtp({ from, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text, headers: msg.headers, attachments: msg.attachments });
     if (s.status === "SENT") return { status: "SENT", id: s.id };
     const r = await sendResend(key, msg);
     return r.status === "SENT" ? r : { status: r.status, error: `SMTP : ${s.error} · Resend : ${r.error}`, retryable: s.retryable || r.retryable };
@@ -61,7 +62,7 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
   // Resend refuse (quota du jour atteint, panne…) : secours par le SMTP s'il est configuré
   if (r.status === "FAILED" && env.smtpConfigured) {
     const { sendSmtp } = await import("@/lib/email/smtp");
-    const s = await sendSmtp({ from: env.emailFrom, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text, headers: msg.headers });
+    const s = await sendSmtp({ from: env.emailFrom, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text, headers: msg.headers, attachments: msg.attachments });
     return s.status === "SENT" ? { status: "SENT", id: s.id } : { status: s.status, error: `Resend : ${r.error} · SMTP : ${s.error}`, retryable: s.retryable || r.retryable };
   }
   return r;
@@ -79,7 +80,7 @@ async function sendResend(key: string, msg: EmailMessage): Promise<SendResult> {
         "Content-Type": "application/json",
         ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey } : {}),
       },
-      body: JSON.stringify({ from, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text, ...(replyTo ? { reply_to: replyTo } : {}), ...(msg.headers ? { headers: msg.headers } : {}) }),
+      body: JSON.stringify({ from, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text, ...(replyTo ? { reply_to: replyTo } : {}), ...(msg.headers ? { headers: msg.headers } : {}), ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64"), content_type: a.contentType })) } : {}) }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {

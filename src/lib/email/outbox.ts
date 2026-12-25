@@ -1,4 +1,5 @@
 import "server-only";
+import { invoiceAttachment, type InvoiceRef } from "@/lib/email/invoice-file";
 import { decodeEntities } from "@/lib/html-entities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
@@ -17,6 +18,7 @@ const CTA_LABELS: Record<string, string> = {
   launch_announce: "Essayer Pro 7 jours",
   launch_reminder: "Démarrer mon essai",
   trial_ending: "Gérer mon abonnement",
+  payment_succeeded: "Voir mes factures",
   new_message: "Lire le message",
   proposal_received: "Voir la réponse",
   proposal_status: "Voir ma réponse",
@@ -88,7 +90,7 @@ const LOOK: Record<string, { kicker: string; hero: Hero }> = {
   prospection_announce: { kicker: "Nouveau : Ma prospection", hero: "tableau-de-bord" },
   launch_reminder: { kicker: "Votre essai Pro", hero: "tableau-de-bord" },
   subscription_changed: { kicker: "Abonnement", hero: "bureau" },
-  payment_succeeded: { kicker: "Abonnement", hero: "bureau" },
+  payment_succeeded: { kicker: "Votre facture", hero: "bureau" },
   payment_failed: { kicker: "Abonnement", hero: "bureau" },
   subscription_cancel_scheduled: { kicker: "Abonnement", hero: "bureau" },
   subscription_ended: { kicker: "Abonnement", hero: "bureau" },
@@ -145,7 +147,10 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       .eq("attempts", row.attempts)
       .select("id");
     if (!claimed?.length) continue;
-    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail };
+    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail; invoice?: InvoiceRef };
+    // Facture : le PDF est joint quand il est disponible
+    const file = payload.invoice ? await invoiceAttachment(payload.invoice) : null;
+    if (file) payload.paragraphs = [...(payload.paragraphs ?? (payload.body ? [payload.body] : [])), "Votre facture est jointe à cet e-mail, au format PDF."];
     // Offre de lancement : gabarit dédié, court et visuel (prix en grand, trois avantages, un bouton)
     const { html, text } = payload.greeting
       ? renderGreeting(payload.greeting, env.siteUrl)
@@ -154,7 +159,7 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       : payload.offer
       ? renderOfferEmail(payload.offer, env.siteUrl, env.siteUrl + (payload.link ?? "/offre-fondateur"))
       : renderEmail(notificationLayout(row.template, payload, row.subject));
-    const result = await sendEmail({ to: row.to_email, subject: row.subject, html, text, idempotencyKey: `outbox-${row.id}`, bulk: BULK_TEMPLATES.has(row.template) });
+    const result = await sendEmail({ to: row.to_email, subject: row.subject, html, text, idempotencyKey: `outbox-${row.id}`, bulk: BULK_TEMPLATES.has(row.template), attachments: file ? [file] : undefined });
     stats[result.status === "SENT" ? "sent" : result.status === "SKIPPED" ? "skipped" : "failed"]++;
     await admin
       .from("email_outbox")
