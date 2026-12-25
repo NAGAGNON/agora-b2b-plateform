@@ -65,7 +65,7 @@ export function campaignProgress(
 }
 
 export const BOOST_STATUS_LABEL: Record<string, string> = {
-  PENDING: "En attente",
+  PENDING: "À régler",
   ACTIVE: "En cours",
   ENDED: "Terminée",
   REJECTED: "Non retenue",

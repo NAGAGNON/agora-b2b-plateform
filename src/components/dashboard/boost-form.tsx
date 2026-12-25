@@ -201,7 +201,7 @@ export function BoostForm({
         <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-teal text-navy shadow-lg shadow-teal/30">
           <Rocket className="size-7" aria-hidden />
         </span>
-        <p className="mt-4 font-heading text-xl font-extrabold text-navy">Campagne lancée</p>
+        <p className="mt-4 font-heading text-xl font-extrabold text-navy">{state.message?.startsWith("C'est parti") ? "Campagne lancée" : "Campagne enregistrée"}</p>
         <p className="mt-1 text-slate-600">{state.message}</p>
       </div>
     );

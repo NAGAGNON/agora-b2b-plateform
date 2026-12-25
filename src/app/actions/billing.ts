@@ -9,8 +9,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { logServerError } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
-import { getStripe, priceIdFor, stripeConfigured, paidPlansOpen, stripeMode, taxRateId, type PaidPlan } from "@/lib/billing/stripe";
+import { getStripe, priceIdFor, stripeConfigured, paidPlansOpen, taxRateId, type PaidPlan } from "@/lib/billing/stripe";
 import { ENTITLED_STATUSES } from "@/lib/billing/sync";
+import { ensureCustomer, liveBlocked } from "@/lib/billing/customer";
 import type { ActionResult } from "@/lib/validation";
 import { cardTrial } from "@/lib/billing/card-trial";
 import { FOUNDER_COUPON_ID, FOUNDER_MONTHS, FOUNDER_DISCOUNT, founderOffer, founderOpen, founderSeatsTaken, seatsLeft } from "@/lib/billing/founder";
@@ -24,30 +25,11 @@ import { FOUNDER_COUPON_ID, FOUNDER_MONTHS, FOUNDER_DISCOUNT, founderOffer, foun
 
 const UNAVAILABLE = "Le paiement en ligne n'est pas encore activé sur LinkProB2B. Réessayez prochainement ou contactez-nous.";
 
-/** Garde-fou : refuse le mode LIVE tant qu'il n'a pas été explicitement autorisé (STRIPE_ALLOW_LIVE=1). */
-function liveBlocked() {
-  return stripeMode() === "live" && process.env.STRIPE_ALLOW_LIVE !== "1";
-}
-
 async function adminCompany(next: string) {
   const session = await requireCompany(next);
   const company = session.activeCompany;
   if (company.role !== "COMPANY_ADMIN") return { session, error: "Seul un administrateur de l'entreprise peut gérer l'abonnement." };
   return { session, error: null };
-}
-
-/** Client Stripe de l'entreprise : réutilisé s'il existe, sinon créé (une seule fois, clé d'idempotence). */
-async function ensureCustomer(companyId: string, companyName: string, email: string): Promise<string> {
-  const db = createAdminClient();
-  const { data } = await db.from("companies").select("stripe_customer_id, siren").eq("id", companyId).single();
-  if (data?.stripe_customer_id) return data.stripe_customer_id;
-  const customer = await getStripe().customers.create(
-    { name: companyName, email, metadata: { company_id: companyId }, preferred_locales: ["fr"], ...(data?.siren ? { invoice_settings: { custom_fields: [{ name: "SIREN client", value: data.siren }] } } : {}) },
-    { idempotencyKey: `customer-${companyId}` },
-  );
-  await db.from("companies").update({ stripe_customer_id: customer.id }).eq("id", companyId).is("stripe_customer_id", null);
-  const { data: again } = await db.from("companies").select("stripe_customer_id").eq("id", companyId).single();
-  return again?.stripe_customer_id ?? customer.id;
 }
 
 const checkoutSchema = z.object({

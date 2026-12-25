@@ -23,6 +23,7 @@ import { NewCampaign } from "@/components/dashboard/new-campaign";
 import {
   CancelBoostButton,
   EditAdForm,
+  PayBoostButton,
 } from "@/components/dashboard/boost-actions";
 import { requireCompany } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +43,9 @@ import { incomingConversations, notAProspect } from "@/lib/campaign-messages";
 import { allRows } from "@/lib/supabase/all-rows";
 import { includedPresentationsLeft } from "@/lib/visibility-credit";
 import { formatDate } from "@/lib/format";
+import { formatEuros } from "@/lib/billing/plans";
+import { boostPaymentOpen } from "@/lib/billing/boost-checkout";
+import { confirmBoostSession } from "@/lib/billing/sync";
 import { getSectors } from "@/lib/queries/platform";
 import { groupSectors, mainSector } from "@/lib/sector-families";
 import { REGIONS } from "@/lib/geo";
@@ -73,6 +77,12 @@ export default async function VisibilityPage(
   const company = session.activeCompany.company;
   const supabase = await createClient();
   const admin = createAdminClient();
+  const payOpen = boostPaymentOpen(session.isStaff);
+  // Retour de la page de paiement : la campagne démarre tout de suite, sans attendre
+  const paid =
+    sp.paiement === "succes" && typeof sp.session_id === "string" && payOpen
+      ? await confirmBoostSession(sp.session_id, company.id)
+      : null;
   const [
     { data: needs },
     { data: boosts },
@@ -333,6 +343,23 @@ export default async function VisibilityPage(
             : "On présente votre entreprise chaque jour aux entreprises que vous choisissez."
         }
       />
+      {paid === "ok" && (
+        <Notice tone="success" title="Paiement confirmé, votre campagne est lancée">
+          Votre facture arrive par e-mail. Notre équipe relit votre annonce
+          avant les premiers envois, en général sous 24 h ouvrées.
+        </Notice>
+      )}
+      {paid === "pending" && (
+        <Notice title="Paiement en cours de confirmation">
+          Votre campagne démarre dès que la banque confirme le paiement.
+        </Notice>
+      )}
+      {sp.paiement === "annule" && (
+        <Notice title="Paiement non terminé">
+          Rien n&apos;a été débité. Votre campagne est gardée ci-dessous, vous
+          pouvez la régler quand vous voulez.
+        </Notice>
+      )}
       <section aria-labelledby="mes-offres" hidden={!boosts?.length}>
         <h2
           id="mes-offres"
@@ -466,10 +493,25 @@ export default async function VisibilityPage(
                       </div>
                     )}
                     {b.status === "PENDING" && (
-                      <p className="text-sm text-slate-600">
-                        En attente de démarrage. Le suivi apparaîtra ici dès le
-                        démarrage.
-                      </p>
+                      <div className="space-y-3" data-testid="boost-to-pay">
+                        <p className="text-sm text-slate-600">
+                          {Number(b.price_ht) < 0.5
+                            ? "Cette campagne est incluse dans votre abonnement : il ne reste qu'à la démarrer."
+                            : payOpen
+                              ? "Votre campagne démarre dès le paiement. La facture vous est envoyée par e-mail."
+                              : "Le paiement en ligne ouvre très bientôt. Votre campagne est enregistrée et démarrera dès qu'elle sera réglée."}
+                        </p>
+                        {isAdmin && payOpen && (
+                          <PayBoostButton
+                            id={b.id}
+                            label={
+                              Number(b.price_ht) < 0.5
+                                ? "Démarrer ma campagne"
+                                : `Régler ${formatEuros(Number(b.price_ht))} HT et démarrer`
+                            }
+                          />
+                        )}
+                      </div>
                     )}
                     {s && (
                       <>
