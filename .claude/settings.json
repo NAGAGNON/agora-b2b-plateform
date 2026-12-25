@@ -1,7 +1,26 @@
 {
   "permissions": {
     "allow": [
-      "mcp__Supabase"
+      "mcp__Supabase",
+      "WebSearch",
+      "mcp__Resend__list-received-emails",
+      "mcp__Resend__get-received-email",
+      "mcp__Resend__list-emails",
+      "mcp__Resend__get-email",
+      "mcp__Resend__list-suppressions",
+      "mcp__Gmail__search_threads",
+      "mcp__Gmail__get_thread",
+      "mcp__Vercel__get_runtime_logs",
+      "mcp__Vercel__get_runtime_errors",
+      "mcp__Vercel__list_deployments",
+      "mcp__Vercel__get_deployment",
+      "mcp__Vercel__aggregate_pageviews",
+      "mcp__Vercel__get_firewall_config",
+      "mcp__Canva__get-create-design-async-job",
+      "mcp__Canva__get-generate-image-job",
+      "mcp__Elevenlabs_MCP__creative_get_flow_run_status",
+      "mcp__claude-code-remote__get_trigger",
+      "mcp__claude-code-remote__read_documentation"
     ]
   }
 }
