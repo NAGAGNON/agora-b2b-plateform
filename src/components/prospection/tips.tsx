@@ -46,7 +46,7 @@ export function InterestedCompanies({ list }: { list: Contacted[] }) {
   return (
     <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-violet-200" data-testid="interested-companies">
       <h2 className="flex items-center gap-2 font-heading text-lg font-extrabold text-navy">
-        <MousePointerClick className="size-5 text-violet-600" aria-hidden /> Entreprises intéressées : à recontacter
+        <MousePointerClick className="size-5 text-violet-600" aria-hidden /> Entreprises intéressées, à recontacter
       </h2>
       <p className="mt-1 text-sm text-slate-600">
         Elles ont ouvert votre fiche après votre présentation. Contactez-les rapidement (par téléphone si leur site l&apos;indique) : c&apos;est là que vos chances sont les meilleures.

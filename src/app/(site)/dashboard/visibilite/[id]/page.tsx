@@ -254,8 +254,8 @@ export default async function MyCampaignPage(
                       day: "numeric",
                       month: "long",
                       timeZone: "Europe/Paris",
-                    })}{" "}
-                    · <span className="break-all">{f.email}</span>
+                    })}
+                    <span className="block truncate" title={f.email}>{f.email}</span>
                   </p>
                   {(f.activity || (f.awards ?? 0) > 0) && (
                     <p className="mt-0.5 text-xs text-slate-600" data-testid="contact-context">
@@ -329,13 +329,10 @@ export default async function MyCampaignPage(
                 ["Mises en relation", report.funnel.introductions],
                 ["Rendez-vous", report.funnel.meetings],
               ] as const
-            ).map(([label, n], i) => (
+            ).map(([label, n]) => (
               <li key={label} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
                 <p className="font-heading text-2xl font-extrabold text-navy">{n}</p>
                 <p className="text-xs text-slate-600">{label}</p>
-                {i > 0 && report.funnel!.contacted > 0 ? (
-                  <p className="text-[11px] text-slate-500">{(Math.round((n / report.funnel!.contacted) * 1000) / 10).toLocaleString("fr-FR")} % des contactées</p>
-                ) : null}
               </li>
             ))}
           </ol>

@@ -10,7 +10,7 @@ describe("titres d'offres lisibles", () => {
   });
   it("titre déjà bien écrit : inchangé, codes remis en clair", () => {
     expect(offerTitle("Maîtrise d'œuvre pour le CCAS")).toBe("Maîtrise d'œuvre pour le CCAS");
-    expect(offerTitle("Aire sur l&#039;Adour : assurances")).toBe("Aire sur l'Adour : assurances");
+    expect(offerTitle("Aire sur l&#039;Adour : assurances")).toBe("Aire sur l'Adour\u00a0: assurances");
     expect(offerTitle("")).toBe("");
   });
   it("acheteurs", () => {
