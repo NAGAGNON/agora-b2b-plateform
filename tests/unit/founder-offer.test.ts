@@ -70,7 +70,9 @@ describe("e-mails de lancement personnalisés", () => {
   it("membre pionnier : tarif fondateur réservé, pas de nouvel essai annoncé", () => {
     const m = founderEmail("ANNONCE", ctx({ profile: { ...profile, pioneerUntil: new Date(Date.now() + 60 * 86_400_000).toISOString() } }));
     expect(m.title).toContain("réservé");
-    expect(m.intro).toContain("Pro offert continue");
+    // Décision du 26/12 : le Pro promis s'arrête au lancement, et l'e-mail le dit clairement
+    expect(m.intro).toContain("Il s'arrêtera finalement à l'ouverture des offres payantes");
+    expect(m.intro).not.toContain("continue jusqu'au");
   });
   it("membre inactif : e-mail standard", () => {
     const m = founderEmail("ANNONCE", ctx({ profile: null }));

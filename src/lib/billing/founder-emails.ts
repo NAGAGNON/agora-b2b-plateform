@@ -20,7 +20,7 @@ export type FounderProfile = {
   favorites: number;
   sector: string | null;
   openInSector: number;
-  /** Membre pionnier : Pro déjà offert jusqu'à cette date */
+  /** Membre pionnier : Pro promis jusqu'à cette date, mais arrêté au lancement payant (à lui dire clairement) */
   pioneerUntil?: string | null;
 };
 
@@ -74,7 +74,7 @@ export function founderEmail(step: FounderStep, c: Ctx): OfferEmail {
         subject: `${hi}votre tarif fondateur est réservé`.replace(/^./, (x) => x.toUpperCase()),
         kicker: "Membre pionnier",
         title: "Votre tarif fondateur est réservé",
-        intro: withUsage(`Votre Pro offert continue jusqu'au ${pioneer}. Ensuite, gardez-le au tarif fondateur les 3 premiers mois, réservé aux tout premiers membres.`),
+        intro: withUsage(`Nous vous avions annoncé le Pro offert jusqu'au ${pioneer}. Il s'arrêtera finalement à l'ouverture des offres payantes, comme pour tous les membres. Pour le garder, le tarif fondateur vous est réservé les 3 premiers mois${end ? `, à prendre avant le ${end}` : ""}.`),
         benefits: mine,
         price,
         cta: "Garder Pro au tarif fondateur",
