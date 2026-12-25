@@ -1,27 +1,23 @@
 import Link from "next/link";
 import { Lock, Sparkles } from "lucide-react";
 import type { Session } from "@/lib/auth";
-import { companyOfferState, founderOffer, founderOpen, founderSeatsTaken, seatsLeft, FOUNDER_PRICE_HT, ON_DEMAND_TRIAL_DAYS } from "@/lib/billing/founder";
+import { founderOffer, founderOpen, founderSeatsTaken, seatsLeft, FOUNDER_PRICE_HT } from "@/lib/billing/founder";
 import { formatEuros } from "@/lib/billing/plans";
 import { buttonClasses } from "@/components/ui/button";
-import { StartTrialForm } from "@/components/dashboard/billing-forms";
 
 /**
- * Encart de passage à Pro, adapté à la situation du membre : essai gratuit s'il ne l'a pas encore
- * utilisé, sinon tarif fondateur (places restantes réelles) pendant l'offre, sinon page Tarifs.
+ * Encart de passage à Pro, adapté à la situation du membre : tarif fondateur (places restantes réelles) pendant l'offre, sinon page Tarifs.
  */
 export async function UpgradeGate({ session, title, reason, suite, testId }: { session: Session | null; title: string; reason: React.ReactNode; suite: string; testId?: string }) {
   const offer = await founderOffer();
   const open = founderOpen(offer);
   const company = session?.activeCompany ?? null;
-  const state = company ? await companyOfferState(company.company.id) : null;
   const left = open ? seatsLeft(offer, await founderSeatsTaken()) : 0;
   let action: React.ReactNode;
-  if (open && company && state && !state.trialUsed && !state.paid) action = <StartTrialForm suite={suite} label={`Essayer Pro ${ON_DEMAND_TRIAL_DAYS} jours gratuits`} hint={false} />;
-  else if (open && !company)
+  if (open && !company)
     action = (
       <Link href={`/onboarding/entreprise?suite=${encodeURIComponent(suite)}`} className={buttonClasses({ full: true, size: "lg" })}>
-        Essayer Pro gratuitement
+        Créer ma fiche entreprise
       </Link>
     );
   else if (open && left > 0)

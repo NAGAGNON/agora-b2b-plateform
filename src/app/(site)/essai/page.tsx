@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { BellRing, Check, FileText, Rocket, Sparkles, Target } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
 import { cardTrial, firstChargeDate } from "@/lib/billing/card-trial";
+import { trialAllowed, welcomePrice } from "@/lib/billing/discovery";
 import { yearlyAvailable } from "@/lib/billing/stripe";
 import { Notice } from "@/components/ui/notice";
 import { TrialCheckout } from "@/components/billing/trial-checkout";
 import { getOpenCounts } from "@/lib/queries/platform";
 
-export const metadata: Metadata = { title: "Votre essai gratuit", robots: { index: false } };
+export const metadata: Metadata = { title: "Votre abonnement", robots: { index: false } };
 
 const PERKS = [
   { icon: FileText, title: "Chaque appel d'offres résumé", text: "Ce que veut l'acheteur, les critères, les pièces à fournir : en 30 secondes, en PDF ou Word." },
@@ -19,7 +20,8 @@ const PERKS = [
 ];
 
 /**
- * Essai de 7 jours avec carte (lancement payant). Visible du public uniquement quand le propriétaire a
+ * Souscription après le lancement payant : essai de 7 jours avec carte pour les nouveaux, paiement direct pour ceux
+ * qui ont déjà profité du gratuit. Visible du public uniquement quand le propriétaire a
  * activé l'essai (société, CGU/CGV et Stripe LIVE validés) ; avant, seule l'équipe en voit l'aperçu.
  */
 export default async function TrialPage(props: PageProps<"/essai">) {
@@ -27,6 +29,8 @@ export default async function TrialPage(props: PageProps<"/essai">) {
   const session = await requireCompany("/essai");
   const trial = await cardTrial();
   if (!trial.enabled && !session.isStaff) redirect("/dashboard");
+  const companyId = session.activeCompany.company.id;
+  const [welcome, withTrial] = await Promise.all([welcomePrice(session.userId, companyId), trialAllowed(session.userId, companyId)]);
   const plan = sp.offre === "BUSINESS" ? "BUSINESS" : "PRO";
   const count = await getOpenCounts().catch(() => null);
   const total = count ? count("total", "") : 0;
@@ -50,11 +54,11 @@ export default async function TrialPage(props: PageProps<"/essai">) {
             <Rocket className="size-4" aria-hidden /> Dernière étape
           </p>
           <h1 className="mt-4 font-heading text-3xl leading-tight font-extrabold text-navy sm:text-4xl">
-            Profitez de {trial.days} jours <span className="block text-teal-700">gratuits, sans engagement.</span>
+            {withTrial ? `Profitez de ${trial.days} jours` : "Continuez avec Pro,"} <span className="block text-teal-700">{withTrial ? "gratuits, sans engagement." : "sans engagement."}</span>
           </h1>
-          <p className="mt-3 text-slate-600">Choisissez votre offre : rien n&apos;est débité aujourd&apos;hui. Vous pouvez résilier à tout moment avant la fin de l&apos;essai.</p>
+          <p className="mt-3 text-slate-600">{withTrial ? "Choisissez votre offre : rien n'est débité aujourd'hui. Vous pouvez résilier à tout moment avant la fin de l'essai." : "Choisissez votre offre : elle s'ouvre dès le paiement. Vous pouvez arrêter quand vous voulez."}</p>
           <div className="mt-8">
-            <TrialCheckout days={trial.days} firstCharge={first} yearly={yearlyAvailable("PRO")} initialPlan={plan} />
+            <TrialCheckout days={withTrial ? trial.days : 0} firstCharge={first} yearly={yearlyAvailable("PRO")} initialPlan={plan} welcome={welcome} />
           </div>
           <p className="mt-6 text-center text-sm text-slate-500">
             <Link href="/dashboard?offre=gratuite" className="font-semibold text-slate-600 underline-offset-2 hover:underline">
@@ -65,7 +69,7 @@ export default async function TrialPage(props: PageProps<"/essai">) {
       </div>
       <aside className="relative isolate hidden overflow-hidden bg-gradient-to-br from-navy via-navy-900 to-navy px-10 py-14 text-white lg:block xl:px-16">
         <div aria-hidden className="absolute -top-24 -right-24 -z-10 size-96 rounded-full bg-teal/25 blur-3xl" />
-        <p className="text-sm font-semibold tracking-wide text-teal uppercase">Pendant votre essai</p>
+        <p className="text-sm font-semibold tracking-wide text-teal uppercase">{withTrial ? "Pendant votre essai" : "Avec votre offre"}</p>
         <h2 className="mt-3 max-w-md font-heading text-3xl leading-tight font-extrabold text-white">Tout ce qu&apos;il faut pour remporter plus de marchés.</h2>
         <ul className="mt-8 max-w-md space-y-5">
           {PERKS.map(({ icon: Icon, title, text }) => (

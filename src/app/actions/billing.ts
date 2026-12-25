@@ -2,8 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import { requireCompany } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
@@ -13,6 +11,8 @@ import { getStripe, priceIdFor, stripeConfigured, paidPlansOpen, taxRateId, type
 import { ENTITLED_STATUSES } from "@/lib/billing/sync";
 import { ensureCustomer, liveBlocked } from "@/lib/billing/customer";
 import type { ActionResult } from "@/lib/validation";
+import { trialAllowed, welcomePrice } from "@/lib/billing/discovery";
+import { WELCOME_MONTHS, WELCOME_PRO_HT, offerPlan } from "@/lib/billing/offer";
 import { cardTrial } from "@/lib/billing/card-trial";
 import { FOUNDER_COUPON_ID, FOUNDER_MONTHS, FOUNDER_DISCOUNT, founderOffer, founderOpen, founderSeatsTaken, seatsLeft } from "@/lib/billing/founder";
 
@@ -93,8 +93,8 @@ const trialSchema = z.object({
 });
 
 /**
- * Essai avec carte (lancement payant) : 0 € aujourd'hui, la carte est enregistrée par Stripe et le premier
- * paiement a lieu à la fin de l'essai, sauf résiliation avant. Un seul essai par entreprise. Inactif tant
+ * Souscription depuis la page /essai (lancement payant). Nouveaux inscrits en pleine découverte : essai avec carte,
+ * 0 € aujourd'hui, premier paiement à la fin sauf résiliation. Ceux qui ont déjà profité du gratuit paient aujourd'hui. Inactif tant
  * que le propriétaire ne l'a pas validé (seule l'équipe peut alors essayer le parcours, en mode test).
  */
 export async function startCardTrial(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -116,13 +116,17 @@ export async function startCardTrial(_prev: ActionResult | null, fd: FormData): 
   const db = createAdminClient();
   const { data: subs } = await db.from("subscriptions").select("id, status").eq("company_id", companyId).limit(20);
   if ((subs ?? []).some((s) => (ENTITLED_STATUSES as readonly string[]).includes(s.status))) return openBillingPortal();
-  // Un seul essai par entreprise : après un premier abonnement, souscription directe sans essai
-  const trialDays = (subs ?? []).length === 0 ? trial.days : 0;
+  // Essai réservé à qui n'a pas encore profité du gratuit ; sinon souscription directe
+  const trialDays = (subs ?? []).length === 0 && (await trialAllowed(session.userId, companyId)) ? trial.days : 0;
+  // La page annonçait « 0 € aujourd'hui » mais la situation a changé : on ne débite jamais par surprise
+  if (!trialDays && fd.get("essai") === "1") return { ok: false, error: "Votre période gratuite est terminée : l'essai n'est plus disponible. Rechargez la page pour voir le prix à payer aujourd'hui." };
 
   let url: string | null = null;
   try {
     const customer = await ensureCustomer(companyId, session.activeCompany.company.name, session.email);
     const tax = taxRateId();
+    // Tarif de bienvenue : vérifié ici, jamais transmis par le navigateur (Pro au mois, nouveaux inscrits)
+    const welcome = plan === "PRO" && interval === "month" && (await welcomePrice(session.userId, companyId));
     const checkout = await getStripe().checkout.sessions.create({
       mode: "subscription",
       customer,
@@ -130,7 +134,7 @@ export async function startCardTrial(_prev: ActionResult | null, fd: FormData): 
       line_items: [{ price: priceIdFor(plan, interval)!, quantity: 1 }],
       payment_method_collection: "always",
       subscription_data: {
-        metadata: { company_id: companyId, plan, interval, card_trial: trialDays ? "1" : "0" },
+        metadata: { company_id: companyId, plan, interval, card_trial: trialDays ? "1" : "0", ...(welcome ? { welcome: "1" } : {}) },
         ...(trialDays ? { trial_period_days: trialDays, trial_settings: { end_behavior: { missing_payment_method: "cancel" as const } } } : {}),
         ...(tax ? { default_tax_rates: [tax] } : {}),
       },
@@ -138,19 +142,36 @@ export async function startCardTrial(_prev: ActionResult | null, fd: FormData): 
       billing_address_collection: "required",
       customer_update: { address: "auto", name: "auto" },
       tax_id_collection: { enabled: true },
-      allow_promotion_codes: true,
+      // Stripe n'accepte pas une réduction et un champ « code promo » sur la même page
+      ...(welcome ? { discounts: [{ coupon: await ensureWelcomeCoupon() }] } : { allow_promotion_codes: true }),
       locale: "fr",
-      success_url: `${env.siteUrl}/dashboard?essai=ok&session_id={CHECKOUT_SESSION_ID}`,
+      success_url: trialDays ? `${env.siteUrl}/dashboard?essai=ok&session_id={CHECKOUT_SESSION_ID}` : `${env.siteUrl}/dashboard/abonnement?paiement=succes&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${env.siteUrl}/essai?offre=${plan}&paiement=annule`,
     });
     url = checkout.url;
-    await db.from("audit_logs").insert({ actor_user_id: session.userId, action: "billing.card_trial_started", entity_type: "company", entity_id: companyId, metadata: { plan, interval, trial_days: trialDays } });
+    await db.from("audit_logs").insert({ actor_user_id: session.userId, action: trialDays ? "billing.card_trial_started" : "billing.checkout_started", entity_type: "company", entity_id: companyId, metadata: { plan, interval, trial_days: trialDays, welcome } });
   } catch (e) {
     logServerError("stripe card trial", e);
     return { ok: false, error: "Impossible d'ouvrir la page de paiement pour le moment. Réessayez dans quelques instants." };
   }
   if (!url) return { ok: false, error: "Impossible d'ouvrir la page de paiement pour le moment." };
   redirect(url);
+}
+
+/** Réduction de bienvenue (Pro à 19,99 € HT les 3 premiers mois) : créée une seule fois dans Stripe, réutilisée ensuite. */
+async function ensureWelcomeCoupon(): Promise<string> {
+  const stripe = getStripe();
+  const id = `LINKPRO_BIENVENUE_${Math.round(WELCOME_PRO_HT * 100)}_${WELCOME_MONTHS}M`;
+  try {
+    return (await stripe.coupons.retrieve(id)).id;
+  } catch {
+    const off = Math.round((offerPlan("PRO").priceHT - WELCOME_PRO_HT) * 100);
+    const c = await stripe.coupons.create(
+      { id, name: `Bienvenue sur LinkProB2B (${WELCOME_MONTHS} mois)`, amount_off: off, currency: "eur", duration: "repeating", duration_in_months: WELCOME_MONTHS },
+      { idempotencyKey: `coupon-${id}` },
+    );
+    return c.id;
+  }
 }
 
 /** Réduction « membre fondateur » (−50 % les 3 premiers mois) : créée une seule fois dans Stripe, réutilisée ensuite. */
@@ -246,15 +267,4 @@ export async function openBillingPortal(): Promise<ActionResult> {
     return { ok: false, error: "Le portail de gestion est momentanément indisponible. Réessayez dans quelques instants." };
   }
   redirect(url);
-}
-
-/** Essai Pro de 14 jours sans carte (une fois par entreprise, pendant l'offre de lancement). */
-export async function startProTrial(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const next = typeof fd.get("suite") === "string" && String(fd.get("suite")).startsWith("/") ? String(fd.get("suite")) : "/dashboard";
-  const session = await requireCompany(next);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("start_pro_trial", { p_company_id: session.activeCompany.company.id });
-  if (error) return { ok: false, error: /déjà/.test(error.message) ? "L'essai Pro a déjà été utilisé pour votre entreprise." : "L'essai Pro n'est pas disponible pour le moment." };
-  revalidatePath("/", "layout");
-  redirect(`${next}${next.includes("?") ? "&" : "?"}essai=active`);
 }

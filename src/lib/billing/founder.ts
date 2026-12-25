@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { PLANS } from "@/lib/billing/plans";
 
 /**
- * Offre de lancement : essai Pro offert puis tarif « fondateur » (Pro à moitié prix les 3 premiers mois,
+ * Offre de lancement : tarif « fondateur » (Pro à moitié prix les 3 premiers mois,
  * décision du fondateur du 20/11) pour un
  * nombre limité de places, jusqu'à une date de fin. Préparée mais INACTIVE tant que le lancement
  * n'a pas été décidé (fonction launch_paid_offer, réglage platform_settings « founder_offer »).
@@ -18,9 +18,6 @@ export const FOUNDER_MONTHS = 3;
 const PRO = PLANS.find((p) => p.code === "PRO")!;
 export const FOUNDER_PRICE_HT = Math.round(PRO.priceHT * (100 - FOUNDER_DISCOUNT)) / 100; // 14,50 €
 export const REGULAR_PRICE_HT = PRO.priceHT;
-/** Essai Pro : 7 jours partout (décision du 16/12). */
-export const LAUNCH_TRIAL_DAYS = 7;
-export const ON_DEMAND_TRIAL_DAYS = 7;
 export const REFUND_DAYS = 30;
 
 export type FounderOffer = { enabled: boolean; launchedAt: string | null; endsAt: string | null; seats: number };

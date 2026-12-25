@@ -41,7 +41,7 @@ export default function SuppliersPage() {
         <div className="grid gap-10 lg:grid-cols-2">
           <div className="space-y-4 leading-relaxed text-slate-700">
             <p>
-              Recherche gratuite et sans limite, sans carte bancaire. L&apos;offre Gratuite inclut votre profil, 5 fiches d&apos;offres détaillées par mois, 3 prises
+              Recherche gratuite et sans limite, sans carte bancaire. L&apos;offre Gratuite inclut votre profil, 5 fiches d&apos;offres pour découvrir, 3 prises
               de contact par mois et 1 alerte ; les offres Pro et Business ajoutent les fiches et candidatures en plus grand nombre, les alertes illimitées et le
               pipeline. Voir les <Link href="/tarifs" className={LINK}>tarifs</Link>.
             </p>

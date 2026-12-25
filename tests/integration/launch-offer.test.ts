@@ -26,11 +26,13 @@ describe("essai Pro de l'offre de lancement", () => {
     expect(await plan()).toBe("FREE");
   });
 
-  it("essai à la demande refusé tant que l'offre n'est pas lancée", async () => {
+  it("essai sans carte toujours refusé : le gratuit ne se donne pas deux fois", async () => {
     const u = await user("trial-off");
     const id = await company(u.client, "Essai refusé");
     const { error } = await u.client.rpc("start_pro_trial", { p_company_id: id });
     expect(error?.message).toMatch(/indisponible/);
+    const { data } = await admin.from("companies").select("trial_started_at").eq("id", id).single();
+    expect(data?.trial_started_at).toBeNull();
   });
 
   it("recherches illimitées pendant la phase de lancement gratuite", async () => {
