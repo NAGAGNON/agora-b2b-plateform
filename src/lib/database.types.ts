@@ -2253,6 +2253,8 @@ isOneToOne: false
 "boost_pick_prospects":
 { Args: { "p_boost_id": string; "p_limit": number; "p_min_days"?: number; "p_widen"?: number }; Returns: { "id": string,"email": string }[]
                            },
+"campaign_results":
+{ Args: never; Returns: { "company_id": string; "company": string; "slug": string; "since": string; "presented": number; "visits": number; "useful": number; "handled": number; "refused": number }[] },
 "award_winners_to_resolve":
 { Args: { "p_limit": number }; Returns: { "winner_key": string; "name": string; "department_code": string | null; "wins": number }[]
                            },
