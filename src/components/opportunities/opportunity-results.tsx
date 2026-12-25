@@ -807,7 +807,7 @@ export async function OpportunityResults({
                   Effacer les filtres
                 </a>
               </p>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="divide-y divide-slate-200 overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200">
                 {nearby.rows.map((o) => (
                   <OpportunityCard key={o.id} o={o} headingLevel={2} />
                 ))}
@@ -826,7 +826,7 @@ export async function OpportunityResults({
             />
           ) : (
             <div className="space-y-8">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="divide-y divide-slate-200 overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200">
                 {rows.map((o) => (
                   <OpportunityCard key={o.id} o={o} headingLevel={2} />
                 ))}
@@ -841,7 +841,7 @@ export async function OpportunityResults({
                     Peu d&apos;offres pour ce métier ici en ce moment. Voici
                     aussi : {related.label}.
                   </p>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="divide-y divide-slate-200 overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200">
                     {related.rows.map((o) => (
                       <OpportunityCard key={o.id} o={o} headingLevel={2} />
                     ))}

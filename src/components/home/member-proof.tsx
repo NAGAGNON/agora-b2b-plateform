@@ -99,46 +99,29 @@ export function MemberProof({ initial, companies }: { initial: LiveStats; compan
     { icon: FileSearch, value: stats.active, label: "appels d'offres ouverts" },
   ].filter((c) => c.value > 0);
   return (
-    <section aria-labelledby="membres" className="relative overflow-hidden bg-navy-900 py-14 text-white sm:py-16">
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="bg-tech-grid absolute inset-0 opacity-60" />
-        <div className="absolute -top-32 left-1/4 size-96 animate-aurora rounded-full bg-teal/20 blur-3xl" />
-        <div className="absolute -bottom-40 right-0 size-96 animate-aurora rounded-full bg-violet/20 blur-3xl [animation-delay:-8s]" />
-      </div>
-      <div className="relative container-page">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-teal-300">
-              <span className="relative flex size-2.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-teal-300 opacity-75" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-teal-300" />
-              </span>
-              En direct
-            </p>
-            <h2 id="membres" className="mt-2 text-2xl font-bold text-white sm:text-3xl">
-              Ils ont déjà rejoint <span className="text-gradient">LinkProB2B</span>
-            </h2>
-          </div>
-          <p aria-live="polite" className={`rounded-full bg-teal/15 px-3 py-1 text-sm font-semibold text-teal-200 ring-1 ring-teal/30 transition ${joined ? "opacity-100" : "opacity-0"}`}>
-            Un nouveau professionnel vient de nous rejoindre
-          </p>
-        </div>
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {cards.map(({ icon: Icon, value, label, plus }) => (
-            <div key={label} className="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 backdrop-blur transition hover:bg-white/10">
-              <Icon className="size-5 text-teal-300" aria-hidden />
-              <p className="mt-3 text-gradient text-4xl font-extrabold sm:text-5xl">
+    <section aria-labelledby="membres" className="border-y border-slate-200 bg-white py-10 sm:py-12">
+      <div className="container-page">
+        <h2 id="membres" className="sr-only">
+          Ils ont déjà rejoint LinkProB2B
+        </h2>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-8 lg:flex lg:justify-between">
+          {cards.map(({ value, label, plus }) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="mt-1 text-[15px] text-slate-600">{label}</dt>
+              <dd className="font-heading text-4xl font-extrabold tracking-[-0.03em] text-navy tabular-nums sm:text-5xl">
                 {plus ? "+" : ""}
                 <CountUp value={value} />
-              </p>
-              <p className="mt-1 text-sm text-white/70">{label}</p>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
+        <p aria-live="polite" className={joined ? "mt-6 text-sm font-semibold text-teal-700" : "sr-only"}>
+          {joined ? "Un nouveau professionnel vient de nous rejoindre" : ""}
+        </p>
         {companies.length > 0 && (
           <div className="mt-10">
-            <p className="mb-4 text-sm font-semibold text-white/70">Entreprises présentes dans l&apos;annuaire</p>
-            <LogoMarquee companies={companies} />
+            <p className="mb-4 text-sm font-semibold text-slate-600">Entreprises présentes dans l&apos;annuaire</p>
+            <LogoMarquee companies={companies} tone="light" />
           </div>
         )}
       </div>

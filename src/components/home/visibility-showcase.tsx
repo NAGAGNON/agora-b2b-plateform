@@ -36,12 +36,12 @@ function Chart() {
         {[30, 60, 90].map((y) => <line key={y} x1="0" x2={W} y1={y} y2={y} stroke="#e2e8f0" strokeWidth="1" />)}
         <polygon points={`0,${H} ${pts(SENT)} ${W},${H}`} fill="url(#vs-read)" className="vs-draw" />
         <polyline points={pts(SENT)} fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" className="vs-draw" />
-        <polyline points={pts(OPENED)} fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className="vs-draw" />
+        <polyline points={pts(OPENED)} fill="none" stroke="#0a1a33" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className="vs-draw" />
         {hover !== null && (
           <g>
             <line x1={hover * step} x2={hover * step} y1="0" y2={H} stroke="#94a3b8" strokeDasharray="3 3" />
             <circle cx={hover * step} cy={H - SENT[hover] * 1.4} r="4.5" fill="#0d9488" stroke="#fff" strokeWidth="2" />
-            <circle cx={hover * step} cy={H - OPENED[hover] * 1.4} r="4" fill="#7c3aed" stroke="#fff" strokeWidth="2" />
+            <circle cx={hover * step} cy={H - OPENED[hover] * 1.4} r="4" fill="#0a1a33" stroke="#fff" strokeWidth="2" />
           </g>
         )}
         {DAYS.map((_, i) => (
@@ -53,7 +53,7 @@ function Chart() {
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-600">
         <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-teal-600" /> Entreprises présentées</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-violet-600" /> Ont ouvert votre fiche</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-navy" /> Ont ouvert votre fiche</span>
       </div>
     </div>
   );
@@ -109,15 +109,13 @@ export function VisibilityShowcase({ free, href }: { free: boolean; href: string
   const cur = TABS.find((t) => t.key === tab)!;
   return (
     <section aria-labelledby="visibilite-accueil" data-testid="prospection-showcase-home"
-      className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-navy via-navy-900 to-violet-900 px-5 py-10 text-white sm:px-10 sm:py-14">
-      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-teal/20 blur-3xl" />
+      className="relative overflow-hidden rounded-[2rem] bg-pine px-5 py-10 text-white sm:px-10 sm:py-14">
       <div className="relative grid min-w-0 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="min-w-0">
-          <p className="text-sm font-bold tracking-wide text-teal-200 uppercase">Visibilité</p>
-          <h2 id="visibilite-accueil" className="mt-3 font-heading text-3xl font-extrabold text-white sm:text-4xl">
+          <h2 id="visibilite-accueil" className="font-heading text-3xl leading-tight font-extrabold tracking-[-0.03em] text-white sm:text-5xl">
             Faites connaître votre entreprise à vos futurs clients
           </h2>
-          <p className="mt-3 max-w-md text-slate-300">Chaque jour, nous la présentons aux entreprises que vous avez choisies. Vous suivez tout, simplement.</p>
+          <p className="mt-4 max-w-md text-lg text-teal-50">Chaque jour, nous la présentons aux entreprises que vous avez choisies. Vous suivez tout, simplement.</p>
           <div className="mt-6 flex flex-col gap-2 sm:max-w-sm" role="tablist" aria-label="Comment ça marche">
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
@@ -127,7 +125,7 @@ export function VisibilityShowcase({ free, href }: { free: boolean; href: string
             ))}
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-4">
-            <Link href={href} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-cyan-400 px-6 py-3 font-bold text-navy shadow-lg transition hover:-translate-y-px">
+            <Link href={href} className="inline-flex items-center gap-2 rounded-xl bg-teal px-6 py-3 font-bold text-navy shadow-lg transition hover:-translate-y-px">
               Me faire connaître <ArrowRight className="size-4" aria-hidden />
             </Link>
             {free && <span className="text-sm font-semibold text-teal-200">Gratuit pendant le lancement</span>}

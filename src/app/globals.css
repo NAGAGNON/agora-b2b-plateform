@@ -9,6 +9,8 @@
   --color-navy-700: #142c52;
   --color-navy-900: #050d1d;
   --color-petrol: #0c3b66;
+  /* Vert profond de la marque : grands aplats (remplace les dégradés sombres) */
+  --color-pine: #07372f;
   --color-teal: #14c2ad;
   --color-teal-400: #3ddbc6;
   --color-teal-600: #0d9488;
