@@ -30,7 +30,7 @@ export default async function AnnonceLimite({ params }: { params: Promise<{ id: 
           {o.external_buyer_name ? <span className="block">{buyerLabel(o.external_buyer_name)}</span> : null}
         </p>
         <div className="mt-6 flex flex-col gap-2">
-          <Link href="/essai" className="inline-flex items-center justify-center rounded-xl bg-teal-600 px-5 py-3 font-semibold text-white hover:bg-teal-700">
+          <Link href="/essai" className="inline-flex items-center justify-center rounded-xl bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800">
             Essayer Pro gratuitement {TRIAL_DAYS} jours
           </Link>
           <Link href={`/opportunites/${o.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">

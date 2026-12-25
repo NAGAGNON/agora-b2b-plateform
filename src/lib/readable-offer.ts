@@ -73,10 +73,13 @@ function readable(part: string, proper: Set<string>): string {
 /** « A » seul : « à » devant un mot, sauf quand il désigne un lot, un bâtiment, une classe… */
 const LABEL = /^(lot|lots|tranche|classe|type|zone|b[âa]timent|b[âa]t|groupe|cat[ée]gorie|bloc|hall|secteur|partie|phase|poste|section|annexe|option|aile|quai|et|ou|terminal)$/i;
 
+/** Espace insécable avant la ponctuation double : jamais de « : » seul en début de ligne. */
+const nb = (t: string) => t.replace(/ (?=[:;?!»](\s|$))/g, "\u00a0").replace(/« /g, "«\u00a0");
+
 /** Titre d'offre lisible. `places` : acheteur, ville… dont les noms propres gardent leur majuscule. */
 export function offerTitle(raw: string | null | undefined, ...places: (string | null | undefined)[]): string {
   const source = decodeEntities((raw ?? "").replace(/\s+/g, " ").trim());
-  if (!isShouting(source)) return source;
+  if (!isShouting(source)) return nb(source);
   const proper = new Set<string>();
   for (const p of places) for (const w of decodeEntities(p ?? "").split(/[^\p{L}]+/u)) if (w.length > 2 && !COMMON.has(plain(w)) && !SHORT.has(plain(w)) && !ACCENTS.has(plain(w))) proper.add(plain(w));
   const parts = source.replace(/_+/g, " ").replace(/\s+/g, " ").trim().split(/([^\p{L}\p{N}]+)/u);
@@ -90,7 +93,7 @@ export function offerTitle(raw: string | null | undefined, ...places: (string | 
     if (town && part.length > 3 && part === part.toUpperCase() && !COMMON.has(plain(part)) && !ACCENTS.has(plain(part)) && !ACRONYMS.has(part) && /\p{L}/u.test(part)) return cap(PROPER.get(plain(part)) ?? part.toLowerCase());
     return readable(part, proper);
   });
-  return cap(words.join("")).replace(/\bà la réunion\b/g, "à La Réunion").replace(/([.?!] )(\p{Ll})/gu, (_, a: string, l: string) => a + l.toUpperCase());
+  return nb(cap(words.join("")).replace(/\bà la réunion\b/g, "à La Réunion").replace(/([.?!] )(\p{Ll})/gu, (_, a: string, l: string) => a + l.toUpperCase()));
 }
 
 /** Acheteur lisible : « MAIRIE DE MOUVAUX » → « Mairie de Mouvaux » ; un sigle seul (« RATP », « 05 CHICAS ») est gardé. */

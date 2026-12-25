@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import Link from "next/link";
 import { Sparkles as PageIcon } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
@@ -82,7 +83,7 @@ export default async function RecommendationsPage(props: PageProps<"/dashboard/r
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <Card>
-          <CardHeader title={`${data?.length ?? 0} opportunité(s) recommandée(s)`} />
+          <CardHeader title={plural(data?.length ?? 0, "opportunité recommandée")} />
           {error ? (
             <p className="px-5 py-6 text-sm text-red-700">Les recommandations n&apos;ont pas pu être calculées.</p>
           ) : data?.length ? (

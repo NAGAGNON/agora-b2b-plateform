@@ -6,30 +6,33 @@ import { REGIONS } from "@/lib/geo";
 
 const COLUMNS = [
   {
-    title: "Plateforme",
+    title: "Trouver un marché",
     links: [
       { href: "/opportunites", label: "Explorer les opportunités" },
-      { href: "/publier", label: "Publier un besoin" },
-      { href: "/entreprises", label: "Annuaire des entreprises" },
-      { href: "/disponibilites", label: "Entreprises disponibles" },
-      { href: "/comment-ca-marche", label: "Comment ça marche" },
+      { href: "/sous-traitance", label: "Sous-traitance" },
+      { href: "/independants", label: "Missions freelance" },
+      { href: "/acheteurs", label: "Acheteurs publics" },
+      { href: "/resultats", label: "Résultats des marchés publics" },
     ],
   },
   {
-    title: "Pour vous",
+    title: "Trouver un prestataire",
     links: [
-      { href: "/fournisseurs", label: "Pour les fournisseurs" },
-      { href: "/sous-traitance", label: "Sous-traitance" },
+      { href: "/publier", label: "Publier un besoin" },
+      { href: "/entreprises", label: "Annuaire des entreprises" },
+      { href: "/disponibilites", label: "Entreprises disponibles" },
       { href: "/prospection", label: "On fait votre prospection" },
-      { href: "/independants", label: "Missions freelance" },
       { href: "/demandeurs", label: "Pour les demandeurs" },
-      { href: "/ingenieurs-affaires", label: "Pour les ingénieurs d'affaires" },
-      { href: "/ressources/ou-trouver-des-appels-d-offres", label: "Où trouver des appels d'offres" },
-      { href: "/ressources/comparatif-sites-appels-d-offres", label: "Comparatif des sites d'appels d'offres" },
+    ],
+  },
+  {
+    title: "Guides et conseils",
+    links: [
       { href: "/ressources", label: "Ressources et guides" },
       { href: "/analyses", label: "Analyses des marchés" },
-      { href: "/acheteurs", label: "Acheteurs publics" },
-      { href: "/resultats", label: "Résultats des marchés publics" },
+      { href: "/ressources/ou-trouver-des-appels-d-offres", label: "Où trouver des appels d'offres" },
+      { href: "/ressources/comparatif-sites-appels-d-offres", label: "Comparatif des sites d'appels d'offres" },
+      { href: "/comment-ca-marche", label: "Comment ça marche" },
       { href: "/faq", label: "Questions fréquentes" },
     ],
   },
@@ -37,9 +40,11 @@ const COLUMNS = [
     title: "LinkProB2B",
     links: [
       { href: "/a-propos", label: "À propos" },
+      { href: "/tarifs", label: "Tarifs" },
+      { href: "/fournisseurs", label: "Pour les fournisseurs" },
+      { href: "/ingenieurs-affaires", label: "Pour les ingénieurs d'affaires" },
       { href: "/contact", label: "Contact" },
       { href: "/contact?objet=signalement", label: "Signaler un contenu" },
-      { href: "/tarifs", label: "Tarifs" },
     ],
   },
   {
@@ -57,23 +62,24 @@ const COLUMNS = [
 /** Liens vers les pages d'appels d'offres les plus recherchées (maillage interne : texte du lien = mot-clé). */
 const TOP_TRADES = [
   { slug: "travaux-btp", label: "BTP" },
-  { slug: "nettoyage-proprete", label: "nettoyage" },
-  { slug: "informatique", label: "informatique" },
-  { slug: "transport-logistique", label: "transport" },
-  { slug: "espaces-verts", label: "espaces verts" },
-  { slug: "securite-surete", label: "sécurité" },
-  { slug: "restauration-alimentation", label: "restauration" },
-  { slug: "formation", label: "formation" },
+  { slug: "nettoyage-proprete", label: "Nettoyage" },
+  { slug: "informatique", label: "Informatique" },
+  { slug: "transport-logistique", label: "Transport" },
+  { slug: "espaces-verts", label: "Espaces verts" },
+  { slug: "securite-surete", label: "Sécurité" },
+  { slug: "restauration-alimentation", label: "Restauration" },
+  { slug: "formation", label: "Formation" },
 ];
 
 export function Footer() {
   return (
     <footer className="mt-auto bg-navy text-slate-300">
-      <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div>
+      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-5 lg:gap-x-10">
+        <div className="flex flex-col gap-3 border-b border-white/10 col-span-2 pb-8 sm:flex-row sm:items-center sm:justify-between lg:col-span-5">
           <Logo variant="white" />
-          <p className="mt-3 max-w-xs text-sm">{SLOGAN}</p>
-          <p className="mt-4 text-xs text-slate-400">La plateforme B2B française.</p>
+          <p className="text-sm">
+            {SLOGAN} <span className="text-slate-400">La plateforme B2B française.</span>
+          </p>
         </div>
         {COLUMNS.map((c) => (
           <nav key={c.title} aria-label={c.title}>
@@ -97,7 +103,7 @@ export function Footer() {
             {REGIONS.map((r) => (
               <li key={r.slug}>
                 <Link href={`/opportunites/${r.slug}`} className="hover:text-white hover:underline">
-                  Appels d&apos;offres {r.name}
+                  <span className="sr-only">Appels d&apos;offres </span>{r.name}
                 </Link>
               </li>
             ))}
@@ -109,7 +115,7 @@ export function Footer() {
             {TOP_TRADES.map((t) => (
               <li key={t.slug}>
                 <Link href={`/opportunites/${t.slug}`} className="hover:text-white hover:underline">
-                  Appels d&apos;offres {t.label}
+                  <span className="sr-only">Appels d&apos;offres </span>{t.label}
                 </Link>
               </li>
             ))}

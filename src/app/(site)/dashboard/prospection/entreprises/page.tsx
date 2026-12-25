@@ -14,7 +14,6 @@ const nf = (n: number) => n.toLocaleString("fr-FR");
 const STATES: { key: Contacted["state"] | "all"; label: string; style: string }[] = [
   { key: "all", label: "Toutes", style: "" },
   { key: "sent", label: "E-mail envoyé", style: "bg-sky text-navy" },
-  { key: "read", label: "A lu", style: "bg-teal-50 text-teal-800 ring-1 ring-teal-200" },
   { key: "clicked", label: "A ouvert votre fiche", style: "bg-teal text-navy" },
   { key: "member", label: "Vue dans son espace", style: "bg-slate-100 text-slate-700" },
 ];

@@ -62,7 +62,7 @@ export default async function SelectionPage(props: PageProps<"/opportunites/sele
               </Link>
             </div>
           )}
-          {closed > 0 && n > 0 && <p className="mt-2 text-sm text-slate-500">{closed} opportunité(s) de la sélection initiale sont clôturées depuis l&apos;envoi et ne sont plus affichées.</p>}
+          {closed > 0 && n > 0 && <p className="mt-2 text-sm text-slate-500">{closed > 1 ? `${closed} opportunités de la sélection initiale sont clôturées depuis l'envoi et ne sont plus affichées.` : "1 opportunité de la sélection initiale est clôturée depuis l'envoi et n'est plus affichée."}</p>}
         </div>
       </section>
 

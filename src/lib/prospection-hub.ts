@@ -8,7 +8,8 @@ type Db = ReturnType<typeof createAdminClient>;
 const DAY = 86_400_000;
 export const parisDay = (d: Date | string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(d));
 
-export type ContactedState = "sent" | "read" | "clicked" | "member";
+/** Pas d'état « a lu » : nos e-mails ne contiennent plus de traceur d'ouverture, le chiffre serait faux. */
+export type ContactedState = "sent" | "clicked" | "member";
 export type Contacted = {
   at: string;
   name: string;
@@ -17,11 +18,12 @@ export type Contacted = {
   /** Site officiel (entreprises de la base), pour les recontacter */
   website?: string | null;
   state: ContactedState;
-  readAt: string | null;
+  /** Date d'ouverture de la fiche (visite confirmée) */
+  openedAt: string | null;
   campaignId: string;
   campaignLabel: string;
 };
-export type DayPoint = { day: string; sent: number; read: number; clicked: number };
+export type DayPoint = { day: string; sent: number; clicked: number };
 export type CampaignSummary = {
   id: string;
   label: string;
@@ -30,22 +32,21 @@ export type CampaignSummary = {
   startsAt: string | null;
   endsAt: string | null;
   sent: number;
-  read: number;
   clicked: number;
 };
 export type Hub = {
   contacted: Contacted[];
   days: DayPoint[];
-  totals: { sent: number; read: number; clicked: number; messages: number; members: number };
-  today: { sent: number; read: number; clicked: number; messages: number; list: Contacted[] };
-  yesterday: { sent: number; read: number; clicked: number };
+  totals: { sent: number; clicked: number; messages: number; members: number };
+  today: { sent: number; clicked: number; messages: number; list: Contacted[] };
+  yesterday: { sent: number; clicked: number };
   campaigns: CampaignSummary[];
   liveDaily: number;
 };
 
 /**
  * Tableau de bord « Prospection » d'une entreprise : toutes ses campagnes de visibilité réunies,
- * à partir des données réelles (présentations, e-mails envoyés, ouvertures, clics, messages reçus).
+ * à partir des données réelles (présentations, e-mails envoyés, fiches ouvertes, messages reçus).
  */
 export async function loadHub(companyId: string, labels: (t: unknown, opportunityId: string | null) => string, days = 30, db: Db = createAdminClient()): Promise<Hub> {
   const { data: boosts } = await db
@@ -79,7 +80,7 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
   const [prospects, recips, cos] = await Promise.all([
     rowsByIds(prospectIds, (part) => db.from("outreach_prospects").select("id, name, city, naf_label, website").in("id", part)),
     campIds.length
-      ? rowsByIds(prospectIds, (part) => db.from("outreach_recipients").select("campaign_id, prospect_id, opened_at, clicked_at").in("campaign_id", campIds).in("prospect_id", part))
+      ? rowsByIds(prospectIds, (part) => db.from("outreach_recipients").select("campaign_id, prospect_id, clicked_at").in("campaign_id", campIds).in("prospect_id", part))
       : Promise.resolve([]),
     rowsByIds(companyIds, (part) => db.from("companies").select("id, name, city").in("id", part)),
   ]);
@@ -100,24 +101,23 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
         city: p?.city ?? null,
         activity: p?.naf_label ?? null,
         website: ownWebsite(p?.website),
-        state: x?.clicked_at ? "clicked" : x?.opened_at ? "read" : "sent",
-        readAt: x?.opened_at ?? x?.clicked_at ?? null,
+        state: x?.clicked_at ? "clicked" : "sent",
+        openedAt: x?.clicked_at ?? null,
         campaignId: r.boost_id,
         campaignLabel,
       };
     }
     const c = r.presented_to ? co.get(r.presented_to) : undefined;
-    return { at: r.created_at, name: c?.name ?? "Entreprise inscrite", city: c?.city ?? null, activity: null, state: "member", readAt: null, campaignId: r.boost_id, campaignLabel };
+    return { at: r.created_at, name: c?.name ?? "Entreprise inscrite", city: c?.city ?? null, activity: null, state: "member", openedAt: null, campaignId: r.boost_id, campaignLabel };
   });
 
   const now = Date.now();
   const dayKeys = Array.from({ length: days }, (_, i) => parisDay(new Date(now - (days - 1 - i) * DAY)));
-  const byDay = new Map(dayKeys.map((d) => [d, { day: d, sent: 0, read: 0, clicked: 0 }]));
+  const byDay = new Map(dayKeys.map((d) => [d, { day: d, sent: 0, clicked: 0 }]));
   for (const c of contacted) {
     const p = byDay.get(parisDay(c.at));
     if (!p) continue;
     p.sent++;
-    if (c.state === "read" || c.state === "clicked") p.read++;
     if (c.state === "clicked") p.clicked++;
   }
   const today = parisDay(new Date(now));
@@ -127,9 +127,7 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
   const startToday = new Date(`${today}T00:00:00`).toISOString();
   const [messages, messagesToday] = firstStart ? await Promise.all([countMessages(firstStart), countMessages(startToday)]) : [0, 0];
 
-  const isRead = (c: Contacted) => c.state === "read" || c.state === "clicked";
   const ofDay = (d: string) => contacted.filter((c) => parisDay(c.at) === d);
-  const readOn = (d: string) => contacted.filter((c) => c.readAt && parisDay(c.readAt) === d);
   const todayList = ofDay(today);
   const yList = ofDay(yesterday);
   return {
@@ -137,13 +135,12 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
     days: dayKeys.map((d) => byDay.get(d)!),
     totals: {
       sent: contacted.filter((c) => c.state !== "member").length,
-      read: contacted.filter(isRead).length,
       clicked: contacted.filter((c) => c.state === "clicked").length,
       messages,
       members: contacted.filter((c) => c.state === "member").length,
     },
-    today: { sent: todayList.length, read: readOn(today).length, clicked: todayList.filter((c) => c.state === "clicked").length, messages: messagesToday, list: todayList },
-    yesterday: { sent: yList.length, read: readOn(yesterday).length, clicked: yList.filter((c) => c.state === "clicked").length },
+    today: { sent: todayList.length, clicked: todayList.filter((c) => c.state === "clicked").length, messages: messagesToday, list: todayList },
+    yesterday: { sent: yList.length, clicked: yList.filter((c) => c.state === "clicked").length },
     campaigns: list.map((b) => {
       const mine = contacted.filter((c) => c.campaignId === b.id);
       return {
@@ -154,7 +151,6 @@ export async function loadHub(companyId: string, labels: (t: unknown, opportunit
         startsAt: b.starts_at,
         endsAt: b.ends_at,
         sent: mine.length,
-        read: mine.filter(isRead).length,
         clicked: mine.filter((c) => c.state === "clicked").length,
       };
     }),

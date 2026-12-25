@@ -53,7 +53,7 @@ export function CandidatureInfoForm({ initial }: { initial: DcInfoInput }) {
                 {x.choice ? (
                   <span className="mt-1 flex gap-2" role="radiogroup">
                     {x.choice.map((o) => (
-                      <button key={o} type="button" role="radio" aria-checked={f[x.key] === o} onClick={() => set(x.key, f[x.key] === o ? "" : o)} className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ${f[x.key] === o ? "bg-teal-600 text-white ring-teal-600" : "bg-white text-navy ring-slate-300"}`}>
+                      <button key={o} type="button" role="radio" aria-checked={f[x.key] === o} onClick={() => set(x.key, f[x.key] === o ? "" : o)} className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ${f[x.key] === o ? "bg-teal-700 text-white ring-teal-600" : "bg-white text-navy ring-slate-300"}`}>
                         {o}
                       </button>
                     ))}
@@ -71,7 +71,7 @@ export function CandidatureInfoForm({ initial }: { initial: DcInfoInput }) {
       ))}
       {error && <p className="font-semibold text-rose-700">{error}</p>}
       <div className="flex items-center gap-3">
-        <button type="button" disabled={pending} onClick={save} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 font-semibold text-white disabled:opacity-60" data-testid="ci-save">
+        <button type="button" disabled={pending} onClick={save} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 font-semibold text-white disabled:opacity-60" data-testid="ci-save">
           {pending && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer
         </button>
         {saved && (

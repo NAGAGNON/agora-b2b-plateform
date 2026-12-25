@@ -8,7 +8,7 @@ const recap: WeeklyRecap = {
   company: { name: "RC Services", logo: "https://www.linkprob2b.com/api/logos/x.png", sector: "nettoyage-proprete" },
   markets: [{ id: "a", title: "Nettoyage de l'ENS Rennes", deadline: "13 janvier", isNew: true }],
   alerts: { total: 3, added: ["Contrats nettoyage 35"] },
-  campaigns: ["La présentation de RC Services a été lue par 41 entreprises."],
+  campaigns: ["Votre campagne : 41 entreprises ont ouvert la fiche de RC Services."],
   reco: { title: "Ajoutez « X » à vos candidatures", text: "Vous avez consulté le marché « X ».", url: "/dashboard/candidatures/b", label: "b", cta: "Ajouter à mes candidatures" },
   unsubscribeUrl: "https://www.linkprob2b.com/api/point-semaine/desabonnement?jeton=t",
 };

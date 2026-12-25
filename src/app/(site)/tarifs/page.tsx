@@ -45,7 +45,7 @@ export default async function PricingPage(props: PageProps<"/tarifs">) {
   const intro = trial.enabled
     ? `Essayez Pro ou Business ${trial.days} jours, sans engagement : rien n'est débité avant la fin de l'essai.`
     : launch
-      ? "Pendant la phase de lancement, toutes les fonctionnalités sont gratuites pour les inscrits. Les membres inscrits pendant cette période auront un tarif fondateur réservé quand les offres Pro et Business ouvriront."
+      ? "Pendant la phase de lancement, toutes les fonctionnalités sont gratuites pour les inscrits. Le tarif fondateur est réservé aux membres qui le demandent avant l'ouverture des offres Pro et Business."
       : "Commencez gratuitement. Passez à Pro quand vous voulez plus d'opportunités, d'alertes et d'outils commerciaux.";
   const chips = stats
     ? [

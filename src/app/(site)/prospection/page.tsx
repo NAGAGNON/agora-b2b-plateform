@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ContentPage } from "@/components/content-page";
+import { PageHero } from "@/components/layout/page-hero";
+import { CheckList, CtaBand, Questions, Section, Steps } from "@/components/page-blocks";
+import { cn } from "@/lib/cn";
 import { ButtonLink } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 import { FORMULAS } from "@/lib/visibility";
@@ -26,78 +28,73 @@ export const metadata = pageMetadata({
 export default async function ProspectionPage() {
   const free = await freeLaunch();
   return (
-    <ContentPage
-      eyebrow="Campagnes de visibilité"
-      image="/images/illustrations/poignee-de-main.webp"
-      title="Des entreprises de votre zone demandent à vous rencontrer"
-      intro="Vous choisissez qui toucher (métier, département). Nous leur présentons votre entreprise par un message court et personnel ; celles que ça intéresse demandent la mise en relation en un clic, depuis votre fiche."
-    >
-      <h2>Comment ça marche</h2>
-      <ol>
-        <li>
-          <strong>Votre objectif</strong> : trouver des clients, des sous-traitants ou des partenaires.
-        </li>
-        <li>
-          <strong>Votre ciblage</strong> : les régions, les métiers, la taille et le type des entreprises à qui vous voulez être présenté. Le nombre
-          d&apos;entreprises correspondantes s&apos;affiche pendant que vous choisissez.
-        </li>
-        <li>
-          <strong>Votre annonce</strong> : un titre, jusqu&apos;à 3 points forts et un court texte. Un bouton vous aide à l&apos;écrire plus clairement, sans
-          rien inventer. Notre équipe la relit avant le premier envoi.
-        </li>
-        <li>
-          <strong>Les présentations</strong> : chaque jour ouvré, des entreprises ciblées reçoivent un message court qui présente votre entreprise et renvoie vers votre fiche. Sans réponse, une relance part 3 jours plus tard, puis un dernier message ; jamais plus de 3. Pendant la campagne, votre
-          entreprise apparaît aussi sur les pages d&apos;opportunités et sur la page des entreprises disponibles.
-        </li>
-        <li>
-          <strong>Les mises en relation</strong> : depuis votre fiche, l&apos;entreprise intéressée clique sur « Je souhaite être mis en relation » (ou vous écrit). Vous recevez ses coordonnées, avec son accord, par e-mail et dans votre espace.
-        </li>
-      </ol>
-
-      <h2>Vous suivez tout</h2>
-      <p>Dans votre espace, vous voyez les entreprises présentées, celles qui ont ouvert votre fiche, les demandes de mise en relation et les messages reçus. Une simple ouverture d&apos;e-mail n&apos;est jamais comptée comme un contact.</p>
-
-      <h2>Les formules</h2>
-      <ul>
-        {FORMULAS.map((f) => (
-          <li key={f.key}>
-            <strong>{f.label}</strong> : {f.daily} entreprises présentées par jour pendant {f.duration} jours, soit environ {f.daily * f.duration} entreprises
-            {f.featured > 0 && <>, avec {f.featured} jours de mise en avant</>}.
-          </li>
-        ))}
-      </ul>
-      {free && (
-        <p>
-          <strong>Offert pendant le lancement</strong> : les campagnes sont gratuites pour le moment.
-        </p>
-      )}
-      <p>
-        <strong>Garantie</strong> : si votre campagne n&apos;a pas été présentée au nombre d&apos;entreprises prévu, elle est prolongée une fois,
-        automatiquement.
-      </p>
-
-      <h2>Questions fréquentes</h2>
-      {FAQ.map((f) => (
-        <div key={f.q}>
-          <h3>{f.q}</h3>
-          <p>{f.a}</p>
+    <>
+      <PageHero
+        eyebrow="Campagnes de visibilité"
+        image="/images/illustrations/poignee-de-main.webp"
+        title="Des entreprises de votre zone demandent à vous rencontrer"
+        intro="Vous choisissez qui toucher (métier, département). Nous leur présentons votre entreprise par un message court et personnel ; celles que ça intéresse demandent la mise en relation en un clic, depuis votre fiche."
+      >
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href="/inscription?suite=/dashboard/visibilite" size="lg">Lancer ma campagne</ButtonLink>
+          <ButtonLink href="/tarifs" size="lg" variant="outline">Voir les tarifs</ButtonLink>
         </div>
-      ))}
-
-      <h2>Ce que nous ne faisons pas</h2>
-      <ul>
-        <li>Pas de promesse de résultat ni de « clients garantis » ;</li>
-        <li>Pas de revente de vos données ;</li>
-        <li>Pas de démarchage en votre nom sans relecture de votre annonce.</li>
-      </ul>
-
-      <div className="mt-6 flex flex-wrap gap-3 not-prose">
-        <ButtonLink href="/inscription?suite=/dashboard/visibilite">Lancer ma campagne</ButtonLink>
-        <ButtonLink href="/tarifs" variant="outline">
-          Voir les tarifs
-        </ButtonLink>
-      </div>
-      <p className="mt-3 text-sm text-slate-500 not-prose">Annonce relue par notre équipe · Zone strictement respectée · Au plus 3 messages par entreprise</p>
+        <p className="mt-3 text-sm text-slate-600">Annonce relue par notre équipe, zone strictement respectée, au plus 3 messages par entreprise.</p>
+      </PageHero>
+      <Section id="etapes" split title="Comment ça marche" intro="Vous préparez votre campagne une fois, nous nous occupons des présentations.">
+        <Steps
+          items={[
+            { title: "Votre objectif", text: "Trouver des clients, des sous-traitants ou des partenaires." },
+            { title: "Votre ciblage", text: "Les régions, les métiers, la taille et le type des entreprises à qui vous voulez être présenté. Le nombre d'entreprises correspondantes s'affiche pendant que vous choisissez." },
+            { title: "Votre annonce", text: "Un titre, jusqu'à 3 points forts et un court texte. Un bouton vous aide à l'écrire plus clairement, sans rien inventer. Notre équipe la relit avant le premier envoi." },
+            { title: "Les présentations", text: "Chaque jour ouvré, des entreprises ciblées reçoivent un message court qui présente votre entreprise. Sans réponse, une relance avec le lien vers votre fiche part 3 jours plus tard, puis un dernier message ; jamais plus de 3. Pendant la campagne, votre entreprise apparaît aussi sur les pages d'opportunités et sur la page des entreprises disponibles." },
+            { title: "Les mises en relation", text: "Depuis votre fiche, l'entreprise intéressée clique sur « Je souhaite être mis en relation » (ou vous écrit). Vous recevez ses coordonnées, avec son accord, par e-mail et dans votre espace." },
+          ]}
+        />
+      </Section>
+      <Section id="formules" tone="soft" title="Les formules" intro={free ? <><strong>Offert pendant le lancement</strong> : les campagnes sont gratuites pour le moment.</> : undefined}>
+        <ul className="grid gap-4 md:grid-cols-3">
+          {FORMULAS.map((f) => (
+            <li key={f.key} className={cn("rounded-2xl border bg-white p-6", f.recommended ? "border-teal ring-2 ring-teal/30" : "border-slate-200")}>
+              <h3 className="text-lg font-bold text-navy">{f.label}</h3>
+              <p className="mt-2 text-3xl font-extrabold text-navy">
+                {f.daily} <span className="text-base font-semibold text-slate-600">entreprises par jour</span>
+              </p>
+              <p className="mt-2 text-slate-700">
+                Pendant {f.duration} jours, soit environ {(f.daily * f.duration).toLocaleString("fr-FR")} entreprises{f.featured > 0 && <>, avec {f.featured} jours de mise en avant</>}.
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 max-w-3xl leading-relaxed text-slate-700">
+          <strong>Garantie</strong> : si votre campagne n&apos;a pas été présentée au nombre d&apos;entreprises prévu, elle est prolongée une fois, automatiquement.
+        </p>
+      </Section>
+      <Section id="suivi" title="Vous suivez tout">
+        <div className="grid gap-10 lg:grid-cols-2">
+          <p className="leading-relaxed text-slate-700">
+            Dans votre espace, vous voyez les entreprises présentées, celles qui ont ouvert votre fiche, les demandes de mise en relation et les messages reçus.
+            Une simple ouverture d&apos;e-mail n&apos;est jamais comptée comme un contact.
+          </p>
+          <div>
+            <h3 className="mb-4 text-lg font-bold text-navy">Ce que nous ne faisons pas</h3>
+            <CheckList
+              no
+              items={[
+                "Pas de promesse de résultat ni de « clients garantis ».",
+                "Pas de revente de vos données.",
+                "Pas de démarchage en votre nom sans relecture de votre annonce.",
+              ]}
+            />
+          </div>
+        </div>
+      </Section>
+      <Section id="questions" tone="soft" split title="Questions fréquentes">
+        <Questions items={FAQ} />
+      </Section>
+      <CtaBand title="Choisissez les entreprises à qui vous voulez être présenté" text={<>Déjà inscrit ? <Link href="/dashboard/visibilite">Créer ma campagne</Link></>}>
+        <ButtonLink href="/inscription?suite=/dashboard/visibilite" size="lg">Lancer ma campagne</ButtonLink>
+      </CtaBand>
       <JsonLd
         data={[
           breadcrumbLd([
@@ -121,9 +118,6 @@ export default async function ProspectionPage() {
           },
         ]}
       />
-      <p className="mt-4 text-sm">
-        Déjà inscrit ? <Link href="/dashboard/visibilite">Créer ma campagne</Link>
-      </p>
-    </ContentPage>
+    </>
   );
 }

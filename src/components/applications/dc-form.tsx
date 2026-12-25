@@ -395,7 +395,7 @@ export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; o
                           {x.choice ? (
                             <span className="mt-1 flex gap-2" role="radiogroup">
                               {x.choice.map((o) => (
-                                <button key={o} type="button" role="radio" aria-checked={f[x.key] === o} onClick={() => setF({ ...f, [x.key]: o })} className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ${f[x.key] === o ? "bg-teal-600 text-white ring-teal-600" : empty ? "bg-teal-50/40 text-navy ring-2 ring-teal-300" : "bg-white text-navy ring-slate-300"}`} data-testid={`dc-field-${x.key}-${o}`}>
+                                <button key={o} type="button" role="radio" aria-checked={f[x.key] === o} onClick={() => setF({ ...f, [x.key]: o })} className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ${f[x.key] === o ? "bg-teal-700 text-white ring-teal-600" : empty ? "bg-teal-50/40 text-navy ring-2 ring-teal-300" : "bg-white text-navy ring-slate-300"}`} data-testid={`dc-field-${x.key}-${o}`}>
                                   {o === "oui" ? "Oui" : "Non"}
                                 </button>
                               ))}
@@ -511,11 +511,11 @@ export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; o
               <span />
             )}
             {step === 0 ? (
-              <button type="button" disabled={pending} onClick={saveInfo} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="dc-next-info">
+              <button type="button" disabled={pending} onClick={saveInfo} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="dc-next-info">
                 {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Enregistrer et signer
               </button>
             ) : step === 1 ? (
-              <button type="button" onClick={goDownload} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold ${signed ? "bg-teal-600 text-white" : "bg-white text-navy ring-1 ring-slate-300"}`} data-testid="dc-next-sign">
+              <button type="button" onClick={goDownload} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold ${signed ? "bg-teal-700 text-white" : "bg-white text-navy ring-1 ring-slate-300"}`} data-testid="dc-next-sign">
                 <PenLine className="size-4" aria-hidden /> {signed ? "Valider ma signature" : "Continuer sans signer"}
               </button>
             ) : form === "dc1" ? (
@@ -525,13 +525,13 @@ export function DcForm({ id, onClose, form: startForm = "dc1" }: { id: string; o
                   setForm("dc2");
                   setStep(0);
                 }}
-                className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white"
+                className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white"
                 data-testid="dc-go-dc2"
               >
                 Passer au DC2 →
               </button>
             ) : (
-              <button type="button" onClick={onClose} className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white">
+              <button type="button" onClick={onClose} className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white">
                 Terminé
               </button>
             )}

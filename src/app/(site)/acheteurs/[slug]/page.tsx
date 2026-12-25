@@ -1,4 +1,4 @@
-import { offerTitle } from "@/lib/readable-offer";
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -6,6 +6,7 @@ import {
   BellRing,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   FileText,
   History,
   Landmark,
@@ -24,7 +25,6 @@ import { JsonLd, breadcrumbLd } from "@/components/json-ld";
 import { buttonClasses } from "@/components/ui/button";
 import { getLocationLabel, getSectorLabels } from "@/lib/queries/platform";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
 import { getSession } from "@/lib/auth";
 import { UpgradeGate } from "@/components/billing/upsell";
 import { GoogleButton } from "@/components/auth/google-button";
@@ -364,6 +364,35 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
     );
   };
 
+  /** Longues listes : les premières annonces, puis les autres repliées (toujours présentes dans la page, donc lues par Google). */
+  const foldedList = (rows: typeof b.open, open: boolean, visible: number) => {
+    const cut = rows.length > visible + 2 ? visible : rows.length;
+    const rest = rows.slice(cut);
+    return (
+      <>
+        <ul className="mt-4 space-y-3">
+          {rows.slice(0, cut).map((o) => (
+            <Item key={o.id} o={o} open={open} />
+          ))}
+        </ul>
+        {rest.length > 0 && (
+          <details className="group/plus mt-3">
+            <summary className="flex cursor-pointer list-none items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-semibold text-navy transition hover:border-teal hover:text-teal-700 [&::-webkit-details-marker]:hidden">
+              <span className="group-open/plus:hidden">Voir les {nf.format(rest.length)} autres annonces</span>
+              <span className="hidden group-open/plus:inline">Replier la liste</span>
+              <ChevronDown className="size-4 transition group-open/plus:rotate-180" aria-hidden />
+            </summary>
+            <ul className="mt-3 space-y-3">
+              {rest.map((o) => (
+                <Item key={o.id} o={o} open={open} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </>
+    );
+  };
+
   const followBox = session ? (
     <div className="rounded-2xl border border-slate-200 border-t-4 border-t-teal bg-white p-6 shadow-sm">
       <h2 className="flex items-center gap-2 text-lg font-bold text-navy">
@@ -597,11 +626,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
               </span>
             </h2>
             {b.open.length ? (
-              <ul className="mt-4 space-y-3">
-                {b.open.map((o) => (
-                  <Item key={o.id} o={o} open />
-                ))}
-              </ul>
+              foldedList(b.open, true, 8)
             ) : (
               <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">
                 Aucun appel d&apos;offres ouvert pour le moment. Suivez cet
@@ -621,11 +646,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                 Utile pour connaître ses habitudes d&apos;achat et anticiper les
                 renouvellements.
               </p>
-              <ul className="mt-4 space-y-3">
-                {pastShown.map((o) => (
-                  <Item key={o.id} o={o} open={false} />
-                ))}
-              </ul>
+              {foldedList(pastShown, false, 5)}
               {pastLocked && (
                 <div className="mt-6">
                   <UpgradeGate
@@ -694,7 +715,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                           className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-px hover:border-teal hover:shadow-md"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate font-semibold text-navy group-hover:underline">{x.name}</span>
+                            <span className="block truncate font-semibold text-navy group-hover:underline">{buyerLabel(x.name)}</span>
                             <span className="text-sm text-slate-500">
                               {nf.format(x.open)} appel{x.open > 1 ? "s" : ""} d&apos;offres ouvert{x.open > 1 ? "s" : ""}
                             </span>
@@ -721,7 +742,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                       className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-px hover:border-teal hover:shadow-md"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold text-navy group-hover:underline">{x.name}</span>
+                        <span className="block truncate font-semibold text-navy group-hover:underline">{buyerLabel(x.name)}</span>
                         <span className="text-sm text-slate-500">
                           {x.open > 0 ? `${nf.format(x.open)} ouvert${x.open > 1 ? "s" : ""} · ` : ""}
                           {nf.format(x.total)} annonce{x.total > 1 ? "s" : ""}

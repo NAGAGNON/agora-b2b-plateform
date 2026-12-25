@@ -114,7 +114,7 @@ export default async function MyCampaignPage(
       <header className="plan-in rounded-3xl bg-gradient-to-br from-navy to-navy-900 p-6 text-white shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-3 text-xs font-bold tracking-wide text-teal-400 uppercase">
-            Campagne de visibilité {b.status === "ACTIVE" && <LiveRefresh />}
+            Campagne de visibilité {b.status === "ACTIVE" && <LiveRefresh dark />}
           </p>
           <span
             className={cn(
@@ -254,8 +254,8 @@ export default async function MyCampaignPage(
                       day: "numeric",
                       month: "long",
                       timeZone: "Europe/Paris",
-                    })}{" "}
-                    · <span className="break-all">{f.email}</span>
+                    })}
+                    <span className="block truncate" title={f.email}>{f.email}</span>
                   </p>
                   {(f.activity || (f.awards ?? 0) > 0) && (
                     <p className="mt-0.5 text-xs text-slate-600" data-testid="contact-context">
@@ -301,7 +301,7 @@ export default async function MyCampaignPage(
                   {f.phone ? (
                     <a
                       href={`tel:${f.phone.replace(/[^\d+]/g, "")}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800"
                     >
                       <Phone className="size-4" aria-hidden /> Appeler
                     </a>
@@ -329,13 +329,10 @@ export default async function MyCampaignPage(
                 ["Mises en relation", report.funnel.introductions],
                 ["Rendez-vous", report.funnel.meetings],
               ] as const
-            ).map(([label, n], i) => (
+            ).map(([label, n]) => (
               <li key={label} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
                 <p className="font-heading text-2xl font-extrabold text-navy">{n}</p>
                 <p className="text-xs text-slate-600">{label}</p>
-                {i > 0 && report.funnel!.contacted > 0 ? (
-                  <p className="text-[11px] text-slate-500">{(Math.round((n / report.funnel!.contacted) * 1000) / 10).toLocaleString("fr-FR")} % des contactées</p>
-                ) : null}
               </li>
             ))}
           </ol>

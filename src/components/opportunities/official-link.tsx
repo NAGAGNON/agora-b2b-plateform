@@ -49,7 +49,7 @@ export function OfficialLink({ opportunityId, applyHref, started, saved, signedI
       </p>
       <p className="mt-1 text-sm text-slate-700">On vous aide à postuler vite : les pièces une par une, ce que vous avez déjà, et le lien de dépôt à la fin.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link href={applyHref} className="inline-flex items-center rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+        <Link href={applyHref} className="inline-flex items-center rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
           {started ? "Reprendre ma candidature" : "Je postule, guidez-moi"}
         </Link>
         {signedIn ? (

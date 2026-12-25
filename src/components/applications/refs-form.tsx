@@ -144,11 +144,11 @@ export function RefsForm({ id, onClose }: { id: string; onClose: () => void }) {
               <span />
             )}
             {step === 0 ? (
-              <button type="button" disabled={pending} onClick={save} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="refs-next">
+              <button type="button" disabled={pending} onClick={save} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="refs-next">
                 {pending && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer et voir l&apos;aperçu
               </button>
             ) : (
-              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="refs-download">
+              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="refs-download">
                 <Download className="size-4" aria-hidden /> Télécharger en PDF
               </button>
             )}

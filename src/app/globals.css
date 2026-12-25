@@ -22,6 +22,8 @@
   --color-amber-800: #92400e;
   --color-sky: #edf4fb;
   --color-canvas: #f3f6fb;
+  /* Gris des petits textes : un ton plus foncé que celui de Tailwind, lisible aussi sur fond teinté (4,5:1) */
+  --color-slate-500: #566479;
   --color-slate: #2b3a48;
   --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-heading: "Manrope Variable", Manrope, ui-sans-serif, system-ui, sans-serif;

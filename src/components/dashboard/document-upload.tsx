@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileUploader } from "@/components/ui/file-uploader";
@@ -24,7 +25,7 @@ export function DocumentUploadForm({ opportunityId }: { opportunityId: string })
         onClick={() =>
           start(async () => {
             const { uploaded, errors } = await uploadFiles("opportunity", opportunityId, files);
-            setResult(errors.length ? { ok: false, text: errors.join(" ") } : { ok: true, text: `${uploaded.length} document(s) ajouté(s).` });
+            setResult(errors.length ? { ok: false, text: errors.join(" ") } : { ok: true, text: `${plural(uploaded.length, "document ajouté")}.` });
             setFiles([]);
             setKey((k) => k + 1);
             router.refresh();

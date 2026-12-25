@@ -141,11 +141,11 @@ export function DeclarationForm({ id, kind, onClose }: { id: string; kind: DeclK
               <span />
             )}
             {step === 0 ? (
-              <button type="button" onClick={next} className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white" data-testid="decl-next">
+              <button type="button" onClick={next} className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white" data-testid="decl-next">
                 Voir l&apos;aperçu
               </button>
             ) : (
-              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="decl-download">
+              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="decl-download">
                 <Download className="size-4" aria-hidden /> Télécharger en PDF
               </button>
             )}

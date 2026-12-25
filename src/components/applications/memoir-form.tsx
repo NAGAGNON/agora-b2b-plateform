@@ -354,7 +354,7 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
                   <>
                     <p className="font-semibold text-navy">Passez à la version complète (20 à 30 pages)</p>
                     <p className="text-xs text-slate-600">Comme un mémoire préparé par un spécialiste : chaque partie est développée pour cette offre (organisation, matériel, méthode étape par étape, contrôles, planning, environnement, sécurité, qualité), avec des tableaux détaillés.</p>
-                    <button type="button" onClick={writeFull} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white" data-testid="memoir-write-full">
+                    <button type="button" onClick={writeFull} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white" data-testid="memoir-write-full">
                       <Sparkles className="size-4" aria-hidden /> Rédiger la version complète
                     </button>
                   </>
@@ -375,11 +375,11 @@ export function MemoirForm({ id, meta, initial, fresh, onClose, onSaved, scoring
             <span />
           )}
           {step === 0 ? (
-            <button type="button" disabled={pending} onClick={() => save(1)} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="memoir-next">
+            <button type="button" disabled={pending} onClick={() => save(1)} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="memoir-next">
               {pending && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer et voir l&apos;aperçu
             </button>
           ) : (
-            <button type="button" disabled={missing.length > 0} onClick={download} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-download">
+            <button type="button" disabled={missing.length > 0} onClick={download} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="memoir-download">
               <Download className="size-4" aria-hidden /> Télécharger en PDF
             </button>
           )}
@@ -424,7 +424,7 @@ function FillBlanks({ text, onApply }: { text: string; onApply: (t: string) => v
           setV({});
           onApply(t);
         }}
-        className="mt-3 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="mt-3 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
         data-testid="memoir-blanks-apply"
       >
         Placer mes réponses dans le mémoire

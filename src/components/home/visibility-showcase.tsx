@@ -11,13 +11,13 @@ import { cn } from "@/lib/cn";
  */
 const TABS = [
   { key: "cible", icon: Target, label: "Votre cible", hint: "Métier, région, taille : vous choisissez qui découvre votre entreprise." },
-  { key: "suivi", icon: Eye, label: "Le suivi", hint: "Chaque jour, voyez qui a lu votre présentation et ouvert votre fiche." },
+  { key: "suivi", icon: Eye, label: "Le suivi", hint: "Chaque jour, voyez à qui nous vous avons présenté et qui a ouvert votre fiche." },
   { key: "reponses", icon: MessageSquareText, label: "Les réponses", hint: "Les entreprises intéressées vous écrivent directement." },
 ] as const;
 type Key = (typeof TABS)[number]["key"];
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Lun", "Mar", "Mer", "Jeu", "Ven"];
-const READ = [18, 26, 24, 38, 42, 47, 55, 52, 66, 74];
+const SENT = [18, 26, 24, 38, 42, 47, 55, 52, 66, 74];
 const OPENED = [6, 9, 8, 14, 15, 19, 22, 21, 28, 33];
 
 function Chart() {
@@ -26,7 +26,7 @@ function Chart() {
   const pts = (arr: number[]) => arr.map((v, i) => `${i * step},${H - v * 1.4}`).join(" ");
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full overflow-visible" onMouseLeave={() => setHover(null)} role="img" aria-label="Illustration : les lectures et les fiches ouvertes progressent jour après jour">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full overflow-visible" onMouseLeave={() => setHover(null)} role="img" aria-label="Illustration : les présentations et les fiches ouvertes progressent jour après jour">
         <defs>
           <linearGradient id="vs-read" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.35" />
@@ -34,13 +34,13 @@ function Chart() {
           </linearGradient>
         </defs>
         {[30, 60, 90].map((y) => <line key={y} x1="0" x2={W} y1={y} y2={y} stroke="#e2e8f0" strokeWidth="1" />)}
-        <polygon points={`0,${H} ${pts(READ)} ${W},${H}`} fill="url(#vs-read)" className="vs-draw" />
-        <polyline points={pts(READ)} fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" className="vs-draw" />
+        <polygon points={`0,${H} ${pts(SENT)} ${W},${H}`} fill="url(#vs-read)" className="vs-draw" />
+        <polyline points={pts(SENT)} fill="none" stroke="#0d9488" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" className="vs-draw" />
         <polyline points={pts(OPENED)} fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className="vs-draw" />
         {hover !== null && (
           <g>
             <line x1={hover * step} x2={hover * step} y1="0" y2={H} stroke="#94a3b8" strokeDasharray="3 3" />
-            <circle cx={hover * step} cy={H - READ[hover] * 1.4} r="4.5" fill="#0d9488" stroke="#fff" strokeWidth="2" />
+            <circle cx={hover * step} cy={H - SENT[hover] * 1.4} r="4.5" fill="#0d9488" stroke="#fff" strokeWidth="2" />
             <circle cx={hover * step} cy={H - OPENED[hover] * 1.4} r="4" fill="#7c3aed" stroke="#fff" strokeWidth="2" />
           </g>
         )}
@@ -52,7 +52,7 @@ function Chart() {
         {DAYS.map((d, i) => <span key={i} className={cn(hover === i && "text-navy")}>{d}</span>)}
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-600">
-        <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-teal-600" /> Ont lu votre présentation</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-teal-600" /> Entreprises présentées</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-violet-600" /> Ont ouvert votre fiche</span>
       </div>
     </div>
@@ -75,7 +75,7 @@ function Target_() {
           <div className="flex flex-wrap gap-2">
             {g.items.map((x) => (
               <button key={x} type="button" onClick={() => toggle(x)} aria-pressed={on.has(x)}
-                className={cn("rounded-full px-3 py-1.5 text-sm font-semibold ring-1 transition", on.has(x) ? "bg-teal-600 text-white ring-teal-600" : "bg-white text-slate-600 ring-slate-200 hover:ring-teal-400")}>
+                className={cn("rounded-full px-3 py-1.5 text-sm font-semibold ring-1 transition", on.has(x) ? "bg-teal-700 text-white ring-teal-600" : "bg-white text-slate-600 ring-slate-200 hover:ring-teal-400")}>
                 {x}
               </button>
             ))}

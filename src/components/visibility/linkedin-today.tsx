@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Copy, ExternalLink, Phone, Search, X } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Phone, Search, X } from "lucide-react";
 import { linkedinStep } from "@/app/actions/linkedin";
 import { telHref } from "@/lib/campaign-returns-text";
 import type { LinkedinItem, LinkedinStats } from "@/lib/linkedin-assist";
@@ -19,6 +19,9 @@ const SIGNAL: Record<LinkedinItem["signal"], string> = {
   emailed: "A reçu votre e-mail",
 };
 
+/** Entreprises affichées avant « Voir les autres » */
+const FIRST = 8;
+
 /** LinkedIn du jour : LinkProB2B prépare tout, le client envoie depuis son compte en un clic puis coche. */
 export function LinkedinToday({
   boostId,
@@ -30,7 +33,9 @@ export function LinkedinToday({
   stats: LinkedinStats;
 }) {
   const [hidden, setHidden] = useState<string[]>([]);
+  const [all, setAll] = useState(false);
   const visible = items.filter((i) => !hidden.includes(i.recipientId));
+  const shown = all ? visible : visible.slice(0, FIRST);
   return (
     <section
       className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200"
@@ -82,16 +87,26 @@ export function LinkedinToday({
           nouvelles entreprises vous attendront.
         </p>
       ) : (
-        <ul className="mt-4 space-y-3">
-          {visible.map((it) => (
+        <ul className="mt-4 space-y-2">
+          {shown.map((it, i) => (
             <Task
               key={it.recipientId}
+              first={i === 0}
               boostId={boostId}
               item={it}
               onDone={() => setHidden((h) => [...h, it.recipientId])}
             />
           ))}
         </ul>
+      )}
+      {shown.length < visible.length && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="mt-3 w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-navy ring-1 ring-slate-300 transition hover:text-teal-700 hover:ring-teal"
+        >
+          Voir les {visible.length - shown.length} autres entreprises
+        </button>
       )}
       <p className="mt-3 text-xs text-slate-500">
         LinkedIn interdit les envois automatiques : c&apos;est vous qui envoyez,
@@ -105,13 +120,18 @@ export function LinkedinToday({
 function Task({
   boostId,
   item,
+  first,
   onDone,
 }: {
   boostId: string;
   item: LinkedinItem;
+  first: boolean;
   onDone: () => void;
 }) {
   const [pending, start] = useTransition();
+  // La première de la liste est dépliée ; les autres s'ouvrent d'un clic
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const open = toggled ?? first;
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState(item.profileUrl ?? "");
@@ -155,27 +175,52 @@ function Task({
     "inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50";
   return (
     <li
-      className="rounded-2xl p-4 ring-1 ring-slate-200"
+      className="rounded-2xl px-4 py-3 ring-1 ring-slate-200"
       data-testid="linkedin-task"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-semibold text-navy">
-            {item.company}
-            {item.city ? (
-              <span className="font-normal text-slate-500"> · {item.city}</span>
-            ) : null}
-          </p>
-          <p className="text-xs text-slate-500">
-            {SIGNAL[item.signal]}
-            {item.contactName ? ` · Contact : ${item.contactName}` : ""}
-          </p>
-        </div>
-        <span className="rounded-full bg-[#0A66C2]/10 px-2.5 py-1 text-xs font-bold text-[#0A66C2]">
-          {STAGE_LABEL[item.stage]}
-        </span>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setToggled(!open)}
+          aria-expanded={open}
+          className="group flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <ChevronDown
+            className={`size-5 shrink-0 text-slate-400 transition group-hover:text-teal-700 ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-navy group-hover:underline">
+              {item.company}
+              {item.city ? (
+                <span className="font-normal text-slate-500">
+                  {" "}
+                  · {item.city}
+                </span>
+              ) : null}
+            </span>
+            <span className="block text-xs text-slate-500">
+              {SIGNAL[item.signal]}
+              {item.contactName ? ` · Contact : ${item.contactName}` : ""}
+            </span>
+          </span>
+          <span className="hidden shrink-0 rounded-full bg-[#0A66C2]/10 px-2.5 py-1 text-xs font-bold text-[#0A66C2] sm:block">
+            {STAGE_LABEL[item.stage]}
+          </span>
+        </button>
+        {!open && item.phone && (
+          <a
+            href={telHref(item.phone)}
+            aria-label={`Appeler ${item.company}`}
+            className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-700 text-white hover:bg-teal-800"
+          >
+            <Phone className="size-4" aria-hidden />
+          </a>
+        )}
       </div>
 
+      {open && (
+        <>
       {item.phone && (
         <div className="mt-3 rounded-xl bg-teal-50 p-3">
           <a
@@ -374,7 +419,7 @@ function Task({
             type="button"
             disabled={pending}
             onClick={() => act("replied")}
-            className={`${btn} bg-teal-600 text-white`}
+            className={`${btn} bg-teal-700 text-white`}
           >
             Elle a répondu
           </button>
@@ -400,6 +445,8 @@ function Task({
         <p className="mt-2 text-sm text-rose-700" role="alert">
           {error}
         </p>
+      )}
+        </>
       )}
     </li>
   );
