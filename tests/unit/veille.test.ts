@@ -108,7 +108,7 @@ describe("E-mail de veille", () => {
     expect(e.html).toContain("Source : BOAMP");
     expect(e.html).toContain("Recevoir mes opportunités chaque jour");
     expect(e.html).toContain("/veille/desabonnement?jeton=");
-    expect(e.html).toContain("/brand/logo-white.png");
+    expect(e.html).toContain("/email/logo-white.png");
     expect(e.html).toContain("Vous n&#39;avez pas encore indiqué vos critères");
     expect(e.text).toContain("Se désabonner : https://www.linkprob2b.com/veille/desabonnement?jeton=");
     expect(e.text).toContain("• Audit <SI>");
