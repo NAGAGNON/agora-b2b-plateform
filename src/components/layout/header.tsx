@@ -12,13 +12,13 @@ import { NavLink } from "@/components/layout/nav-link";
 import { RealtimeRefresh } from "@/components/realtime";
 import { env } from "@/lib/env";
 
-export const PUBLIC_NAV = [
-  { href: "/opportunites", label: "Explorer les opportunités" },
+export const PUBLIC_NAV: { href: string; label: string; short?: string; wide?: boolean; footer?: boolean }[] = [
+  { href: "/opportunites", label: "Explorer les opportunités", short: "Opportunités" },
   { href: "/publier", label: "Publier un besoin" },
   { href: "/entreprises", label: "Annuaire" },
   { href: "/disponibilites", label: "Disponibilités", wide: true },
   { href: "/analyses", label: "Analyses", footer: true },
-  { href: "/ressources", label: "Ressources", wide: true },
+  { href: "/ressources", label: "Ressources et guides", short: "Ressources" },
   { href: "/a-propos", label: "À propos", footer: true },
 ];
 
@@ -63,13 +63,21 @@ export async function Header() {
       </a>
       <div className="container-page flex h-16 items-center gap-4">
         <LogoLink />
-        <nav aria-label="Navigation principale" className="ml-4 hidden items-center gap-1 lg:flex">
+        <nav aria-label="Navigation principale" className="ml-4 hidden items-center lg:flex xl:gap-1">
           {session && <NavLink href="/dashboard">Tableau de bord</NavLink>}
           {PUBLIC_NAV.map((l) => (
             // La barre fait 1 216 px au plus : seuls les liens qui y tiennent sur une ligne sont affichés, les autres restent
-            // dans le menu mobile et le pied de page. Connecté, le compte prend la place des liens secondaires.
-            <NavLink key={l.href} href={l.href} className={"footer" in l || ("wide" in l && session) ? "hidden" : "wide" in l ? "hidden xl:inline-block" : undefined}>
-              {l.label}
+            // dans le menu mobile et le pied de page. Connecté, le compte prend la place des liens secondaires. Sur un petit
+            // ordinateur ou une tablette (moins de 1 280 px), les noms longs ont une version courte.
+            <NavLink key={l.href} href={l.href} className={l.footer || (l.wide && session) ? "hidden" : l.wide ? "hidden xl:inline-block" : undefined}>
+              {l.short ? (
+                <>
+                  <span className="xl:hidden">{l.short}</span>
+                  <span className="hidden xl:inline">{l.label}</span>
+                </>
+              ) : (
+                l.label
+              )}
             </NavLink>
           ))}
         </nav>
