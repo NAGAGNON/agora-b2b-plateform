@@ -16,10 +16,10 @@ type Paid = Exclude<PlanCode, "FREE">;
  * Choix de l'offre, puis paiement. `days` > 0 : essai, 0 € aujourd'hui, premier paiement à la date indiquée sauf
  * résiliation. `days` = 0 (période gratuite déjà utilisée) : premier paiement aujourd'hui. Le montant n'est jamais transmis par le navigateur (offre + périodicité seulement).
  */
-export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", welcome = false }: { days: number; firstCharge: string; yearly: boolean; initialPlan?: Paid; /** Tarif de bienvenue (Pro au mois) : affichage seulement, revérifié au paiement */ welcome?: boolean }) {
+export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", initialYearly = false, back, welcome = false }: { days: number; firstCharge: string; yearly: boolean; initialPlan?: Paid; initialYearly?: boolean; /** Offre à rouvrir une fois le paiement fait */ back?: string | null; /** Tarif de bienvenue (Pro au mois) : affichage seulement, revérifié au paiement */ welcome?: boolean }) {
   const [state, action] = useActionState(startCardTrial, null);
   const [plan, setPlan] = useState<Paid>(initialPlan);
-  const [interval, setInterval] = useState<"month" | "year">("month");
+  const [interval, setInterval] = useState<"month" | "year">(initialYearly && yearly ? "year" : "month");
   const info = PLANS.find((p) => p.code === plan)!;
   const reduced = welcome && plan === "PRO" && interval === "month";
   const ht = interval === "year" ? info.yearlyPriceHT : reduced ? WELCOME_PRO_HT : info.priceHT;
@@ -31,6 +31,7 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
     <form action={action} className="space-y-6">
       <input type="hidden" name="plan" value={plan} />
       <input type="hidden" name="interval" value={interval} />
+      {back && <input type="hidden" name="retour" value={back} />}
       <input type="hidden" name="essai" value={trial ? "1" : "0"} />
 
       {yearly && (
@@ -65,7 +66,7 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
                 on ? "border-teal shadow-lg shadow-teal/15" : "border-slate-200 hover:border-teal/50",
               )}
             >
-              {p.popular && <span className="absolute -top-2.5 right-3 rounded-full bg-navy px-2 py-0.5 text-[11px] font-bold text-white">Le plus choisi</span>}
+              {p.popular && <span className="absolute -top-2.5 right-3 rounded-full bg-navy px-2 py-0.5 text-[11px] font-bold text-white">Conseillé</span>}
               <span className="flex items-center justify-between">
                 <span className="font-heading text-lg font-extrabold text-navy">{p.name}</span>
                 <span className={cn("flex size-5 items-center justify-center rounded-full border-2", on ? "border-teal bg-teal" : "border-slate-300")}>
@@ -125,8 +126,8 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
           J&apos;accepte les{" "}
           <Link href="/conditions-abonnement" target="_blank" className="font-semibold text-teal-700 underline">
             conditions d&apos;abonnement
-          </Link>{" "}
-         {trial ? " : le paiement démarre à la fin de l'essai si je ne résilie pas avant." : "."}
+          </Link>
+          {trial ? " : le paiement démarre à la fin de l'essai si je ne résilie pas avant." : "."}
         </span>
       </label>
 

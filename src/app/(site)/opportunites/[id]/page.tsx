@@ -45,9 +45,9 @@ import { getOpportunityDetail } from "@/lib/queries/opportunities";
 import { visitorRpc } from "@/lib/queries/public-cache";
 import { buyerSlug } from "@/lib/buyer-slug";
 import { fitReasons, getCompatCompany, getFitProfile } from "@/lib/fit";
-import { welcomePrice } from "@/lib/billing/discovery";
+import { discoveryOf, welcomePrice, type Discovery } from "@/lib/billing/discovery";
 import { proLockedForMe } from "@/lib/billing/credits-switch";
-import { OfferQuotaWall, type QuotaReason } from "@/components/billing/offer-quota-wall";
+import { DiscoveryCounter, OfferQuotaWall, type QuotaReason } from "@/components/billing/offer-quota-wall";
 import { CompatibilityCard, CompatibilityTeaser } from "@/components/opportunities/compatibility-card";
 import { buyerRegistryUrl } from "@/components/buyers/buyer-official";
 import { CampaignCompanies } from "@/components/campaign-companies";
@@ -60,6 +60,7 @@ import { PartnerNudge } from "@/components/applications/partner-nudge";
 import { CERESIO } from "@/lib/partners";
 import { logoUrl } from "@/lib/storage-urls";
 import { boampId, ensureBrief, isCurrentBrief, storedBrief, tedId } from "@/lib/tender-brief";
+import { freeLaunch } from "@/lib/billing/entitlements";
 import { offerWhat } from "@/lib/offer-what";
 import type { NoticeFacts } from "@/lib/notice-facts";
 import { cache } from "react";
@@ -290,6 +291,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
   const h = await headers();
   const prefetch = Boolean(h.get("next-router-prefetch")) || h.get("purpose") === "prefetch";
   // Gratuit : 5 fiches ou 3 jours, au premier des deux ; Pro 100 par mois ; Business illimité : actif seulement une fois l'offre payante lancée
+  let discovery: Discovery | null = null;
   if (session && !prefetch && o.origin === "EXTERNAL") {
     const supabase = await createClient();
     const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean; used?: number; limit?: number; plan?: string; reason?: QuotaReason; former?: boolean } | null }> }).rpc("consume_offer_view", { p_opportunity_id: o.id });
@@ -298,8 +300,10 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
         (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month"),
         q.plan !== "PRO" && welcomePrice(session.userId, session.activeCompany?.company.id ?? null),
       ]);
-      return <OfferQuotaWall title={offerTitle(o.title, o.external_buyer_name, o.city)} buyer={o.external_buyer_name ? buyerLabel(o.external_buyer_name) : null} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} reason={q.reason ?? null} welcome={welcome} missed={missed} />;
+      return <OfferQuotaWall id={o.id} location={(await getLocationLabel())(o.city, o.department_code)} sector={o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null} title={offerTitle(o.title, o.external_buyer_name, o.city)} buyer={o.external_buyer_name ? buyerLabel(o.external_buyer_name) : null} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} reason={q.reason ?? null} welcome={welcome} missed={missed} />;
     }
+    // Compteur de la découverte gratuite (nouveaux inscrits, offre payante ouverte)
+    if (q?.reason !== undefined && q.former === false) discovery = await discoveryOf(session.userId);
   }
   if (!session) {
     // Besoin publié par une entreprise inscrite, encore ouvert : réponse possible sans compte
@@ -507,6 +511,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
           tradeName: o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null,
         }
       : null;
+    const allFree = await freeLaunch();
     const compatLocked = compatInput ? await proLockedForMe() : false;
     // Partenaire Céresio (Régine Moullet) : proposé sur la fiche, avant « Je postule » (une fois, puis petit bouton)
     const partnerCo =
@@ -537,6 +542,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
             ))}
           </nav>
           <div className="mx-auto max-w-3xl">
+            {discovery && <DiscoveryCounter d={discovery} />}
             {effectiveStatus === "EXPIRED" && (
               <Notice tone="warning" title="EXPIRÉE" className="mb-6">
                 La date limite de cette opportunité est dépassée : elle n&apos;est plus active. Elle reste consultable pour information.{" "}
@@ -634,6 +640,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       </p>
                     )}
                     <OfferChoices
+                      free={allFree}
                       opportunityId={o.id}
                       signedIn={Boolean(session)}
                       hasCompany={Boolean(session?.activeCompany)}
@@ -758,6 +765,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
                       </p>
                     )}
                     <OfferChoices
+                      free={allFree}
                       opportunityId={o.id}
                       signedIn={Boolean(session)}
                       hasCompany={Boolean(session?.activeCompany)}

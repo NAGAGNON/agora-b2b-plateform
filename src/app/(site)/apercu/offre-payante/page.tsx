@@ -34,7 +34,7 @@ export default async function OfferPreviewPage() {
 
         {frame("tarifs", "0. La page Tarifs", <CreditsPricing />)}
 
-        {frame("choix", "1. Après l'inscription : choisir sa formule", <PlanChoice companyName="Durand Maintenance" />)}
+        {frame("choix", "1. Après l'inscription : choisir sa formule", <PlanChoice hrefs={{ FREE: "#bienvenue", PRO: "#essai", BUSINESS: "#essai", yearly: { PRO: "#essai", BUSINESS: "#essai" } }} />)}
 
         {frame("bienvenue", "2. S'il choisit Gratuit", <FreeWelcome renewsAt={day(0)} />)}
 
@@ -114,8 +114,8 @@ export default async function OfferPreviewPage() {
           "limite",
           "6. Fiche d'offre : fin de la découverte gratuite (nouveaux), puis anciens inscrits",
           <div className="grid gap-5 lg:grid-cols-2">
-            <OfferQuotaWall title={compatOffer.title} buyer="Ville de Brest" deadline={day(20)} used={5} limit={5} plan="FREE" reason="VIEWS" welcome missed={12} />
-            <OfferQuotaWall title={compatOffer.title} buyer="Ville de Brest" deadline={day(20)} used={0} limit={5} plan="FREE" reason="FORMER" missed={12} />
+            <OfferQuotaWall id="00000000-0000-4000-8000-000000000000" title={compatOffer.title} buyer="Ville de Brest" deadline={day(20)} used={5} limit={5} plan="FREE" reason="VIEWS" welcome missed={12} />
+            <OfferQuotaWall id="00000000-0000-4000-8000-000000000000" title={compatOffer.title} buyer="Ville de Brest" deadline={day(20)} used={0} limit={5} plan="FREE" reason="FORMER" missed={12} />
           </div>,
         )}
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, ChevronDown, Lock, Radar, ShieldCheck, Zap } from "lucide-react";
-import { freeLaunch } from "@/lib/billing/entitlements";
+import { companyPlan, freeLaunch } from "@/lib/billing/entitlements";
 import { cardTrial } from "@/lib/billing/card-trial";
 import { FOUNDER_PRICE_HT, founderOffer, founderOpen, founderSeatsTaken, seatsLeft } from "@/lib/billing/founder";
 import { ComparisonTable } from "@/components/billing/comparison-table";
@@ -9,7 +9,9 @@ import { Testimonials } from "@/components/home/testimonials";
 import { formatEuros } from "@/lib/billing/plans";
 import { pageMetadata } from "@/lib/seo";
 import { Notice } from "@/components/ui/notice";
-import { stripeMode } from "@/lib/billing/stripe";
+import { stripeMode, yearlyAvailable } from "@/lib/billing/stripe";
+import { trialAllowed, welcomePrice } from "@/lib/billing/discovery";
+import { offerPath } from "@/lib/safe-path";
 import { env } from "@/lib/env";
 import { getPlatformStats } from "@/lib/queries/platform";
 import { getSession } from "@/lib/auth";
@@ -29,8 +31,17 @@ const nowMs = () => Date.now();
 
 export default async function PricingPage(props: PageProps<"/tarifs">) {
   // Offre par crédits : affichée au lancement ; l'équipe peut la voir avant avec ?offre=credits
-  const preview = (await props.searchParams).offre === "credits" && Boolean((await getSession())?.isStaff);
-  if (preview || (await creditsEnabled())) return <CreditsPricing />;
+  const session = await getSession();
+  const preview = (await props.searchParams).offre === "credits" && Boolean(session?.isStaff);
+  if (preview || (await creditsEnabled())) {
+    const companyId = session?.activeCompany?.company.id ?? null;
+    const [withTrial, welcome, plan] = await Promise.all([
+      session ? trialAllowed(session.userId, companyId) : true,
+      session ? welcomePrice(session.userId, companyId) : false,
+      companyId ? companyPlan(companyId) : ("FREE" as const),
+    ]);
+    return <CreditsPricing trial={withTrial} welcome={welcome} current={plan === "FREE" ? null : plan} back={offerPath((await props.searchParams).retour)} yearlyOpen={yearlyAvailable("PRO")} signedIn={Boolean(session)} />;
+  }
   // Paiement réel seulement en mode LIVE : sinon les offres payantes sont annoncées, pas vendues
   const paidOpen = stripeMode() === "live" || !env.isProduction;
   // Phase de lancement : toutes les fonctionnalités gratuites pour les inscrits ; offres payantes prévues

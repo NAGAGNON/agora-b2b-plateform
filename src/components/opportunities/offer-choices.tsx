@@ -31,6 +31,7 @@ export function OfferChoices({
   saved,
   declined,
   part = "all",
+  free = true,
 }: {
   opportunityId: string;
   signedIn: boolean;
@@ -40,6 +41,8 @@ export function OfferChoices({
   declined: boolean;
   /** « main » : le bouton principal seul ; « secondary » : « Plus tard » et « Pas pour moi » seuls */
   part?: "all" | "main" | "secondary";
+  /** Tout est gratuit (phase de lancement) */
+  free?: boolean;
 }) {
   const router = useRouter();
   const href = !signedIn
@@ -100,8 +103,7 @@ export function OfferChoices({
       </Link>
       <p className="mt-2 text-center text-sm text-balance text-slate-600">
         On vous guide question par question, jusqu&apos;au dépôt de votre
-        dossier.{" "}
-        <strong className="text-navy">Gratuit.</strong>
+        dossier.{free && <strong className="text-navy"> Gratuit.</strong>}
       </p>
         </>
       )}

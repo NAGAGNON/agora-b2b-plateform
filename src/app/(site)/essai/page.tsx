@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BellRing, Check, FileText, Rocket, Sparkles, Target } from "lucide-react";
 import { requireCompany } from "@/lib/auth";
 import { cardTrial, firstChargeDate } from "@/lib/billing/card-trial";
+import { offerPath } from "@/lib/safe-path";
 import { trialAllowed, welcomePrice } from "@/lib/billing/discovery";
 import { yearlyAvailable } from "@/lib/billing/stripe";
 import { Notice } from "@/components/ui/notice";
@@ -15,8 +16,8 @@ export const metadata: Metadata = { title: "Votre abonnement", robots: { index: 
 const PERKS = [
   { icon: FileText, title: "Chaque appel d'offres résumé", text: "Ce que veut l'acheteur, les critères, les pièces à fournir : en 30 secondes, en PDF ou Word." },
   { icon: Sparkles, title: "Besoins d'entreprises en avant-première", text: "Vous les voyez avant les membres de l'offre Gratuite, et vous êtes proposé en premier." },
-  { icon: BellRing, title: "Alertes et veille illimitées", text: "Les nouveaux marchés de votre métier chaque matin, du lundi au vendredi." },
-  { icon: Target, title: "Pipeline commercial", text: "Suivez chaque réponse, de la découverte à la signature." },
+  { icon: BellRing, title: "Vos alertes chaque matin", text: "Les nouveaux marchés de votre métier, du lundi au vendredi." },
+  { icon: Target, title: "Suivi commercial", text: "Suivez chaque réponse, de la découverte à la signature." },
 ];
 
 /**
@@ -26,12 +27,14 @@ const PERKS = [
  */
 export default async function TrialPage(props: PageProps<"/essai">) {
   const sp = await props.searchParams;
-  const session = await requireCompany("/essai");
+  const plan = sp.offre === "BUSINESS" ? "BUSINESS" : "PRO";
+  const back = offerPath(sp.retour);
+  const here = `/essai?${new URLSearchParams({ offre: plan, ...(sp.periode === "an" ? { periode: "an" } : {}), ...(back ? { retour: back } : {}) })}`;
+  const session = await requireCompany(here);
   const trial = await cardTrial();
   if (!trial.enabled && !session.isStaff) redirect("/dashboard");
   const companyId = session.activeCompany.company.id;
   const [welcome, withTrial] = await Promise.all([welcomePrice(session.userId, companyId), trialAllowed(session.userId, companyId)]);
-  const plan = sp.offre === "BUSINESS" ? "BUSINESS" : "PRO";
   const count = await getOpenCounts().catch(() => null);
   const total = count ? count("total", "") : 0;
   const first = firstChargeDate(trial.days).toISOString();
@@ -54,14 +57,14 @@ export default async function TrialPage(props: PageProps<"/essai">) {
             <Rocket className="size-4" aria-hidden /> Dernière étape
           </p>
           <h1 className="mt-4 font-heading text-3xl leading-tight font-extrabold text-navy sm:text-4xl">
-            {withTrial ? `Profitez de ${trial.days} jours` : "Continuez avec Pro,"} <span className="block text-teal-700">{withTrial ? "gratuits, sans engagement." : "sans engagement."}</span>
+            {withTrial ? `Profitez de ${trial.days} jours` : "Continuez avec LinkPro,"} <span className="block text-teal-700">{withTrial ? "gratuits, sans engagement." : "sans engagement."}</span>
           </h1>
-          <p className="mt-3 text-slate-600">{withTrial ? "Choisissez votre offre : rien n'est débité aujourd'hui. Vous pouvez résilier à tout moment avant la fin de l'essai." : "Choisissez votre offre : elle s'ouvre dès le paiement. Vous pouvez arrêter quand vous voulez."}</p>
+          <p className="mt-3 text-slate-600">{withTrial ? "Choisissez votre offre : rien n'est débité aujourd'hui. Vous pouvez résilier à tout moment avant la fin de l'essai." : back ? "Dès le paiement, vous retrouvez l'offre que vous vouliez lire. Vous pouvez arrêter quand vous voulez." : "Choisissez votre offre : elle s'ouvre dès le paiement. Vous pouvez arrêter quand vous voulez."}</p>
           <div className="mt-8">
-            <TrialCheckout days={withTrial ? trial.days : 0} firstCharge={first} yearly={yearlyAvailable("PRO")} initialPlan={plan} welcome={welcome} />
+            <TrialCheckout days={withTrial ? trial.days : 0} firstCharge={first} yearly={yearlyAvailable("PRO")} initialPlan={plan} initialYearly={sp.periode === "an"} back={back} welcome={welcome} />
           </div>
           <p className="mt-6 text-center text-sm text-slate-500">
-            <Link href="/dashboard?offre=gratuite" className="font-semibold text-slate-600 underline-offset-2 hover:underline">
+            <Link href={back ? "/opportunites" : "/dashboard?offre=gratuite"} className="font-semibold text-slate-600 underline-offset-2 hover:underline">
               Continuer avec l&apos;offre Gratuite (fonctions limitées)
             </Link>
           </p>

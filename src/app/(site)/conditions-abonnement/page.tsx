@@ -178,7 +178,7 @@ export default function SubscriptionTermsPage() {
             <p>
               Les campagnes de visibilité se prennent à part, sans abonnement : nous présentons votre entreprise chaque jour à 20, 50 ou 100 entreprises
               choisies selon votre secteur et votre zone, pendant la durée choisie. Les prix sont affichés dans le formulaire de campagne. Une campagne
-              peut s&apos;essayer gratuitement 7 jours, carte demandée, sans prélèvement avant le 8e jour. Nous ne garantissons ni réponse, ni rendez-vous,
+              se paie au départ, en une fois, sans essai gratuit. Nous ne garantissons ni réponse, ni rendez-vous,
               ni contrat : il vous revient de contacter les entreprises qui consultent votre fiche.
             </p>
           ),
