@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CreditCard as PageIcon } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { requireCompany } from "@/lib/auth";
+import { offerPath } from "@/lib/safe-path";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { stripeConfigured, paidPlansOpen, stripeMode, yearlyAvailable } from "@/lib/billing/stripe";
@@ -34,6 +35,7 @@ export default async function SubscriptionPage(props: PageProps<"/dashboard/abon
   const sp = await props.searchParams;
   const session = await requireCompany("/dashboard/abonnement");
   const company = session.activeCompany!.company;
+  const back = offerPath(sp.retour);
   const isAdmin = session.activeCompany!.role === "COMPANY_ADMIN";
 
   // Retour de Stripe Checkout : application immédiate (le webhook confirme ensuite)
@@ -85,7 +87,12 @@ export default async function SubscriptionPage(props: PageProps<"/dashboard/abon
       )}
       {confirmation === "ok" && plan !== "FREE" && (
         <Notice tone="success" title={`🎉 Bienvenue sur LinkProB2B ${PLAN_LABEL[plan]}.`}>
-          Votre abonnement est actif : toutes les fonctionnalités de l&apos;offre {PLAN_LABEL[plan]} sont disponibles dès maintenant.
+          {sub?.status === "trialing" ? "Votre essai a commencé" : "Votre abonnement est actif"} : toutes les fonctionnalités de l&apos;offre {PLAN_LABEL[plan]} sont disponibles dès maintenant.
+          {back && (
+            <Link href={back} className="mt-3 flex w-fit items-center rounded-xl bg-teal px-5 py-3 font-bold text-navy hover:bg-teal-400" data-testid="back-to-offer">
+              Reprendre l&apos;offre que vous vouliez lire
+            </Link>
+          )}
         </Notice>
       )}
       {(confirmation === "pending" || (confirmation === "ok" && plan === "FREE")) && (

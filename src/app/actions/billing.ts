@@ -11,6 +11,7 @@ import { getStripe, priceIdFor, stripeConfigured, paidPlansOpen, taxRateId, type
 import { ENTITLED_STATUSES } from "@/lib/billing/sync";
 import { ensureCustomer, liveBlocked } from "@/lib/billing/customer";
 import type { ActionResult } from "@/lib/validation";
+import { offerPath } from "@/lib/safe-path";
 import { trialAllowed, welcomePrice } from "@/lib/billing/discovery";
 import { WELCOME_MONTHS, WELCOME_PRO_HT, offerPlan } from "@/lib/billing/offer";
 import { cardTrial } from "@/lib/billing/card-trial";
@@ -102,7 +103,9 @@ export async function startCardTrial(_prev: ActionResult | null, fd: FormData): 
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Offre invalide." };
   const plan = parsed.data.plan as PaidPlan;
   const interval = parsed.data.interval;
-  const { session, error } = await adminCompany(`/essai?offre=${plan}`);
+  const back = offerPath(fd.get("retour"));
+  const keep = back ? `&retour=${encodeURIComponent(back)}` : "";
+  const { session, error } = await adminCompany(`/essai?offre=${plan}${keep}`);
   if (error) return { ok: false, error };
   const trial = await cardTrial();
   if (!trial.enabled && !session.isStaff) return { ok: false, error: "L'essai n'est pas encore ouvert." };
@@ -145,8 +148,8 @@ export async function startCardTrial(_prev: ActionResult | null, fd: FormData): 
       // Stripe n'accepte pas une réduction et un champ « code promo » sur la même page
       ...(welcome ? { discounts: [{ coupon: await ensureWelcomeCoupon() }] } : { allow_promotion_codes: true }),
       locale: "fr",
-      success_url: trialDays ? `${env.siteUrl}/dashboard?essai=ok&session_id={CHECKOUT_SESSION_ID}` : `${env.siteUrl}/dashboard/abonnement?paiement=succes&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${env.siteUrl}/essai?offre=${plan}&paiement=annule`,
+      success_url: `${env.siteUrl}/dashboard/abonnement?paiement=succes&session_id={CHECKOUT_SESSION_ID}${keep}`,
+      cancel_url: `${env.siteUrl}/essai?offre=${plan}&paiement=annule${keep}`,
     });
     url = checkout.url;
     await db.from("audit_logs").insert({ actor_user_id: session.userId, action: trialDays ? "billing.card_trial_started" : "billing.checkout_started", entity_type: "company", entity_id: companyId, metadata: { plan, interval, trial_days: trialDays, welcome } });

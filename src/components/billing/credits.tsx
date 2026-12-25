@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, CalendarClock, Check, Coins, Crown, History, Infinity as InfinityIcon, Lock, PartyPopper, Rocket, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, ChevronDown, Coins, Crown, History, Infinity as InfinityIcon, Lock, PartyPopper, Rocket, Search, X } from "lucide-react";
 import { FOUNDER_MONTHS, FOUNDER_PRO_HT, FREE_CREDITS, FREE_DAYS, FREE_VIEWS, OFFER_PLANS, PRO_CREDITS, TRIAL_DAYS, YEAR_FREE_MONTHS, euros, yearlyHT, frDate, ttc, type OfferCode } from "@/lib/billing/offer";
+import { CAMPAIGN_GRID_HT } from "@/lib/visibility";
+import { PlanCards, type PlanHrefs } from "@/components/billing/plan-cards";
 import { cn } from "@/lib/cn";
 
 /**
@@ -133,26 +135,109 @@ export function PlanCard({ code, founder, trialEligible, compact = false, href }
   );
 }
 
-/** Juste après l'inscription : les prix, et le choix entre Gratuit et l'essai avec carte. */
-export function PlanChoice({ companyName, trial = true, hrefs }: { companyName: string | null; /** Faux si la période gratuite est déjà utilisée */ trial?: boolean; hrefs?: Record<OfferCode, string> }) {
+/** Le détail des formules, replié sous les cartes, et les campagnes de visibilité (vendues à part). */
+export function PlanExtras({ campaignsHref }: { campaignsHref: string }) {
+  const rows: [string, [string, React.ReactNode, React.ReactNode, React.ReactNode][]][] = [
+    ["Trouver", [
+      ["Recherche et liste des offres", "Illimitées", "Illimitées", "Illimitées"],
+      ["Offres à ouvrir, avec l'annonce officielle", `${FREE_VIEWS} pour découvrir, sur ${FREE_DAYS} jours`, "100 par mois", "Illimitées"],
+      ["Alertes chaque matin", "1", "3", "Illimitées"],
+      ["Fiche complète de l'appel d'offres", "Résumé", "Oui", "Oui"],
+      ["Note de compatibilité", "La note seule", "Expliquée", "Expliquée"],
+      ["Besoins d'entreprises en avant-première", null, "Oui", "Oui"],
+    ]],
+    ["Répondre", [
+      ["Candidatures préparées avec vous", `${FREE_CREDITS} par mois`, `${PRO_CREDITS} par mois`, "Illimitées"],
+      ["Trame du mémoire, modèles de courriers, PDF et Word", null, "Oui", "Oui"],
+      ["Assistant de candidature", "3 questions par mois", "Illimité", "Illimité"],
+      ["Collègues sur les dossiers", null, "1", "Toute l'équipe"],
+    ]],
+    ["Suivre", [
+      ["Notes et journal de suivi", "Illimités", "Illimités", "Illimités"],
+      ["Prévenu dès que le gagnant est publié", null, "Oui", "Oui"],
+      ["Présenté à des entreprises ciblées", null, "100 par mois", "400 par mois, avec suivi"],
+    ]],
+  ];
   return (
-    <section className="rounded-[2rem] bg-gradient-to-br from-sky via-white to-teal-50 p-5 ring-1 ring-slate-200 sm:p-10" data-testid="plan-choice">
-      <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold tracking-wide text-teal-700 uppercase shadow-sm ring-1 ring-teal/20">
-        <Sparkles className="size-3.5" aria-hidden /> Votre formule
-      </p>
-      <h1 className="mt-3 font-heading text-2xl font-extrabold text-navy sm:text-4xl">{companyName ? `${companyName} est prête.` : "Votre compte est prêt."} Choisissez comment commencer</h1>
-      <p className="mt-2 max-w-2xl text-slate-600">
-        {trial
-          ? `Commencez gratuitement, sans carte bancaire. Ou essayez Pro ou Business pendant ${TRIAL_DAYS} jours : 0 € aujourd'hui, votre carte est demandée et vous arrêtez quand vous voulez.`
-          : "Choisissez la formule qui convient à votre entreprise. Sans engagement : vous arrêtez quand vous voulez."}
-      </p>
-      <div className="mt-8 grid gap-5 lg:grid-cols-3">
-        <PlanCard code="FREE" trialEligible={trial} compact href={hrefs?.FREE} />
-        <PlanCard code="PRO" trialEligible={trial} compact href={hrefs?.PRO} />
-        <PlanCard code="BUSINESS" trialEligible={trial} compact href={hrefs?.BUSINESS} />
+    <>
+      <details className="group mt-6 rounded-2xl bg-white ring-1 ring-slate-200" data-testid="plan-compare">
+        <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-5 py-4 font-semibold text-navy [&::-webkit-details-marker]:hidden">
+          Comparer les formules ligne par ligne
+          <ChevronDown className="size-5 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="px-3 pb-5 sm:px-6">
+          <table className="w-full table-fixed text-[13px] sm:text-[15px]">
+            <thead>
+              <tr className="border-b border-slate-300 text-navy">
+                <th scope="col" className="w-[34%] py-3 text-left font-semibold"><span className="sr-only">Ce que vous avez</span></th>
+                {["Gratuit", "Pro", "Business"].map((n) => (
+                  <th key={n} scope="col" className={cn("px-1.5 py-3 text-center font-heading font-extrabold sm:text-lg", n === "Pro" && "rounded-t-xl bg-teal-50")}>{n}</th>
+                ))}
+              </tr>
+            </thead>
+            {rows.map(([group, list]) => (
+              <tbody key={group}>
+                <tr>
+                  <th scope="rowgroup" className="pt-5 pb-1.5 text-left font-heading text-sm font-extrabold text-teal-700">{group}</th>
+                  <td />
+                  <td className="bg-teal-50" />
+                  <td />
+                </tr>
+                {list.map(([label, ...values]) => (
+                  <tr key={label} className="border-b border-slate-200">
+                    <th scope="row" className="py-3 pr-2 text-left font-medium text-navy">{label}</th>
+                    {values.map((v, k) => (
+                      <td key={k} className={cn("px-1.5 py-3 text-center", k === 1 ? "bg-teal-50 font-semibold text-navy" : "text-slate-700")}>
+                        {v ?? <span className="text-slate-500">Non</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      </details>
+      <div className="mt-6 grid items-center gap-5 rounded-2xl bg-white p-6 ring-1 ring-slate-200 sm:p-7 md:grid-cols-[1fr_auto_auto] md:gap-9">
+        <div>
+          <h2 className="font-heading text-xl font-extrabold text-navy">Campagnes de visibilité, à part</h2>
+          <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-slate-700">
+            Nous présentons votre entreprise chaque jour à 20, 50 ou 100 entreprises choisies pour votre métier. Avec ou sans abonnement.
+          </p>
+        </div>
+        <p className="text-sm text-slate-500">
+          À partir de <span className="block font-heading text-[26px] leading-tight font-extrabold text-navy">{euros(CAMPAIGN_GRID_HT[20][7])}</span> HT, pour 7 jours
+        </p>
+        <Link href={campaignsHref} className="flex min-h-12 items-center justify-center rounded-xl px-5 py-3 font-bold text-navy ring-[1.5px] ring-navy transition ring-inset hover:bg-slate-50">
+          Voir les campagnes
+        </Link>
       </div>
-      <p className="mt-6 text-center text-sm text-slate-500">Vous pourrez changer de formule à tout moment. Le détail complet est sur la page <Link href="/tarifs" target="_blank" className="font-semibold text-teal-700 underline">Tarifs</Link>.</p>
-    </section>
+      <p className="mt-6 flex flex-wrap justify-center gap-x-8 gap-y-2 text-sm text-slate-600">
+        <span>Paiement sécurisé par Stripe</span>
+        <span>Arrêt en un clic</span>
+        <span>Facture envoyée par e-mail</span>
+      </p>
+    </>
+  );
+}
+
+/** Juste après l'inscription : les prix, et le choix entre Gratuit et l'essai avec carte. */
+export function PlanChoice({ trial = true, yearlyOpen = true, welcome = false, hrefs }: { welcome?: boolean; /** Faux si la période gratuite est déjà utilisée */ trial?: boolean; yearlyOpen?: boolean; hrefs: PlanHrefs }) {
+  return (
+    <div data-testid="plan-choice">
+      <div className="mx-auto mb-7 max-w-2xl text-center">
+        <h1 className="font-heading text-3xl font-extrabold tracking-tight text-balance text-navy sm:text-[42px] sm:leading-tight">Choisissez votre formule</h1>
+        <p className="mt-3 text-balance text-slate-600 sm:text-lg">
+          {trial ? "Commencez gratuitement. Passez à Pro quand vous voulez répondre à plus de marchés." : "Prenez celle qui convient à votre entreprise. Vous arrêtez quand vous voulez."}
+        </p>
+        {/* Sur téléphone, la carte Pro passe en premier : le choix gratuit reste visible tout de suite */}
+        <Link href={hrefs.FREE} className="mt-3 inline-block py-1 font-semibold text-teal-700 underline underline-offset-4 lg:hidden">
+          Continuer gratuitement
+        </Link>
+      </div>
+      <PlanCards hrefs={hrefs} trial={trial} welcome={welcome} yearlyOpen={yearlyOpen} />
+      <PlanExtras campaignsHref="/prospection" />
+    </div>
   );
 }
 
@@ -490,70 +575,48 @@ export function ProUpgradePage({ founder, founderUntil }: { founder: boolean; fo
   );
 }
 
-/** Page Tarifs de l'offre par crédits (affichée au lancement ; l'équipe peut la voir avant avec ?offre=credits). */
-export function CreditsPricing() {
-  const Y = <Check className="mx-auto size-5 text-teal-700" aria-label="Inclus" />;
-  const N = <span className="text-slate-300">—</span>;
-  const rows: [string, React.ReactNode, React.ReactNode, React.ReactNode][] = [
-    ["Candidatures par mois", `${FREE_CREDITS}`, `${PRO_CREDITS}`, "Illimitées"],
-    ["Recherche et liste des offres", "Illimitées", "Illimitées", "Illimitées"],
-    ["Fiches d'offres détaillées, avec l'annonce officielle", `${FREE_VIEWS} pour découvrir, sur ${FREE_DAYS} jours`, "100 par mois", "Illimitées"],
-    ["Alertes (les nouvelles offres chaque matin)", "1", "3", "Illimitées"],
-    ["Fiche complète de l'appel d'offres", "Résumé", Y, Y],
-    ["Note de compatibilité avec votre entreprise", "La note seule", "Détaillée", "Détaillée"],
-    ["Trame du mémoire, modèles de courriers, PDF/Word", N, Y, Y],
-    ["Notes et journal de suivi", "Illimités", "Illimités", "Illimités"],
-    ["Assistant de candidature", "3 questions / mois", "Illimité", "Illimité"],
-    ["Qui a gagné, besoins en avant-première", N, Y, Y],
-    ["Collègues sur les dossiers", N, "1", "Toute l'équipe"],
-    ["Présenté à des entreprises ciblées", N, "100 / mois", "400 / mois + suivi"],
-  ];
+/** Questions fréquentes de la page Tarifs, une fois l'offre payante ouverte. */
+const PRICING_FAQ: [string, string][] = [
+  ["Qu'est-ce qui est gratuit ?", `La recherche et la liste des offres, une alerte chaque matin et ${FREE_CREDITS} candidatures par mois. Pour découvrir les fiches détaillées, vous en ouvrez ${FREE_VIEWS}, sur ${FREE_DAYS} jours. Les offres déjà ouvertes et vos candidatures restent toujours accessibles.`],
+  [`Comment fonctionne l'essai de ${TRIAL_DAYS} jours ?`, `Il est réservé aux nouveaux inscrits qui n'ont pas encore utilisé leur découverte gratuite. Vous enregistrez votre carte : rien n'est débité pendant ${TRIAL_DAYS} jours, et un e-mail vous prévient 3 jours avant la fin. Sans arrêt de votre part, l'abonnement démarre ensuite.`],
+  ["Comment se passe le paiement ?", "Par carte bancaire, au mois ou à l'année, sur la page sécurisée de notre prestataire Stripe. Vos coordonnées bancaires ne passent jamais par LinkProB2B. Vous recevez une facture par e-mail à chaque paiement."],
+  ["Puis-je arrêter ou changer de formule ?", "Oui, à tout moment depuis « Mon abonnement ». L'arrêt prend effet à la fin de la période déjà payée. Vos données sont conservées."],
+  ["LinkProB2B garantit-il des contrats ?", "Non. Nous vous aidons à trouver les marchés de votre métier et à préparer vos réponses ; le choix revient à l'acheteur. Les annonces viennent de sources officielles (BOAMP, TED)."],
+];
+
+/** Page Tarifs de l'offre payante (affichée au lancement ; l'équipe peut la voir avant avec ?offre=credits). */
+export function CreditsPricing({ trial = true, yearlyOpen = true, signedIn = false, welcome = false, current = null, back = null }: { trial?: boolean; yearlyOpen?: boolean; signedIn?: boolean; welcome?: boolean; current?: OfferCode | null; /** Offre à rouvrir après le paiement */ back?: string | null }) {
+  const pay = (plan: "PRO" | "BUSINESS", year = false) => {
+    const checkout = `/essai?${new URLSearchParams({ offre: plan, ...(year ? { periode: "an" } : {}), ...(back ? { retour: back } : {}) })}`;
+    return signedIn ? checkout : `/inscription?${new URLSearchParams({ offre: plan, suite: checkout })}`;
+  };
   return (
     <div className="bg-slate-50/60" data-testid="credits-pricing">
-      <section className="relative isolate overflow-hidden bg-navy-900 pt-16 pb-40 text-white sm:pt-20">
-        <div aria-hidden className="bg-tech-grid absolute inset-0 -z-10 opacity-40" />
-        <div aria-hidden className="absolute -top-40 left-1/4 -z-10 size-[34rem] animate-aurora rounded-full bg-teal/25 blur-3xl" />
-        <div className="container-page text-center">
-          <h1 className="font-heading text-4xl font-extrabold text-white sm:text-5xl">Des tarifs simples</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-slate-300">
-            1 crédit = 1 candidature commencée. Chercher les offres reste toujours gratuit. Nouveaux inscrits : essai {TRIAL_DAYS} jours sur Pro et Business. À l&apos;année : {YEAR_FREE_MONTHS} mois offerts.
+      <div className="container-page max-w-6xl py-12 sm:py-16">
+        <div className="mx-auto mb-7 max-w-2xl text-center">
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight text-balance text-navy sm:text-[42px] sm:leading-tight">Choisissez votre formule</h1>
+          <p className="mt-3 text-balance text-slate-600 sm:text-lg">{trial ? "Commencez gratuitement. Passez à Pro quand vous voulez répondre à plus de marchés." : "Prenez celle qui convient à votre entreprise. Vous arrêtez quand vous voulez."}</p>
+        </div>
+        <PlanCards hrefs={{ FREE: signedIn ? "/opportunites" : "/inscription", PRO: pay("PRO"), BUSINESS: pay("BUSINESS"), yearly: { PRO: pay("PRO", true), BUSINESS: pay("BUSINESS", true) } }} trial={trial} welcome={welcome} current={current} yearlyOpen={yearlyOpen} freeLabel={signedIn ? "Voir les offres" : "Créer mon compte gratuit"} />
+        <PlanExtras campaignsHref={signedIn ? "/dashboard/visibilite" : "/prospection"} />
+        <section className="mx-auto mt-14 max-w-3xl" aria-labelledby="questions">
+          <h2 id="questions" className="text-center font-heading text-2xl font-extrabold text-navy sm:text-3xl">Questions fréquentes</h2>
+          <div className="mt-6 space-y-3">
+            {PRICING_FAQ.map(([q, a]) => (
+              <details key={q} className="group rounded-2xl bg-white ring-1 ring-slate-200">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-navy [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <ChevronDown className="size-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="px-5 pb-5 text-[15px] leading-relaxed text-slate-700">{a}</p>
+              </details>
+            ))}
+          </div>
+          <p className="mt-6 text-center text-sm text-slate-600">
+            Prix hors taxes, TVA 20 % en sus. Lire les{" "}
+            <Link href="/conditions-abonnement" className="font-semibold text-teal-700 underline">conditions d&apos;abonnement</Link>.
           </p>
-          <p className="mx-auto mt-5 inline-flex items-center rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-teal-100 ring-1 ring-white/15">
-            Un seul marché remporté peut rapporter bien plus qu&apos;une année d&apos;abonnement.
-          </p>
-        </div>
-      </section>
-      <div className="container-page -mt-28 pb-16">
-        <div className="grid gap-5 lg:grid-cols-3">
-          <PlanCard code="FREE" trialEligible />
-          <PlanCard code="PRO" trialEligible />
-          <PlanCard code="BUSINESS" trialEligible />
-        </div>
-        <div className="mt-12 overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="bg-navy text-white">
-                <th className="p-4 text-left">Ce que vous avez</th>
-                <th className="p-4">Gratuit</th>
-                <th className="p-4">Pro · 29 € HT / mois<span className="block text-xs font-normal text-teal-100">ou 290 € HT / an</span></th>
-                <th className="p-4">Business · 59 € HT / mois<span className="block text-xs font-normal text-teal-100">ou 590 € HT / an</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(([a, ...v]) => (
-                <tr key={a} className="border-t border-slate-100">
-                  <td className="p-4 text-slate-700">{a}</td>
-                  {v.map((x, i) => (
-                    <td key={i} className="p-4 text-center font-semibold text-navy">
-                      {x}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-6 text-center text-sm text-slate-500">Prix hors taxes, TVA 20 % en sus. Sans engagement, résiliable en un clic. Les crédits se rechargent chaque mois, sans report.</p>
+        </section>
       </div>
     </div>
   );

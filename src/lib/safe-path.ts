@@ -14,3 +14,8 @@ export function safeInternalPath(value: unknown, fallback = "/dashboard"): strin
     return fallback;
   }
 }
+
+/** Fiche d'offre à rouvrir après un paiement : uniquement « /opportunites/<identifiant> », sinon rien. */
+export function offerPath(value: unknown): string | null {
+  return typeof value === "string" && /^\/opportunites\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) ? value : null;
+}
