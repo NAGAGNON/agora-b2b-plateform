@@ -29,8 +29,11 @@ async function companyForSubscription(sub: Stripe.Subscription): Promise<string 
   return sub.metadata?.company_id || (await companyForCustomer(idOf(sub.customer)));
 }
 
+/** Compléments propres à l'e-mail : facture à joindre, texte en plusieurs paragraphes. */
+type MailExtra = { invoice?: InvoiceRef; paragraphs?: string[] };
+
 /** E-mail transactionnel aux administrateurs de l'entreprise (indépendant des préférences de notification). */
-async function emailCompanyAdmins(companyId: string, type: string, title: string, body: string, link: string, invoice?: InvoiceRef) {
+async function emailCompanyAdmins(companyId: string, type: string, title: string, body: string, link: string, extra: MailExtra = {}) {
   const db = createAdminClient();
   const { data } = await db.from("company_members").select("user:users(id, email, status)").eq("company_id", companyId).eq("role", "COMPANY_ADMIN");
   const rows = (data ?? [])
@@ -38,24 +41,28 @@ async function emailCompanyAdmins(companyId: string, type: string, title: string
     .filter((u): u is { id: string; email: string; status: string } => Boolean(u && u.status === "ACTIVE" && u.email));
   if (rows.length === 0) return;
   await db.from("email_outbox").insert(
-    rows.map((u) => ({ user_id: u.id, to_email: u.email, template: "notification", subject: title, payload: { title, body, link, type, ...(invoice ? { invoice } : {}) } })),
+    rows.map((u) => ({ user_id: u.id, to_email: u.email, template: "notification", subject: title, payload: { title, body, link, type, ...extra } })),
   );
 }
 
 /** Notification dans l'application (cloche) pour tous les membres + e-mail aux administrateurs. */
-async function notify(companyId: string, type: string, title: string, body: string, link = "/dashboard/abonnement", invoice?: InvoiceRef) {
+async function notify(companyId: string, type: string, title: string, body: string, link = "/dashboard/abonnement", extra: MailExtra = {}) {
   const db = createAdminClient();
   await db.rpc("notify_company", { p_company_id: companyId, p_type: type, p_title: title, p_body: body, p_link: link, p_send_email: false });
-  await emailCompanyAdmins(companyId, type, title, body, link, invoice);
+  await emailCompanyAdmins(companyId, type, title, body, link, extra);
 }
 
 const LABEL: Record<string, string> = { FREE: "Gratuit", PRO: "Pro", BUSINESS: "Business" };
 
 /** Équipe LinkProB2B (administrateurs) : notification et e-mail pour chaque étape de paiement. */
-async function notifyAdmins(type: string, title: string, body: string, link = "/admin/revenus") {
+async function notifyAdmins(type: string, title: string, body: string, link = "/admin/revenus", extra?: MailExtra) {
   const db = createAdminClient();
-  const { data: admins } = await db.from("users").select("id").in("platform_role", ["ADMIN", "SUPER_ADMIN"]).eq("status", "ACTIVE");
-  await Promise.all((admins ?? []).map((a) => db.rpc("notify_user", { p_user_id: a.id, p_type: type, p_title: title, p_body: body, p_link: link, p_send_email: true })));
+  const { data: admins } = await db.from("users").select("id, email").in("platform_role", ["ADMIN", "SUPER_ADMIN"]).eq("status", "ACTIVE");
+  await Promise.all((admins ?? []).map((a) => db.rpc("notify_user", { p_user_id: a.id, p_type: type, p_title: title, p_body: body, p_link: link, p_send_email: !extra })));
+  // Avec une facture à joindre, l'e-mail est mis en file ici (la notification simple ne sait pas porter de pièce jointe)
+  const rows = extra ? (admins ?? []).filter((a) => a.email) : [];
+  if (rows.length)
+    await db.from("email_outbox").insert(rows.map((a) => ({ user_id: a.id, to_email: a.email, template: "notification", subject: title, payload: { title, body, link, type, cta: "Voir les revenus", ...extra } })));
 }
 
 /**
@@ -185,6 +192,31 @@ export async function recordInvoice(inv: Stripe.Invoice) {
   return { companyId, subscriptionId: subId };
 }
 
+const jour = (s: number) => new Date(s * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+
+/** Ce que le client a payé, en clair : abonnement et période, ou campagne. */
+export function invoiceSubject(inv: Stripe.Invoice): string | null {
+  const line = inv.lines?.data?.[0];
+  if (inv.metadata?.boost_id) return line?.description ?? "Campagne de visibilité";
+  const plan = planForPrice(idOf(line?.pricing?.price_details?.price as string | { id: string } | null | undefined));
+  if (!plan || !line?.period) return null;
+  return `Abonnement LinkProB2B ${LABEL[plan]}, du ${jour(line.period.start)} au ${jour(line.period.end)}`;
+}
+
+/** Texte de l'e-mail qui accompagne la facture. */
+export function invoiceMail(inv: Stripe.Invoice): { title: string; paragraphs: string[] } {
+  const what = invoiceSubject(inv);
+  return {
+    title: inv.number ? `Votre facture LinkProB2B n° ${inv.number}` : "Votre facture LinkProB2B",
+    paragraphs: [
+      "Bonjour,",
+      `Merci, votre paiement de ${euros(inv.amount_paid, inv.currency)} TTC a bien été reçu.`,
+      ...(what ? [`Vous avez réglé : ${what}.`] : []),
+      "Toutes vos factures restent disponibles dans « Mon abonnement ».",
+    ],
+  };
+}
+
 const euros = (cents: number, currency = "eur") => new Intl.NumberFormat("fr-FR", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
 
 /** Relit l'abonnement depuis l'API Stripe (source de vérité) puis le synchronise. */
@@ -209,7 +241,12 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<boolean> {
       if (s.mode === "subscription" && s.subscription) {
         const r = await refreshSubscription(idOf(s.subscription)!, s.client_reference_id ?? s.metadata?.company_id ?? null);
         companyId = r?.companyId ?? null;
-      }
+      } else if (s.mode === "payment") companyId = await applyBoostPayment(s);
+      break;
+    }
+    // Moyens de paiement confirmés après coup (virement, prélèvement)
+    case "checkout.session.async_payment_succeeded": {
+      companyId = await applyBoostPayment(event.data.object);
       break;
     }
     case "customer.subscription.created":
@@ -246,18 +283,21 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<boolean> {
       if (r?.subscriptionId) await refreshSubscription(r.subscriptionId, companyId);
       if (companyId && inv.amount_paid > 0) {
         const { data: c } = await db.from("companies").select("name").eq("id", companyId).maybeSingle();
-        await notifyAdmins("admin_billing", `Paiement reçu : ${euros(inv.amount_paid, inv.currency)}`, `${c?.name ?? "Une entreprise"} a payé ${euros(inv.amount_paid, inv.currency)} TTC (facture ${inv.number ?? inv.id}).`);
-      }
-      // Facture envoyée au client pour chaque paiement, le premier comme les renouvellements
-      if (companyId && inv.amount_paid > 0)
-        await notify(
-          companyId,
-          "payment_succeeded",
-          inv.number ? `Votre facture LinkProB2B n° ${inv.number}` : "Votre facture LinkProB2B",
-          `Votre paiement de ${euros(inv.amount_paid, inv.currency)} TTC a bien été reçu. Merci ! Toutes vos factures restent disponibles dans « Mon abonnement ».`,
-          "/dashboard/abonnement",
-          { number: inv.number, pdf: inv.invoice_pdf ?? null },
+        const what = invoiceSubject(inv);
+        const paid = euros(inv.amount_paid, inv.currency);
+        await notifyAdmins(
+          "admin_billing",
+          `Facture ${inv.number ?? inv.id} : ${paid} payés par ${c?.name ?? "une entreprise"}`,
+          `${c?.name ?? "Une entreprise"} a payé ${paid} TTC${what ? ` (${what})` : ""}.`,
+          "/admin/revenus",
+          { invoice: { number: inv.number, pdf: inv.invoice_pdf ?? null }, paragraphs: ["Bonjour,", `${c?.name ?? "Une entreprise"} vient de payer ${paid} TTC.`, ...(what ? [`Paiement : ${what}.`] : []), "Le client a reçu la même facture par e-mail."] },
         );
+      }
+      // Facture envoyée au client pour chaque paiement (abonnement ou campagne), le premier comme les suivants
+      if (companyId && inv.amount_paid > 0) {
+        const mail = invoiceMail(inv);
+        await notify(companyId, "payment_succeeded", mail.title, mail.paragraphs.slice(1).join(" "), "/dashboard/abonnement", { invoice: { number: inv.number, pdf: inv.invoice_pdf ?? null }, paragraphs: mail.paragraphs });
+      }
       break;
     }
     case "invoice.payment_failed": {
@@ -286,6 +326,53 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<boolean> {
   // Conflit = traitement concurrent du même événement : sans conséquence (opérations idempotentes)
   if (error && error.code !== "23505") throw error;
   return true;
+}
+
+/**
+ * Campagne réglée : la démarre une seule fois. Paiement reçu pour une campagne annulée entre-temps :
+ * l'équipe est prévenue, pour rembourser ou relancer (aucun remboursement automatique).
+ */
+async function applyBoostPayment(cs: Stripe.Checkout.Session): Promise<string | null> {
+  const boostId = cs.metadata?.boost_id;
+  if (cs.mode !== "payment" || !boostId || cs.payment_status !== "paid") return null;
+  const db = createAdminClient();
+  const { data: b } = await db.from("visibility_boosts").select("company_id").eq("id", boostId).maybeSingle();
+  if (!b || b.company_id !== cs.client_reference_id) return null;
+  const { data: started, error } = await db.rpc("start_paid_boost", { p_id: boostId, p_paid: true });
+  if (error) throw error;
+  if (started) {
+    await notify(
+      b.company_id,
+      "visibility_status",
+      "Votre campagne a démarré",
+      "Votre paiement est confirmé et votre campagne est lancée. Notre équipe relit votre annonce avant les premiers e-mails, en général sous 24 h ouvrées.",
+      "/dashboard/visibilite",
+    );
+    return b.company_id;
+  }
+  // Relu après coup : la page de retour et le webhook peuvent traiter le même paiement en même temps
+  const { data: now } = await db.from("visibility_boosts").select("status, paid_at, stripe_session_id").eq("id", boostId).maybeSingle();
+  if (!now?.paid_at || now.stripe_session_id !== cs.id) {
+    await notifyAdmins("admin_billing", "Paiement reçu pour une campagne à vérifier", `Un paiement de ${euros(cs.amount_total ?? 0, cs.currency ?? "eur")} concerne une campagne qui n'attendait plus de paiement (statut ${now?.status ?? "inconnu"}). Vérifiez dans Stripe s'il faut rembourser.`, "/admin/visibilite");
+  }
+  return b.company_id;
+}
+
+/** Retour du paiement d'une campagne : même traitement que le webhook, sans l'attendre. */
+export async function confirmBoostSession(sessionId: string, companyId: string): Promise<"ok" | "pending" | "invalid"> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return "invalid";
+  try {
+    const cs = await getStripe().checkout.sessions.retrieve(sessionId);
+    if (cs.client_reference_id !== companyId || cs.mode !== "payment" || !cs.metadata?.boost_id) return "invalid";
+    if (cs.payment_status !== "paid") return "pending";
+    const { data: b } = await createAdminClient().from("visibility_boosts").select("status").eq("id", cs.metadata.boost_id).maybeSingle();
+    // Page rechargée ou webhook déjà passé : rien à refaire
+    if (b?.status === "PENDING") await applyBoostPayment(cs);
+    return "ok";
+  } catch (e) {
+    logServerError("stripe campagne", e);
+    return "pending";
+  }
 }
 
 /**

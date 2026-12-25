@@ -150,7 +150,10 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
     const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail; invoice?: InvoiceRef };
     // Facture : le PDF est joint quand il est disponible
     const file = payload.invoice ? await invoiceAttachment(payload.invoice) : null;
-    if (file) payload.paragraphs = [...(payload.paragraphs ?? (payload.body ? [payload.body] : [])), "Votre facture est jointe à cet e-mail, au format PDF."];
+    if (file) {
+      const lines = payload.paragraphs ?? (payload.body ? [payload.body] : []);
+      payload.paragraphs = [...lines.slice(0, -1), "La facture est jointe à cet e-mail, au format PDF.", ...lines.slice(-1)];
+    }
     // Offre de lancement : gabarit dédié, court et visuel (prix en grand, trois avantages, un bouton)
     const { html, text } = payload.greeting
       ? renderGreeting(payload.greeting, env.siteUrl)
