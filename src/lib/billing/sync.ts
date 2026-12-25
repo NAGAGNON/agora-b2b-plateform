@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logServerError } from "@/lib/errors";
 import { getStripe, planForPrice } from "@/lib/billing/stripe";
+import type { InvoiceRef } from "@/lib/email/invoice-file";
 
 /**
  * Synchronisation Stripe → LinkProB2B. Source de vérité : Stripe. Seul ce module
@@ -29,7 +30,7 @@ async function companyForSubscription(sub: Stripe.Subscription): Promise<string 
 }
 
 /** E-mail transactionnel aux administrateurs de l'entreprise (indépendant des préférences de notification). */
-async function emailCompanyAdmins(companyId: string, type: string, title: string, body: string, link: string) {
+async function emailCompanyAdmins(companyId: string, type: string, title: string, body: string, link: string, invoice?: InvoiceRef) {
   const db = createAdminClient();
   const { data } = await db.from("company_members").select("user:users(id, email, status)").eq("company_id", companyId).eq("role", "COMPANY_ADMIN");
   const rows = (data ?? [])
@@ -37,15 +38,15 @@ async function emailCompanyAdmins(companyId: string, type: string, title: string
     .filter((u): u is { id: string; email: string; status: string } => Boolean(u && u.status === "ACTIVE" && u.email));
   if (rows.length === 0) return;
   await db.from("email_outbox").insert(
-    rows.map((u) => ({ user_id: u.id, to_email: u.email, template: "notification", subject: title, payload: { title, body, link, type } })),
+    rows.map((u) => ({ user_id: u.id, to_email: u.email, template: "notification", subject: title, payload: { title, body, link, type, ...(invoice ? { invoice } : {}) } })),
   );
 }
 
 /** Notification dans l'application (cloche) pour tous les membres + e-mail aux administrateurs. */
-async function notify(companyId: string, type: string, title: string, body: string, link = "/dashboard/abonnement") {
+async function notify(companyId: string, type: string, title: string, body: string, link = "/dashboard/abonnement", invoice?: InvoiceRef) {
   const db = createAdminClient();
   await db.rpc("notify_company", { p_company_id: companyId, p_type: type, p_title: title, p_body: body, p_link: link, p_send_email: false });
-  await emailCompanyAdmins(companyId, type, title, body, link);
+  await emailCompanyAdmins(companyId, type, title, body, link, invoice);
 }
 
 const LABEL: Record<string, string> = { FREE: "Gratuit", PRO: "Pro", BUSINESS: "Business" };
@@ -243,13 +244,20 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<boolean> {
       const r = await recordInvoice(inv);
       companyId = r?.companyId ?? null;
       if (r?.subscriptionId) await refreshSubscription(r.subscriptionId, companyId);
-      // Renouvellement (hors première facture, déjà couverte par « abonnement activé »)
       if (companyId && inv.amount_paid > 0) {
         const { data: c } = await db.from("companies").select("name").eq("id", companyId).maybeSingle();
         await notifyAdmins("admin_billing", `Paiement reçu : ${euros(inv.amount_paid, inv.currency)}`, `${c?.name ?? "Une entreprise"} a payé ${euros(inv.amount_paid, inv.currency)} TTC (facture ${inv.number ?? inv.id}).`);
       }
-      if (companyId && inv.billing_reason === "subscription_cycle" && inv.amount_paid > 0)
-        await notify(companyId, "payment_succeeded", "Paiement reçu — abonnement renouvelé", `Votre paiement de ${euros(inv.amount_paid, inv.currency)} a bien été reçu. Merci !`);
+      // Facture envoyée au client pour chaque paiement, le premier comme les renouvellements
+      if (companyId && inv.amount_paid > 0)
+        await notify(
+          companyId,
+          "payment_succeeded",
+          inv.number ? `Votre facture LinkProB2B n° ${inv.number}` : "Votre facture LinkProB2B",
+          `Votre paiement de ${euros(inv.amount_paid, inv.currency)} TTC a bien été reçu. Merci ! Toutes vos factures restent disponibles dans « Mon abonnement ».`,
+          "/dashboard/abonnement",
+          { number: inv.number, pdf: inv.invoice_pdf ?? null },
+        );
       break;
     }
     case "invoice.payment_failed": {
