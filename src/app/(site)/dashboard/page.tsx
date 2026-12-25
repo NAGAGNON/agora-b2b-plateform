@@ -9,7 +9,7 @@ import { CampaignReturnsCard } from "@/components/visibility/campaign-returns-ga
 import { GiftCard } from "@/components/dashboard/gift-card";
 import { giftWaiting } from "@/lib/gifts";
 import { TeamCard } from "@/components/dashboard/team-card";
-import { ArrowRight, BellRing, Briefcase, Megaphone, FileStack, Handshake, Heart, Inbox, Send, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BellRing, Megaphone, FileStack, Handshake, Heart, Inbox, Send, Users } from "lucide-react";
 import { requireSession } from "@/lib/auth";
 import { MemberProofCompact } from "@/components/home/member-proof";
 import { FeedbackPrompt, SatisfactionAsk } from "@/components/dashboard/feedback-prompt";
@@ -122,9 +122,8 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   // Cadeau de Noël pas encore ouvert : simple rappel, jamais une fenêtre
   const gift = await giftWaiting(createAdminClient(), "noel", company.id).catch(() => false);
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <CampaignReturnsCard />
-      {gift && <GiftCard company={company.name} />}
       <PartnerLeadsCard companyId={company.id} />
       {subcontractAnnounceActive() && <SubcontractAnnounce />}
       {sp.bienvenue && (
@@ -156,50 +155,22 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
           ...(veilleOn ? [{ label: "Veille par e-mail active", href: "/dashboard/veille" }] : []),
         ]}
       />
-      {/* Nouveau membre : les premiers pas d'abord (le bloc disparaît quand tout est fait) */}
-      <GettingStarted
-        steps={[
-          { done: missing.length === 0, label: "Compléter le profil de l'entreprise", hint: "Secteurs, zone, compétences : la base de vos recommandations.", href: "/dashboard/entreprise", cta: "Compléter le profil" },
-          { done: Boolean(company.logo_path), label: "Ajouter le logo de l'entreprise", hint: "Il s'affiche sur votre fiche, dans l'annuaire et sur vos opportunités.", href: "/dashboard/entreprise#logo", cta: "Ajouter mon logo" },
-          { done: (alerts.count ?? 0) > 0, label: "Créer une alerte", hint: "Soyez prévenu dès qu'une opportunité correspond à vos critères.", href: "/dashboard/alertes", cta: "Créer une alerte" },
-          { done: veilleOn, label: "Recevoir la veille par e-mail", hint: "Une sélection le lundi et le vendredi, ou chaque jour si vous préférez.", href: "/dashboard/veille", cta: "Choisir ma veille" },
-          { done: (favs.count ?? 0) > 0, label: "Enregistrer une première opportunité", hint: "Ajoutez en favori les offres à suivre pour les retrouver ici.", href: supplier ? "/dashboard/recommandations" : "/opportunites", cta: "Voir les opportunités" },
-        ]}
-      />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="min-w-0 space-y-8">
       {/* À faire maintenant : une seule chose en premier (actions en attente, nouveautés depuis la visite) */}
       <NextActions companyId={cid} userId={session.userId} buyer={buyer} supplier={supplier} now={nowMs()} />
       <SinceLastVisit userId={session.userId} companyId={cid} supplier={supplier} since={previousVisit(session.profile, nowMs())} now={nowMs()} includeDemo={await showDemoData()} />
-      <LaunchFounderNote userId={session.userId} now={nowMs()} />
-      <SirenPrompt companyId={cid} />
-      <DashboardProspection companyId={cid} />
-      <QuickTiles
-        tiles={[
-          supplier
-            ? { href: "/dashboard/recommandations", title: "Offres pour moi", text: "Triées selon votre métier et votre zone.", image: "/images/illustrations/ordinateurs.webp" }
-            : { href: "/opportunites", title: "Opportunités", text: "Appels d'offres et besoins en cours.", image: "/images/illustrations/ordinateurs.webp" },
-          { href: "/dashboard/candidatures", title: "Mes candidatures", text: "Vos réponses, étape par étape.", image: "/images/illustrations/tableau-de-bord.webp" },
-          { href: "/dashboard/opportunites", title: "Mes besoins", text: "Publiez et suivez les réponses reçues.", image: "/images/illustrations/reunion.webp" },
-          { href: "/dashboard/visibilite", title: "Ma visibilité", text: "On présente votre entreprise pour vous.", image: "/images/illustrations/poignee-de-main.webp" },
-        ]}
-      />
-
       {supplier && (
-        <section aria-labelledby="fournisseur" className="space-y-5">
-          <h2 id="fournisseur" className="flex items-center gap-3 text-xl font-bold">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-navy to-navy-900 text-teal-300 shadow-md" aria-hidden>
-              <Briefcase className="size-4" />
-            </span>
-            Offres pour vous
-          </h2>
+        <section aria-labelledby="fournisseur" className="space-y-4">
+          <div className="flex items-end justify-between gap-3">
+            <h2 id="fournisseur" className="text-2xl font-extrabold">
+              Offres pour vous
+            </h2>
+            <Link href="/dashboard/recommandations" className="text-[15px] font-semibold text-teal-700 underline-offset-4 hover:underline">
+              Tout voir
+            </Link>
+          </div>
           <Card>
-            <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <Sparkles className="size-5 text-teal-600" aria-hidden /> Opportunités correspondant à votre activité
-                </span>
-              }
-              description="Selon les secteurs, la localisation et les compétences de votre profil."
-            />
             {recommended?.data && recommended.data.length > 0 ? (
               <>
                 <RecommendationList items={recommended.data} sectorLabels={sectorLabels} />
@@ -226,6 +197,35 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         </section>
       )}
 
+      <DashboardProspection companyId={cid} />
+      <QuickTiles
+        tiles={[
+          supplier
+            ? { href: "/dashboard/recommandations", title: "Offres pour moi", text: "Triées selon votre métier et votre zone.", image: "/images/illustrations/ordinateurs.webp" }
+            : { href: "/opportunites", title: "Opportunités", text: "Appels d'offres et besoins en cours.", image: "/images/illustrations/ordinateurs.webp" },
+          { href: "/dashboard/candidatures", title: "Mes candidatures", text: "Vos réponses, étape par étape.", image: "/images/illustrations/tableau-de-bord.webp" },
+          { href: "/dashboard/opportunites", title: "Mes besoins", text: "Publiez et suivez les réponses reçues.", image: "/images/illustrations/reunion.webp" },
+          { href: "/dashboard/visibilite", title: "Ma visibilité", text: "On présente votre entreprise pour vous.", image: "/images/illustrations/poignee-de-main.webp" },
+        ]}
+      />
+
+        </div>
+        <aside className="space-y-6" aria-label="Votre compte">
+      {/* Nouveau membre : les premiers pas d'abord (le bloc disparaît quand tout est fait) */}
+      <GettingStarted
+        steps={[
+          { done: missing.length === 0, label: "Compléter le profil de l'entreprise", hint: "Secteurs, zone, compétences : la base de vos recommandations.", href: "/dashboard/entreprise", cta: "Compléter le profil" },
+          { done: Boolean(company.logo_path), label: "Ajouter le logo de l'entreprise", hint: "Il s'affiche sur votre fiche, dans l'annuaire et sur vos opportunités.", href: "/dashboard/entreprise#logo", cta: "Ajouter mon logo" },
+          { done: (alerts.count ?? 0) > 0, label: "Créer une alerte", hint: "Soyez prévenu dès qu'une opportunité correspond à vos critères.", href: "/dashboard/alertes", cta: "Créer une alerte" },
+          { done: veilleOn, label: "Recevoir la veille par e-mail", hint: "Une sélection le lundi et le vendredi, ou chaque jour si vous préférez.", href: "/dashboard/veille", cta: "Choisir ma veille" },
+          { done: (favs.count ?? 0) > 0, label: "Enregistrer une première opportunité", hint: "Ajoutez en favori les offres à suivre pour les retrouver ici.", href: supplier ? "/dashboard/recommandations" : "/opportunites", cta: "Voir les opportunités" },
+        ]}
+      />
+      {gift && <GiftCard company={company.name} />}
+      <LaunchFounderNote userId={session.userId} now={nowMs()} />
+        </aside>
+      </div>
+      <SirenPrompt companyId={cid} />
       {buyer && (
         <section aria-labelledby="demandeur" className="space-y-5">
           <h2 id="demandeur" className="flex items-center gap-3 text-xl font-bold">

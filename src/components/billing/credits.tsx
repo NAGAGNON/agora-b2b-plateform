@@ -44,13 +44,13 @@ export function CreditSummaryCard({ plan, balance, perPeriod, renewsAt }: { plan
             )}
           </p>
         </div>
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-violet text-white">
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-teal-700 text-white">
           {unlimited ? <InfinityIcon className="size-5" aria-hidden /> : <Coins className="size-5" aria-hidden />}
         </span>
       </div>
       {!unlimited && (
         <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-all duration-700" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-teal-700 transition-all duration-700" style={{ width: `${pct}%` }} />
         </div>
       )}
       <p className="mt-3 flex items-center gap-1.5 text-sm text-slate-600">
@@ -76,7 +76,7 @@ export function PlanCard({ code, founder, trialEligible, compact = false }: { co
         dark ? "bg-navy text-white ring-navy" : pro ? "bg-white text-navy shadow-lg ring-2 ring-teal" : "bg-white text-navy ring-slate-200",
       )}
     >
-      {pro && <span className="absolute -top-3 left-5 rounded-full bg-gradient-to-r from-teal to-electric px-3 py-1 text-xs font-bold text-navy shadow">Recommandé</span>}
+      {pro && <span className="absolute -top-3 left-5 rounded-full bg-teal-700 px-3 py-1 text-xs font-bold text-navy shadow">Recommandé</span>}
       <p className="font-heading text-xl font-bold">{p.name}</p>
       <p className="mt-2 flex items-baseline gap-1.5">
         <span className="font-heading text-4xl font-extrabold">{euros(price)}</span>
@@ -112,7 +112,7 @@ export function PlanCard({ code, founder, trialEligible, compact = false }: { co
       <span
         className={cn(
           "btn-shine mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition",
-          code === "FREE" ? "bg-slate-100 text-navy" : dark ? "bg-white text-navy" : "bg-gradient-to-r from-teal to-electric text-navy shadow-lg shadow-teal/20",
+          code === "FREE" ? "bg-slate-100 text-navy" : dark ? "bg-white text-navy" : "bg-teal-700 text-navy shadow-lg shadow-teal/20",
         )}
       >
         {code === "FREE" ? "Commencer gratuitement" : trialEligible ? `Essayer ${p.name} ${TRIAL_DAYS} jours` : `Passer à ${p.name}`}
@@ -151,7 +151,7 @@ export function FreeWelcome({ renewsAt }: { renewsAt: string }) {
   return (
     <section className="relative isolate overflow-hidden rounded-[2rem] bg-white p-6 text-center shadow-xl ring-1 ring-slate-200 sm:p-12" data-testid="free-welcome">
       <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -z-10 size-80 -translate-x-1/2 animate-aurora rounded-full bg-teal/20 blur-3xl" />
-      <span className="mx-auto flex size-16 animate-pop items-center justify-center rounded-3xl bg-gradient-to-br from-teal to-violet text-white shadow-lg">
+      <span className="mx-auto flex size-16 animate-pop items-center justify-center rounded-3xl bg-teal-700 text-white shadow-lg">
         <PartyPopper className="size-8" aria-hidden />
       </span>
       <h1 className="mt-5 font-heading text-3xl font-extrabold text-navy sm:text-4xl">Félicitations, vous avez {FREE_CREDITS} crédits !</h1>
@@ -169,7 +169,7 @@ export function FreeWelcome({ renewsAt }: { renewsAt: string }) {
           </div>
         ))}
       </div>
-      <span className="btn-shine mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-6 font-bold text-navy shadow-lg">
+      <span className="btn-shine mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-teal-700 px-6 font-bold text-navy shadow-lg">
         Voir les offres pour mon entreprise <ArrowRight className="size-4" aria-hidden />
       </span>
       <p className="mt-4 text-sm text-slate-500">Besoin de plus ? Pro : {PRO_CREDITS} candidatures par mois pour 29 € HT, depuis « Mon abonnement ».</p>
@@ -184,7 +184,7 @@ export function OutOfCredits({ plan, renewsAt, trialEligible, founder }: { plan:
       <span className="absolute top-4 right-4 rounded-lg p-1.5 text-slate-400" aria-hidden>
         <X className="size-5" />
       </span>
-      <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-violet text-white">
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-teal-700 text-white">
         <Rocket className="size-6" aria-hidden />
       </span>
       <h2 className="mt-4 font-heading text-2xl font-extrabold text-navy">
@@ -213,7 +213,7 @@ export function LegacyLaunchBanner({ until }: { until: string; launchedAt?: stri
     <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-navy to-navy-900 p-5 text-white shadow-xl sm:p-7" data-testid="legacy-launch">
       <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 -z-10 size-64 animate-aurora rounded-full bg-teal/30 blur-3xl" />
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-navy">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-navy">
           <Gift className="size-6" aria-hidden />
         </span>
         <div className="flex-1">
@@ -237,7 +237,7 @@ export function LegacyLaunchBanner({ until }: { until: string; launchedAt?: stri
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            <span className="btn-shine inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-5 text-sm font-bold text-navy">
+            <span className="btn-shine inline-flex h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-bold text-navy">
               <Crown className="size-4" aria-hidden /> Voir les formules
             </span>
             <span className="inline-flex h-11 items-center rounded-xl px-4 text-sm font-semibold text-slate-200 ring-1 ring-white/20">Continuer</span>
@@ -319,7 +319,7 @@ export function TrialSummary({ plan, start }: { plan: "PRO" | "BUSINESS"; start:
           </div>
         ))}
       </dl>
-      <span className="btn-shine mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric font-bold text-navy">
+      <span className="btn-shine mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 font-bold text-navy">
         Ajouter ma carte et commencer l&apos;essai
       </span>
     </section>
@@ -418,7 +418,7 @@ export function CandidatureFreeLimits() {
         <p className="text-sm font-bold text-navy">Équipe sur ce dossier</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full bg-teal-50 py-1 pr-3 pl-1 text-sm font-semibold text-teal-900 ring-1 ring-teal/30">
-            <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-teal to-violet text-xs font-bold text-white">M</span> Morgan (vous)
+            <span className="flex size-7 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">M</span> Morgan (vous)
           </span>
           <Link href="/dashboard/abonnement/pro" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-slate-500 ring-1 ring-slate-300 hover:ring-violet-300">
             <Lock className="size-3.5" aria-hidden /> Ajouter un collègue
@@ -509,7 +509,7 @@ export function ProUpgradePage({ founder, founderUntil }: { founder: boolean; fo
               {founderUntil ? `Tarif fondateur jusqu'au ${frDate(founderUntil)}` : "Tarif fondateur jusqu'au lancement de l'offre payante"}
             </p>
           )}
-          <span className="btn-shine mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric font-bold text-navy shadow-lg">
+          <span className="btn-shine mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 font-bold text-navy shadow-lg">
             Essayer Pro {TRIAL_DAYS} jours <ArrowRight className="size-4" aria-hidden />
           </span>
           <p className="mt-2 text-center text-xs text-slate-500">0 € aujourd&apos;hui · résiliable en un clic</p>

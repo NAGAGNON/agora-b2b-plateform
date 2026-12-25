@@ -187,7 +187,7 @@ export default async function BoardPage(props: { searchParams: Promise<Record<st
   return (
     <div className="space-y-8">
       {/* En-tête */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-navy-900 to-violet-900 p-5 text-white shadow-xl sm:p-8">
+      <section className="relative overflow-hidden rounded-3xl bg-pine p-5 text-white shadow-xl sm:p-8">
         <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-violet-500/25 blur-3xl" />
         <div className="relative">
           <p className="text-xs font-bold tracking-wider text-teal-200 uppercase">Comité de direction</p>

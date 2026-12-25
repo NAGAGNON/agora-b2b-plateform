@@ -25,7 +25,7 @@ export async function WeeklyReviewCard() {
     <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200" data-testid="weekly-review">
       <div className="flex flex-col gap-4 border-b border-slate-100 bg-gradient-to-br from-teal-50 via-white to-violet-50 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-violet text-white shadow-lg shadow-teal/20">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal/20">
             <CalendarCheck className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">

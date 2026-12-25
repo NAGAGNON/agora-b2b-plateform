@@ -267,7 +267,7 @@ export function GuidedFlow({
           </span>
           <span className="h-3 flex-1 rounded-full bg-slate-200">
             <span
-              className="block h-3 rounded-full bg-gradient-to-r from-teal to-electric transition-all"
+              className="block h-3 rounded-full bg-teal-700 transition-all"
               style={{ width: `${Math.max(4, percent)}%` }}
             />
           </span>
@@ -531,7 +531,7 @@ export function GuidedFlow({
                       log("deposited");
                       onDeposited();
                     }}
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-teal to-electric px-5 py-4 text-lg font-bold text-navy shadow-lg shadow-teal/25"
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 px-5 py-4 text-lg font-bold text-navy shadow-lg shadow-teal/25"
                     data-testid="guided-deposited"
                   >
                     <Check className="size-5" aria-hidden /> C&apos;est déposé

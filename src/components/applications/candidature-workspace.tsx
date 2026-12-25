@@ -512,7 +512,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-navy/50 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="return-title" data-testid="return-ask">
           <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg animate-rise overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 sm:p-7">
             <div className="flex items-start gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-violet text-white shadow-lg shadow-teal/20">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal/20">
                 <BellRing className="size-5" aria-hidden />
               </span>
               <div className="min-w-0">
@@ -523,7 +523,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
               </div>
             </div>
             <div className="mt-5 grid gap-2">
-              <button type="button" disabled={pending} onClick={() => answerReturn("prepare")} className="btn-shine flex items-center gap-3 rounded-2xl bg-gradient-to-r from-teal to-electric px-4 py-3.5 text-left font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="return-prepare">
+              <button type="button" disabled={pending} onClick={() => answerReturn("prepare")} className="btn-shine flex items-center gap-3 rounded-2xl bg-teal-700 px-4 py-3.5 text-left font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="return-prepare">
                 <ThumbsUp className="size-5 shrink-0" aria-hidden />
                 <span>
                   Oui, je veux y répondre : préparez mon dépôt
@@ -584,7 +584,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
             data-testid="official-top"
             className="group mb-6 flex animate-rise items-center gap-3 rounded-2xl bg-navy p-3 pr-4 text-white shadow-lg shadow-navy/20 ring-1 ring-navy transition hover:-translate-y-0.5 hover:shadow-xl sm:mb-8 sm:p-4"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal to-electric text-navy">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-navy">
               <ExternalLink className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
@@ -772,7 +772,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                   type="button"
                   disabled={pending}
                   onClick={prepare}
-                  className="btn-shine group flex items-center gap-3 rounded-2xl bg-gradient-to-br from-teal to-electric p-4 text-left text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] disabled:opacity-50 sm:flex-col sm:gap-2 sm:p-5 sm:text-center"
+                  className="btn-shine group flex items-center gap-3 rounded-2xl bg-teal-700 p-4 text-left text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-1 hover:shadow-xl active:scale-[0.98] disabled:opacity-50 sm:flex-col sm:gap-2 sm:p-5 sm:text-center"
                 >
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/30 ring-1 ring-white/50 transition group-hover:scale-110">
                     <ThumbsUp className="size-5" aria-hidden />
@@ -856,7 +856,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                   onClick={goToSource}
-                  className="btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-5 py-3 font-semibold text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="btn-shine inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-semibold text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <ExternalLink className="size-4" aria-hidden /> Voir l&apos;annonce officielle
                 </a>
@@ -907,7 +907,7 @@ export function CandidatureWorkspace({ data }: { data: WorkspaceData }) {
                       <span
                         className={cn(
                           "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                          p.status === "done" ? "bg-gradient-to-br from-teal to-violet text-white" : p.status === "late" ? "bg-rose-500 text-white" : p.status === "today" ? "bg-navy text-white" : "bg-slate-100 text-slate-500",
+                          p.status === "done" ? "bg-teal-700 text-white" : p.status === "late" ? "bg-rose-500 text-white" : p.status === "today" ? "bg-navy text-white" : "bg-slate-100 text-slate-500",
                         )}
                       >
                         {p.status === "done" ? <Check className="size-3.5" aria-hidden /> : p.step + 1}
@@ -959,7 +959,7 @@ function Step({ n, title, subtitle, done, open, onOpen, onToggle, pending, notes
   return (
     <section ref={ref} id={`etape-${n}`} className={cn("plan-in scroll-mt-24 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 transition", open ? "shadow-md ring-teal/40" : "ring-slate-200")} style={{ animationDelay: `${n * 50}ms` }}>
       <button type="button" onClick={onOpen} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-slate-50/70 sm:gap-4 sm:p-5">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl font-heading text-base font-extrabold transition-all duration-300", done ? "bg-gradient-to-br from-teal to-violet text-white" : open ? "bg-navy text-white" : "bg-slate-100 text-slate-500")}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl font-heading text-base font-extrabold transition-all duration-300", done ? "bg-teal-700 text-white" : open ? "bg-navy text-white" : "bg-slate-100 text-slate-500")}>
           {done ? <Check className="size-5" aria-hidden /> : n}
         </span>
         <span className="min-w-0 flex-1">
@@ -1040,7 +1040,7 @@ function Notation({ brief }: { brief: TenderBrief }) {
                 </div>
                 {c.weight ? (
                   <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                    <div className="plan-in h-full rounded-full bg-gradient-to-r from-teal to-violet" style={{ width: `${Math.min(100, c.weight)}%`, animationDelay: `${i * 120}ms` }} />
+                    <div className="plan-in h-full rounded-full bg-teal-700" style={{ width: `${Math.min(100, c.weight)}%`, animationDelay: `${i * 120}ms` }} />
                   </div>
                 ) : null}
               </div>
@@ -1089,7 +1089,7 @@ function BuyerTodo({ id, items, initial }: { id: string; items: string[]; initia
               <li key={t}>
                 <label className="flex cursor-pointer items-start gap-2.5 text-sm">
                   <input type="checkbox" className="peer sr-only" checked={ok} disabled={pending} onChange={(e) => toggle(i, e.target.checked)} />
-                  <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md ring-2 transition peer-focus-visible:ring-teal", ok ? "bg-gradient-to-br from-teal to-violet text-white ring-transparent" : "text-transparent ring-slate-300")}>
+                  <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md ring-2 transition peer-focus-visible:ring-teal", ok ? "bg-teal-700 text-white ring-transparent" : "text-transparent ring-slate-300")}>
                     <Check className="size-3.5" aria-hidden />
                   </span>
                   <span className={ok ? "text-slate-400 line-through" : "text-slate-700"}>{t}</span>
@@ -1485,7 +1485,7 @@ function DraftEditor({ id, initial, make, meta }: { id: string; initial: string 
           <FileText className="mx-auto size-10 text-teal-700" aria-hidden />
           <p className="mt-3 font-heading text-lg font-bold text-navy">Une trame de mémoire technique prête à compléter</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">Organisée selon les critères de notation de l&apos;acheteur et pré-remplie avec votre fiche entreprise. Il ne vous reste qu&apos;à compléter les passages indiqués.</p>
-          <button type="button" onClick={() => save(make())} className="btn-shine mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-5 py-3 font-semibold text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-0.5 active:scale-[0.98]">
+          <button type="button" onClick={() => save(make())} className="btn-shine mt-5 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-semibold text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-0.5 active:scale-[0.98]">
             <Sparkles className="size-4" aria-hidden /> Préparer ma trame
           </button>
         </div>
@@ -1941,7 +1941,7 @@ function TeamFollow({ id, team, initial }: { id: string; team: TeamMember[]; ini
   return (
     <section className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" data-testid="team-follow">
       <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-violet text-white">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white">
           <Users className="size-5" aria-hidden />
         </span>
         <span className="min-w-0">
@@ -1953,7 +1953,7 @@ function TeamFollow({ id, team, initial }: { id: string; team: TeamMember[]; ini
         <ul className="mt-4 flex flex-wrap gap-2">
           {following.map((m) => (
             <li key={m.id} className="animate-rise inline-flex items-center gap-2 rounded-full bg-teal-50 py-1 pr-1 pl-1 text-sm font-semibold text-teal-900 ring-1 ring-teal/30">
-              <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-teal to-violet text-xs font-bold text-white">
+              <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">
                 {m.name.trim().charAt(0).toUpperCase()}
               </span>
               {m.you ? `${m.name} (vous)` : m.name}
@@ -2020,7 +2020,7 @@ function Journal({ id, entries, setEntries }: { id: string; entries: JournalEntr
   return (
     <section id="journal" className="plan-in scroll-mt-24 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-4 p-5 text-left transition hover:bg-slate-50/70 sm:p-6">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-violet text-white">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white">
           <BookOpen className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
@@ -2452,7 +2452,7 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
           </p>
           <p className="mt-1 text-sm text-slate-600">3 étapes. Le dépôt se fait sur {site.name}, pas sur LinkProB2B : on vous guide jusqu&apos;au bout.</p>
           {!guided && (
-            <button type="button" onClick={() => setGuided(true)} className="btn-shine mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-2.5 text-sm font-bold text-navy shadow-md shadow-teal/20" data-testid="guided-resume">
+            <button type="button" onClick={() => setGuided(true)} className="btn-shine mt-3 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-navy shadow-md shadow-teal/20" data-testid="guided-resume">
               <Sparkles className="size-4" aria-hidden /> Reprendre le questionnaire guidé
             </button>
           )}
@@ -2504,11 +2504,11 @@ function DepositPanel({ loading, reference, title, id, platform, url, days, docu
         ))}
       </ol>
       {url ? (
-        <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
+        <a href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
           <ExternalLink className="size-4" aria-hidden /> Aller sur le site de dépôt ({site.name})
         </a>
       ) : (
-        <a href={`/go/${id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
+        <a href={`/go/${id}`} target="_blank" rel="noopener noreferrer nofollow" onClick={onDeposit} className="btn-shine mt-4 flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 font-semibold text-navy shadow-lg shadow-teal/20 transition hover:-translate-y-0.5" data-testid="deposit-link">
           <ExternalLink className="size-4" aria-hidden /> Aller sur le site de l&apos;acheteur pour déposer
         </a>
       )}
@@ -2697,7 +2697,7 @@ function MemoirParts({ id, text, onChange }: { id: string; text: string; onChang
         <p className="text-sm font-semibold text-teal-700">{ready}/{parts.length} partie{parts.length > 1 ? "s" : ""} terminée{ready > 1 ? "s" : ""}</p>
       </div>
       <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-        <div className="h-full rounded-full bg-gradient-to-r from-teal to-electric transition-all" style={{ width: `${Math.round((ready / parts.length) * 100)}%` }} />
+        <div className="h-full rounded-full bg-teal-700 transition-all" style={{ width: `${Math.round((ready / parts.length) * 100)}%` }} />
       </div>
       <ul className="space-y-1.5">
         {parts.map((p) => (

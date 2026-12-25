@@ -32,7 +32,7 @@ export function StepsProgress({ done, sent = false, compact = false, title = "Vo
                 className={cn(
                   "overflow-hidden rounded-full transition-all duration-700",
                   compact ? "h-2" : "h-3",
-                  ok ? "bg-gradient-to-r from-teal to-electric" : now ? "bg-teal/25 ring-2 ring-teal/60" : "bg-slate-100",
+                  ok ? "bg-teal-700" : now ? "bg-teal/25 ring-2 ring-teal/60" : "bg-slate-100",
                 )}
               >
                 {now && <div className="h-full w-1/3 animate-pulse rounded-full bg-teal/60" />}

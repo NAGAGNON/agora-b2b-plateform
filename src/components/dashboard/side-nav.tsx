@@ -100,7 +100,7 @@ export function DashboardNav({ unreadMessages = 0 }: { unreadMessages?: number }
         <div className="space-y-5">
           <Link
             href="/publier"
-            className="btn-shine flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-cyan-400 text-sm font-bold text-navy shadow-md transition hover:-translate-y-px hover:shadow-lg"
+            className="btn-shine flex h-11 items-center justify-center gap-2 rounded-xl bg-teal text-sm font-bold text-navy shadow-md transition hover:-translate-y-px hover:shadow-lg"
           >
             <PlusCircle className="size-4" aria-hidden /> Publier un besoin
           </Link>

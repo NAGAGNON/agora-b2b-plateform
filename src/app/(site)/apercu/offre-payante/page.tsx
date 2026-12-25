@@ -52,7 +52,7 @@ export default async function OfferPreviewPage() {
                 <MessageSquare className="mx-1 size-5 text-navy" aria-hidden />
                 <Bell className="mx-1 size-5 text-navy" aria-hidden />
                 <span className="hidden items-center gap-2 rounded-full bg-slate-100 py-1 pr-3 pl-1 text-sm font-semibold text-navy sm:flex">
-                  <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-teal to-electric text-xs font-bold">MD</span> Morgan Durand
+                  <span className="flex size-7 items-center justify-center rounded-full bg-teal-700 text-xs font-bold">MD</span> Morgan Durand
                 </span>
               </span>
             </div>

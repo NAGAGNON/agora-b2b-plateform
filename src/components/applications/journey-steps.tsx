@@ -171,7 +171,7 @@ export function SubmissionForm({ opportunityId, initial, onSaved }: { opportunit
             aria-pressed={status === s}
             className={cn(
               "rounded-2xl px-4 py-3 text-left text-sm font-semibold ring-1 transition hover:-translate-y-0.5",
-              status === s ? (s === "dropped" ? "bg-slate-700 text-white ring-slate-700" : "bg-gradient-to-r from-teal to-electric text-navy ring-transparent shadow-md") : "bg-white text-navy ring-slate-200",
+              status === s ? (s === "dropped" ? "bg-slate-700 text-white ring-slate-700" : "bg-teal-700 text-navy ring-transparent shadow-md") : "bg-white text-navy ring-slate-200",
             )}
           >
             {SUBMISSION_LABEL[s]}
@@ -271,7 +271,7 @@ export function ResultTracker({ opportunityId, initial, enabled }: { opportunity
           ) : null}
         </div>
         <textarea name="comment" rows={2} maxLength={500} placeholder="Commentaire (facultatif)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-        <button type="submit" disabled={pending} className={cn("inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bold transition hover:-translate-y-0.5 disabled:opacity-50", final ? "bg-gradient-to-r from-teal to-electric text-navy" : "bg-navy text-white")}>
+        <button type="submit" disabled={pending} className={cn("inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bold transition hover:-translate-y-0.5 disabled:opacity-50", final ? "bg-teal-700 text-navy" : "bg-navy text-white")}>
           {pending && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer
         </button>
         {error && <p className="text-sm text-rose-700">{error}</p>}

@@ -40,7 +40,7 @@ export function CompanySetupBanner({ openCount, suite }: { openCount: number; su
         </div>
         <Link
           href={href}
-          className="btn-shine group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-cyan-400 px-5 py-3 font-bold text-navy shadow-lg transition hover:-translate-y-px"
+          className="btn-shine group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-teal px-5 py-3 font-bold text-navy shadow-lg transition hover:-translate-y-px"
         >
           Créer ma fiche entreprise <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
         </Link>

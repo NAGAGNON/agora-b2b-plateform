@@ -1,31 +1,13 @@
 import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import Image from "next/image";
-import {
-  ArrowRight,
-  Bell,
-  BellRing,
-  ClipboardCheck,
-  Briefcase,
-  Building,
-  Building2,
-  CalendarClock,
-  Cpu,
-  Factory,
-  Handshake,
-  HardHat,
-  Landmark,
-  Leaf,
-  MapPin,
-  Megaphone,
-  Search,
-} from "lucide-react";
+import { ArrowRight, Building2, CalendarClock, Handshake, MapPin } from "lucide-react";
 import { SearchBar } from "@/components/opportunities/search-bar";
 import { TrackedButtonLink, TrackedLink } from "@/components/ui/tracked-link";
 import { Notice } from "@/components/ui/notice";
 import { searchOpportunities } from "@/lib/queries/opportunities";
 import { parseOpportunityFilters } from "@/lib/search-params";
-import { getMemberCompanies, getPlatformStats, getPublicActivity, getSectorLabels, getSectors, liveStats } from "@/lib/queries/platform";
+import { getMemberCompanies, getPlatformStats, getPublicActivity, getSectors, liveStats } from "@/lib/queries/platform";
 import { MemberProof } from "@/components/home/member-proof";
 import { PlatformProof } from "@/components/home/platform-proof";
 import { PricingPlans } from "@/components/billing/pricing-plans";
@@ -34,7 +16,6 @@ import { Testimonials } from "@/components/home/testimonials";
 import { pageMetadata } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
 import { deadlineLabel, formatDate } from "@/lib/format";
-import { sectorLabel } from "@/lib/constants";
 import { REGIONS } from "@/lib/geo";
 import { homeRegions } from "@/lib/growth/engine";
 import { groupSectors } from "@/lib/sector-families";
@@ -51,15 +32,6 @@ export const metadata = pageMetadata({
   path: "/",
 });
 
-const FAMILY_ICONS: Record<string, typeof Factory> = {
-  industrie: Factory,
-  btp: HardHat,
-  "energie-environnement": Leaf,
-  numerique: Cpu,
-  "conseil-services": Landmark,
-  "services-generaux": Building,
-};
-
 const dayAgo = () => new Date(Date.now() - 86_400_000).toISOString();
 
 export default async function HomePage(props: PageProps<"/">) {
@@ -69,7 +41,7 @@ export default async function HomePage(props: PageProps<"/">) {
   const safe = <T, F = T>(p: PromiseLike<T>, fallback: F): Promise<T | F> => Promise.resolve(p).catch(() => fallback);
   const free = await freeLaunch().catch(() => false);
   const trial = await cardTrial().catch(() => ({ enabled: false, days: 7 }));
-  const [sectors, { data: analyses }, latest, stats, { data: growth }, labels, { total: needsTotal, rows: needsRows }, memberCompanies, activity] = await Promise.all([
+  const [sectors, { data: analyses }, latest, stats, { data: growth }, { total: needsTotal, rows: needsRows }, memberCompanies, activity] = await Promise.all([
     safe(getSectors(), []),
     safe(supabase.from("articles").select("slug, title, published_at").eq("status", "PUBLISHED").order("published_at", { ascending: false }).limit(3), { data: null }),
     // Même calcul que la page « Explorer les opportunités » (opportunités ouvertes), trois plus récentes en aperçu
@@ -77,7 +49,6 @@ export default async function HomePage(props: PageProps<"/">) {
     safe(getPlatformStats(), null),
     // Régions mises en avant : choisies chaque soir par la stratégie automatique (pages les plus consultées)
     safe(supabase.from("platform_settings").select("value").eq("key", "growth_public").maybeSingle(), { data: null }),
-    safe(getSectorLabels(), {} as Record<string, string>),
     // Besoins d'entreprises visibles par un visiteur : sinon les liens mènent à la publication
     safe(searchOpportunities(parseOpportunityFilters({ origine: "INTERNAL", tri: "recent" }), 6), { rows: [], total: 0, error: true as const }),
     // Entreprises de l'annuaire public (choix de chaque entreprise) : bande défilante des membres
@@ -112,7 +83,7 @@ export default async function HomePage(props: PageProps<"/">) {
         <div className="container-page pt-10 pb-12 sm:pt-16 sm:pb-16">
           <div className="grid items-start gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
             <div className="lg:pt-4">
-              <h1 className="text-[2.6rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-navy sm:text-6xl xl:text-[4.25rem]">
+              <h1 className="text-[2.6rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-navy sm:text-5xl xl:text-[3.7rem]">
                 Les appels d&apos;offres de votre métier, chaque matin, <span className="text-teal-700">et l&apos;aide pour y répondre.</span>
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-700 sm:text-xl">

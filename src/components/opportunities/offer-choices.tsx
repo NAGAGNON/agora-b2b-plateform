@@ -93,7 +93,7 @@ export function OfferChoices({
         ref={mainRef}
         href={href}
         onClick={onMain}
-        className="btn-shine inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-4 text-lg font-bold text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-0.5 active:scale-[0.98]"
+        className="btn-shine inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-4 text-lg font-bold text-navy shadow-lg shadow-teal/25 transition hover:-translate-y-0.5 active:scale-[0.98]"
         data-testid="offer-interested"
       >
         <Sparkles className="size-5" aria-hidden /> {label}
@@ -209,7 +209,7 @@ export function OfferChoices({
               href={href}
               onClick={onMain}
               tabIndex={showBar ? 0 : -1}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3.5 font-bold text-navy shadow-md"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3.5 font-bold text-navy shadow-md"
             >
               <Sparkles className="size-5" aria-hidden /> {label}
             </Link>

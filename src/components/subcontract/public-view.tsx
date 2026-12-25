@@ -57,7 +57,7 @@ export function SubcontractSteps() {
       <h2 id="etapes" className="sr-only">Comment ça marche</h2>
       {steps.map(({ icon: Icon, title, text }, i) => (
         <div key={title} style={{ animationDelay: `${i * 90}ms` }} className="animate-rise rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy/10">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-white shadow-lg shadow-teal/25">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal/25">
             <Icon className="size-5" aria-hidden />
           </span>
           <p className="mt-4 text-xs font-bold tracking-wide text-teal-700 uppercase">Étape {i + 1}</p>
@@ -86,7 +86,7 @@ export function PublicWinnerTeaser({ winners, cta }: { winners: SubcontractWinne
         {shown.map((w, i) => (
           <li key={i} style={{ animationDelay: `${i * 70}ms` }} className="flex animate-rise flex-col rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <div className="flex items-start gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-white shadow-lg shadow-teal/25">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal/25">
                 <Lock className="size-5" />
               </span>
               <div className="min-w-0 flex-1 select-none">

@@ -17,7 +17,7 @@ export function ArticleSection({ id, heading, children }: { id: string; heading:
     <section id={id} className="scroll-mt-28">
       <h2 className="flex items-start gap-3 text-2xl leading-tight font-extrabold text-balance sm:text-[1.75rem]">
         {number && (
-          <span aria-hidden className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal to-electric text-base text-navy">
+          <span aria-hidden className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-base text-navy">
             {number}
           </span>
         )}

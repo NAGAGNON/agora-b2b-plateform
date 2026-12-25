@@ -83,7 +83,7 @@ export function PartnerNudge({ partner, logo, opportunityId, offerTitle, stage, 
       {toast && !open && (
         <div className="floating fixed inset-x-3 bottom-24 z-[90] animate-rise sm:inset-x-auto sm:left-6 sm:bottom-6 sm:w-[380px]" role="complementary" aria-label="Accompagnement" data-testid="partner-toast">
           <div className="relative overflow-hidden rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal to-violet" aria-hidden />
+            <div className="absolute inset-x-0 top-0 h-1 bg-teal-700" aria-hidden />
             <button type="button" onClick={() => close("dismissed")} className="absolute top-2.5 right-2.5 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy" aria-label="Fermer" data-testid="partner-close">
               <X className="size-4" aria-hidden />
             </button>

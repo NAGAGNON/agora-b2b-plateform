@@ -25,7 +25,7 @@ export function MobileFilters({ children, count, action, title = "Filtrer", alwa
             <a href={action} className="flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 text-sm font-semibold text-navy hover:bg-slate-50">
               Réinitialiser
             </a>
-            <button type="submit" className="h-11 flex-[2] rounded-xl bg-gradient-to-r from-teal to-cyan-400 text-sm font-bold text-navy shadow-md">
+            <button type="submit" className="h-11 flex-[2] rounded-xl bg-teal text-sm font-bold text-navy shadow-md">
               Voir les résultats
             </button>
           </div>

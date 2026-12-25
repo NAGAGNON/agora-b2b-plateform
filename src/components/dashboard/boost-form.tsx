@@ -68,7 +68,7 @@ function Step({ n, icon: Icon, title, hint, children, delay = 0, show = true }: 
   return (
     <section hidden={!show} className="plan-in rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition-shadow hover:shadow-md sm:p-6" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-sm font-extrabold text-white shadow-lg shadow-teal/25">{n}</span>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-sm font-extrabold text-white shadow-lg shadow-teal/25">{n}</span>
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-2 font-heading text-lg font-extrabold text-navy">
             <Icon className="size-5 text-teal-700" aria-hidden /> {title}
@@ -422,7 +422,7 @@ export function BoostForm({
                     locked && "cursor-not-allowed opacity-40 hover:translate-y-0 hover:shadow-none",
                   )}
                 >
-                  {intense && <span className="absolute -top-2 right-2 rounded-full bg-gradient-to-r from-teal to-electric px-2 py-0.5 text-[10px] font-bold text-white shadow">Intensif</span>}
+                  {intense && <span className="absolute -top-2 right-2 rounded-full bg-teal-700 px-2 py-0.5 text-[10px] font-bold text-white shadow">Intensif</span>}
                   <span className="block font-heading text-xl font-extrabold">{o === 0 ? "Aucune" : o}</span>
                   <span className={cn("text-xs", on ? "text-slate-300" : "text-slate-500")}>{o === 0 ? "seulement « À la une »" : "par jour"}</span>
                 </button>

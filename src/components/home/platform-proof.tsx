@@ -119,70 +119,32 @@ export function PlatformProof({
   ].filter((c) => c.value > 0);
 
   return (
-    <section
-      aria-labelledby="preuve"
-      className="relative isolate overflow-hidden bg-navy-900 py-14 text-white sm:py-16"
-      data-testid="platform-proof"
-    >
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="bg-tech-grid absolute inset-0 opacity-60" />
-        <div className="absolute -top-32 left-1/4 size-96 animate-aurora rounded-full bg-teal/20 blur-3xl" />
-        <div className="absolute right-0 -bottom-40 size-96 animate-aurora rounded-full bg-violet/20 blur-3xl [animation-delay:-8s]" />
-      </div>
+    <section aria-labelledby="preuve" className="border-y border-slate-200 bg-white py-10 sm:py-12" data-testid="platform-proof">
       <div className="container-page">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-teal-300">
-              <span className="relative flex size-2.5" aria-hidden>
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-teal-300 opacity-75" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-teal-300" />
-              </span>
-              En direct
-            </p>
-            <h2
-              id="preuve"
-              className="mt-2 text-2xl font-bold text-white sm:text-3xl"
-            >
-              Une plateforme qui{" "}
-              <span className="text-gradient">bouge chaque jour</span>
-            </h2>
-            <p className="mt-2 text-white/70">
-              Chiffres réels, mis à jour automatiquement à partir des
-              publications officielles et des entreprises inscrites.
-            </p>
-          </div>
-          {stats.sources.length > 0 && (
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm text-white/80 ring-1 ring-white/15">
-              <ShieldCheck className="size-4 text-teal-300" aria-hidden />{" "}
-              Sources officielles : {stats.sources.join(" · ")}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {cards.map(({ icon: Icon, value, label, plus }) => (
-            <div
-              key={label}
-              className="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 transition hover:bg-white/10"
-            >
-              <Icon className="size-5 text-teal-300" aria-hidden />
-              <p className="text-gradient mt-3 text-3xl font-extrabold sm:text-5xl">
+        <h2 id="preuve" className="sr-only">
+          Une plateforme qui bouge chaque jour
+        </h2>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+          {cards.map(({ value, label, plus }) => (
+            <div key={label} className="flex flex-col-reverse justify-end">
+              <dt className="mt-1 text-[15px] text-slate-600">{label}</dt>
+              <dd className="font-heading text-4xl font-extrabold tracking-[-0.03em] text-navy tabular-nums sm:text-5xl">
                 {plus ? "+" : ""}
                 <CountUp value={value} />
-              </p>
-              <p className="mt-1 text-sm text-white/70">{label}</p>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
+        {stats.sources.length > 0 && <p className="mt-6 text-sm text-slate-600">Chiffres réels, mis à jour automatiquement. Sources officielles : {stats.sources.join(" · ")}</p>}
 
         {(feed.length > 0 || weekly > 0) && (
-          <div className="mt-10 rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10 sm:p-6">
+          <div className="mt-10 rounded-3xl bg-canvas p-5 ring-1 ring-slate-200 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-bold text-white">
+              <h3 className="font-bold text-navy">
                 Activité récente des entreprises
               </h3>
               {weekly > 0 && (
-                <p className="inline-flex items-center gap-2 rounded-full bg-teal/15 px-3 py-1 text-sm font-semibold text-teal-200 ring-1 ring-teal/30">
+                <p className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800 ring-1 ring-teal-200">
                   <UserRoundPlus className="size-4" aria-hidden /> +{weekly}{" "}
                   professionnels inscrits cette semaine
                 </p>
@@ -201,11 +163,11 @@ export function PlatformProof({
                           ? `/opportunites/${e.id}`
                           : `/entreprises/${e.slug}`
                       }
-                      className="group flex h-full min-w-0 items-start gap-3 rounded-2xl p-3 transition hover:bg-white/5"
+                      className="group flex h-full min-w-0 items-start gap-3 rounded-2xl p-3 transition hover:bg-white"
                     >
                       {e.kind === "need" ? (
                         <span
-                          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal/15 text-teal-300 ring-1 ring-teal/30"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-teal-200"
                           aria-hidden
                         >
                           <Handshake className="size-5" />
@@ -220,17 +182,17 @@ export function PlatformProof({
                         </span>
                       )}
                       <span className="min-w-0 flex-1 text-sm">
-                        <span className="block text-white/90">
+                        <span className="block text-navy/90">
                           {e.kind === "need" ? (
                             <>
-                              <strong className="font-semibold text-white">
+                              <strong className="font-semibold text-navy">
                                 {e.who}
                               </strong>{" "}
                               cherche un prestataire
                             </>
                           ) : (
                             <>
-                              <strong className="font-semibold text-white">
+                              <strong className="font-semibold text-navy">
                                 {e.name}
                               </strong>{" "}
                               a rejoint l&apos;annuaire
@@ -238,23 +200,23 @@ export function PlatformProof({
                           )}
                         </span>
                         {e.kind === "need" && (
-                          <span className="mt-0.5 line-clamp-1 [overflow-wrap:anywhere] text-teal-200 group-hover:underline">
+                          <span className="mt-0.5 line-clamp-1 [overflow-wrap:anywhere] text-teal-800 group-hover:underline">
                             « {e.title} »
                           </span>
                         )}
-                        <span className="mt-0.5 block text-xs text-white/55">
+                        <span className="mt-0.5 block text-xs text-slate-600">
                           {e.city ? `${e.city} · ` : ""}
                           {ago(e.at, now)}
                         </span>
                       </span>
                       {e.kind === "need" ? (
                         <ArrowRight
-                          className="mt-1 size-4 shrink-0 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-teal-300"
+                          className="mt-1 size-4 shrink-0 text-navy/40 transition group-hover:translate-x-0.5 group-hover:text-teal-700"
                           aria-hidden
                         />
                       ) : (
                         <Building2
-                          className="mt-1 size-4 shrink-0 text-white/30"
+                          className="mt-1 size-4 shrink-0 text-navy/30"
                           aria-hidden
                         />
                       )}

@@ -18,7 +18,7 @@ export async function TrialInvite({ userId, companyId }: { userId: string; compa
   if (plan !== "FREE" || pioneer) return null;
   return (
     <div className="flex flex-col gap-4 rounded-2xl bg-navy p-5 text-white sm:flex-row sm:items-center" data-testid="trial-invite">
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal to-electric">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-700">
         <Rocket className="size-6" aria-hidden />
       </span>
       <div className="flex-1">

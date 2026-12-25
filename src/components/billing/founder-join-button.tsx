@@ -33,7 +33,7 @@ export function FounderJoinButton({ joined, price, regular, className }: { joine
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn("inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-teal to-electric px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal/20 hover:opacity-95", className)}
+        className={cn("inline-flex items-center justify-center rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal/20 hover:opacity-95", className)}
         data-testid="founder-join"
       >
         Je veux ce prix
@@ -47,7 +47,7 @@ export function FounderJoinButton({ joined, price, regular, className }: { joine
               ["Vous, sur la liste", `Vous la paierez ${price} HT par mois pendant les 3 premiers mois.`],
             ].map(([t, d], i) => (
               <li key={t} className="flex gap-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal to-electric text-sm font-bold text-white">{i + 1}</span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">{i + 1}</span>
                 <span>
                   <strong className="block text-navy">{t}</strong>
                   {d}
@@ -79,7 +79,7 @@ export function FounderJoinButton({ joined, price, regular, className }: { joine
                 } else setError(r.error ?? "Réessayez dans un instant.");
               })
             }
-            className="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-teal to-electric px-4 py-3 text-base font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
             data-testid="founder-confirm"
           >
             {pending ? "Un instant…" : "Je m'inscris sur la liste"}

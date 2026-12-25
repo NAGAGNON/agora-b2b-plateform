@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlarmClock, ArrowRight, CalendarClock, CheckCircle2, FileEdit, HelpCircle, Inbox, Lightbulb, MessageSquare, Zap } from "lucide-react";
+import { AlarmClock, ArrowRight, CalendarClock, CheckCircle2, FileEdit, HelpCircle, Inbox, Lightbulb, MessageSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 
 const DAY = 86_400_000;
@@ -137,19 +137,15 @@ export async function NextActions({ companyId, userId, buyer, supplier, now }: {
 
   const list = actions.sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "urgent" ? -1 : 1)).slice(0, 8);
   return (
-    <section aria-labelledby="a-faire" className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-48 rounded-full bg-gradient-to-br from-teal/15 to-electric/10 blur-3xl" />
+    <section aria-labelledby="a-faire" className="rounded-[1.5rem] bg-white p-6 ring-1 ring-slate-200">
       <div className="relative flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-cyan-400 text-navy shadow-md" aria-hidden>
-          <Zap className="size-5" />
-        </span>
         <h2 id="a-faire" className="font-heading text-xl font-bold text-navy">
           À faire maintenant
         </h2>
         {list.length > 0 && <span className="rounded-full bg-navy px-2.5 py-0.5 text-xs font-bold text-white">{list.length}</span>}
       </div>
       {list.length === 0 ? (
-        <div className="relative mt-4 flex items-start gap-2 rounded-2xl bg-teal-50/70 p-4 text-sm text-slate-700">
+        <div className="relative mt-3 flex items-start gap-2 text-[15px] text-slate-700">
           <CheckCircle2 className="size-5 shrink-0 text-teal-600" aria-hidden />
           <p className="min-w-0 flex-1">
             Rien d&apos;urgent pour le moment. {supplier ? "Consultez vos recommandations ou " : ""}

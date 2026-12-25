@@ -41,7 +41,7 @@ export async function TeamCard({ companyId, isAdmin }: { companyId: string; isAd
           <ul className="mt-4 flex flex-wrap items-center gap-2" aria-label="Membres de l'équipe">
             {people.map((u, i) => (
               <li key={i} className="flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 shadow-sm ring-1 ring-slate-200">
-                <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-teal to-electric text-[11px] font-bold text-navy" aria-hidden>
+                <span className="flex size-7 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-navy" aria-hidden>
                   {initials(u!.full_name || u!.email)}
                 </span>
                 <span className="text-sm font-medium text-navy">{(u!.full_name || u!.email).split(" ")[0]}</span>

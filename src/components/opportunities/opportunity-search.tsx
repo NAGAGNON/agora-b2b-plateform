@@ -210,7 +210,7 @@ export function OpportunitySearch({ initial = "" }: { initial?: string }) {
             <X className="size-4" />
           </button>
         )}
-        <button type="submit" className="btn-shine hidden h-12 rounded-xl bg-gradient-to-r from-teal to-cyan-400 px-6 text-sm font-bold text-navy shadow-md transition hover:-translate-y-px sm:block">
+        <button type="submit" className="btn-shine hidden h-12 rounded-xl bg-teal px-6 text-sm font-bold text-navy shadow-md transition hover:-translate-y-px sm:block">
           Rechercher
         </button>
       </div>

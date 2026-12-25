@@ -363,7 +363,7 @@ export function CompatibilityTeaser({ signedIn }: { signedIn: boolean }) {
       className="mt-5 flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:ring-teal"
       data-testid="compatibility-teaser"
     >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal to-electric text-navy">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-navy">
         <Gauge className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">

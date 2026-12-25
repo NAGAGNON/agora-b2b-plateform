@@ -27,7 +27,7 @@ export function VisibilityOptIn({ freeLaunch, baseLabel }: { freeLaunch: boolean
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-heading text-lg font-extrabold">Faire connaître mon entreprise</span>
-              <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-bold", freeLaunch ? "bg-gradient-to-r from-teal to-electric text-white" : "bg-navy text-white")}>
+              <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-bold", freeLaunch ? "bg-teal-700 text-white" : "bg-navy text-white")}>
                 {freeLaunch ? "Gratuit pour le moment" : `${formatEuros(price)} HT`}
               </span>
             </span>

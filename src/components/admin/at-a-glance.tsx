@@ -151,7 +151,7 @@ export async function AtAGlance({ periodKey, now }: { periodKey: string | undefi
                     data-testid="visitor"
                     className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200 transition hover:bg-white hover:shadow-md hover:ring-teal/40"
                   >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal to-electric text-xs font-bold text-navy" aria-hidden>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-navy" aria-hidden>
                     {name
                       .split(/[\s@.]+/)
                       .filter(Boolean)

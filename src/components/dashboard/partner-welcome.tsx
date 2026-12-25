@@ -62,7 +62,7 @@ export function PartnerWelcome({ firstName }: { firstName: string }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Présentation de votre espace partenaire" data-testid="partner-welcome">
       <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="relative bg-gradient-to-br from-navy via-navy to-violet-500 px-6 pb-5 pt-6 text-white">
+        <div className="relative bg-pine px-6 pb-5 pt-6 text-white">
           <button type="button" onClick={close} className="absolute right-4 top-4 rounded-full p-1 text-white/80 hover:bg-white/10" aria-label="Fermer"><X className="size-5" /></button>
           <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ring-1 ring-white/20"><Handshake className="size-3.5" aria-hidden /> Espace partenaire</p>
           <h2 className="mt-3 font-heading text-xl font-bold text-white">Bienvenue {firstName} !</h2>

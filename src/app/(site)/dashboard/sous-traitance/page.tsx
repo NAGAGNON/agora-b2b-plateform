@@ -116,7 +116,7 @@ export default async function SubcontractingPage(props: { searchParams: Promise<
                   className="group relative flex animate-rise flex-col rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy/10 hover:ring-teal/40"
                 >
                   <div className="flex items-start gap-3">
-                    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal to-electric text-sm font-extrabold text-white shadow-lg shadow-teal/25 transition duration-300 group-hover:scale-105 group-hover:rotate-3">
+                    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-sm font-extrabold text-white shadow-lg shadow-teal/25 transition duration-300 group-hover:scale-105 group-hover:rotate-3">
                       {initials(w.name)}
                     </span>
                     <div className="min-w-0 flex-1">

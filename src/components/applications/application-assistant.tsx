@@ -256,7 +256,7 @@ export function ApplicationAssistant({
                     <button
                       type="submit"
                       disabled={pending || text.trim().length < 3}
-                      className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal to-electric text-navy shadow transition hover:-translate-y-0.5 disabled:opacity-40"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-navy shadow transition hover:-translate-y-0.5 disabled:opacity-40"
                       aria-label="Envoyer"
                     >
                       <ArrowUp className="size-5" aria-hidden />

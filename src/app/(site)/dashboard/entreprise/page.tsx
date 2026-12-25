@@ -137,7 +137,7 @@ export default async function CompanySettingsPage() {
             return (
               <li key={m.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal to-electric text-sm font-bold text-navy" aria-hidden>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-navy" aria-hidden>
                     {initials(u?.full_name || u?.email || "?")}
                   </span>
                   <div>

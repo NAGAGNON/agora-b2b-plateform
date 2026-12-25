@@ -142,7 +142,7 @@ export default async function MyCampaignPage(
           <div className="mt-4">
             <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-teal to-electric transition-[width] duration-700"
+                className="h-full rounded-full bg-teal-700 transition-[width] duration-700"
                 style={{ width: `${Math.max(pct, done ? 3 : 0)}%` }}
               />
             </div>

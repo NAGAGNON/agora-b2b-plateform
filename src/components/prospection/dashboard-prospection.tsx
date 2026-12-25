@@ -16,15 +16,15 @@ export async function DashboardProspection({ companyId }: { companyId: string })
   ]);
   if (!count) return <ProspectionShowcase variant="dashboard" free={free} href="/dashboard/visibilite" cta="Lancer ma première campagne" />;
   return (
-    <Link href="/dashboard/prospection" className="group flex items-center gap-4 rounded-2xl bg-gradient-to-r from-navy to-violet-900 p-4 text-white shadow-md transition hover:shadow-xl" data-testid="prospection-access">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal text-navy">
+    <Link href="/dashboard/prospection" className="group flex items-center gap-4 rounded-[1.5rem] bg-white p-5 ring-1 ring-slate-200 transition-colors hover:bg-teal-50/60" data-testid="prospection-access">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-pine text-white">
         <BarChart3 className="size-5" aria-hidden />
       </span>
       <span className="flex-1 text-sm">
-        <strong className="block text-base">Suivez votre prospection</strong>
-        <span className="text-slate-300">Qui a reçu votre présentation, qui a ouvert votre fiche, qui vous a écrit : tout est dans « Prospection &amp; visibilité ».</span>
+        <strong className="block text-lg text-navy">Suivez votre prospection</strong>
+        <span className="text-slate-600">Qui a reçu votre présentation, qui a ouvert votre fiche, qui vous a écrit : tout est dans « Prospection &amp; visibilité ».</span>
       </span>
-      <ArrowRight className="size-5 shrink-0 text-teal transition-transform group-hover:translate-x-1" aria-hidden />
+      <ArrowRight className="size-5 shrink-0 text-teal-700 transition-transform group-hover:translate-x-1" aria-hidden />
     </Link>
   );
 }

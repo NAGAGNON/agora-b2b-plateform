@@ -109,7 +109,7 @@ export function FilterHeader({ count, resetHref }: { count: number; resetHref: s
 export function FilterSubmit({ label = "Afficher les résultats" }: { label?: string }) {
   return (
     <div className="sticky bottom-0 -mx-5 mt-5 -mb-5 rounded-b-3xl border-t border-slate-100 bg-white/90 px-5 py-4 backdrop-blur">
-      <button type="submit" className="btn-shine h-11 w-full rounded-xl bg-gradient-to-r from-teal to-cyan-400 text-sm font-bold text-navy shadow-md transition hover:-translate-y-px hover:shadow-lg">
+      <button type="submit" className="btn-shine h-11 w-full rounded-xl bg-teal text-sm font-bold text-navy shadow-md transition hover:-translate-y-px hover:shadow-lg">
         {label}
       </button>
     </div>

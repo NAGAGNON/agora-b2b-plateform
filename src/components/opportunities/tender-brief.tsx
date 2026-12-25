@@ -160,7 +160,7 @@ export function TenderBriefView({
                   <span className="font-bold text-navy tabular-nums">{c.weight} %</span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-gradient-to-r from-teal to-violet" style={{ width: `${Math.min(100, c.weight ?? 0)}%` }} />
+                  <div className="h-full rounded-full bg-teal-700" style={{ width: `${Math.min(100, c.weight ?? 0)}%` }} />
                 </div>
               </div>
             ))}
@@ -198,7 +198,7 @@ export function TenderBriefView({
           {steps && (
             <div className="mb-3 flex items-center gap-3" aria-live="polite">
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-gradient-to-r from-teal to-violet transition-all duration-500" style={{ width: `${Math.round((steps.done.length / brief.todo.length) * 100)}%` }} />
+                <div className="h-full rounded-full bg-teal-700 transition-all duration-500" style={{ width: `${Math.round((steps.done.length / brief.todo.length) * 100)}%` }} />
               </div>
               <p className="text-sm font-semibold text-navy">
                 {steps.done.length}/{brief.todo.length} étape{brief.todo.length > 1 ? "s" : ""}
@@ -213,7 +213,7 @@ export function TenderBriefView({
                   <label className={`flex cursor-pointer gap-3 rounded-xl p-2 transition hover:bg-slate-50 ${checked ? "text-slate-400 line-through" : "text-slate-700"}`}>
                     <input type="checkbox" className="peer sr-only" checked={checked} disabled={steps.pending} onChange={(e) => steps.onToggle(i, e.target.checked)} />
                     <span
-                      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ring-2 transition peer-focus-visible:ring-teal ${checked ? "bg-gradient-to-br from-teal to-violet text-white ring-transparent" : "bg-white text-transparent ring-slate-300"}`}
+                      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ring-2 transition peer-focus-visible:ring-teal ${checked ? "bg-teal-700 text-white ring-transparent" : "bg-white text-transparent ring-slate-300"}`}
                     >
                       <Check className="size-4" aria-hidden />
                     </span>
@@ -222,7 +222,7 @@ export function TenderBriefView({
                 </li>
               ) : (
                 <li key={t} className="flex gap-3 text-slate-700">
-                  <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal to-violet text-xs font-bold text-white">{i + 1}</span>
+                  <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">{i + 1}</span>
                   {t}
                 </li>
               );
@@ -342,7 +342,7 @@ export function TenderBriefPanel({
       <div className="relative">
         <h2 id="fiche-synthese" className="flex flex-wrap items-center gap-2 text-xl font-bold text-navy">
           <Sparkles className="size-5 text-teal-700" aria-hidden /> Fiche synthèse
-          <span className="rounded-full bg-gradient-to-r from-teal to-violet px-2.5 py-0.5 text-xs font-bold text-white">Pro</span>
+          <span className="rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-bold text-white">Pro</span>
         </h2>
         <p className="mt-1 text-sm text-slate-500">L&apos;essentiel de l&apos;avis officiel en 30 secondes, et comment préparer votre réponse.</p>
         <div className="mt-5">

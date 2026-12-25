@@ -312,7 +312,7 @@ export default async function ApplicationsPage() {
                   </div>
                   <Link
                     href={`/dashboard/candidatures/${o.id}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal to-electric px-3.5 py-2 text-sm font-semibold text-navy shadow-sm transition hover:-translate-y-0.5"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-sm font-semibold text-navy shadow-sm transition hover:-translate-y-0.5"
                   >
                     <Sparkles className="size-4" aria-hidden /> En savoir plus
                   </Link>

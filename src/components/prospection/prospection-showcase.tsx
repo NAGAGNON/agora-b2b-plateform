@@ -60,7 +60,7 @@ export function ProspectionShowcase({ variant, free, href, cta }: { variant: "ho
     <section
       aria-labelledby={`prospection-${variant}`}
       data-testid={`prospection-showcase-${variant}`}
-      className={cn("relative overflow-hidden bg-gradient-to-br from-navy via-navy-900 to-violet-900 text-white", home ? "rounded-[2rem] px-5 py-10 sm:px-10 sm:py-14" : "rounded-3xl p-5 sm:p-8")}
+      className={cn("relative overflow-hidden bg-pine text-white", home ? "rounded-[2rem] px-5 py-10 sm:px-10 sm:py-14" : "rounded-3xl p-5 sm:p-8")}
     >
       <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-teal/20 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-violet-500/20 blur-3xl" />
@@ -93,7 +93,7 @@ export function ProspectionShowcase({ variant, free, href, cta }: { variant: "ho
           <div className="mt-7 flex flex-wrap items-center gap-4">
             <Link
               href={href}
-              className="btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal to-cyan-400 px-6 py-3 font-bold text-navy shadow-lg transition hover:-translate-y-px hover:shadow-xl"
+              className="btn-shine inline-flex items-center gap-2 rounded-xl bg-teal px-6 py-3 font-bold text-navy shadow-lg transition hover:-translate-y-px hover:shadow-xl"
             >
               {cta} <ArrowRight className="size-4" aria-hidden />
             </Link>

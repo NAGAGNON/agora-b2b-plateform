@@ -335,7 +335,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
             </p>
             {open && briefs.has(o.id) && (
               <span className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-teal to-violet px-2.5 py-1 text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-700 px-2.5 py-1 text-white">
                   <Sparkles className="size-3.5" aria-hidden /> Fiche synthèse
                 </span>
                 {briefs.get(o.id)!.visit && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-800 ring-1 ring-rose-200">Visite obligatoire</span>}

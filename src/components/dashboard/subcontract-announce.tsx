@@ -27,7 +27,7 @@ export function SubcontractAnnounce() {
           <ul className="mt-5 grid gap-2.5 sm:grid-cols-3">
             {points.map(({ icon: Icon, text }, i) => (
               <li key={text} style={{ animationDelay: `${150 + i * 90}ms` }} className="flex animate-rise items-start gap-2.5 rounded-2xl bg-white/10 p-3 text-sm text-white/90 ring-1 ring-white/15 backdrop-blur">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal to-electric shadow-lg shadow-teal/30">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-teal-700 shadow-lg shadow-teal/30">
                   <Icon className="size-4 text-white" aria-hidden />
                 </span>
                 {text}

@@ -107,7 +107,7 @@ export default async function RecommendationsPage(props: PageProps<"/dashboard/r
                         {locked} autre{locked > 1 ? "s" : ""} offre{locked > 1 ? "s" : ""} recommandée{locked > 1 ? "s" : ""} pour vous
                       </p>
                       <p className="mt-1 text-sm text-white/75">Réservées aux membres Pro, avec leur score et leur fiche synthèse.</p>
-                      <Link href={upgradeHref} className="btn-shine mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal to-cyan-400 px-4 py-2 text-sm font-bold text-navy">
+                      <Link href={upgradeHref} className="btn-shine mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal px-4 py-2 text-sm font-bold text-navy">
                         Débloquer avec Pro
                       </Link>
                     </div>

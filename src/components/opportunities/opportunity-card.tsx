@@ -94,7 +94,7 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
           {closed && <StatusBadge kind="opportunity" status={o.effective_status!} />}
           {o.is_demo && <DemoBadge />}
         </p>
-        <H className="mt-1.5 line-clamp-3 text-lg leading-snug font-bold text-navy [overflow-wrap:anywhere]">
+        <H className="mt-1.5 line-clamp-3 text-pretty text-lg leading-snug font-bold text-navy [overflow-wrap:anywhere]">
           <Link href={`/opportunites/${o.id}`} title={offerTitle(o.title, rawBy, o.city)} className="after:absolute after:inset-0 group-hover:text-teal-700 focus:outline-none">
             {offerTitle(o.title, rawBy, o.city)}
           </Link>

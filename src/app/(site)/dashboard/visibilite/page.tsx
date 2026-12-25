@@ -578,7 +578,7 @@ export default async function VisibilityPage(
                                 </div>
                                 <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100">
                                   <div
-                                    className="h-full rounded-full bg-gradient-to-r from-teal to-electric transition-[width] duration-700"
+                                    className="h-full rounded-full bg-teal-700 transition-[width] duration-700"
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>

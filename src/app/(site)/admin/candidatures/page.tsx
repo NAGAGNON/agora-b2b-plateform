@@ -558,7 +558,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
               <li key={u.uid}>
                 <details className="group rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200 open:bg-white open:shadow-sm" open={who.length <= 4}>
                   <summary className="flex cursor-pointer list-none items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal to-electric text-sm font-bold text-navy" aria-hidden>
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-navy" aria-hidden>
                       {u.name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("")}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -779,7 +779,7 @@ export default async function AdminApplicationsPage(props: PageProps<"/admin/can
                   </span>
                 </div>
                 <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-gradient-to-r from-teal to-electric" style={{ width: `${funnel[0].value ? Math.max(2, Math.min(100, (f.value / funnel[0].value) * 100)) : 0}%` }} />
+                  <div className="h-full rounded-full bg-teal-700" style={{ width: `${funnel[0].value ? Math.max(2, Math.min(100, (f.value / funnel[0].value) * 100)) : 0}%` }} />
                 </div>
               </li>
             ))}
