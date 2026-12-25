@@ -52,7 +52,7 @@ export function AccountMenu({
         ) : (
           <span className="flex size-8 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">{initials(name)}</span>
         )}
-        <span className="hidden max-w-36 truncate text-sm font-semibold text-navy xl:block">{name}</span>
+        <span className="hidden max-w-24 truncate text-sm font-semibold text-navy xl:block">{name}</span>
         <ChevronDown className="size-4 text-slate-500" aria-hidden />
       </button>
       {open && (
