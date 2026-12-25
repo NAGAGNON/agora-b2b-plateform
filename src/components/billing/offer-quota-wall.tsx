@@ -31,9 +31,9 @@ export function OfferQuotaWall({ title, buyer, deadline, used, limit, plan, reas
         <h1 className="mt-2 text-xl font-bold text-navy">{title}</h1>
         <div className="mt-6 rounded-2xl bg-teal-50 p-5">
           <p className="font-heading text-lg font-bold text-navy">{quotaTitle(reason, plan, used, limit)}</p>
-          {missed ? (
+          {missed && missed >= 3 ? (
             <p className="mt-2 text-sm font-semibold text-teal-800" data-testid="missed-offers">
-              Dans votre métier et votre région, {missed} offre{missed > 1 ? "s" : ""} publiée{missed > 1 ? "s" : ""} ce mois-ci vous attend{missed > 1 ? "ent" : ""} encore.
+              Dans votre métier et votre région, {missed} offres publiées ce mois-ci vous attendent encore.
             </p>
           ) : null}
           {fromPro ? (
