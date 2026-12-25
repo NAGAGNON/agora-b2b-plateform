@@ -41,17 +41,18 @@ export async function christmasGift(admin: Db, companyId: string): Promise<GiftV
 
 /**
  * Active le cadeau de Noël, une seule fois par entreprise. `asUser` : client de la personne connectée (la base
- * vérifie qu'elle administre l'entreprise). En cas d'échec, le cadeau reste disponible.
+ * vérifie qu'elle administre l'entreprise). En cas d'échec, le cadeau reste disponible. `first` : vrai au seul clic
+ * qui l'active (l'équipe n'est prévenue qu'une fois).
  */
-export async function claimChristmasGift(admin: Db, asUser: Db, p: { companyId: string; userId: string; now?: Date }): Promise<{ ok: true; mode: "NEW" | "KEEP" } | { ok: false; error: string }> {
+export async function claimChristmasGift(admin: Db, asUser: Db, p: { companyId: string; userId: string; now?: Date }): Promise<{ ok: true; mode: "NEW" | "KEEP"; first: boolean } | { ok: false; error: string }> {
   const now = p.now ?? new Date();
   if (giftState("noel", now) !== "OPEN") return { ok: false, error: "Ce cadeau n'est pas disponible pour le moment." };
   const view = await christmasGift(admin, p.companyId);
-  if (view.claimed) return { ok: true, mode: view.mode };
+  if (view.claimed) return { ok: true, mode: view.mode, first: false };
   if (view.missing) return { ok: false, error: `Indiquez d'abord votre ${view.missing} dans la fiche de votre entreprise : nous saurons ainsi quelles entreprises contacter.` };
   const { error: taken } = await admin.from("gifts").insert({ company_id: p.companyId, occasion: "noel-2026", claimed_by: p.userId, detail: { mode: view.mode, ...GIFT_DISCOUNT } });
   // Deux clics en même temps : le premier a déjà tout fait
-  if (taken?.code === "23505") return { ok: true, mode: view.mode };
+  if (taken?.code === "23505") return { ok: true, mode: view.mode, first: false };
   if (taken) {
     logServerError("gift claim", taken);
     return { ok: false, error: "Votre cadeau n'a pas pu être activé. Réessayez dans un instant." };
@@ -74,7 +75,7 @@ export async function claimChristmasGift(admin: Db, asUser: Db, p: { companyId: 
       if (!allowed) throw new Error("Action non autorisée");
     }
     await admin.from("audit_logs").insert({ actor_user_id: p.userId, action: "gift.claimed", entity_type: "company", entity_id: p.companyId, metadata: { occasion: "noel-2026", mode: view.mode, ...GIFT_DISCOUNT } });
-    return { ok: true, mode: view.mode };
+    return { ok: true, mode: view.mode, first: true };
   } catch (e) {
     logServerError("gift claim", e);
     await admin.from("gifts").delete().eq("company_id", p.companyId).eq("occasion", "noel-2026");
