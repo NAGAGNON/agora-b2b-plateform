@@ -1,7 +1,7 @@
 /** Lien de campagne ouvert par une messagerie : rien n'est compté. Vraie personne sur la fiche : visite comptée, client prévenu. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { admin, cleanup, company, days, RUN, user } from "./helpers";
+import { admin, anon, cleanup, company, days, RUN, user } from "./helpers";
 import { GET as openLink } from "@/app/api/outreach/c/[token]/route";
 import { confirmCampaignVisit } from "@/lib/outreach/confirmed-visit";
 import { recipientToken } from "@/lib/outreach/token";
@@ -66,5 +66,12 @@ describe("visite de la fiche depuis une campagne", () => {
     const list = await alerts();
     expect(list).toHaveLength(1);
     expect(list[0].title).toContain("a regardé votre fiche");
+  });
+
+  it("bilan des campagnes : entreprise contactée et visite comptées pour ce client, fonction fermée au public", async () => {
+    const { data } = await admin.rpc("campaign_results");
+    expect(data?.find((r) => r.company === `Visite ${RUN}`)).toMatchObject({ presented: 1, visits: 1, useful: 0, handled: 0, refused: 0 });
+    const { error } = await anon().rpc("campaign_results");
+    expect(error).not.toBeNull();
   });
 });
