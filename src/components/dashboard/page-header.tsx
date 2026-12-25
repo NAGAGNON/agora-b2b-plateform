@@ -26,7 +26,7 @@ export function DashboardPageHeader({
         <div className="absolute inset-0 bg-gradient-to-br from-sky/80 via-white to-white" />
         <div className="absolute -top-20 right-1/3 size-56 animate-aurora rounded-full bg-teal/15 blur-3xl" />
         {image && (
-          <div className="absolute inset-y-0 right-0 hidden w-1/2 opacity-90 [mask-image:linear-gradient(to_right,transparent,black_70%)] sm:block">
+          <div className="absolute inset-y-0 right-0 hidden w-1/3 opacity-90 [mask-image:linear-gradient(to_right,transparent,black_70%)] lg:block">
             <Image src={image} alt="" fill unoptimized sizes="35vw" className="object-cover" />
           </div>
         )}
@@ -38,7 +38,7 @@ export function DashboardPageHeader({
           </span>
           <div className="min-w-0">
             <h1 className="animate-rise text-2xl font-extrabold text-navy sm:text-3xl">{title}</h1>
-            {description && <div className="mt-1 max-w-2xl animate-rise text-sm text-slate-600 [animation-delay:80ms]">{description}</div>}
+            {description && <div className="mt-1 max-w-xl animate-rise text-sm text-slate-600 [animation-delay:80ms]">{description}</div>}
           </div>
         </div>
         {action && <div className="relative flex shrink-0 flex-wrap gap-2">{action}</div>}

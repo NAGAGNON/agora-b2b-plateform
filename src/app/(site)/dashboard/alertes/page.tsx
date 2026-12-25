@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { BellRing } from "lucide-react";
 import { BellRing as PageIcon } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
@@ -55,7 +56,7 @@ export default async function AlertsPage(props: PageProps<"/dashboard/alertes">)
         </div>
       </Card>
       <Card>
-        <CardHeader title="Mes alertes" description={`${alerts?.length ?? 0} alerte(s)`} />
+        <CardHeader title="Mes alertes" description={plural(alerts?.length ?? 0, "alerte")} />
         {!alerts?.length ? (
           <div className="p-5">
             <EmptyState icon={<BellRing className="size-6" aria-hidden />} title="Aucune alerte" description="Créez votre première alerte ci-dessus." />

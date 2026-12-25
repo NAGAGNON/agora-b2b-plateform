@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mainSector } from "@/lib/sector-families";
 import { ContactTeamButton } from "@/components/contact-team-button";
@@ -242,7 +243,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
           </div>
           {pending.length > 0 && (
             <Notice tone="info">
-              {pending.length} publication(s) en brouillon ou en attente de validation.{" "}
+              {plural(pending.length, "publication")} en brouillon ou en attente de validation.{" "}
               <Link href="/dashboard/opportunites" className="font-semibold underline">
                 Voir mes publications
               </Link>

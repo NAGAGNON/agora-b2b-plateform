@@ -138,7 +138,7 @@ export function DelegationForm({ id, onClose }: { id: string; onClose: () => voi
                 <legend className="mb-1 font-semibold text-navy">Pour quoi et jusqu&apos;à quand ?</legend>
                 <div className="flex flex-wrap gap-2" role="radiogroup">
                   {(["consultation", "all"] as const).map((v) => (
-                    <button key={v} type="button" role="radio" aria-checked={d.scope === v} onClick={() => set({ scope: v })} className={`rounded-xl px-3 py-2 text-sm font-semibold ring-1 ${d.scope === v ? "bg-teal-600 text-white ring-teal-600" : "bg-white text-navy ring-slate-300"}`}>
+                    <button key={v} type="button" role="radio" aria-checked={d.scope === v} onClick={() => set({ scope: v })} className={`rounded-xl px-3 py-2 text-sm font-semibold ring-1 ${d.scope === v ? "bg-teal-700 text-white ring-teal-600" : "bg-white text-navy ring-slate-300"}`}>
                       {v === "consultation" ? "Pour cet appel d'offres" : "Pour tous les appels d'offres"}
                     </button>
                   ))}
@@ -192,11 +192,11 @@ export function DelegationForm({ id, onClose }: { id: string; onClose: () => voi
               <span />
             )}
             {step < 2 ? (
-              <button type="button" disabled={pending} onClick={next} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="deleg-next">
+              <button type="button" disabled={pending} onClick={next} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="deleg-next">
                 {pending && <Loader2 className="size-4 animate-spin" aria-hidden />} Continuer
               </button>
             ) : (
-              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="deleg-download">
+              <button type="button" disabled={missing.length > 0} onClick={pdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="deleg-download">
                 <Download className="size-4" aria-hidden /> Télécharger en PDF
               </button>
             )}

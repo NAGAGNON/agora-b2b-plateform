@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { Eye, MessageSquare, Send, Share2, Users } from "lucide-react";
 import { Card, CardHeader, DashboardCard } from "@/components/ui/card";
 import { ShareLinks } from "@/components/share-links";
@@ -15,7 +16,7 @@ export function NeedVisibility({ id, title, url, m, analyzed }: { id: string; ti
         title="Visibilité et mise en relation"
         description={
           analyzed
-            ? `Votre besoin a été analysé et proposé aux entreprises dont l'activité correspond${contacted ? ` : ${contacted} entreprise(s) prévenue(s) à ce jour` : " ; les premiers envois sont en cours"}. Chiffres réels, mis à jour en continu.`
+            ? `Votre besoin a été analysé et proposé aux entreprises dont l'activité correspond${contacted ? ` : ${plural(contacted, "entreprise prévenue")} à ce jour` : " ; les premiers envois sont en cours"}. Chiffres réels, mis à jour en continu.`
             : "Votre besoin sera analysé et proposé aux entreprises dont l'activité correspond dans les prochaines heures."
         }
       />

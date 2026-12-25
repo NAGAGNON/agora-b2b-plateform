@@ -39,7 +39,7 @@ export function InterestedCompanies({ list }: { list: Contacted[] }) {
   const seen = new Set<string>();
   const items = list
     .filter((c) => (seen.has(`${c.name}|${c.city}`) ? false : (seen.add(`${c.name}|${c.city}`), true)))
-    .sort((a, b) => String(b.readAt ?? b.at).localeCompare(String(a.readAt ?? a.at)))
+    .sort((a, b) => String(b.openedAt ?? b.at).localeCompare(String(a.openedAt ?? a.at)))
     .slice(0, 30);
   if (!items.length) return null;
   const site = (w: string) => (/^https?:\/\//i.test(w) ? w : `https://${w}`);

@@ -45,7 +45,7 @@ export function SubcontractFilters({ dep, sector, sectors }: { dep: string; sect
             <Loader2 className="size-4 animate-spin text-teal-600" aria-hidden /> Recherche…
           </>
         ) : (
-          <span className="text-xs font-medium text-slate-400">Mise à jour automatique</span>
+          <span className="text-xs font-medium text-slate-500">Mise à jour automatique</span>
         )}
       </p>
     </div>

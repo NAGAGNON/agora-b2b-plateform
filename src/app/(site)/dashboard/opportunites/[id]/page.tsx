@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { VisibilityPrompt } from "@/components/dashboard/visibility-prompt";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -108,7 +109,7 @@ export default async function ManageOpportunityPage(props: PageProps<"/dashboard
         <p className="mt-1 text-sm text-slate-500">
           {o.published_at ? `Publiée le ${formatDate(o.published_at)}` : `Créée le ${formatDate(o.created_at)}`}
           {o.response_deadline ? ` · Date limite : ${formatDateTime(o.response_deadline)}` : ""}
-          {o.max_suppliers ? ` · ${o.max_suppliers} fournisseur(s) souhaité(s)` : ""}
+          {o.max_suppliers ? ` · ${plural(o.max_suppliers, "fournisseur souhaité")}` : ""}
         </p>
         {o.status === "CLOSED" && o.outcome && (
           <p className="mt-2 text-sm font-semibold text-navy">

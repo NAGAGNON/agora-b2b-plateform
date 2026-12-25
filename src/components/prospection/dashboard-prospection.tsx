@@ -22,7 +22,7 @@ export async function DashboardProspection({ companyId }: { companyId: string })
       </span>
       <span className="flex-1 text-sm">
         <strong className="block text-base">Suivez votre prospection</strong>
-        <span className="text-slate-300">Qui a reçu votre présentation, qui l&apos;a lue, qui vous a écrit : tout est dans « Prospection &amp; visibilité ».</span>
+        <span className="text-slate-300">Qui a reçu votre présentation, qui a ouvert votre fiche, qui vous a écrit : tout est dans « Prospection &amp; visibilité ».</span>
       </span>
       <ArrowRight className="size-5 shrink-0 text-teal transition-transform group-hover:translate-x-1" aria-hidden />
     </Link>

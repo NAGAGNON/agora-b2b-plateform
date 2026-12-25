@@ -83,7 +83,7 @@ export function CheckList({ items, no = false, cols = 1 }: { items: ReactNode[];
     <ul className={cn("grid content-start gap-x-10 gap-y-3.5", cols === 2 && "md:grid-cols-2")}>
       {items.map((t, i) => (
         <li key={i} className="flex gap-3 leading-relaxed text-slate-700">
-          <span aria-hidden className={cn("mt-1 grid size-5 shrink-0 place-items-center rounded-full", no ? "bg-slate-200 text-slate-600" : "bg-teal-600 text-white")}>
+          <span aria-hidden className={cn("mt-1 grid size-5 shrink-0 place-items-center rounded-full", no ? "bg-slate-200 text-slate-600" : "bg-teal-700 text-white")}>
             <Icon className="size-3" strokeWidth={3} />
           </span>
           <span className="min-w-0">{nb(t)}</span>

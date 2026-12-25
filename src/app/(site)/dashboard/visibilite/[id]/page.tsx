@@ -114,7 +114,7 @@ export default async function MyCampaignPage(
       <header className="plan-in rounded-3xl bg-gradient-to-br from-navy to-navy-900 p-6 text-white shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-3 text-xs font-bold tracking-wide text-teal-400 uppercase">
-            Campagne de visibilité {b.status === "ACTIVE" && <LiveRefresh />}
+            Campagne de visibilité {b.status === "ACTIVE" && <LiveRefresh dark />}
           </p>
           <span
             className={cn(
@@ -301,7 +301,7 @@ export default async function MyCampaignPage(
                   {f.phone ? (
                     <a
                       href={`tel:${f.phone.replace(/[^\d+]/g, "")}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800"
                     >
                       <Phone className="size-4" aria-hidden /> Appeler
                     </a>

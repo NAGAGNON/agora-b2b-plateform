@@ -20,7 +20,7 @@ export function OfferQuotaWall({ title, buyer, deadline, used, limit, plan, miss
           ) : null}
           <p className="mt-1 text-sm text-slate-700">Passez {next.name} pour lire cette fiche en entier, avec le lien vers l&apos;annonce officielle. {next.text}</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link href={plan === "PRO" ? "/dashboard/abonnement" : "/essai"} className="rounded-full bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">{plan === "PRO" ? `Passer ${next.name}` : "Essayer Pro gratuitement 7 jours"}</Link>
+            <Link href={plan === "PRO" ? "/dashboard/abonnement" : "/essai"} className="rounded-full bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">{plan === "PRO" ? `Passer ${next.name}` : "Essayer Pro gratuitement 7 jours"}</Link>
             <Link href="/opportunites" className="rounded-full px-5 py-2.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">Revenir aux offres</Link>
           </div>
           <p className="mt-3 text-xs text-slate-500">Les offres déjà ouvertes ce mois-ci restent accessibles. Le compteur repart à zéro le 1er du mois.</p>
