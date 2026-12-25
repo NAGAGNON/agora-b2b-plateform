@@ -1,6 +1,7 @@
 /** Règle du gratuit au lancement payant : 5 fiches ou 3 jours pour les nouveaux, payant direct pour les anciens. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { trialAllowed, welcomePrice } from "@/lib/billing/discovery";
 import { admin as typedAdmin, cleanup, company, days, RUN, user } from "./helpers";
 
 const untyped = (c: unknown) => c as SupabaseClient;
@@ -86,5 +87,20 @@ describe("découverte gratuite", () => {
   it("un inscrit ne peut pas lire l'état d'un autre ni lancer l'offre", async () => {
     expect((await untyped(fresh.client).rpc("free_discovery", { p_user_id: former.id })).error).not.toBeNull();
     expect((await untyped(fresh.client).rpc("launch_paid_offer")).error).not.toBeNull();
+  });
+
+  it("essai de 7 jours : seulement pour qui n'a pas encore profité du gratuit ; 19,99 € : nouveaux seulement", async () => {
+    const co = await company(fresh.client, "Nouvelle découverte");
+    const old = await company(former.client, "Ancienne découverte");
+    await typedAdmin.from("companies").update({ created_at: days(-40) }).eq("id", old);
+    // Nouveau, découverte en cours : essai proposé, pas encore de réduction
+    expect([await trialAllowed(fresh.id, null), await trialAllowed(fresh.id, co), await welcomePrice(fresh.id, co)]).toEqual([true, true, false]);
+    // Ancien : ni essai, ni réduction
+    expect([await trialAllowed(former.id, old), await welcomePrice(former.id, old)]).toEqual([false, false]);
+    // Nouveau compte rattaché à une ancienne entreprise : pas d'essai
+    expect(await trialAllowed(fresh.id, old)).toBe(false);
+    // Découverte terminée : plus d'essai, mais le tarif de bienvenue (sauf pour une ancienne entreprise)
+    for (let i = 0; i < 5; i++) await seen(fresh, i, 0);
+    expect([await trialAllowed(fresh.id, co), await welcomePrice(fresh.id, co), await welcomePrice(fresh.id, old)]).toEqual([false, true, false]);
   });
 });

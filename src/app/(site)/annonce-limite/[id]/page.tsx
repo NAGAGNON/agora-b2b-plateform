@@ -4,11 +4,10 @@ import { notFound } from "next/navigation";
 import { ExternalLink, Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/format";
-import { TRIAL_DAYS } from "@/lib/billing/offer";
 
 export const metadata = { title: "Limite du gratuit atteinte", robots: { index: false } };
 
-/** Annonce officielle d'une nouvelle offre après la découverte gratuite (lancement payant) : on explique et on propose l'essai. Le lien n'est jamais flouté. */
+/** Annonce officielle d'une nouvelle offre après la découverte gratuite (lancement payant) : on explique et on propose Pro. Le lien n'est jamais flouté. */
 export default async function AnnonceLimite({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
@@ -30,14 +29,14 @@ export default async function AnnonceLimite({ params }: { params: Promise<{ id: 
           {o.external_buyer_name ? <span className="block">{buyerLabel(o.external_buyer_name)}</span> : null}
         </p>
         <div className="mt-6 flex flex-col gap-2">
-          <Link href="/essai" className="inline-flex items-center justify-center rounded-xl bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800">
-            Essayer Pro gratuitement {TRIAL_DAYS} jours
+          <Link href="/essai?offre=PRO" className="inline-flex items-center justify-center rounded-xl bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800">
+            Passer à Pro
           </Link>
           <Link href={`/opportunites/${o.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">
             Plus tard, revenir à la fiche <ExternalLink className="size-4 rotate-180" aria-hidden />
           </Link>
         </div>
-        <p className="mt-3 text-center text-xs text-slate-500">Carte demandée, aucun prélèvement pendant {TRIAL_DAYS} jours, arrêt en un clic.</p>
+        <p className="mt-3 text-center text-xs text-slate-500">Sans engagement, arrêt en un clic.</p>
       </div>
     </div>
   );

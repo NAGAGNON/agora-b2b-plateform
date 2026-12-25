@@ -105,7 +105,7 @@ export default async function OfferPreviewPage() {
           "epuises",
           "5. La seule fenêtre : plus de crédit au moment de commencer une candidature",
           <div className="space-y-8 rounded-[2rem] bg-navy/60 p-4 sm:p-10">
-            <OutOfCredits plan="FREE" renewsAt={day(0)} trialEligible founder={false} />
+            <OutOfCredits plan="FREE" renewsAt={day(0)} trialEligible={false} founder={false} />
             <OutOfCredits plan="PRO" renewsAt={day(0)} trialEligible={false} founder={false} />
           </div>,
         )}

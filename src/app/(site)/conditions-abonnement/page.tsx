@@ -143,7 +143,8 @@ export default function SubscriptionTermsPage() {
           title: "Essai gratuit de l'offre Pro",
           content: (
             <p>
-              L&apos;essai gratuit dure 7 jours. La carte bancaire est demandée au départ, mais aucun prélèvement n&apos;a lieu pendant l&apos;essai. Un
+              L&apos;essai gratuit dure 7 jours. Il est réservé aux nouveaux inscrits qui n&apos;ont pas encore utilisé leur découverte gratuite : il n&apos;est pas
+              proposé aux entreprises inscrites avant l&apos;ouverture des offres payantes, ni après un premier abonnement. La carte bancaire est demandée au départ, mais aucun prélèvement n&apos;a lieu pendant l&apos;essai. Un
               rappel est envoyé 3 jours avant le premier paiement. L&apos;essai s&apos;arrête en un clic depuis « Mon abonnement » ; sans arrêt, l&apos;abonnement choisi
               démarre et le premier paiement a lieu le 8e jour.
             </p>

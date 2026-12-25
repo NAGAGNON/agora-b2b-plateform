@@ -134,7 +134,7 @@ export function PlanCard({ code, founder, trialEligible, compact = false, href }
 }
 
 /** Juste après l'inscription : les prix, et le choix entre Gratuit et l'essai avec carte. */
-export function PlanChoice({ companyName, hrefs }: { companyName: string | null; hrefs?: Record<OfferCode, string> }) {
+export function PlanChoice({ companyName, trial = true, hrefs }: { companyName: string | null; /** Faux si la période gratuite est déjà utilisée */ trial?: boolean; hrefs?: Record<OfferCode, string> }) {
   return (
     <section className="rounded-[2rem] bg-gradient-to-br from-sky via-white to-teal-50 p-5 ring-1 ring-slate-200 sm:p-10" data-testid="plan-choice">
       <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold tracking-wide text-teal-700 uppercase shadow-sm ring-1 ring-teal/20">
@@ -142,12 +142,14 @@ export function PlanChoice({ companyName, hrefs }: { companyName: string | null;
       </p>
       <h1 className="mt-3 font-heading text-2xl font-extrabold text-navy sm:text-4xl">{companyName ? `${companyName} est prête.` : "Votre compte est prêt."} Choisissez comment commencer</h1>
       <p className="mt-2 max-w-2xl text-slate-600">
-        Commencez gratuitement, sans carte bancaire. Ou essayez Pro ou Business pendant {TRIAL_DAYS} jours : 0 € aujourd&apos;hui, votre carte est demandée et vous arrêtez quand vous voulez.
+        {trial
+          ? `Commencez gratuitement, sans carte bancaire. Ou essayez Pro ou Business pendant ${TRIAL_DAYS} jours : 0 € aujourd'hui, votre carte est demandée et vous arrêtez quand vous voulez.`
+          : "Choisissez la formule qui convient à votre entreprise. Sans engagement : vous arrêtez quand vous voulez."}
       </p>
       <div className="mt-8 grid gap-5 lg:grid-cols-3">
-        <PlanCard code="FREE" trialEligible compact href={hrefs?.FREE} />
-        <PlanCard code="PRO" trialEligible compact href={hrefs?.PRO} />
-        <PlanCard code="BUSINESS" trialEligible compact href={hrefs?.BUSINESS} />
+        <PlanCard code="FREE" trialEligible={trial} compact href={hrefs?.FREE} />
+        <PlanCard code="PRO" trialEligible={trial} compact href={hrefs?.PRO} />
+        <PlanCard code="BUSINESS" trialEligible={trial} compact href={hrefs?.BUSINESS} />
       </div>
       <p className="mt-6 text-center text-sm text-slate-500">Vous pourrez changer de formule à tout moment. Le détail complet est sur la page <Link href="/tarifs" target="_blank" className="font-semibold text-teal-700 underline">Tarifs</Link>.</p>
     </section>
@@ -476,9 +478,9 @@ export function ProUpgradePage({ founder, founderUntil }: { founder: boolean; fo
             </p>
           )}
           <span className="btn-shine mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal to-electric font-bold text-navy shadow-lg">
-            Essayer Pro {TRIAL_DAYS} jours <ArrowRight className="size-4" aria-hidden />
+            Passer à Pro <ArrowRight className="size-4" aria-hidden />
           </span>
-          <p className="mt-2 text-center text-xs text-slate-500">0 € aujourd&apos;hui · résiliable en un clic</p>
+          <p className="mt-2 text-center text-xs text-slate-500">Sans engagement · résiliable en un clic</p>
           <span className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold text-navy ring-1 ring-slate-300">
             Voir Business · candidatures illimitées
           </span>
@@ -514,7 +516,7 @@ export function CreditsPricing() {
         <div className="container-page text-center">
           <h1 className="font-heading text-4xl font-extrabold text-white sm:text-5xl">Des tarifs simples</h1>
           <p className="mx-auto mt-4 max-w-2xl text-slate-300">
-            1 crédit = 1 candidature commencée. Chercher les offres reste toujours gratuit. Essai {TRIAL_DAYS} jours sur Pro et Business. À l&apos;année : {YEAR_FREE_MONTHS} mois offerts.
+            1 crédit = 1 candidature commencée. Chercher les offres reste toujours gratuit. Nouveaux inscrits : essai {TRIAL_DAYS} jours sur Pro et Business. À l&apos;année : {YEAR_FREE_MONTHS} mois offerts.
           </p>
           <p className="mx-auto mt-5 inline-flex items-center rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-teal-100 ring-1 ring-white/15">
             Un seul marché remporté peut rapporter bien plus qu&apos;une année d&apos;abonnement.

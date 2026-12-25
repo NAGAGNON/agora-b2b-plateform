@@ -45,6 +45,7 @@ import { getOpportunityDetail } from "@/lib/queries/opportunities";
 import { visitorRpc } from "@/lib/queries/public-cache";
 import { buyerSlug } from "@/lib/buyer-slug";
 import { fitReasons, getCompatCompany, getFitProfile } from "@/lib/fit";
+import { welcomePrice } from "@/lib/billing/discovery";
 import { proLockedForMe } from "@/lib/billing/credits-switch";
 import { OfferQuotaWall, type QuotaReason } from "@/components/billing/offer-quota-wall";
 import { CompatibilityCard, CompatibilityTeaser } from "@/components/opportunities/compatibility-card";
@@ -293,8 +294,11 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     const supabase = await createClient();
     const { data: q } = await (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: { allowed?: boolean; used?: number; limit?: number; plan?: string; reason?: QuotaReason; former?: boolean } | null }> }).rpc("consume_offer_view", { p_opportunity_id: o.id });
     if (q && q.allowed === false) {
-      const { data: missed } = await (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month");
-      return <OfferQuotaWall title={offerTitle(o.title, o.external_buyer_name, o.city)} buyer={o.external_buyer_name ? buyerLabel(o.external_buyer_name) : null} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} reason={q.reason ?? null} welcome={q.plan !== "PRO" && q.former === false} missed={missed} />;
+      const [{ data: missed }, welcome] = await Promise.all([
+        (supabase as unknown as { rpc: (f: string) => Promise<{ data: number | null }> }).rpc("missed_offers_this_month"),
+        q.plan !== "PRO" && welcomePrice(session.userId, session.activeCompany?.company.id ?? null),
+      ]);
+      return <OfferQuotaWall title={offerTitle(o.title, o.external_buyer_name, o.city)} buyer={o.external_buyer_name ? buyerLabel(o.external_buyer_name) : null} deadline={o.response_deadline} used={q.used ?? 0} limit={q.limit ?? 0} plan={q.plan ?? "FREE"} reason={q.reason ?? null} welcome={welcome} missed={missed} />;
     }
   }
   if (!session) {

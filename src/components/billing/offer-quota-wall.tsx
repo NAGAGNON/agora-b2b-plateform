@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { TRIAL_DAYS, WELCOME_MONTHS, WELCOME_PRO_HT, euros, offerPlan } from "@/lib/billing/offer";
+import { WELCOME_MONTHS, WELCOME_PRO_HT, euros, offerPlan } from "@/lib/billing/offer";
 
 export type QuotaReason = "VIEWS" | "DAYS" | "FORMER" | null;
 
@@ -16,7 +16,7 @@ export function quotaTitle(reason: QuotaReason, plan: string, used: number, limi
 
 /**
  * Fin de l'accès gratuit aux fiches (Gratuit : 5 fiches ou 3 jours ; Pro : 100 par mois) : l'essentiel de l'offre,
- * ce que Pro apporte et l'essai avec carte. `welcome` : tarif de bienvenue des nouveaux inscrits.
+ * ce que Pro apporte et son prix (pas d'essai : la période gratuite est déjà utilisée). `welcome` : tarif de bienvenue des nouveaux inscrits.
  */
 export function OfferQuotaWall({ title, buyer, deadline, used, limit, plan, reason = null, welcome = false, missed }: {
   title: string; buyer: string | null; deadline: string | null; used: number; limit: number; plan: string; reason?: QuotaReason; welcome?: boolean; missed?: number | null;
@@ -62,14 +62,14 @@ export function OfferQuotaWall({ title, buyer, deadline, used, limit, plan, reas
           )}
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href={fromPro ? "/dashboard/abonnement" : "/essai?offre=PRO"} className="inline-flex items-center gap-2 rounded-xl bg-teal px-5 py-3 text-sm font-bold text-navy hover:bg-teal-400">
-              {fromPro ? "Passer à Business" : `Essayer Pro ${TRIAL_DAYS} jours gratuitement`} <ArrowRight className="size-4" aria-hidden />
+              {fromPro ? "Passer à Business" : `Passer à Pro à ${euros(welcome ? WELCOME_PRO_HT : pro.priceHT)}`} <ArrowRight className="size-4" aria-hidden />
             </Link>
             <Link href="/opportunites" className="inline-flex items-center rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">Revenir aux offres</Link>
           </div>
           <p className="mt-3 text-xs text-slate-600">
             {fromPro
               ? "Les offres déjà ouvertes ce mois-ci restent accessibles. Le compteur repart à zéro le 1er du mois."
-              : `0 € aujourd'hui, carte demandée, arrêt en un clic avant la fin des ${TRIAL_DAYS} jours. Les offres déjà ouvertes et vos candidatures restent accessibles.`}
+              : "Sans engagement, arrêt en un clic. Les offres déjà ouvertes et vos candidatures restent accessibles."}
           </p>
         </div>
       </div>

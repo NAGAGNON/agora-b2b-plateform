@@ -34,27 +34,26 @@ describe("offre de lancement", () => {
     expect(daysLeft(null, t0)).toBe(0);
   });
 
-  it("annonce, rappel au 5e jour de l'essai de l'essai, fin d'essai, dernier rappel", () => {
+  it("deux e-mails au plus : l'annonce, puis le dernier rappel", () => {
     expect(dueStep(offer, t0 + 3_600_000)).toBe("ANNONCE");
-    expect(dueStep(offer, t0 + 5 * DAY)).toBe("RAPPEL");
-    expect(dueStep(offer, t0 + 8 * DAY)).toBe("FIN_ESSAI");
+    expect(dueStep(offer, t0 + 8 * DAY)).toBe("ANNONCE");
     expect(dueStep(offer, t0 + 36 * DAY)).toBe("DERNIER");
     expect(dueStep(offer, t0 + 38 * DAY)).toBeNull();
   });
 
-  it("e-mails courts : essai offert, prix fondateur, places, garantie, aucune mention d'outil automatique", () => {
+  it("e-mails courts : prix fondateur, places, garantie ; aucun essai promis à qui a déjà eu le gratuit", () => {
     const a = founderEmail("ANNONCE", ctx());
-    expect(a.subject).toBe("Camille, Pro vous est offert pendant 7 jours");
+    expect(a.subject).toBe("Camille, votre tarif fondateur : Pro à moitié prix");
     expect(a.price).toEqual({ now: "14,50 € HT/mois", before: "29 €", detail: "les 3 premiers mois · 12 places restantes" });
     expect(a.benefits).toHaveLength(4);
     expect(a.foot).toBe("Sans engagement · arrêt en un clic · remboursé sous 30 jours si besoin");
-    expect(a.intro).toContain("déjà activé");
-    expect(a.intro.length).toBeLessThan(120);
-    const all = JSON.stringify([a, founderEmail("RAPPEL", ctx()), founderEmail("FIN_ESSAI", ctx()), founderEmail("DERNIER", ctx())]);
+    expect(a.intro).toContain("avant le 7 janvier");
+    const all = JSON.stringify([a, founderEmail("ANNONCE", ctx({ hasCompany: false })), founderEmail("DERNIER", ctx())]);
     expect(all).not.toMatch(/\bIA\b|intelligence artificielle|robot/i);
-    expect(founderEmail("ANNONCE", ctx({ hasCompany: false })).intro).toContain("Créez votre profil");
+    expect(all).not.toMatch(/essai|vous est offert/i);
+    expect(founderEmail("ANNONCE", ctx({ hasCompany: false })).intro).toContain("votre fiche entreprise");
     expect(founderEmail("DERNIER", ctx()).subject).toContain("7 janvier");
-    expect(founderEmail("FIN_ESSAI", ctx({ seatsLeft: 1 })).price.detail).toBe("les 3 premiers mois · 1 place restante");
+    expect(founderEmail("DERNIER", ctx({ seatsLeft: 1 })).price.detail).toBe("les 3 premiers mois · 1 place restante");
   });
 });
 

@@ -13,8 +13,8 @@ import { PLANS, formatEuros, priceTTC, yearlyMonthlyHT, type PlanCode } from "@/
 type Paid = Exclude<PlanCode, "FREE">;
 
 /**
- * Choix de l'offre et démarrage de l'essai : 0 € aujourd'hui, premier paiement à la date indiquée
- * sauf résiliation. Le montant n'est jamais transmis par le navigateur (offre + périodicité seulement).
+ * Choix de l'offre, puis paiement. `days` > 0 : essai, 0 € aujourd'hui, premier paiement à la date indiquée sauf
+ * résiliation. `days` = 0 (période gratuite déjà utilisée) : premier paiement aujourd'hui. Le montant n'est jamais transmis par le navigateur (offre + périodicité seulement).
  */
 export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", welcome = false }: { days: number; firstCharge: string; yearly: boolean; initialPlan?: Paid; /** Tarif de bienvenue (Pro au mois) : affichage seulement, revérifié au paiement */ welcome?: boolean }) {
   const [state, action] = useActionState(startCardTrial, null);
@@ -24,12 +24,14 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
   const reduced = welcome && plan === "PRO" && interval === "month";
   const ht = interval === "year" ? info.yearlyPriceHT : reduced ? WELCOME_PRO_HT : info.priceHT;
   const reminder = new Date(new Date(firstCharge).getTime() - 3 * 86_400_000);
+  const trial = days > 0;
   const fmt = (d: Date | string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 
   return (
     <form action={action} className="space-y-6">
       <input type="hidden" name="plan" value={plan} />
       <input type="hidden" name="interval" value={interval} />
+      <input type="hidden" name="essai" value={trial ? "1" : "0"} />
 
       {yearly && (
         <div role="radiogroup" aria-label="Périodicité" className="inline-flex rounded-full bg-slate-100 p-1 text-sm font-semibold">
@@ -71,7 +73,7 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
                 </span>
               </span>
               <span className="mt-1 block text-sm text-slate-500">
-                puis {formatEuros(interval === "year" ? yearlyMonthlyHT(p) : welcome && p.code === "PRO" ? WELCOME_PRO_HT : p.priceHT)} HT / mois
+                {trial ? "puis " : ""}{formatEuros(interval === "year" ? yearlyMonthlyHT(p) : welcome && p.code === "PRO" ? WELCOME_PRO_HT : p.priceHT)} HT / mois
                 {welcome && p.code === "PRO" && interval === "month" && <span className="ml-1 text-slate-400 line-through">{formatEuros(p.priceHT)}</span>}
               </span>
             </button>
@@ -83,15 +85,17 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-sm text-slate-300">À payer aujourd&apos;hui</p>
-            <p className="font-heading text-4xl font-extrabold">0,00 €</p>
+            <p className="font-heading text-4xl font-extrabold" data-testid="due-today">{formatEuros(trial ? 0 : priceTTC(ht))}{trial ? "" : " TTC"}</p>
           </div>
           <p className="text-right text-sm text-slate-300">
-            puis {formatEuros(ht)} HT ({formatEuros(priceTTC(ht))} TTC)
+            {trial ? `puis ${formatEuros(ht)} HT (${formatEuros(priceTTC(ht))} TTC)` : `soit ${formatEuros(ht)} HT`}
             <br />
-            {interval === "year" ? "par an" : "par mois"}, à partir du {fmt(firstCharge)}
+            {interval === "year" ? "par an" : "par mois"}
+            {trial ? `, à partir du ${fmt(firstCharge)}` : interval === "month" ? ", sans engagement" : ""}
             {reduced && <span className="block font-semibold text-teal">{WELCOME_MONTHS} mois à ce tarif, puis {formatEuros(info.priceHT)} HT</span>}
           </p>
         </div>
+        {trial && (
         <ol className="mt-5 space-y-3 border-t border-white/10 pt-5 text-sm">
           <li className="flex gap-3">
             <PartyPopper className="size-5 shrink-0 text-teal" aria-hidden />
@@ -112,6 +116,7 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
             </span>
           </li>
         </ol>
+        )}
       </div>
 
       <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-600">
@@ -121,14 +126,14 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
           <Link href="/conditions-abonnement" target="_blank" className="font-semibold text-teal-700 underline">
             conditions d&apos;abonnement
           </Link>{" "}
-          : le paiement démarre à la fin de l&apos;essai si je ne résilie pas avant.
+         {trial ? " : le paiement démarre à la fin de l'essai si je ne résilie pas avant." : "."}
         </span>
       </label>
 
       {state && !state.ok && <Notice tone="error">{state.error}</Notice>}
 
       <SubmitButton full size="lg" pendingLabel="Ouverture du paiement sécurisé…">
-        Démarrer mes {days} jours gratuits
+        {trial ? `Démarrer mes ${days} jours gratuits` : `Passer à ${info.name}`}
       </SubmitButton>
 
       <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -136,7 +141,7 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
           <Lock className="size-3.5" aria-hidden /> Paiement sécurisé par Stripe
         </span>
         <span className="inline-flex items-center gap-1">
-          <ShieldCheck className="size-3.5" aria-hidden /> Aucun débit avant le {fmt(firstCharge)}
+          <ShieldCheck className="size-3.5" aria-hidden /> {trial ? `Aucun débit avant le ${fmt(firstCharge)}` : "Résiliable en un clic"}
         </span>
       </p>
     </form>
