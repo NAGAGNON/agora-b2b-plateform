@@ -29,6 +29,8 @@
     --text-color-red-600: #fb8a8a;
     --text-color-red-700: #fca5a5;
     --text-color-red-800: #fecaca;
+    --text-color-violet: #a99cff;
+    --chart-own: 55%;
     --text-color-violet-600: #a99cff;
     --text-color-violet-700: #c4b5fd;
     --text-color-violet-800: #ddd6fe;
@@ -92,7 +94,7 @@
     background: #1d5a55;
   }
   /* Fonds turquoise vifs : le texte posé dessus reste marine */
-  [data-theme="dark"] :is(.bg-teal, .bg-teal-300, .bg-teal-400, .from-teal) {
+  [data-theme="dark"] :is(.bg-teal, .bg-teal-300, .bg-teal-400, .from-teal, .bg-amber-400) {
     --text-color-navy: #0a1a33;
   }
   /* Traits turquoise clair (les textes de cette teinte, posés sur fond foncé, ne changent pas) */
