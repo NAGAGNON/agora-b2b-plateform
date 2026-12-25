@@ -23,8 +23,12 @@ export function buyerAdvice(ownSector: string | null | undefined) {
   return ownSector ? (BUYERS[ownSector] ?? null) : null;
 }
 
-/** Ordres de grandeur observés en prospection B2B par e-mail (moyennes du marché, pas une promesse). */
-export const TYPICAL_REPLY = { targeted: "1 à 3 %", untargeted: "moins de 1 %" } as const;
+/**
+ * Réponses pour 1 000 entreprises contactées, toutes réponses confondues (vérifié le 25/12/2026) :
+ * Belkins 0,45 % (belkins.io/blog/cold-email-response-rates), Hunter 4,5 % (hunter.io/the-state-of-cold-email).
+ * Moyennes du marché : à présenter comme telles, jamais comme nos résultats.
+ */
+export const MARKET_REPLIES = { low: 5, high: 45, sources: "Belkins et Hunter, 2026" } as const;
 
 /**
  * Annonce proposée au lancement d'une campagne, écrite pour donner envie de répondre : ce que fait

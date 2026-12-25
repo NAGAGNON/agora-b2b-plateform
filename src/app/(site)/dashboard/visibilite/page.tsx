@@ -107,7 +107,7 @@ export default async function VisibilityPage(
   ]);
   const reach = reachRaw as { total?: number; reachable?: number } | null;
   // Annonce pré-remplie depuis la fiche ; taux réels des derniers envois pour une estimation honnête
-  const [{ data: prof }, { data: co }, rates] = await Promise.all([
+  const [{ data: prof }, { data: co }, rates, returns] = await Promise.all([
     supabase
       .from("company_profiles")
       .select(
@@ -121,6 +121,7 @@ export default async function VisibilityPage(
       .eq("id", company.id)
       .single(),
     recentEmailRates(admin),
+    returnsObtained(admin),
   ]);
   const firstSector = mainSector(prof?.sectors);
   // Département de l'entreprise (outre-mer sur 3 chiffres) : zone proposée par défaut aux nouvelles campagnes
@@ -679,6 +680,7 @@ export default async function VisibilityPage(
             defaultTarget={typeof sp.cible === "string" ? sp.cible : undefined}
             adDefaults={adDefaults}
             rates={rates}
+            returns={returns}
             profileChecks={profileChecks}
             ownSector={firstSector ?? null}
             ownDepartment={ownDepartment}
@@ -702,6 +704,14 @@ export default async function VisibilityPage(
 const BOOST_METHOD_SINCE = "2026-12-14T00:00:00+01:00";
 /** Pas d'estimation chiffrée avant assez d'envois avec la méthode actuelle. */
 const MIN_SENDS_FOR_ESTIMATE = 3000;
+/** Ni avant assez de réponses : sur 3 ou 4 réponses, une moyenne ne veut rien dire. */
+const MIN_REPLIES_FOR_ESTIMATE = 20;
+
+/** Retours utiles déjà obtenus pour nos clients (réponse favorable, question, demande de mise en relation). */
+async function returnsObtained(db: ReturnType<typeof createAdminClient>): Promise<number> {
+  const { count } = await db.from("company_contacts").select("id", { count: "exact", head: true }).not("outreach_recipient_id", "is", null);
+  return count ?? 0;
+}
 
 async function recentEmailRates(
   db: ReturnType<typeof createAdminClient>,
@@ -716,8 +726,8 @@ async function recentEmailRates(
     .from("outreach_recipients")
     .select("id", { count: "exact", head: true })
     .in("campaign_id", cids)
-    .eq("status", "SENT")
-    .eq("sequence_step", 1)
+    // Toutes les entreprises contactées, y compris celles qui en sont à la relance
+    .neq("status", "FAILED")
     .gte("sent_at", since);
   if (!sent || sent < MIN_SENDS_FOR_ESTIMATE) return null;
   const { data: ev } = await db
@@ -731,5 +741,6 @@ async function recentEmailRates(
   const visited = new Set<string>();
   const replied = new Set<string>();
   for (const e of ev ?? []) if (e.recipient_id) (e.type === "CLICK" ? visited : replied).add(e.recipient_id);
+  if (replied.size < MIN_REPLIES_FOR_ESTIMATE) return null;
   return { visit: visited.size / sent, reply: replied.size / sent };
 }

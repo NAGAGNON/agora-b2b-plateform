@@ -3,6 +3,7 @@ import { LiveRefresh } from "@/components/visibility/live-refresh";
 import { parisDayStart } from "@/lib/daily-report";
 import { parisDay } from "@/lib/prospection-hub";
 import { requireAdmin } from "@/lib/auth";
+import { CampaignResults } from "@/components/admin/campaign-results";
 import { CampaignReturnsTable } from "@/components/admin/campaign-returns-table";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ReviewAdButtons, ReviewBoostButtons, StopBoostButton } from "@/components/dashboard/boost-actions";
@@ -106,6 +107,7 @@ export default async function VisibilityAdminPage() {
           </ul>
         )}
       </section>
+      <CampaignResults />
       <CampaignReturnsTable />
       <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200" aria-labelledby="aujourdhui" data-testid="visibility-today">
         <h2 id="aujourdhui" className="flex flex-wrap items-center gap-3 text-lg font-bold text-navy">
