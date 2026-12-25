@@ -1,3 +1,4 @@
+import { buyerLabel, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -84,8 +85,8 @@ export default async function SelectionPage(props: PageProps<"/opportunites/sele
                   {o.sector_slug && <Badge tone="teal" icon={<Tag className="size-3" aria-hidden />}>{ref.sectorLabel(o.sector_slug)}</Badge>}
                   {dl && <Badge tone={dl.startsWith("Encore") || dl === "Dernier jour" ? "amber" : "slate"}>{dl}</Badge>}
                 </div>
-                <h2 className="mt-3 text-xl leading-snug font-bold">{o.title}</h2>
-                {o.external_buyer_name && <p className="mt-1 text-sm text-slate-600">Acheteur : {o.external_buyer_name}</p>}
+                <h2 className="mt-3 text-xl leading-snug font-bold">{offerTitle(o.title)}</h2>
+                {o.external_buyer_name && <p className="mt-1 text-sm text-slate-600">Acheteur : {buyerLabel(o.external_buyer_name)}</p>}
                 <p className="mt-3 text-[15px] leading-7 text-slate-700">{clip((o.summary ?? o.description).replace(/\s+/g, " "), 420)}</p>
                 <dl className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
                   <div className="flex items-center gap-2">

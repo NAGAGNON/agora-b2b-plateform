@@ -1,5 +1,6 @@
+import { buyerLabel, marketKind, offerTitle } from "@/lib/readable-offer";
 import Link from "next/link";
-import { BadgeCheck, Building2, CalendarClock, ExternalLink, Landmark, MapPin, Tag } from "lucide-react";
+import { BadgeCheck, Building2, CalendarClock, ExternalLink, Landmark, Layers, MapPin, Tag } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DemoBadge } from "@/components/demo";
 import { CompanyLogo } from "@/components/companies/company-logo";
@@ -39,7 +40,8 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
   const budget = formatBudget(o.budget_min ?? null, o.budget_max ?? null);
   const deadline = deadlineLabel(o.response_deadline);
   const closed = o.effective_status && o.effective_status !== "PUBLISHED";
-  const by = o.origin === "EXTERNAL" ? o.external_buyer_name : o.company_name;
+  const rawBy = o.origin === "EXTERNAL" ? o.external_buyer_name : o.company_name;
+  const by = o.origin === "EXTERNAL" ? buyerLabel(rawBy) || null : rawBy;
   const isNew = isRecent(o.published_at) && !closed;
   const sector = o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null;
   const urgent = Boolean(deadline && !closed && (deadline === "Dernier jour" || /^Encore [1-7] jours?$/.test(deadline)));
@@ -47,7 +49,8 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
   // Projet d'achat public à venir (APProch) : consultation pas encore ouverte, signalé clairement
   const upcoming = (o.summary ?? "").startsWith("Projet à venir");
   const rawSummary = upcoming ? (o.summary ?? "").replace(/^Projet à venir(\s*·\s*)?/, "") || null : o.summary;
-  const summary = rawSummary && by && rawSummary.startsWith(by) ? rawSummary.slice(by.length).replace(/^\s*[—–-]\s*/, "") || null : rawSummary;
+  const kind = marketKind(rawSummary);
+  const summary = kind ? null : rawSummary && rawBy && rawSummary.startsWith(rawBy) ? rawSummary.slice(rawBy.length).replace(/^\s*[—–-]\s*/, "") || null : rawSummary;
   const typeLabel = o.type !== "EXTERNAL_OPPORTUNITY" ? OPPORTUNITY_TYPE_LABELS[o.type] : null;
   // « Pourquoi cette offre vous concerne » : membre connecté avec une entreprise, offre ouverte
   const fitProfile = closed ? null : await getFitProfile();
@@ -89,8 +92,8 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
             </div>
           )}
           <H className="mt-1 line-clamp-3 text-[15px] leading-snug font-semibold text-navy [overflow-wrap:anywhere] sm:text-base">
-            <Link href={`/opportunites/${o.id}`} title={o.title} className="after:absolute after:inset-0 group-hover:text-teal-700 focus:outline-none">
-              {o.title}
+            <Link href={`/opportunites/${o.id}`} title={offerTitle(o.title, rawBy, o.city)} className="after:absolute after:inset-0 group-hover:text-teal-700 focus:outline-none">
+              {offerTitle(o.title, rawBy, o.city)}
             </Link>
           </H>
           {by && (
@@ -124,6 +127,13 @@ export async function OpportunityCard({ o, headingLevel = 3 }: { o: OpportunityC
               {(await getLocationLabel())(o.city, o.department_code)}
               {o.distance_km != null && <span className="text-slate-500"> · {Math.round(o.distance_km)} km</span>}
             </dd>
+          </div>
+        )}
+        {kind && (
+          <div className="flex items-center gap-1.5">
+            <Layers className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+            <dt className="sr-only">Nature du marché</dt>
+            <dd>{kind}</dd>
           </div>
         )}
         {sector && (
