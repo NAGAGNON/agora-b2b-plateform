@@ -144,6 +144,17 @@ export default async function HomePage(props: PageProps<"/">) {
               </Link>
             ))}
           </nav>
+          <div className="mt-6 flex flex-wrap gap-x-7 gap-y-3 border-t border-pine/10 pt-6 text-[15px]">
+            {[
+              { href: "/entreprises", label: "Je cherche un prestataire" },
+              { href: "/fournisseurs", label: "Je propose mes services" },
+              { href: "/ingenieurs-affaires", label: "Vous êtes ingénieur d'affaires ?", testId: "engineer-cta" },
+            ].map((l) => (
+              <Link key={l.href} href={l.href} data-testid={l.testId} className="group inline-flex items-center gap-2 font-semibold text-navy hover:text-teal-700">
+                {l.label} <ArrowRight className="size-4 text-teal-700 transition group-hover:translate-x-0.5" aria-hidden />
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
