@@ -86,7 +86,10 @@ export function TrialCheckout({ days, firstCharge, yearly, initialPlan = "PRO", 
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-sm text-slate-300">À payer aujourd&apos;hui</p>
-            <p className="font-heading text-4xl font-extrabold" data-testid="due-today">{formatEuros(trial ? 0 : priceTTC(ht))}{trial ? "" : " TTC"}</p>
+            <p className="font-heading text-4xl font-extrabold whitespace-nowrap" data-testid="due-today">
+              {formatEuros(trial ? 0 : priceTTC(ht))}
+              {!trial && <span className="ml-1.5 text-base font-bold">TTC</span>}
+            </p>
           </div>
           <p className="text-right text-sm text-slate-300">
             {trial ? `puis ${formatEuros(ht)} HT (${formatEuros(priceTTC(ht))} TTC)` : `soit ${formatEuros(ht)} HT`}
