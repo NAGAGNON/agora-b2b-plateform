@@ -47,7 +47,7 @@ function LogoPick({ label, value, onChange, testid }: { label: string; value?: s
         {value ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt="" className="h-10 max-w-28 rounded bg-white object-contain p-1 ring-1 ring-slate-200" />
+            <img src={value} alt="" className="keep-light h-10 max-w-28 rounded bg-white object-contain p-1 ring-1 ring-slate-200" />
             <button type="button" onClick={() => onChange(undefined)} className="font-semibold text-slate-500 hover:text-rose-600">Retirer</button>
           </>
         ) : (

@@ -18,7 +18,7 @@ export function LogoForm({ name, path, auto = false }: { name: string; path: str
       <div className="shrink-0">
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element -- aperçu local du fichier choisi
-          <img src={preview} alt="Aperçu du nouveau logo" width={96} height={96} className="size-24 rounded-xl border border-slate-200 bg-white object-contain" />
+          <img src={preview} alt="Aperçu du nouveau logo" width={96} height={96} className="keep-light size-24 rounded-xl border border-slate-200 bg-white object-contain" />
         ) : (
           <CompanyLogo name={name} path={path} size={96} />
         )}

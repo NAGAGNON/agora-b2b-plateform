@@ -67,7 +67,7 @@ export function MfaManager({ verifiedFactorId }: { verifiedFactorId: string | nu
       ) : (
         <form action={action} className="space-y-4">
           <p className="text-sm text-slate-600">Scannez ce QR code avec votre application d&apos;authentification, puis saisissez le code affiché.</p>
-          <Image src={enroll.qr} alt="QR code d'activation" width={180} height={180} unoptimized className="rounded-lg border border-slate-200 bg-white p-2" />
+          <Image src={enroll.qr} alt="QR code d'activation" width={180} height={180} unoptimized className="keep-light rounded-lg border border-slate-200 bg-white p-2" />
           <p className="text-xs break-all text-slate-500">
             Clé manuelle : <code>{enroll.secret}</code>
           </p>
