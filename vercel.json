@@ -200,6 +200,10 @@
     {
       "path": "/api/cron/voeux",
       "schedule": "0 23 31 12 *"
+    },
+    {
+      "path": "/api/cron/retour",
+      "schedule": "40 8 7 1 *"
     }
   ]
 }

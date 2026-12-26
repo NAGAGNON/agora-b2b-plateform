@@ -31,6 +31,39 @@ describe("classement des métiers : offres auparavant sans métier", () => {
     expect(c("Maintenance et suivi des logiciels métiers")).toBe("informatique");
     expect(c("Maintenance préventive des pompes")).toBe("maintenance-industrielle");
   });
+  it("courrier et colis : du transport, ni des déchets, ni des télécoms", () => {
+    // Titres réels rangés dans « Déchets » à cause du mot « collecte » (26/12)
+    for (const t of [
+      "Affranchissement, Collecte, Remise et Expédition en France et à l'étranger des courriers et colis de la MDPH",
+      "Prestations de collecte, de remise et d'affranchissement du courrier",
+      "Prestations de remise, collecte, affranchissement, distribution de courrier et colis pour les besoins de l'Eurométropole",
+      "Prise en charge du courrier de la collectivité 2027-2031 : remise, collecte, affranchissement et expédition",
+      "Marché Public Réservé Pour La Remise, Collecte, Affranchissement Et Distribution Des Plis",
+      "Prestation d'affranchissement par massification avec collecte du courrier pour le Centre hospitalier",
+      "Collecte et remise de sacoches courrier et colis infra-départementale",
+      "Marché de transport des sacoches",
+      "Transport de courrier interne pour la Cpam de Saône-et-Loire",
+      "Services postaux",
+    ])
+      expect(c(t), t).toBe("transport-logistique");
+    // Code officiel 64 : la poste (641) n'est pas la téléphonie (642)
+    expect(classifySector(["64122000"], "Collecte du courrier papier").sector).toBe("transport-logistique");
+    expect(classifySector(["64110000"], "Services postaux et services associés").sector).toBe("transport-logistique");
+    expect(classifySector(["64212000"], "Services de téléphonie mobile").sector).toBe("telecoms");
+    expect(classifySector(["64000000"], "Services de télécommunications").sector).toBe("telecoms");
+  });
+  it("courrier : les pièges restent dans leur métier", () => {
+    expect(c("Collecte des ordures ménagères et tri sélectif")).toBe("dechets-environnement");
+    expect(c("Collecte et valorisation des déchets, remise en état des bennes")).toBe("dechets-environnement");
+    expect(c("Marché d'impression, mise sous plis, affranchissement et expédition des notifications")).toBe("communication-evenementiel");
+    expect(c("Prestations d'impression, collecte et affranchissement des courriers")).not.toBe("transport-logistique");
+    expect(c("Equipements salles de courrier : matériels de traitement et de collecte du courrier")).not.toBe("transport-logistique");
+    expect(c("Fourniture de colis de Noël pour les aînés")).toBe("fournitures-industrielles");
+    expect(c("Modification de la date de remise des plis, envoi par courrier, travaux de voirie")).toBe("travaux-btp");
+    expect(c("Fourniture de sacoches pour ordinateurs")).toBe("fournitures-industrielles");
+    expect(c("Location et maintenance de machines à affranchir, acheminement du courrier")).toBe("maintenance-industrielle");
+    expect(c("Téléphonie fixe et mobile de la commune")).toBe("telecoms");
+  });
   it("ne change pas les classements existants", () => {
     expect(c("Maintenance des ascenseurs")).toBe("maintenance-industrielle");
     expect(c("Fourniture de carburant")).toBe("transport-logistique");
