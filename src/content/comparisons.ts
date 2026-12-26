@@ -26,6 +26,7 @@ export const COMPARISONS: Guide[] = [
   {
     slug: "comparatif-sites-appels-d-offres",
     title: "Meilleurs sites d'appels d'offres pour artisans et TPE : le comparatif",
+    seoTitle: "Meilleurs sites d'appels d'offres (artisans, TPE) : comparatif",
     description: "BOAMP, France Marchés, Marchés Online, Doubletrade, Explain, LinkProB2B : prix, alertes et aide pour répondre, comparés simplement pour les petites entreprises.",
     audience: "Fournisseurs",
     updated: UPDATED,

@@ -10,7 +10,7 @@ import { getSession } from "@/lib/auth";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Entreprises disponibles",
+  title: "Entreprises disponibles : trouvez un prestataire",
   description: "Des entreprises annoncent ce qu'elles peuvent faire, où et quand : trouvez un prestataire disponible et contactez-le par la messagerie.",
   path: "/disponibilites",
 });

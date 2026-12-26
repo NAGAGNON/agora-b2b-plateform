@@ -96,3 +96,6 @@ export function departmentFromPostcode(v: string | null | undefined): string | n
   if (s.startsWith("20")) return Number(s.slice(2, 3)) <= 1 ? "2A" : "2B";
   return s === "00000" || s.startsWith("00") ? null : s.slice(0, 2);
 }
+
+/** « en Bretagne », mais « à La Réunion » et « à Mayotte ». */
+export const inRegion = (name: string) => `${/^(La Réunion|Mayotte)$/.test(name) ? "à" : "en"} ${name}`;

@@ -47,8 +47,16 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
 
+// Robots qui reçoivent le titre, la description et l'adresse canonique directement dans l'en-tête de la page
+// (<head>), sans attendre l'exécution du JavaScript : moteurs de recherche, assistants qui citent leurs sources
+// et aperçus de liens. Cette liste remplace celle de Next.js : elle la reprend en entier, avec en plus Googlebot
+// et les robots des assistants (ChatGPT, Claude, Perplexity, Mistral), qui recevaient ces balises en bas de page.
+const HTML_LIMITED_BOTS =
+  /Googlebot|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|DuckAssistBot|baiduspider|yandex|sogou|Qwantbot|Qwantify|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|MistralAI-User/i;
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  htmlLimitedBots: HTML_LIMITED_BOTS,
   experimental: {
     // Les fichiers ne transitent plus par les Server Actions (logo : 2 Mo max).
     serverActions: { bodySizeLimit: "4mb" },

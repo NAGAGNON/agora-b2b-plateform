@@ -6,7 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Pour les fournisseurs et prestataires",
+  title: "Fournisseurs : trouvez des appels d'offres et des clients",
   description: "Repérez les besoins des entreprises de votre secteur et de votre zone, répondez et suivez vos opportunités.",
   path: "/fournisseurs",
 });

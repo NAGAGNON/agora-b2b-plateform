@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { searchOpportunities } from "@/lib/queries/opportunities";
 import { parseOpportunityFilters, type RawSearchParams } from "@/lib/search-params";
 import { listingIndexing, pageMetadata } from "@/lib/seo";
-import { MIN_INDEXABLE, landingSubject, landingTitle, type Landing } from "@/lib/landing";
+import { MIN_INDEXABLE, landingDescription, landingSubject, landingTitle, type Landing } from "@/lib/landing";
 import { getSession } from "@/lib/auth";
 import { getPlatformStats } from "@/lib/queries/platform";
 import { FreshnessBar } from "@/components/opportunities/freshness";
@@ -27,7 +27,7 @@ export async function landingMetadata(landing: Landing, path: string, sp: RawSea
   const listing = listingIndexing(canonical, sp);
   return pageMetadata({
     title: landingTitle(landing.title, total),
-    description: landing.description,
+    description: landingDescription(landing.description, total),
     // Adresse canonique (ex. /opportunites/finistere → /opportunites/bretagne/finistere)
     path: listing.path,
     // Pas d'indexation des pages sans contenu suffisant ni des combinaisons de filtres (pagination seule : indexée).
@@ -57,7 +57,8 @@ export async function LandingPage({ landing, path, sp }: { landing: Landing; pat
   const landingLabel = landingSubject(landing.heading);
   return (
     <>
-      <JsonLd data={breadcrumbLd(crumbs)} />
+      {/* Pour Google : l'accueil en premier (la liste générale est réservée aux membres et redirige vers l'inscription) */}
+      <JsonLd data={breadcrumbLd([{ name: "Accueil", path: "/" }, ...landing.crumbs])} />
       {listed.length > 0 && <JsonLd data={offerListLd(landing.heading, landing.crumbs.at(-1)?.path ?? path, listed.map((o) => ({ id: o.id, title: o.title })))} />}
       <PageHero
         compact={!family}

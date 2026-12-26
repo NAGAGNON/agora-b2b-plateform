@@ -5,7 +5,7 @@ import { DepartmentGrid, JsonLd, SubcontractHero, SubcontractSteps, breadcrumbLd
 export const revalidate = 3600;
 
 export const metadata = pageMetadata({
-  title: "Sous-traitance : trouvez les entreprises qui gagnent des marchés publics",
+  title: "Sous-traitance travaux : qui gagne des marchés publics ?",
   description: "Les entreprises qui remportent des marchés publics de travaux près de chez vous, d'après les avis officiels. Proposez-leur vos services en sous-traitance.",
   path: "/sous-traitance",
 });

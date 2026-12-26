@@ -2,6 +2,9 @@ import { getSectors } from "@/lib/queries/platform";
 import { REGIONS } from "@/lib/geo";
 import { getAwardCounts, RANKING_MIN_AWARDS } from "@/lib/queries/awards";
 
+/** « de nettoyage », mais « d'espaces verts » et « d'électricité ». */
+export const ofTrade = (label: string) => (/^[aeéèêiîoôuyh]/i.test(label) ? `d'${label}` : `de ${label}`);
+
 /** « tous » = tous les métiers (classement d'une région). */
 export const ALL_TRADES = "tous";
 

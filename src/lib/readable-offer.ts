@@ -140,6 +140,8 @@ export function offerTitle(raw: string | null | undefined, ...places: (string | 
 export function buyerLabel(raw: string | null | undefined): string {
   const source = decodeEntities((raw ?? "").replace(/\s+/g, " ").trim());
   if (!isShouting(source) || source.split(" ").filter((w) => /\p{L}{2,}/u.test(w)).length < 2) return source;
+  // Sigle entre parenthèses (« CAISSE NATIONALE… (CNAV) ») : gardé en capitales
+  const acronyms = new Set([...source.matchAll(/\(([A-Z0-9]{2,6})\)/g)].map((m) => m[1]));
   return prettyName(source)
     .split(/([^\p{L}\p{N}]+)/u)
     .map((part) => {
@@ -148,7 +150,8 @@ export function buyerLabel(raw: string | null | undefined): string {
       const good = PROPER.get(plain(part)) ?? accent(part.toLowerCase());
       return part.charAt(0) === part.charAt(0).toLowerCase() ? (good === part.toLowerCase() ? part : good) : part === part.toUpperCase() && part.length > 1 ? part : cap(good);
     })
-    .join("");
+    .join("")
+    .replace(/\(([\p{L}\p{N}]{2,6})\)/gu, (m, w: string) => (acronyms.has(w.toUpperCase()) ? `(${w.toUpperCase()})` : m));
 }
 
 export type MarketKind = "Travaux" | "Fournitures" | "Services";

@@ -97,3 +97,26 @@ test("administration des articles : réglages et dépublication", async ({ brows
   const anonPage = await newPage(browser);
   await expectNotFound(anonPage, await anonPage.goto(`/analyses/${slug}`));
 });
+
+test("Google reçoit le contenu, le titre et l'adresse canonique directement dans la page", async ({ request }) => {
+  // Le contenu arrivait caché en bas de page, après un écran « Chargement… », et le titre hors de l'en-tête :
+  // il fallait exécuter le JavaScript de chaque page pour la lire (corrigé le 26/12).
+  const robots = {
+    Google: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    ChatGPT: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+    visiteur: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
+  };
+  for (const [name, ua] of Object.entries(robots)) {
+    for (const path of ["/", "/acheteurs", "/opportunites/travaux-btp", "/ressources", "/tarifs"]) {
+      const html = await (await request.get(path, { headers: { "user-agent": ua } })).text();
+      const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? "";
+      expect(main, `${name} ${path} : titre visible dans le contenu`).toMatch(/<h1\b/);
+      expect(main.replace(/<[^>]+>/g, " ").split(/\s+/).length, `${name} ${path} : texte dans le contenu`).toBeGreaterThan(100);
+      if (name === "visiteur") continue;
+      const head = html.slice(0, html.indexOf("</head>"));
+      expect(head, `${name} ${path} : titre dans l'en-tête`).toContain("<title>");
+      expect(head, `${name} ${path} : description dans l'en-tête`).toContain('name="description"');
+      expect(head, `${name} ${path} : adresse canonique dans l'en-tête`).toContain('rel="canonical"');
+    }
+  }
+});
