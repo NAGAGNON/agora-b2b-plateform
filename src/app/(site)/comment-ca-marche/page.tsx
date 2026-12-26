@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/seo";
 import { PIPELINE_STAGES } from "@/lib/constants";
 
 export const metadata = pageMetadata({
-  title: "Comment ça marche",
+  title: "Comment ça marche : trouver un marché et y répondre",
   description: "Comment fonctionne LinkProB2B : opportunités actualisées chaque jour, recherche, alertes, publication de besoins, réponses, messagerie et pipeline.",
   path: "/comment-ca-marche",
 });

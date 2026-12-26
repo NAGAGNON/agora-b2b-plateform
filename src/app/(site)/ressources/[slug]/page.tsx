@@ -22,7 +22,7 @@ export async function generateMetadata(props: PageProps<"/ressources/[slug]">) {
   const { slug } = await props.params;
   const g = publishedGuides().find((x) => x.slug === slug);
   if (!g) return { title: "Guide introuvable" };
-  return pageMetadata({ title: g.title, description: g.description, path: `/ressources/${g.slug}` });
+  return pageMetadata({ title: g.seoTitle ?? g.title, description: g.description, path: `/ressources/${g.slug}` });
 }
 
 /** Action proposée selon le lecteur : trouver des offres, ou publier un besoin. */

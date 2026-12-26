@@ -1,6 +1,6 @@
 import "server-only";
 import { getDepartments, getOpenCounts, getSectors } from "@/lib/queries/platform";
-import { REGIONS, regionBySlug, regionByName } from "@/lib/geo";
+import { REGIONS, inRegion, regionBySlug, regionByName } from "@/lib/geo";
 import type { RawSearchParams } from "@/lib/search-params";
 
 /**
@@ -19,6 +19,7 @@ export type Landing = {
   title: string;
   heading: string;
   intro: string;
+  /** Suite de la description Google, après « 312 marchés ouverts » (voir landingDescription) */
   description: string;
   crumbs: { name: string; path: string }[];
   /** Liens vers des sous-pages (départements d'une région, régions…) */
@@ -88,7 +89,7 @@ function specialtyLanding(sector: { slug: string; label: string }, slug: string)
     title: `Appels d'offres ${label}`,
     heading: `Appels d'offres — ${sp.label}`,
     intro: `Marchés publics et besoins d'entreprises en ${sp.what}, partout en France, mis à jour chaque jour à partir des annonces officielles. Activez une alerte pour recevoir les nouveaux marchés dès leur publication.`,
-    description: `Appels d'offres ${label} ouverts en France : ${sp.what}. Acheteurs, échéances et alerte gratuite, mis à jour chaque jour.`,
+    description: `en France : ${sp.what}. Acheteurs, dates limites et alerte e-mail gratuite.`,
     crumbs: [
       { name: sector.label, path: `/opportunites/${sector.slug}` },
       { name: sp.label, path: `/opportunites/${sector.slug}/${sp.slug}` },
@@ -96,6 +97,21 @@ function specialtyLanding(sector: { slug: string; label: string }, slug: string)
     childrenLabel: `Autres spécialités — ${sector.label}`,
     children: list.filter((x) => x.slug !== sp.slug).map((x) => ({ name: x.label, path: `/opportunites/${sector.slug}/${x.slug}` })),
   };
+}
+
+/** Nom d'un métier dans les titres Google : les mots que les entreprises tapent (« BTP »), et assez court pour tenir. */
+const SEARCH_NAMES: Record<string, string> = {
+  "travaux-btp": "BTP et travaux publics",
+  "electricite-automatisme": "électricité et automatisme",
+  informatique: "informatique",
+  formation: "formation",
+};
+export const searchName = (s: { slug: string; label: string }) => SEARCH_NAMES[s.slug] ?? s.label.toLowerCase();
+
+/** Spécialités d'un métier, en une phrase d'introduction (mots réellement cherchés : « stockage », « traiteur »…). */
+function specialtyList(sector: string): string {
+  const list = SPECIALTIES[sector];
+  return list ? ` ${list.map((x, i) => (i ? x.label.charAt(0).toLowerCase() + x.label.slice(1) : x.label)).join(", ")} : ouvrez un marché pour voir l'acheteur, le lieu et la date limite.` : "";
 }
 
 /** « dans le Finistère (29) », « en Gironde (33) »… : forme simple et neutre « dans le département X (code) ». */
@@ -116,10 +132,10 @@ export async function resolveLanding(slug: string, sub?: string, third?: string)
     return {
       kind: "department-sector",
       fixed: { departement: dep.code, secteur: sector.slug },
-      title: `Appels d'offres ${label} — ${inDep(dep)}`,
+      title: `Appels d'offres ${searchName(sector)} — ${inDep(dep)}`,
       heading: `Appels d'offres ${sector.label.toLowerCase()} — ${inDep(dep)}`,
       intro: `Appels d'offres, marchés publics et besoins d'entreprises en ${label} dans le département ${inDep(dep)}, mis à jour chaque jour. Activez une alerte pour recevoir les nouveaux marchés dès leur publication.`,
-      description: `Marchés publics et appels d'offres ${label} dans le département ${inDep(dep)} : consultations ouvertes, échéances et acheteurs, mis à jour chaque jour. Alerte gratuite.`,
+      description: `en ${searchName(sector)} dans le département ${inDep(dep)} : acheteurs, lieux et dates limites. Alerte e-mail gratuite, mise à jour chaque jour.`,
       crumbs: [
         { name: region.name, path: `/opportunites/${region.slug}` },
         { name: dep.name, path: depPath },
@@ -147,10 +163,10 @@ export async function resolveLanding(slug: string, sub?: string, third?: string)
     return {
       kind: "region-sector",
       fixed: { region: region.slug, secteur: sector.slug },
-      title: `${sector.label} : appels d'offres en ${region.name}`,
+      title: `Appels d'offres ${searchName(sector)} ${inRegion(region.name)}`,
       heading: `Appels d'offres ${sector.label.toLowerCase()} — ${region.name}`,
-      intro: `Appels d'offres, consultations et besoins d'entreprises en ${sector.label.toLowerCase()} dans la région ${region.name}.`,
-      description: `Opportunités B2B et marchés publics en ${sector.label.toLowerCase()} en ${region.name} : appels d'offres, consultations et besoins d'entreprises, mis à jour chaque jour.`,
+      intro: `Appels d'offres, consultations et besoins d'entreprises en ${sector.label.toLowerCase()} dans la région ${region.name}.${specialtyList(sector.slug)}`,
+      description: `en ${searchName(sector)} ${inRegion(region.name)} : acheteurs, lieux et dates limites, par département. Alerte e-mail gratuite, mise à jour chaque jour.`,
       crumbs: [{ name: region.name, path: `/opportunites/${region.slug}` }, { name: sector.label, path: `/opportunites/${region.slug}/${sector.slug}` }],
       childrenLabel: "Par département",
       children: deps.map((d) => ({ name: inDep(d), path: `/opportunites/${region.slug}/${d.slug}/${sector.slug}` })),
@@ -163,7 +179,7 @@ export async function resolveLanding(slug: string, sub?: string, third?: string)
       title: "Appels d'offres et marchés publics en France",
       heading: "Appels d'offres partout en France",
       intro: "Appels d'offres, marchés publics, consultations et besoins d'entreprises dans toutes les régions, métropole et outre-mer.",
-      description: "Toutes les opportunités B2B en France : appels d'offres publics (BOAMP, TED), consultations et besoins d'entreprises, par région, département et secteur.",
+      description: "partout en France : appels d'offres publics (BOAMP, TED), consultations et besoins d'entreprises, par région, département et secteur.",
       crumbs: [{ name: "France", path: "/opportunites/france" }],
       children: REGIONS.map((r) => ({ name: r.name, path: `/opportunites/${r.slug}` })),
     };
@@ -173,10 +189,10 @@ export async function resolveLanding(slug: string, sub?: string, third?: string)
     return {
       kind: "region",
       fixed: { region: region.slug },
-      title: `Appels d'offres en ${region.name}`,
-      heading: `Appels d'offres en ${region.name}`,
+      title: `Appels d'offres ${inRegion(region.name)}`,
+      heading: `Appels d'offres ${inRegion(region.name)}`,
       intro: `Appels d'offres, marchés publics, consultations et besoins d'entreprises dans la région ${region.name}.`,
-      description: `Opportunités B2B en ${region.name} : appels d'offres publics, consultations et besoins d'entreprises, par département et par secteur, mis à jour chaque jour.`,
+      description: `${inRegion(region.name)} : appels d'offres publics et besoins d'entreprises, par département et par métier. Alerte e-mail gratuite chaque jour.`,
       crumbs: [{ name: region.name, path: `/opportunites/${region.slug}` }],
       children: departments.filter((d) => d.region === region.name).map((d) => ({ name: `${d.name} (${d.code})`, path: `/opportunites/${region.slug}/${d.slug}` })),
     };
@@ -186,10 +202,10 @@ export async function resolveLanding(slug: string, sub?: string, third?: string)
     return {
       kind: "sector",
       fixed: { secteur: sector.slug },
-      title: `Appels d'offres ${sector.label.toLowerCase()} en France`,
+      title: `Appels d'offres ${searchName(sector)} en France`,
       heading: `Appels d'offres — ${sector.label}`,
-      intro: `Besoins publiés par des entreprises et marchés publics référencés dans le secteur ${sector.label.toLowerCase()}, partout en France.`,
-      description: `Besoins d'entreprises, appels d'offres et consultations en ${sector.label.toLowerCase()} partout en France, par région et département.`,
+      intro: `Besoins publiés par des entreprises et marchés publics référencés dans le secteur ${sector.label.toLowerCase()}, partout en France.${specialtyList(sector.slug)}`,
+      description: `en ${searchName(sector)}, partout en France : acheteurs, lieux et dates limites. Alerte e-mail gratuite, mise à jour chaque jour.`,
       crumbs: [{ name: sector.label, path: `/opportunites/${sector.slug}` }],
       children: REGIONS.map((r) => ({ name: r.name, path: `/opportunites/${r.slug}/${sector.slug}` })),
       ...(SPECIALTIES[sector.slug]
@@ -215,7 +231,7 @@ function departmentLanding(
     title: `Appels d'offres ${dep.name} (${dep.code})`,
     heading: `Appels d'offres dans le département ${dep.name}`,
     intro: `Besoins publiés par des entreprises et marchés publics référencés dans le département ${dep.name} (${dep.code}).`,
-    description: `Besoins d'entreprises, appels d'offres et opportunités professionnelles dans le département ${dep.name} (${dep.code}), ${dep.region}.`,
+    description: `dans le département ${dep.name} (${dep.code}) : appels d'offres publics et besoins d'entreprises, par métier. Alerte e-mail gratuite chaque jour.`,
     crumbs: [
       ...(regionSlug ? [{ name: dep.region, path: `/opportunites/${regionSlug}` }] : []),
       { name: dep.name, path: regionSlug ? `/opportunites/${regionSlug}/${dep.slug}` : `/opportunites/${dep.slug}` },
@@ -227,7 +243,7 @@ function departmentLanding(
 
 /** Sujet d'une page d'atterrissage, sans « Appels d'offres » ni « Opportunités » (« Île-de-France », « Var »…). */
 export function landingSubject(heading: string): string {
-  const s = heading.replace(/^(Opportunités (B2B )?|Appels d'offres )(partout en |dans le département |en |— )?/, "");
+  const s = heading.replace(/^(Opportunités (B2B )?|Appels d'offres )(partout en |dans le département |en |à |— )?/, "");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -240,5 +256,18 @@ export function landingTitle(base: string, total: number, now = new Date()): str
   const n = new Intl.NumberFormat("fr-FR").format(total).replace(/\u202f/g, " ");
   const full = `${base} ${year} : ${n} marché${total > 1 ? "s" : ""} ouvert${total > 1 ? "s" : ""}`;
   if (total >= 2 && full.length <= 65) return full;
+  // Métier au nom long : « en France » laisse la place au nombre de marchés, qui donne envie de cliquer
+  const short = `${base.replace(/ en France$/, "")} ${year} : ${n} marché${total > 1 ? "s" : ""} ouvert${total > 1 ? "s" : ""}`;
+  if (total >= 2 && short.length <= 65) return short;
   return `${base} ${year}`.length <= 65 ? `${base} ${year}` : base;
+}
+
+/**
+ * Description Google d'une page d'atterrissage : le nombre de marchés ouverts d'abord (vérifiable sur la page),
+ * puis ce qu'on y trouve. Sans marché ouvert, aucun chiffre n'est annoncé.
+ */
+export function landingDescription(rest: string, total: number): string {
+  if (total < 2) return `Marchés publics et appels d'offres ${rest}`;
+  const n = new Intl.NumberFormat("fr-FR").format(total).replace(/\u202f/g, " ");
+  return `${n} marchés ouverts ${rest}`;
 }

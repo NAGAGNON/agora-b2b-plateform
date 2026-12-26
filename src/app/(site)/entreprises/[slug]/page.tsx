@@ -1,3 +1,5 @@
+import { fitTitle } from "@/lib/awards-pages";
+import { prettyCity } from "@/lib/outreach/names";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -41,8 +43,8 @@ export async function generateMetadata(props: PageProps<"/entreprises/[slug]">):
     const { total } = await searchCompanies(parseCompanyFilters({ secteur: slug }), 1);
     const listing = listingIndexing(`/entreprises/${slug}`, await props.searchParams);
     return pageMetadata({
-      title: `Entreprises — ${sector.label}`,
-      description: `Annuaire des fournisseurs et prestataires en ${sector.label.toLowerCase()} référencés sur LinkProB2B.`,
+      title: fitTitle(`Entreprises ${sector.label.toLowerCase()} : trouvez un prestataire`, `Entreprises ${sector.label.toLowerCase()}`),
+      description: `${total > 1 ? `${total} entreprises` : "Entreprises"} en ${sector.label.toLowerCase()} : présentation, services, zone d'intervention et contact direct par la messagerie LinkProB2B.`,
       // Pagination seule : chaque page indexable avec sa propre adresse ; autres filtres : non indexés
       path: listing.path,
       // Même seuil que les pages d'opportunités : pas de page indexée avec une ou deux entreprises
@@ -53,10 +55,14 @@ export async function generateMetadata(props: PageProps<"/entreprises/[slug]">):
   if (!c) return { title: "Entreprise introuvable", robots: { index: false } };
   const profile = (Array.isArray(c.profile) ? c.profile[0] : c.profile) as Database["public"]["Tables"]["company_profiles"]["Row"] | null;
   const mainSector = pickMainSector(profile?.sectors) ? (await getSectorLabels())[pickMainSector(profile?.sectors)!] : null;
+  const city = prettyCity(c.city);
+  const what = [mainSector, city ? `à ${city}` : null].filter(Boolean).join(" ");
+  const own = [withoutContacts(cleanTagline(profile?.tagline)), withoutContacts(cleanText(profile?.description)).replace(/\s+/g, " ")].filter(Boolean).join(". ").slice(0, 300);
   return pageMetadata({
     // Titre descriptif : nom, activité principale et ville (déclarés par l'entreprise)
-    title: [c.name, mainSector, c.city ? `à ${c.city}` : null].filter(Boolean).join(" – ").replace(" – à ", " à "),
-    description: [withoutContacts(cleanTagline(profile?.tagline)), withoutContacts(cleanText(profile?.description)).replace(/\s+/g, " ")].filter(Boolean).join(". ").slice(0, 300) || `${c.name} sur LinkProB2B`,
+    title: [c.name, mainSector, city ? `à ${city}` : null].filter(Boolean).join(" – ").replace(" – à ", " à "),
+    // Présentation très courte (« Nettoyage de bureaux ») : complétée par le métier et la ville, pour ne pas laisser Google inventer
+    description: own.length >= 70 ? own : `${own ? `${own.replace(/[.\s]+$/, "")}. ` : ""}${c.name}${what ? `, ${what.replace(/^à /, "")}` : ""} : présentation, services et contact direct sur LinkProB2B.`,
     path: `/entreprises/${c.slug}`,
     noindex: c.is_demo || !profile?.is_public,
   });

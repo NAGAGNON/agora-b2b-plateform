@@ -35,7 +35,7 @@ import { getDepartments, getMemberCompanies, getPlatformStats, liveStats } from 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BriefSchema } from "@/lib/tender-brief";
 import { regionByName } from "@/lib/geo";
-import { allBuyers, buyerRegionSlug, canonicalBuyerSlug } from "@/lib/queries/buyers";
+import { allBuyers, buyerRegionSlug, canonicalBuyerSlug, looseBuyerKey, mainBuyers } from "@/lib/queries/buyers";
 import { getLatestAwards } from "@/lib/queries/awards";
 import { AwardList } from "@/components/awards/award-list";
 import { ClipboardCheck, Layers, Sparkles } from "lucide-react";
@@ -52,6 +52,8 @@ const getBuyer = cache(async (slug: string) => {
   if (!data?.length) return null;
   return {
     name: data[0].buyer_name,
+    // Nom affiché : les noms tout en majuscules (« CHU DIJON-BOURGOGNE ») sont écrits normalement
+    label: buyerLabel(data[0].buyer_name),
     open: data.filter((o) => o.is_open),
     past: data.filter((o) => !o.is_open),
     all: data,
@@ -96,8 +98,8 @@ export async function generateMetadata(props: PageProps<"/acheteurs/[slug]">) {
   const total = Math.max(b.all.length, real?.total ?? 0);
   return pageMetadata({
     // Formulation des recherches réelles (« [acheteur] appel d'offre »), année pour la fraîcheur
-    title: buyerTitle(b.name, n, year),
-    description: `${n ? `${nf.format(n)} appel${n > 1 ? "s" : ""} d'offres en cours` : "Aucun appel d'offres en cours"} et historique de ${nf.format(total)} annonce${total > 1 ? "s" : ""} de ${b.name} : objet, lieu, date limite, délai pour répondre, d'après les annonces officielles (BOAMP, TED). Alerte e-mail gratuite à chaque nouveau marché.`,
+    title: buyerTitle(b.label, n, year),
+    description: buyerDescription(b.label, n, total),
     path: `/acheteurs/${main}`,
     // Indexée avec au moins un appel d'offres ouvert, ou un historique réel (2 annonces ou plus) :
     // une page bien classée ne disparaît plus de Google dès que les marchés de l'acheteur se terminent
@@ -166,7 +168,9 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
   }
   const mainRegion = top(b.all.map((o) => o.region), 1)[0] ?? null;
   const mainDept = top(b.all.map((o) => o.department_code), 1)[0] ?? null;
-  const others = buyersRows.filter((x) => x.slug !== slug);
+  // Un acheteur n'apparaît qu'une fois, et jamais sous une autre écriture de celui de la page
+  const ownKey = looseBuyerKey(slug);
+  const others = mainBuyers(buyersRows).filter((x) => x.key !== ownKey);
   // Région de l'acheteur dans l'annuaire : lien vers la page « acheteurs publics de la région »
   const selfRow = buyersRows.find((x) => x.slug === slug);
   const regionPage = selfRow ? { slug: buyerRegionSlug(selfRow.region), name: selfRow.region ?? "France entière" } : null;
@@ -199,7 +203,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
       .sort()[0] ?? null;
   const signup = `/inscription?suite=${encodeURIComponent(path)}`;
   const initials =
-    b.name
+    b.label
       .replace(/[^\p{L}\p{N} ]/gu, " ")
       .split(/\s+/)
       .filter((w) => w.length > 2 || /^[A-Z0-9]+$/.test(w))
@@ -216,25 +220,25 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
   const awardedWinners = [...new Set(awarded.flatMap((a) => a.winners))].slice(0, 3);
   const faq: { q: string; a: string }[] = [
     {
-      q: `Combien d'appels d'offres ${b.name} a-t-il publiés ?`,
-      a: `${nf.format(totalCount)} annonce${totalCount > 1 ? "s" : ""} de ${b.name} ${totalCount > 1 ? "sont référencées" : "est référencée"} sur LinkProB2B${firstSeen ? ` depuis le ${formatDate(firstSeen)}` : ""}, dont ${nf.format(openCount)} ${openCount > 1 ? "encore ouvertes" : "encore ouverte"} aujourd'hui.`,
+      q: `Combien d'appels d'offres ${b.label} a-t-il publiés ?`,
+      a: `${nf.format(totalCount)} annonce${totalCount > 1 ? "s" : ""} de ${b.label} ${totalCount > 1 ? "sont référencées" : "est référencée"} sur LinkProB2B${firstSeen ? ` depuis le ${formatDate(firstSeen)}` : ""}, dont ${nf.format(openCount)} ${openCount > 1 ? "encore ouvertes" : "encore ouverte"} aujourd'hui.`,
     },
     ...(sectorList
-      ? [{ q: `Dans quels domaines ${b.name} achète-t-il ?`, a: `D'après ses annonces, ${b.name} publie surtout des marchés en ${sectorList}${mainPlaces.length ? `, principalement à ${mainPlaces.join(" et ")}` : ""}.` }]
+      ? [{ q: `Dans quels domaines ${b.label} achète-t-il ?`, a: `D'après ses annonces, ${b.label} publie surtout des marchés en ${sectorList}${mainPlaces.length ? `, principalement à ${mainPlaces.join(" et ")}` : ""}.` }]
       : []),
     ...(avgWindow
-      ? [{ q: `Combien de temps faut-il pour répondre à ${b.name} ?`, a: `En moyenne, ${b.name} laisse ${avgWindow} jours entre la publication de l'annonce et la date limite de réponse.${nextDeadline ? ` La prochaine date limite est le ${formatDate(nextDeadline)}.` : ""}` }]
+      ? [{ q: `Combien de temps faut-il pour répondre à ${b.label} ?`, a: `En moyenne, ${b.label} laisse ${avgWindow} jours entre la publication de l'annonce et la date limite de réponse.${nextDeadline ? ` La prochaine date limite est le ${formatDate(nextDeadline)}.` : ""}` }]
       : []),
     {
-      q: `Comment répondre aux appels d'offres de ${b.name} ?`,
-      a: `Lisez d'abord l'annonce et le règlement de consultation, qui listent les pièces demandées. Le dossier contient en général le DC1 (lettre de candidature), le DC2 (présentation de l'entreprise) ou le DUME, les attestations fiscales et sociales, un mémoire technique et votre offre de prix. Il se dépose en ligne sur la plateforme indiquée dans l'annonce, avant la date limite${avgWindow ? ` (${b.name} laisse en moyenne ${avgWindow} jours pour répondre)` : ""}. Sur LinkProB2B, le bouton « Je postule » vous guide pièce par pièce.`,
+      q: `Comment répondre aux appels d'offres de ${b.label} ?`,
+      a: `Lisez d'abord l'annonce et le règlement de consultation, qui listent les pièces demandées. Le dossier contient en général le DC1 (lettre de candidature), le DC2 (présentation de l'entreprise) ou le DUME, les attestations fiscales et sociales, un mémoire technique et votre offre de prix. Il se dépose en ligne sur la plateforme indiquée dans l'annonce, avant la date limite${avgWindow ? ` (${b.label} laisse en moyenne ${avgWindow} jours pour répondre)` : ""}. Sur LinkProB2B, le bouton « Je postule » vous guide pièce par pièce.`,
     },
     ...(awardedWinners.length
-      ? [{ q: `Quelles entreprises remportent les marchés de ${b.name} ?`, a: `D'après les derniers avis d'attribution publiés au BOAMP, ${b.name} a notamment retenu ${awardedWinners.join(", ")}. Ces entreprises peuvent aussi rechercher des sous-traitants.` }]
+      ? [{ q: `Quelles entreprises remportent les marchés de ${b.label} ?`, a: `D'après les derniers avis d'attribution publiés au BOAMP, ${b.label} a notamment retenu ${awardedWinners.join(", ")}. Ces entreprises peuvent aussi rechercher des sous-traitants.` }]
       : []),
     {
-      q: `Comment être prévenu des prochains appels d'offres de ${b.name} ?`,
-      a: `Créez un compte gratuit sur LinkProB2B et suivez ${b.name} : vous recevez un e-mail dès qu'une nouvelle annonce est publiée, avec l'objet, le lieu et la date limite.`,
+      q: `Comment être prévenu des prochains appels d'offres de ${b.label} ?`,
+      a: `Créez un compte gratuit sur LinkProB2B et suivez ${b.label} : vous recevez un e-mail dès qu'une nouvelle annonce est publiée, avec l'objet, le lieu et la date limite.`,
     },
   ];
   const stats = [
@@ -400,7 +404,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
         ses prochains marchés
       </h2>
       <p className="mt-2 text-sm text-slate-600">
-        Recevez par e-mail chaque nouvel appel d&apos;offres de {b.name}, dès sa
+        Recevez par e-mail chaque nouvel appel d&apos;offres de {b.label}, dès sa
         publication.
       </p>
       <div className="mt-4">
@@ -469,7 +473,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
           data={{
             "@context": "https://schema.org",
             "@type": "ItemList",
-            name: `Appels d'offres ouverts : ${b.name}`,
+            name: `Appels d'offres ouverts : ${b.label}`,
             numberOfItems: b.open.length,
             itemListElement: b.open.slice(0, 30).map((o, i) => ({
               "@type": "ListItem",
@@ -484,7 +488,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
         data={breadcrumbLd([
           { name: "Acheteurs publics", path: "/acheteurs" },
           ...(regionPage ? [{ name: regionPage.name, path: `/acheteurs/region/${regionPage.slug}` }] : []),
-          { name: b.name, path },
+          { name: b.label, path },
         ])}
       />
       {/* En-tête */}
@@ -510,7 +514,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                 /{" "}
               </>
             )}
-            <span className="text-navy">{b.name}</span>
+            <span className="text-navy">{b.label}</span>
           </nav>
           <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -525,13 +529,13 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                   <Landmark className="size-4" aria-hidden /> Acheteur public
                 </p>
                 <h1 className="mt-1 text-2xl leading-tight font-bold text-navy [overflow-wrap:anywhere] sm:text-4xl">
-                  Appels d&apos;offres : {b.name}
+                  Appels d&apos;offres : {b.label}
                 </h1>
                 <p className="mt-3 max-w-3xl text-slate-600">
                   {b.open.length
                     ? `${nf.format(b.open.length)} appel${b.open.length > 1 ? "s" : ""} d'offres ouvert${b.open.length > 1 ? "s" : ""} actuellement`
                     : "Aucun appel d'offres ouvert actuellement"}
-                  , d&apos;après les annonces officielles (BOAMP, TED). {b.name}{" "}
+                  , d&apos;après les annonces officielles (BOAMP, TED). {b.label}{" "}
                   a publié {nf.format(b.all.length)} annonce
                   {b.all.length > 1 ? "s" : ""} recensée
                   {b.all.length > 1 ? "s" : ""} sur LinkProB2B
@@ -549,7 +553,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                       <AlertLeadForm
                         compact
                         buyer={slug}
-                        label={`de ${b.name}`}
+                        label={`de ${b.label}`}
                         title="Recevez les prochains marchés de cet acheteur, juste avec votre e-mail"
                         sector={null}
                         department={null}
@@ -666,7 +670,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
                 Qui a gagné ses derniers marchés
               </h2>
               <p className="mt-1 mb-4 text-sm text-slate-500">
-                Les entreprises retenues par {b.name}, d&apos;après les avis d&apos;attribution du BOAMP. Utile pour connaître vos concurrents et les prix du marché.
+                Les entreprises retenues par {b.label}, d&apos;après les avis d&apos;attribution du BOAMP. Utile pour connaître vos concurrents et les prix du marché.
               </p>
               <AwardList awards={awarded} linkBuyer={false} />
               <Link href="/resultats" className="mt-3 inline-block text-sm font-semibold text-teal-800 hover:underline">
@@ -765,7 +769,7 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
               }}
             />
             <h2 id="faq-acheteur" className="text-xl font-bold text-navy">
-              Questions fréquentes sur {b.name}
+              Questions fréquentes sur {b.label}
             </h2>
             <div className="mt-4 space-y-3">
               {faq.map((f) => (
@@ -811,13 +815,22 @@ export default async function BuyerPage(props: PageProps<"/acheteurs/[slug]">) {
   );
 }
 
+/** Description Google d'un acheteur : le nom et le chiffre d'abord (Google coupe vers 158 signes). */
+function buyerDescription(name: string, open: number, total: number): string {
+  const history = `${nf.format(total)} annonce${total > 1 ? "s" : ""} déjà publiée${total > 1 ? "s" : ""}`;
+  return open
+    ? `${nf.format(open)} appel${open > 1 ? "s" : ""} d'offres ${name} en cours : objet, lieu et date limite. ${total > open ? `${history}. ` : ""}Alerte e-mail gratuite à chaque nouveau marché.`
+    : `Appels d'offres ${name} : ${history}, avec l'objet, le lieu et le délai pour répondre. Alerte e-mail gratuite dès le prochain marché publié.`;
+}
+
 /**
  * Titre d'une page acheteur : le mot-clé recherché (« [acheteur] appel d'offre ») et l'année d'abord.
  * Nom trop long : le sigle passe devant (« Appels d'offres CNG 2026 : 3 en cours – Centre National de
  * Gestion »), pour que l'année et le nombre restent visibles dans Google (64 signes au plus).
  */
 function buyerTitle(name: string, n: number, year: number): string {
-  const tail = n ? `${year} : ${nf.format(n)} en cours` : `${year} : historique`;
+  // Sans marché ouvert : ce que la page apporte (les annonces déjà publiées et l'alerte), sans laisser croire à un marché en cours
+  const tail = n ? `${year} : ${nf.format(n)} en cours` : `${year} : annonces et alerte`;
   const full = `Appels d'offres ${name} ${tail}`;
   if (full.length <= 64) return full;
   const acr = /\(([A-Z0-9][A-Z0-9&.\- ]{1,14})\)/.exec(name)?.[1]?.trim();

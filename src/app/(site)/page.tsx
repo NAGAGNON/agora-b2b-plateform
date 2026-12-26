@@ -45,7 +45,7 @@ import { VisibilityShowcase } from "@/components/home/visibility-showcase";
 import { freeLaunch } from "@/lib/billing/entitlements";
 
 export const metadata = pageMetadata({
-  title: "LinkProB2B — Trouvez des opportunités B2B, gagnez du temps",
+  title: "LinkProB2B : appels d'offres et opportunités B2B en France",
   description:
     "Appels d'offres publics et besoins d'entreprises triés pour votre métier, aide à la réponse et prospection B2B. Gagnez du temps, développez votre activité. Gratuit.",
   path: "/",

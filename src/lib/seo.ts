@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { clip } from "@/lib/format";
+import { seoTitle } from "@/lib/seo-title";
 import { TRACKING_PARAM } from "@/lib/tracking-params";
 
 /**
@@ -26,7 +27,7 @@ const DEFAULT_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: 
 
 export function pageMetadata({ title, description, path, noindex = false }: { title: string; description: string; path: string; noindex?: boolean }): Metadata {
   // Longueurs affichées par Google : titre ~65 caractères, description ~158 (au-delà : coupé ou réécrit)
-  const shortTitle = clip(title, 65);
+  const shortTitle = seoTitle(title);
   const shortDescription = clip(description, 158);
   return {
     // Titres longs : sans le suffixe « | LinkProB2B » pour rester lisibles dans Google (~60 caractères)

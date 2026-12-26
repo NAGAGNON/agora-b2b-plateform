@@ -8,6 +8,8 @@ import { WEEKLY_COMPARISONS } from "@/content/weekly-comparisons";
 export type Guide = {
   slug: string;
   title: string;
+  /** Titre pour Google (65 signes au plus) quand celui de la page est plus long */
+  seoTitle?: string;
   description: string;
   audience: "Demandeurs" | "Fournisseurs" | "Tous";
   sections: { heading: string; paragraphs?: string[]; bullets?: string[] }[];
@@ -125,6 +127,7 @@ const BASE_GUIDES: Guide[] = [
   {
     slug: "repondre-appel-d-offres-artisan",
     title: "Répondre à un appel d'offres quand on est artisan ou petite entreprise",
+    seoTitle: "Artisan ou petite entreprise : répondre à un appel d'offres",
     description: "Les étapes, en mots simples, pour répondre à un marché public pour la première fois : où trouver les offres, quoi préparer, où déposer.",
     audience: "Fournisseurs",
     sections: [
@@ -141,6 +144,7 @@ const BASE_GUIDES: Guide[] = [
   {
     slug: "trouver-un-sous-traitant-ou-un-partenaire",
     title: "Trouver un sous-traitant ou un partenaire pour répondre à un marché",
+    seoTitle: "Trouver un sous-traitant ou un partenaire pour un marché",
     description: "Groupement, sous-traitance, disponibilités : comment s'associer à une autre entreprise pour répondre à plusieurs.",
     audience: "Tous",
     sections: [
@@ -180,6 +184,7 @@ const BASE_GUIDES: Guide[] = [
   {
     slug: "appels-d-offres-micro-entreprise",
     title: "Répondre à un appel d'offres quand on est micro-entreprise ou artisan seul",
+    seoTitle: "Micro-entreprise : comment répondre à un appel d'offres",
     description: "Oui, une micro-entreprise peut gagner des marchés publics. Lesquels viser, quelles pièces préparer, et comment se faire aider pour un premier dossier.",
     audience: "Fournisseurs",
     sections: [
@@ -198,6 +203,7 @@ const BASE_GUIDES: Guide[] = [
   {
     slug: "dc1-dc2-acte-d-engagement",
     title: "DC1, DC2, acte d'engagement : à quoi servent ces formulaires et comment les remplir",
+    seoTitle: "DC1, DC2, acte d'engagement : à quoi servent ces formulaires",
     description: "Les trois documents que l'on vous demande presque toujours dans un marché public, expliqués simplement, avec les erreurs à éviter.",
     audience: "Fournisseurs",
     sections: [
@@ -216,6 +222,7 @@ const BASE_GUIDES: Guide[] = [
   {
     slug: "sous-traitance-marches-publics",
     title: "Devenir sous-traitant sur un marché public : trouver les entreprises qui gagnent",
+    seoTitle: "Devenir sous-traitant sur un marché public : mode d'emploi",
     description: "Les entreprises qui remportent des marchés publics ont souvent besoin de sous-traitants. Comment les identifier, les contacter et être payé directement.",
     audience: "Fournisseurs",
     sections: [
@@ -233,6 +240,7 @@ const BASE_GUIDES: Guide[] = [
   {
     slug: "appels-d-offres-nettoyage",
     title: "Appels d'offres de nettoyage : où les trouver et comment les gagner",
+    seoTitle: "Appels d'offres de nettoyage : où les trouver, les gagner",
     description: "Nettoyage de bureaux, de bâtiments publics, de vitres ou de fin de chantier : où sont publiés ces marchés, ce que l'acheteur regarde, et les pièces à préparer.",
     audience: "Fournisseurs",
     sections: [
