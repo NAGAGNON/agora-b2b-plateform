@@ -1,0 +1,32 @@
+# /etc/systemd/system/uqai-notify.service
+# Notifications Telegram. Processus SEPARE du bot et du tableau de bord : il detecte l'arret du bot en observant son battement de coeur
+# (le bot n'annonce jamais lui-meme sa mort). Il LIT la base du robot (lecture seule) et n'ecrit que notify.db.
+# Il n'a ni cle d'exchange (le coffre lui est inaccessible), ni acces a un exchange ; il ne parle qu'a api.telegram.org.
+# Installation du jeton : `sudo -u uqai uqai notify setup` (fichiers prives telegram.token / telegram.json, droits 0600).
+[Unit]
+Description=ULTIMATE QUANT AI - notifications Telegram
+After=network-online.target
+
+[Service]
+Type=simple
+User=uqai
+Group=uqai
+WorkingDirectory=/var/lib/uqai
+Environment=UQAI_CONFIG=/var/lib/uqai/config/uqai.toml
+ExecStart=/opt/uqai/venv/bin/uqai notify run
+Restart=always
+RestartSec=10
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/uqai
+InaccessiblePaths=/var/lib/uqai/secrets.enc
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

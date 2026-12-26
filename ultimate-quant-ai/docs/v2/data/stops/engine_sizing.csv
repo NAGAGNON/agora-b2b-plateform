@@ -1,0 +1,4 @@
+stop,risk_pct,max_positions,full_net_return_pct,full_max_dd_pct,full_trades,full_profit_factor,full_net_pnl_eur,full_avg_exposure_pct,holdout_net_return_pct,holdout_max_dd_pct,holdout_trades,holdout_profit_factor,holdout_net_pnl_eur,holdout_avg_exposure_pct,skipped
+risk025,0.2500,3,-13.3331,-31.5397,1153,0.9336,-39.9992,4.6621,-5.6761,-13.4910,419,0.9194,-15.7873,5.5135,"{""no_stop_possible"": 0, ""below_min_notional"": 0, ""engine_open_risk_cap"": 0, ""cash"": 0}"
+risk050,0.5000,2,7.9873,-26.9782,589,1.0501,23.9620,3.9953,-2.2457,-16.4358,211,0.9557,-7.6122,4.5206,"{""no_stop_possible"": 0, ""below_min_notional"": 0, ""engine_open_risk_cap"": 606, ""cash"": 0}"
+risk075,0.7500,1,2.6410,-20.3612,358,1.0252,7.9230,2.8131,-7.6669,-13.5468,126,0.7693,-25.7393,3.1780,"{""no_stop_possible"": 0, ""below_min_notional"": 0, ""engine_open_risk_cap"": 0, ""cash"": 0}"

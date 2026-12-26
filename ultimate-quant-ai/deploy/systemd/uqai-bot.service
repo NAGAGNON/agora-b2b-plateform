@@ -1,0 +1,32 @@
+# /etc/systemd/system/uqai-bot.service  -  the trading process (one per data directory)
+[Unit]
+Description=ULTIMATE QUANT AI - trading bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=uqai
+Group=uqai
+WorkingDirectory=/var/lib/uqai
+Environment=UQAI_CONFIG=/var/lib/uqai/config/uqai.toml
+# Only needed for live trading (vault passphrase). Create it root-owned with mode 600; never put it in the unit file.
+EnvironmentFile=-/etc/uqai/uqai.env
+ExecStart=/opt/uqai/venv/bin/uqai run --mode paper
+Restart=on-failure
+RestartSec=15
+# SIGTERM = clean stop (state persisted, protective stops stay on the exchange)
+TimeoutStopSec=60
+KillSignal=SIGTERM
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/uqai
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
