@@ -123,3 +123,21 @@ test("Google reçoit le contenu, le titre et l'adresse canonique directement dan
     }
   }
 });
+
+test("nouvelles pages transport : conseils du métier et règles officielles visibles sans compte", async ({ page }) => {
+  for (const [slug, label, rule] of [
+    ["transport-pharmaceutique-sanitaire", "Transport pharmaceutique et sanitaire", "agrément de l'agence régionale de santé"],
+    ["coursier-courrier-colis", "Coursier, courrier et colis", "Autorisation de l'Arcep"],
+  ]) {
+    await page.goto(`/opportunites/transport-logistique/${slug}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(label);
+    const guide = page.getByTestId("sector-guide");
+    await expect(guide).toContainText(rule);
+    // La recherche technique de la page (« … OR … ») n'est jamais montrée au visiteur
+    await expect(page.locator("main")).not.toContainText(" OR ");
+    await expect(guide.getByRole("link", { name: /Service-Public/ })).toHaveAttribute("href", /entreprendre\.service-public\.gouv\.fr/);
+  }
+  // Accessibles depuis la page du métier
+  await page.goto("/opportunites/transport-logistique");
+  await expect(page.locator('a[href="/opportunites/transport-logistique/coursier-courrier-colis"]').first()).toBeAttached();
+});

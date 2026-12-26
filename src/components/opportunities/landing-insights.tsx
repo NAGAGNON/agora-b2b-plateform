@@ -6,7 +6,7 @@ import { showDemoData } from "@/lib/queries/platform";
 import { regionBySlug } from "@/lib/geo";
 import { buyerSlug } from "@/lib/buyer-slug";
 import { landingSubject, type Landing } from "@/lib/landing";
-import { SECTOR_GUIDES } from "@/content/sector-guides";
+import { SECTOR_GUIDES, type SectorGuide } from "@/content/sector-guides";
 
 const DAY = 86_400_000;
 
@@ -18,7 +18,8 @@ const DAY = 86_400_000;
 export async function LandingInsights({ landing }: { landing: Landing }) {
   const f = landing.fixed;
   // Spécialités (recherche par mots) : les repères suivraient mal la recherche plein texte
-  if (typeof f.q === "string" || landing.kind === "france") return null;
+  if (typeof f.q === "string") return landing.guide ? <GuideSection guide={landing.guide} label={landingSubject(landing.heading)} /> : null;
+  if (landing.kind === "france") return null;
   const supabase = await createClient();
   const demo = await showDemoData();
   const now = new Date();
@@ -94,41 +95,7 @@ export async function LandingInsights({ landing }: { landing: Landing }) {
   ];
   return (
     <>
-    {guide && (
-      <section aria-labelledby="guide-metier" className="mt-12 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8" data-testid="sector-guide">
-        <h2 id="guide-metier" className="font-heading text-xl font-bold text-navy">
-          Répondre aux appels d&apos;offres « {label} »
-        </h2>
-        <div className="mt-4 grid gap-6 md:grid-cols-3">
-          <div>
-            <h3 className="font-bold text-navy">Qui achète</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-700">{guide.buyers}</p>
-          </div>
-          <div>
-            <h3 className="font-bold text-navy">Ce qui est souvent demandé</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-              {guide.asked.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h3 className="font-bold text-navy">Nos conseils</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-              {guide.tips.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        <p className="mt-5 text-sm text-slate-600">
-          Les exigences exactes sont dans l&apos;avis de chaque marché. Sur chaque offre, le bouton « Je postule » vous guide pièce par pièce.{" "}
-          <Link href="/ressources/dc1-dc2-acte-d-engagement" className="font-semibold text-teal-800 hover:underline">
-            Le DC1, le DC2 et l&apos;acte d&apos;engagement expliqués
-          </Link>
-        </p>
-      </section>
-    )}
+    {guide && <GuideSection guide={guide} label={label} />}
     <section aria-labelledby="reperes" className="mt-12 grid gap-6 lg:grid-cols-2" data-testid="landing-insights">
       <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
         <h2 id="reperes" className="font-heading text-xl font-bold text-navy">
@@ -198,5 +165,57 @@ export async function LandingInsights({ landing }: { landing: Landing }) {
       <JsonLd data={faqLd(faq)} />
     </section>
     </>
+  );
+}
+
+/** Conseils du métier : qui achète, ce qui est souvent demandé, comment répondre. */
+function GuideSection({ guide, label }: { guide: SectorGuide; label: string }) {
+  return (
+    <section aria-labelledby="guide-metier" className="mt-12 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8" data-testid="sector-guide">
+      <h2 id="guide-metier" className="font-heading text-xl font-bold text-navy">
+        Répondre aux appels d&apos;offres « {label} »
+      </h2>
+      <div className="mt-4 grid gap-6 md:grid-cols-3">
+        <div>
+          <h3 className="font-bold text-navy">Qui achète</h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-700">{guide.buyers}</p>
+        </div>
+        <div>
+          <h3 className="font-bold text-navy">Ce qui est souvent demandé</h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            {guide.asked.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 className="font-bold text-navy">Nos conseils</h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            {guide.tips.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <p className="mt-5 text-sm text-slate-600">
+        Les exigences exactes sont dans l&apos;avis de chaque marché. Sur chaque offre, le bouton « Je postule » vous guide pièce par pièce.{" "}
+        <Link href="/ressources/dc1-dc2-acte-d-engagement" className="font-semibold text-teal-800 hover:underline">
+          Le DC1, le DC2 et l&apos;acte d&apos;engagement expliqués
+        </Link>
+      </p>
+      {guide.links && (
+        <p className="mt-3 text-sm text-slate-600">
+          Les règles officielles :{" "}
+          {guide.links.map((l, i) => (
+            <span key={l.url}>
+              {i > 0 && " · "}
+              <a href={l.url} target="_blank" rel="noopener" className="font-semibold text-teal-800 hover:underline">
+                {l.label}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
   );
 }

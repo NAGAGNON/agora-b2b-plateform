@@ -10,6 +10,7 @@ import { REGIONS } from "@/lib/geo";
 import { SPECIALTIES } from "@/lib/landing";
 import { RANKING_MIN_AWARDS, WINNER_MIN_AWARDS } from "@/lib/queries/awards";
 import { getSubcontractDepartments } from "@/lib/queries/subcontract";
+import { SITEMAP_MIN_BUYER_NOTICES, sitemapOfferFilter } from "@/lib/sitemap-rules";
 
 const MIN_INDEXABLE = 3;
 
@@ -96,7 +97,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         db.from("opportunities").select("id, updated_at, title, external_buyer_name, published_at").eq("status", "PUBLISHED").eq("visibility", "PUBLIC").eq("is_demo", false)
           // Offres qui ferment dans moins de 3 jours : retirées du plan, Google n'aurait pas le temps de les montrer
           .or(`response_deadline.is.null,response_deadline.gt.${soonIso}`)
-          .order("published_at", { ascending: false }).range(from, to),
+          // Tri par utilité : ni projets à venir, ni marchés publics presque terminés (voir sitemap-rules)
+          .or(sitemapOfferFilter())
+          .order("published_at", { ascending: false }).order("id").range(from, to),
       40,
     ),
     paged(
@@ -119,7 +122,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return { data: rows };
     })(),
   ]);
-  // Acheteurs publics avec au moins un appel d'offres ouvert, ou un historique de 2 annonces ou plus
+  // Acheteurs publics avec un historique de 2 annonces ou plus (avec une seule, Google ne les montre presque jamais)
   // Par pages de 1000 (limite de réponse de la base)
   const buyers: { slug: string; last_published_at: string | null; total_count: number }[] = [];
   for (let page = 0; page < 20; page++) {
@@ -129,7 +132,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if ((data ?? []).length < 1000) break;
   }
   // Une seule adresse par acheteur (variantes d'écriture regroupées sur la principale)
-  for (const b of mainBuyers(buyers.map((x) => ({ ...x, total: Number(x.total_count) })))) entries.push({ url: `${base}/acheteurs/${b.slug}`, ...(b.last_published_at ? { lastModified: new Date(b.last_published_at) } : {}), changeFrequency: "daily", priority: 0.6 });
+  for (const b of mainBuyers(buyers.map((x) => ({ ...x, total: Number(x.total_count) })))) if (b.total >= SITEMAP_MIN_BUYER_NOTICES) entries.push({ url: `${base}/acheteurs/${b.slug}`, ...(b.last_published_at ? { lastModified: new Date(b.last_published_at) } : {}), changeFrequency: "daily", priority: 0.6 });
   // Pages d'atterrissage avec suffisamment d'opportunités ouvertes (pas de pages vides)
   const n = (dimension: string, key: string | null) => (counts ?? []).find((c) => c.dimension === dimension && c.key === key)?.n ?? 0;
   const landing = (path: string) => entries.push({ url: `${base}${path}`, changeFrequency: "daily", priority: 0.6 });
