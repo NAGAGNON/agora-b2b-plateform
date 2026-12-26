@@ -111,7 +111,10 @@ test("Google reçoit le contenu, le titre et l'adresse canonique directement dan
       const html = await (await request.get(path, { headers: { "user-agent": ua } })).text();
       const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? "";
       expect(main, `${name} ${path} : titre visible dans le contenu`).toMatch(/<h1\b/);
-      expect(main.replace(/<[^>]+>/g, " ").split(/\s+/).length, `${name} ${path} : texte dans le contenu`).toBeGreaterThan(100);
+      expect(main, `${name} ${path} : pas d'écran de chargement à la place du contenu`).not.toContain("Chargement…");
+      expect(html, `${name} ${path} : aucun bloc envoyé caché, à faire apparaître par JavaScript`).not.toContain('<div hidden id="S:');
+      // L'écran de chargement faisait un mot ; une page sans donnée (base neuve) en garde plusieurs dizaines
+      expect(main.replace(/<[^>]+>/g, " ").trim().split(/\s+/).length, `${name} ${path} : texte dans le contenu`).toBeGreaterThan(50);
       if (name === "visiteur") continue;
       const head = html.slice(0, html.indexOf("</head>"));
       expect(head, `${name} ${path} : titre dans l'en-tête`).toContain("<title>");
