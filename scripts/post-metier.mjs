@@ -1,17 +1,21 @@
 /**
  * Image « marchés ouverts dans un métier » à publier dans les groupes professionnels (1080 × 1350, double densité).
- * Usage : node scripts/post-metier.cjs donnees.json sortie.png
+ * Usage : node scripts/post-metier.mjs donnees.json sortie.png
  * donnees.json : { "nombre": "314", "titre": "marchés de nettoyage<br>ouverts en ce moment", "date": "26 décembre 2026",
  *                  "lignes": [["95", "Locaux et vitrerie", "Commune de Vauréal", "5 février"], …] }   (6 lignes)
  * Chiffres : uniquement les marchés publics avec une date limite à venir (pas les projets à venir).
  */
-const { chromium } = require("playwright");
-const fs = require("fs");
-const path = require("path");
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+// Playwright est installé sur la machine, hors du projet : chargé à l'ancienne pour être trouvé
+const load = createRequire(import.meta.url);
+const { chromium } = load("playwright");
 const [, , input, output] = process.argv;
 const p = JSON.parse(fs.readFileSync(input, "utf8"));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const logo = "data:image/png;base64," + fs.readFileSync(path.join(__dirname, "../public/brand/logo.png")).toString("base64");
+const logo = "data:image/png;base64," + fs.readFileSync(path.join(import.meta.dirname, "../public/brand/logo.png")).toString("base64");
 const css = `*{box-sizing:border-box;margin:0}body{width:1080px;height:1350px;background:#fff;font-family:Inter,Arial,sans-serif;color:#0F2D4A;padding:64px 64px 0;position:relative}
 .top{display:flex;justify-content:space-between;align-items:center}.top img{height:66px}.top span{font-size:24px;font-weight:600;color:#0F766E}
 .n{font-size:176px;line-height:160px;font-weight:800;letter-spacing:-8px;color:#0F766E;margin-top:42px}
