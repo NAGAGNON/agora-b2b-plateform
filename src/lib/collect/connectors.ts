@@ -253,6 +253,18 @@ export async function collectTed(ctx: ConnectorContext): Promise<ConnectorBatch>
   return { records, mapped: records.map((r) => mapTedNotice(r as Record<string, unknown>, nuts)) };
 }
 
+/**
+ * Annonces écartées qui méritent d'être signalées. Une annonce hors zone est écartée exprès ; quelques avis
+ * publiés sans titre par l'acheteur aussi. Au-delà de 1 % du lot, c'est la lecture de la source qui est
+ * en cause : on les signale, et la collecte passe en « partielle ».
+ */
+export function skipsToReport(mapped: MapResult[]): string[] {
+  const reasons = mapped.flatMap((m) => (m.ok ? [] : [m.reason])).filter((r) => !r.startsWith("hors zone"));
+  const isUntitled = (r: string) => r.startsWith("titre manquant");
+  const fewUntitled = reasons.filter(isUntitled).length <= mapped.length * 0.01;
+  return fewUntitled ? reasons.filter((r) => !isUntitled(r)) : reasons;
+}
+
 // ---------------------------------------------------------------------------
 // Opendatasoft générique — correspondance des champs définie dans la source
 // (ex. APProch sur data.economie.gouv.fr)

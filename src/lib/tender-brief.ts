@@ -234,11 +234,12 @@ async function generateBrief(opportunityId: string, existing: TenderBrief | null
   try {
     const text = idweb ? await boampNoticeText(idweb) : await tedNoticeText(ted!);
     if (!text) return { reason: "no-notice" };
-    const ai = client ?? new Anthropic({ timeout: 60_000, maxRetries: 1 });
+    const ai = client ?? new Anthropic({ timeout: 85_000, maxRetries: 1 });
     const response = await ai.beta.messages.parse({
       model: REPORT_MODEL,
-      // Fiche complète : 2 000 jetons coupaient la réponse en plein milieu sur les avis longs (JSON tronqué)
-      max_tokens: 8000,
+      // La réflexion du modèle compte dans cette limite : à 8 000, les avis longs étaient encore coupés en
+      // plein milieu (JSON tronqué, fiche perdue). C'est un plafond : seuls les jetons écrits sont facturés.
+      max_tokens: 16_000,
       output_config: { format: betaZodOutputFormat(BriefGenSchema) },
       system: SYSTEM,
       messages: [{ role: "user", content: `Avis ${ref} :\n\n${text}` }],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifySector } from "@/lib/collect/classify";
-import { boampNoDeadlineWhere, boampWhere, mapBoampRecord, mapTedNotice, tedQuery, tedText } from "@/lib/collect/connectors";
+import { boampNoDeadlineWhere, boampWhere, mapBoampRecord, mapTedNotice, skipsToReport, tedQuery, tedText } from "@/lib/collect/connectors";
 import { contentHash, dedupKey, isSameConsultation, normalizeText, titleSimilarity, toDate, toIsoDeadline } from "@/lib/collect/normalize";
 import { boampRecords, tedNotices } from "../fixtures/sources";
 
@@ -148,5 +148,23 @@ describe("déduplication entre sources (cas réels)", () => {
 
   it("ne confond pas deux consultations différentes d'un même acheteur", () => {
     expect(isSameConsultation({ title: "Maintenance et nettoyage des sanitaires automatiques publics", buyer: "Ville de Quimper" }, { title: "Acquisition d'équipements pour aires de jeux d'extérieur", buyer: "Ville de Quimper" })).toBe(false);
+  });
+});
+
+describe("annonces écartées à signaler", () => {
+  const ok = (n: number) => Array.from({ length: n }, () => ({ ok: true as const, item: {} as never }));
+  const no = (reason: string) => ({ ok: false as const, reason });
+
+  it("quelques avis sans titre sur un gros lot : rien à signaler (cas réel APProch, 4 sur 3 740)", () => {
+    expect(skipsToReport([...ok(3736), no("titre manquant (67421)"), no("titre manquant (46337)"), no("titre manquant (46341)"), no("titre manquant (48306)")])).toEqual([]);
+  });
+
+  it("beaucoup d'avis sans titre : la lecture de la source est en cause, tout est signalé", () => {
+    expect(skipsToReport([...ok(90), ...Array.from({ length: 10 }, (_, i) => no(`titre manquant (${i})`))])).toHaveLength(10);
+    expect(skipsToReport([no("titre manquant (1)")])).toHaveLength(1);
+  });
+
+  it("les autres défauts restent signalés, les annonces hors zone jamais", () => {
+    expect(skipsToReport([...ok(500), no("titre manquant (1)"), no("URL originale manquante (2)"), no("hors zone (3)")])).toEqual(["URL originale manquante (2)"]);
   });
 });
