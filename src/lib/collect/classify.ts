@@ -56,6 +56,8 @@ const CPV_RULES: [prefix: string, sector: string][] = [
   ["48", "informatique"],
   ["302", "informatique"],
   ["30", "informatique"],
+  // 641 : poste et courrier (collecte, colis, distribution) ; 642 et suivants : téléphone et internet
+  ["641", "transport-logistique"],
   ["64", "telecoms"],
   ["32", "telecoms"],
   ["909", "nettoyage-proprete"],
@@ -71,9 +73,17 @@ const CPV_RULES: [prefix: string, sector: string][] = [
   ["34", "transport-logistique"],
 ];
 
+/**
+ * Courrier et colis : collecte, remise, affranchissement, coursiers. « Collecte » seule désigne les déchets.
+ * Écartés : l'impression et la mise sous pli, les logiciels et le matériel de courrier, la « remise des plis » (date limite).
+ */
+const MAIL =
+  /^(?!.*\b(impression|editions?|editique|numerisation|logiciels?|progiciels?|solutions?|materiels?|equipements?|mobiliers?|machines?)\b)(?=.*(\b(services? posta(l|ux)|coursiers?|transports? (de|des) sacoches|sacoches?( \w+){0,3} courriers?)\b|\b(collecte|remise(?! des? (offres?|plis|candidatures?|dossiers?))|acheminement|transports?|affranchissement)( \w+){0,8} courriers?\b|\bcourriers?( \w+){0,8} (collecte|remise(?! des? (offres?|plis|candidatures?|dossiers?))|affranchissement)\b|\b(collecte|remise)( \w+){0,4} affranchissement\b|\baffranchissement( \w+){0,4} (collecte|remise)\b))/;
+
 const KEYWORD_RULES: [RegExp, string][] = [
   [/\b(titres? restaurants?|cheques? (d accompagnement|emploi|vacances|cadeaux?))\b/, "services-aux-entreprises"],
   [/\b(assurances?|mutuelles?|courtage)\b/, "assurances-finance"],
+  [MAIL, "transport-logistique"],
   // Ajouts du 25/11 (offres restées sans métier) : expressions précises, avant les règles générales
   [/\b(videos?|audiovisuel\w*|films?|festivals?|spectacles?|direction artistique|scenographie|expositions?|animations? (culturelles?|estivales?)|sites? (internet|web))\b/, "communication-evenementiel"],
   [/\b(numerisation|ocerisation|archivage|archives|gestion documentaire|traduction|interpretariat|conciergerie|standard telephonique)\b/, "services-aux-entreprises"],
