@@ -5,7 +5,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Pour les entreprises demandeuses",
+  title: "Trouver un prestataire : publiez votre besoin",
   description: "Publiez un besoin, une demande de devis, une consultation ou un appel d'offres privé et comparez les réponses.",
   path: "/demandeurs",
 });

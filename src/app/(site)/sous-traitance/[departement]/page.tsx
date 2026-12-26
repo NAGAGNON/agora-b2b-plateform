@@ -1,3 +1,4 @@
+import { fitTitle } from "@/lib/awards-pages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   if (!name) return {};
   const winners = await getSubcontractWinners(dep, null).catch(() => []);
   return pageMetadata({
-    title: `Sous-traitance ${inName} (${dep}) : entreprises qui gagnent des marchés`,
+    title: fitTitle(`Sous-traitance ${inName} (${dep}) : qui gagne les marchés ?`, `Sous-traitance ${inName} (${dep}) : marchés gagnés`, `Sous-traitance ${inName} (${dep})`),
     description: `${winners.length || "Les"} entreprises ont remporté des marchés publics de travaux ${inName} ces 12 derniers mois. Proposez-leur vos services en sous-traitance.`,
     path: `/sous-traitance/${dep}`,
     noindex: winners.length < SUBCONTRACT_MIN_WINNERS,

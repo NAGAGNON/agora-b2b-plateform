@@ -67,11 +67,6 @@ export function organizationLd() {
       url: base,
       inLanguage: "fr-FR",
       publisher: { "@id": `${base}/#organisation` },
-      potentialAction: {
-        "@type": "SearchAction",
-        target: { "@type": "EntryPoint", urlTemplate: `${base}/opportunites?q={search_term_string}` },
-        "query-input": "required name=search_term_string",
-      },
     },
   ];
 }

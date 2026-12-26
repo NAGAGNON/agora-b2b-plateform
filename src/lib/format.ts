@@ -148,3 +148,12 @@ export function clip(text: string, max: number): string {
   const space = cut.lastIndexOf(" ");
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, "")}…`;
 }
+
+/** Coupe à la fin d'une phrase quand c'est possible, sinon à un mot entier. */
+export function openingText(text: string, max: number): { shown: string; cut: boolean } {
+  if (text.length <= max) return { shown: text, cut: false };
+  const head = text.slice(0, max);
+  const stop = Math.max(head.lastIndexOf(". "), head.lastIndexOf(".\n"), head.lastIndexOf(";\n"), head.lastIndexOf("\n"));
+  const shown = stop > max * 0.5 ? head.slice(0, stop + 1).trim() : head.slice(0, head.lastIndexOf(" ")).trim();
+  return { shown: shown.replace(/[,;:\s-]+$/, ""), cut: true };
+}

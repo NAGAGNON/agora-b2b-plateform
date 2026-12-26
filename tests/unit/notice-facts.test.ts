@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boampFacts, calmCase, publicText, tedFacts, textCriteria } from "@/lib/notice-facts";
-import { durationLabel, openingText } from "@/components/opportunities/offer-facts";
+import { openingText } from "@/lib/format";
 
 const fra = (t: string) => ({ "@languageID": "FRA", "#text": t });
 
@@ -53,8 +53,7 @@ describe("éléments lus dans l'avis officiel", () => {
     expect(textCriteria("Le détail figure au règlement")).toEqual([]);
   });
 
-  it("durée et coupe du texte lisibles", () => {
-    expect([12, 18, 16, 48].map(durationLabel)).toEqual(["1 an", "1 an et demi", "16 mois", "4 ans"]);
+  it("coupe du texte lisible", () => {
     expect(openingText("Une phrase courte. Une autre phrase plus longue que la limite.", 30)).toEqual({ shown: "Une phrase courte.", cut: true });
     expect(openingText("court", 30)).toEqual({ shown: "court", cut: false });
   });

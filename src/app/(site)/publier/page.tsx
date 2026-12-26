@@ -15,7 +15,7 @@ import { getMemberCompanies, getPlatformStats, liveStats } from "@/lib/queries/p
 import { MemberProofCompact } from "@/components/home/member-proof";
 
 export const metadata = pageMetadata({
-  title: "Publier un besoin",
+  title: "Publier un appel d'offres ou un besoin gratuitement",
   description: "Publiez gratuitement un besoin, une demande de devis, une consultation ou un appel d'offres privé et recevez des réponses de fournisseurs.",
   path: "/publier",
 });

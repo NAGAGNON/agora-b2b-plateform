@@ -3,7 +3,13 @@
  * qui achète, ce qui est souvent demandé, conseils pour répondre. Contenu général et prudent
  * (« souvent », « peut être demandé ») : les exigences exactes sont toujours dans l'avis de chaque marché.
  */
-export type SectorGuide = { buyers: string; asked: string[]; tips: string[] };
+export type SectorGuide = {
+  buyers: string;
+  asked: string[];
+  tips: string[];
+  /** Textes officiels à consulter (règles du métier) */
+  links?: { label: string; url: string }[];
+};
 
 export const SECTOR_GUIDES: Record<string, SectorGuide> = {
   "maintenance-industrielle": {

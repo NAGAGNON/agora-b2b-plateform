@@ -17,7 +17,7 @@ import { Lock } from "lucide-react";
 import { founderOffer, founderOpen } from "@/lib/billing/founder";
 
 export const metadata = pageMetadata({
-  title: "Créer un compte",
+  title: "Inscription gratuite : les marchés de votre métier",
   description: "Créez gratuitement votre compte LinkProB2B pour suivre les opportunités B2B et appels d'offres de votre secteur, partout en France.",
   path: "/inscription",
 });

@@ -16,7 +16,7 @@ export function RouteProgress() {
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as HTMLElement | null)?.closest("a");
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
@@ -24,8 +24,10 @@ export function RouteProgress() {
       if (url.pathname === location.pathname && url.search === location.search) return;
       setLoading(true);
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    // Écoute avant les liens du site : ils annulent le clic du navigateur pour changer de page eux-mêmes, et la
+    // barre ne s'affichait donc jamais
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, []);
 
   // Sécurité : si la page ne change pas (lien annulé, erreur réseau), la barre disparaît d'elle-même

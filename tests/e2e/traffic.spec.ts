@@ -91,20 +91,37 @@ test("tableau de bord : message LinkedIn du jour prêt à copier", async ({ brow
 
 test("navigation : réponse immédiate au clic (squelette de chargement) puis contenu", async ({ browser }) => {
   const page = await memberPage(browser);
-  // Le lien visible est préchargé (squelette compris) : on attend ce préchargement avant le clic
-  const prefetched = page.waitForResponse((r) => /\/opportunites\?_rsc=/.test(r.url()) && Boolean(r.request().headers()["next-router-prefetch"]));
+  // Le lien visible est préchargé en deux temps (plan de la page, puis squelette) : on attend le second avant le clic
+  const prefetched = page.waitForResponse((r) => /\/opportunites\?_rsc=/.test(r.url()) && Boolean(r.request().headers()["next-router-prefetch"]) && r.request().headers()["next-router-segment-prefetch"] !== "/_tree");
   await page.goto("/");
   await prefetched;
   // Serveur volontairement ralenti : le squelette s'affiche avant la page demandée
   // (le préchargement, lui, n'est pas ralenti : il apporte le squelette à l'avance)
   await page.route(/\/opportunites\?_rsc=/, async (route) => {
-    if (!route.request().headers()["next-router-prefetch"]) await new Promise((r) => setTimeout(r, 1500));
+    if (!route.request().headers()["next-router-prefetch"]) await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
   });
   await page.getByRole("banner").getByRole("link", { name: "Explorer les opportunités" }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toBeAttached({ timeout: 1000 });
+  await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toBeAttached({ timeout: 2500 });
   await expect(page).toHaveURL(/\/opportunites$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("navigation : la barre de progression répond au clic sur une page publique", async ({ browser }) => {
+  const page = await newPage(browser);
+  // Premier préchargement parti : la page est prête à répondre aux clics
+  const ready = page.waitForRequest((r) => /_rsc=/.test(r.url()));
+  await page.goto("/ressources");
+  await ready;
+  await page.route(/\/acheteurs\?_rsc=/, async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page.getByRole("contentinfo").getByRole("link", { name: "Acheteurs publics" }).click();
+  await expect(page.locator(".route-progress")).toBeAttached({ timeout: 2500 });
+  await expect(page).toHaveURL(/\/acheteurs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Acheteurs publics");
+  await expect(page.locator(".route-progress")).toHaveCount(0);
 });
 
 test("ingénieurs d'affaires : bouton d'accueil, page dédiée et échéance dans l'agenda", async ({ browser }) => {

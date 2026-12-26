@@ -1,8 +1,9 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 /**
- * Affiché immédiatement au clic sur un lien (et préchargé avec la page) : la navigation répond
- * tout de suite, le contenu arrive dès que le serveur l'a calculé.
+ * Affiché dès le clic, le temps que la recherche réponde. Seulement sur cette liste, réservée aux membres :
+ * posé sur tout le site, il cachait le contenu des pages publiques aux robots (la page arrivait vide, avec
+ * « Chargement… », et son texte en bas, à faire apparaître par JavaScript).
  */
 export default function Loading() {
   return (

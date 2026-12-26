@@ -97,3 +97,47 @@ test("administration des articles : réglages et dépublication", async ({ brows
   const anonPage = await newPage(browser);
   await expectNotFound(anonPage, await anonPage.goto(`/analyses/${slug}`));
 });
+
+test("Google reçoit le contenu, le titre et l'adresse canonique directement dans la page", async ({ request }) => {
+  // Le contenu arrivait caché en bas de page, après un écran « Chargement… », et le titre hors de l'en-tête :
+  // il fallait exécuter le JavaScript de chaque page pour la lire (corrigé le 26/12).
+  const robots = {
+    Google: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    ChatGPT: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+    visiteur: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
+  };
+  for (const [name, ua] of Object.entries(robots)) {
+    for (const path of ["/", "/acheteurs", "/opportunites/travaux-btp", "/ressources", "/tarifs"]) {
+      const html = await (await request.get(path, { headers: { "user-agent": ua } })).text();
+      const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? "";
+      expect(main, `${name} ${path} : titre visible dans le contenu`).toMatch(/<h1\b/);
+      expect(main, `${name} ${path} : pas d'écran de chargement à la place du contenu`).not.toContain("Chargement…");
+      expect(html, `${name} ${path} : aucun bloc envoyé caché, à faire apparaître par JavaScript`).not.toContain('<div hidden id="S:');
+      // L'écran de chargement faisait un mot ; une page sans donnée (base neuve) en garde plusieurs dizaines
+      expect(main.replace(/<[^>]+>/g, " ").trim().split(/\s+/).length, `${name} ${path} : texte dans le contenu`).toBeGreaterThan(50);
+      if (name === "visiteur") continue;
+      const head = html.slice(0, html.indexOf("</head>"));
+      expect(head, `${name} ${path} : titre dans l'en-tête`).toContain("<title>");
+      expect(head, `${name} ${path} : description dans l'en-tête`).toContain('name="description"');
+      expect(head, `${name} ${path} : adresse canonique dans l'en-tête`).toContain('rel="canonical"');
+    }
+  }
+});
+
+test("nouvelles pages transport : conseils du métier et règles officielles visibles sans compte", async ({ page }) => {
+  for (const [slug, label, rule] of [
+    ["transport-pharmaceutique-sanitaire", "Transport pharmaceutique et sanitaire", "agrément de l'agence régionale de santé"],
+    ["coursier-courrier-colis", "Coursier, courrier et colis", "Autorisation de l'Arcep"],
+  ]) {
+    await page.goto(`/opportunites/transport-logistique/${slug}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(label);
+    const guide = page.getByTestId("sector-guide");
+    await expect(guide).toContainText(rule);
+    // La recherche technique de la page (« … OR … ») n'est jamais montrée au visiteur
+    await expect(page.locator("main")).not.toContainText(" OR ");
+    await expect(guide.getByRole("link", { name: /Service-Public/ })).toHaveAttribute("href", /entreprendre\.service-public\.gouv\.fr/);
+  }
+  // Accessibles depuis la page du métier
+  await page.goto("/opportunites/transport-logistique");
+  await expect(page.locator('a[href="/opportunites/transport-logistique/coursier-courrier-colis"]').first()).toBeAttached();
+});

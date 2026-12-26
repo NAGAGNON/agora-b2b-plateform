@@ -1,4 +1,4 @@
-import { looseBuyerKey } from "@/lib/queries/buyers";
+import { mainBuyers } from "@/lib/queries/buyers";
 import { duplicateKey, primaryByKey } from "@/lib/duplicates";
 import type { MetadataRoute } from "next";
 import { FREELANCE_TRADES } from "@/lib/freelance";
@@ -10,6 +10,7 @@ import { REGIONS } from "@/lib/geo";
 import { SPECIALTIES } from "@/lib/landing";
 import { RANKING_MIN_AWARDS, WINNER_MIN_AWARDS } from "@/lib/queries/awards";
 import { getSubcontractDepartments } from "@/lib/queries/subcontract";
+import { SITEMAP_MIN_BUYER_NOTICES, sitemapOfferFilter } from "@/lib/sitemap-rules";
 
 const MIN_INDEXABLE = 3;
 
@@ -79,7 +80,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if ((byRegion.get(r.name) ?? 0) >= RANKING_MIN_AWARDS) entries.push({ url: `${base}/resultats/tous/${r.slug}`, changeFrequency: "weekly", priority: 0.6 });
       for (const sector of bySector.keys()) if ((pairs.get(`${sector}|${r.name}`) ?? 0) >= RANKING_MIN_AWARDS) entries.push({ url: `${base}/resultats/${sector}/${r.slug}`, changeFrequency: "weekly", priority: 0.5 });
     }
-    const { data: winners } = await paged((from, to) => db.rpc("top_winners", { p_limit: 10000 }).range(from, to), 10);
+    const { data: winners } = await paged((from, to) => db.rpc("top_winners", { p_limit: 10000 }).order("winner_key").range(from, to), 10);
     for (const w of winners) if (Number(w.awards) >= WINNER_MIN_AWARDS) entries.push({ url: `${base}/titulaires/${w.winner_key}`, changeFrequency: "weekly", priority: 0.4 });
   }
   // Sous-traitance : une page par département ayant assez d'entreprises titulaires de marchés de travaux
@@ -96,7 +97,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         db.from("opportunities").select("id, updated_at, title, external_buyer_name, published_at").eq("status", "PUBLISHED").eq("visibility", "PUBLIC").eq("is_demo", false)
           // Offres qui ferment dans moins de 3 jours : retirées du plan, Google n'aurait pas le temps de les montrer
           .or(`response_deadline.is.null,response_deadline.gt.${soonIso}`)
-          .order("published_at", { ascending: false }).range(from, to),
+          // Tri par utilité : ni projets à venir, ni marchés publics presque terminés (voir sitemap-rules)
+          .or(sitemapOfferFilter())
+          .order("published_at", { ascending: false }).order("id").range(from, to),
       40,
     ),
     paged(
@@ -119,24 +122,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return { data: rows };
     })(),
   ]);
-  // Acheteurs publics avec au moins un appel d'offres ouvert, ou un historique de 2 annonces ou plus
+  // Acheteurs publics avec un historique de 2 annonces ou plus (avec une seule, Google ne les montre presque jamais)
   // Par pages de 1000 (limite de réponse de la base)
   const buyers: { slug: string; last_published_at: string | null; total_count: number }[] = [];
   for (let page = 0; page < 20; page++) {
-    const { data } = await db.rpc("public_buyers", { p_limit: 1000, p_offset: page * 1000 });
+    // Tri par adresse : sans ordre stable, des acheteurs revenaient deux fois et d'autres manquaient
+    const { data } = await db.rpc("public_buyers", { p_limit: 20000, p_offset: 0 }).order("slug").range(page * 1000, page * 1000 + 999);
     buyers.push(...(data ?? []));
     if ((data ?? []).length < 1000) break;
   }
   // Une seule adresse par acheteur (variantes d'écriture regroupées sur la principale)
-  const best = new Map<string, { slug: string; total: number }>();
-  for (const b of buyers) {
-    const k = looseBuyerKey(b.slug);
-    const cur = best.get(k);
-    const t = Number(b.total_count);
-    if (!cur || t > cur.total || (t === cur.total && b.slug < cur.slug)) best.set(k, { slug: b.slug, total: t });
-  }
-  const mainSlugs = new Set([...best.values()].map((b) => b.slug));
-  for (const b of buyers.filter((x) => mainSlugs.has(x.slug))) entries.push({ url: `${base}/acheteurs/${b.slug}`, ...(b.last_published_at ? { lastModified: new Date(b.last_published_at) } : {}), changeFrequency: "daily", priority: 0.6 });
+  for (const b of mainBuyers(buyers.map((x) => ({ ...x, total: Number(x.total_count) })))) if (b.total >= SITEMAP_MIN_BUYER_NOTICES) entries.push({ url: `${base}/acheteurs/${b.slug}`, ...(b.last_published_at ? { lastModified: new Date(b.last_published_at) } : {}), changeFrequency: "daily", priority: 0.6 });
   // Pages d'atterrissage avec suffisamment d'opportunités ouvertes (pas de pages vides)
   const n = (dimension: string, key: string | null) => (counts ?? []).find((c) => c.dimension === dimension && c.key === key)?.n ?? 0;
   const landing = (path: string) => entries.push({ url: `${base}${path}`, changeFrequency: "daily", priority: 0.6 });
@@ -178,5 +174,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (inSector.filter((c) => c.department_code === d.code).length >= MIN_INDEXABLE) entries.push({ url: `${base}/entreprises/${s.slug}/${d.slug}`, changeFrequency: "weekly", priority: 0.4 });
     }
   }
-  return entries;
+  // Sécurité : une adresse ne figure qu'une fois, même si une lecture par tranches la renvoie deux fois
+  const seen = new Set<string>();
+  return entries.filter((e) => !seen.has(e.url) && seen.add(e.url));
 }
