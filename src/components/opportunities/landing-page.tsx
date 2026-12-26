@@ -50,7 +50,7 @@ export async function LandingPage({ landing, path, sp }: { landing: Landing; pat
   const filters = parseOpportunityFilters({ ...sp, ...landing.fixed });
   const session = await getSession();
   const crumbs = [{ name: "Opportunités", path: "/opportunites" }, ...landing.crumbs];
-  const sector = typeof landing.fixed.secteur === "string" ? landing.fixed.secteur : null;
+  const sector = landing.sector ?? (typeof landing.fixed.secteur === "string" ? landing.fixed.secteur : null);
   const family = sectorFamilySlug(sector);
   // Offres de la première page, en données structurées (liste lisible par Google et les assistants IA)
   const { rows: listed, total: listedTotal } = await searchOpportunities(parseOpportunityFilters(landing.fixed), 10);
@@ -91,7 +91,7 @@ export async function LandingPage({ landing, path, sp }: { landing: Landing; pat
           <AlertLeadForm
             title="Recevoir ces marchés par e-mail"
             label={landingSubject(landing.heading)}
-            sector={typeof landing.fixed.secteur === "string" ? landing.fixed.secteur : null}
+            sector={sector}
             department={typeof landing.fixed.departement === "string" ? landing.fixed.departement : null}
             region={typeof landing.fixed.region === "string" ? (regionBySlug(landing.fixed.region)?.name ?? null) : null}
             path={path}
@@ -113,7 +113,7 @@ export async function LandingPage({ landing, path, sp }: { landing: Landing; pat
         </details>
       )}
       {filters.page === 1 && <FeaturedNeeds sector={filters.sector} department={filters.department} region={filters.region ? (regionBySlug(filters.region)?.name ?? null) : null} />}
-      <OpportunityResults filters={filters} rawParams={sp} basePath={path} />
+      <OpportunityResults filters={filters} rawParams={sp} basePath={path} searchLabel={landing.kind === "specialty" ? landingLabel : undefined} />
       {filters.page === 1 && sector && landing.kind !== "france" && (
         <div className="mt-8">
           {/* Entreprises de ce métier en campagne de visibilité (deuxième source de revenus) */}

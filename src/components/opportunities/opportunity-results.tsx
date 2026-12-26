@@ -53,11 +53,14 @@ export async function OpportunityResults({
   filters,
   rawParams,
   basePath,
+  searchLabel,
   trackSearch = false,
 }: {
   filters: OpportunityFilters;
   rawParams: RawSearchParams;
   basePath: string;
+  /** Pages de spécialité : nom affiché à la place de la recherche technique (« voirie OR VRD OR chaussée ») */
+  searchLabel?: string;
   trackSearch?: boolean;
 }) {
   const [first, departments, places, session, labels] = await Promise.all([
@@ -81,6 +84,8 @@ export async function OpportunityResults({
       }
     }
   }
+  /** Mots cherchés, tels qu'on les montre au visiteur */
+  const shownQuery = searchLabel ?? corrected ?? filters.q;
   // Toujours rien : l'assistant de recherche (IA) comprend ce que la personne cherche (fautes, synonymes,
   // vocabulaire des acheteurs) et lance les bonnes recherches dans la vraie base
   let ai: { understood: string; terms: string[]; scope: string } | null = null;
@@ -177,12 +182,12 @@ export async function OpportunityResults({
     if (filters.q && filters.sector && hasPlace)
       tries.push({
         f: { ...filters, sector: undefined, page: 1 },
-        label: `« ${corrected ?? filters.q} » dans votre zone, tous secteurs confondus`,
+        label: `« ${shownQuery} » dans votre zone, tous secteurs confondus`,
       });
     if (filters.q && filters.sector && hasPlace)
       tries.push({
         f: { ...filters, q: undefined, page: 1 },
-        label: `aucune offre ne contient « ${filters.q} » : toutes les offres ${sectorName ? `de ${sectorName.toLowerCase()} ` : ""}${deptRow ? `en ${deptRow.name} (${deptRow.code})` : regionName ? `en ${regionName}` : "dans votre zone"}`,
+        label: `aucune offre ne contient « ${searchLabel ?? filters.q} » : toutes les offres ${sectorName ? `de ${sectorName.toLowerCase()} ` : ""}${deptRow ? `en ${deptRow.name} (${deptRow.code})` : regionName ? `en ${regionName}` : "dans votre zone"}`,
       });
     // Sans mot-clé : on retire d'abord les filtres secondaires, puis on élargit la zone
     if (!filters.q) {
@@ -266,8 +271,8 @@ export async function OpportunityResults({
         },
         label:
           filters.origin === "INTERNAL"
-            ? `« ${corrected ?? filters.q} » dans les appels d'offres (aucun besoin d'entreprise pour ces mots)`
-            : `« ${corrected ?? filters.q} », sans les autres filtres`,
+            ? `« ${shownQuery} » dans les appels d'offres (aucun besoin d'entreprise pour ces mots)`
+            : `« ${shownQuery} », sans les autres filtres`,
       });
     if (filters.q && (hasPlace || filters.sector))
       tries.push({
@@ -672,7 +677,7 @@ export async function OpportunityResults({
             {filters.q ? (
               <>
                 {" "}
-                pour « <strong className="text-navy">{filters.q}</strong> »
+                pour « <strong className="text-navy">{searchLabel ?? filters.q}</strong> »
               </>
             ) : null}
           </p>
@@ -707,7 +712,7 @@ export async function OpportunityResults({
             className="mt-4 rounded-xl bg-sky/60 px-4 py-3 text-sm text-slate-700"
             data-testid="search-corrected"
           >
-            Aucune offre pour « {filters.q} ». Résultats pour{" "}
+            Aucune offre pour « {searchLabel ?? filters.q} ». Résultats pour{" "}
             <strong className="text-navy">« {corrected} »</strong>.
           </p>
         )}
@@ -716,7 +721,7 @@ export async function OpportunityResults({
             className="mt-4 rounded-xl bg-sky/60 px-4 py-3 text-sm text-slate-700"
             data-testid="search-ai"
           >
-            Aucune offre ne contient exactement « {filters.q} ». Vous cherchez
+            Aucune offre ne contient exactement « {searchLabel ?? filters.q} ». Vous cherchez
             sans doute : <strong className="text-navy">{ai.understood}</strong>.
             Voici les offres pour {ai.terms.map((t) => `« ${t} »`).join(", ")},{" "}
             {ai.scope}.
