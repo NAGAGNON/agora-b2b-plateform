@@ -145,9 +145,9 @@ const SHOW: { value: CompanyShow | undefined; label: string }[] = [
 
 /**
  * Annuaire : domaines en photo, filtres rapides, tous les filtres dans un tiroir, puis les fiches en grandes cartes.
- * `overlap` : les photos des domaines débordent sur le bandeau de la page. `preview` : première page montrée sans compte.
+ * `overlap` : les photos des domaines débordent sur le bandeau de la page.
  */
-export async function Directory({ filters, rawParams, basePath, overlap = false, preview = false }: { filters: CompanyFilters; rawParams: RawSearchParams; basePath: string; overlap?: boolean; preview?: boolean }) {
+export async function Directory({ filters, rawParams, basePath, overlap = false }: { filters: CompanyFilters; rawParams: RawSearchParams; basePath: string; overlap?: boolean }) {
   const [{ rows, total, error }, departments, sectors, session, counts] = await Promise.all([
     searchCompanies(filters),
     getDepartments(),
@@ -239,23 +239,7 @@ export async function Directory({ filters, rawParams, basePath, overlap = false,
             ))}
           </ul>
         )}
-        {preview && total > rows.length ? (
-          <div className="mt-8 rounded-[2rem] bg-white p-6 text-center shadow-sm ring-1 ring-slate-200 sm:p-10" data-testid="directory-signup">
-            <h2 className="text-xl font-bold text-navy">Voir les {total} entreprises de l&apos;annuaire</h2>
-            <p className="mx-auto mt-2 max-w-xl text-slate-600">Recherche par métier et par ville, coordonnées et messagerie : tout s&apos;ouvre avec un compte gratuit.</p>
-            <ButtonLink href="/inscription?suite=%2Fentreprises" className="mt-5">
-              Créer mon compte gratuit
-            </ButtonLink>
-            <p className="mt-3 text-sm text-slate-600">
-              Déjà inscrit ?{" "}
-              <Link href="/connexion?suite=%2Fentreprises" className="font-semibold text-teal-700 underline">
-                Se connecter
-              </Link>
-            </p>
-          </div>
-        ) : (
-          <Pagination page={filters.page} pageCount={pageCount} basePath={basePath} params={rawParams} />
-        )}
+        <Pagination page={filters.page} pageCount={pageCount} basePath={basePath} params={rawParams} />
       </div>
     </>
   );

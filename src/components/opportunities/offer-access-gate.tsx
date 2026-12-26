@@ -111,7 +111,7 @@ export function OfferAccessGate({
           {!contact && (
             // Bouton visible dès le premier écran (sur téléphone, le formulaire complet est plus bas)
             <a href={go("inscription")} data-testid="gate-top-signup" className={buttonClasses({ size: "lg", className: "mt-5 w-full sm:w-auto" })}>
-              {closed ? "Recevoir les prochaines offres, inscription gratuite" : <>Voir l&apos;offre complète, inscription gratuite</>}
+              {closed ? "Recevoir les prochaines offres, inscription gratuite" : <>Voir l&apos;offre complète<span className="hidden sm:inline">, inscription gratuite</span></>}
             </a>
           )}
 
