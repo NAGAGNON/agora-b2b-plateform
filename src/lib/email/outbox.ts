@@ -4,6 +4,7 @@ import { decodeEntities } from "@/lib/html-entities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { founderOffer, founderOpen } from "@/lib/billing/founder";
+import { renderComeback, type ComebackEmail } from "@/lib/email/comeback-template";
 import { renderGreeting, type GreetingEmail } from "@/lib/email/greeting-template";
 import { renderOfferEmail, type OfferEmail } from "@/lib/email/offer-template";
 import { renderEmail } from "@/lib/email/templates";
@@ -147,7 +148,7 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       .eq("attempts", row.attempts)
       .select("id");
     if (!claimed?.length) continue;
-    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail; invoice?: InvoiceRef };
+    const payload = (row.payload ?? {}) as NotificationPayload & { offer?: OfferEmail; recap?: WeeklyRecap; greeting?: GreetingEmail; comeback?: ComebackEmail; stop?: string; invoice?: InvoiceRef };
     // Facture : le PDF est joint quand il est disponible
     const file = payload.invoice ? await invoiceAttachment(payload.invoice) : null;
     if (file) {
@@ -155,14 +156,17 @@ export async function processEmailOutbox(limit = 50): Promise<{ sent: number; sk
       payload.paragraphs = [...lines.slice(0, -1), "La facture est jointe à cet e-mail, au format PDF.", ...lines.slice(-1)];
     }
     // Offre de lancement : gabarit dédié, court et visuel (prix en grand, trois avantages, un bouton)
-    const { html, text } = payload.greeting
+    const stopUrl = payload.comeback && payload.stop ? env.siteUrl + payload.stop : null;
+    const { html, text } = payload.comeback && stopUrl
+      ? renderComeback(payload.comeback, env.siteUrl, stopUrl)
+      : payload.greeting
       ? renderGreeting(payload.greeting, env.siteUrl)
       : payload.recap
       ? renderWeeklyRecap(payload.recap, env.siteUrl)
       : payload.offer
       ? renderOfferEmail(payload.offer, env.siteUrl, env.siteUrl + (payload.link ?? "/offre-fondateur"))
       : renderEmail(notificationLayout(row.template, payload, row.subject));
-    const result = await sendEmail({ to: row.to_email, subject: row.subject, html, text, idempotencyKey: `outbox-${row.id}`, bulk: BULK_TEMPLATES.has(row.template), attachments: file ? [file] : undefined });
+    const result = await sendEmail({ to: row.to_email, subject: row.subject, html, text, idempotencyKey: `outbox-${row.id}`, bulk: BULK_TEMPLATES.has(row.template), headers: stopUrl ? { "List-Unsubscribe": `<${stopUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined, attachments: file ? [file] : undefined });
     stats[result.status === "SENT" ? "sent" : result.status === "SKIPPED" ? "skipped" : "failed"]++;
     await admin
       .from("email_outbox")

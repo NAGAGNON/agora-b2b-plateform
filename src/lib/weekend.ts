@@ -63,6 +63,7 @@ export const WEEKEND_HELD = new Set([
   "testimonial_request",
   "pioneer_reward",
   "reengagement",
+  "comeback",
   "founder",
   "pipeline_due",
   "application_result",

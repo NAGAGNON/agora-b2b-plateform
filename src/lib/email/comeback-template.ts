@@ -12,6 +12,8 @@ import { inRegion } from "@/lib/geo";
 export type ComebackPerson = {
   firstName: string | null;
   signedUp: Date;
+  /** Dernière offre regardée dans ce métier (personne sans fiche) */
+  viewedAt?: Date | null;
   sector: string | null;
   region: { name: string; slug: string } | null;
   /** Marchés ouverts dans ce métier et cette région (le même nombre que sur la page) */
@@ -79,7 +81,7 @@ export function comebackEmail(p: ComebackPerson): ComebackEmail {
       preheader: "Il me manque juste cette information.",
       hello,
       before: [
-        `${inMonth(p.signedUp).replace(/^e/, "E")}, vous avez regardé des marchés ${trade} sur LinkProB2B. Il nous manque une seule information pour vous être utile : votre ville.`,
+        `${inMonth(p.viewedAt ?? p.signedUp).replace(/^e/, "E")}, vous avez regardé des marchés ${trade} sur LinkProB2B. Il nous manque une seule information pour vous être utile : votre ville.`,
         "Répondez à cet e-mail avec son nom, par exemple « Lyon ». Nous réglons votre compte, et vous recevrez les marchés proches de chez vous.",
       ],
       choices: [],
