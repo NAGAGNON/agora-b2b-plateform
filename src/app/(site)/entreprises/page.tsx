@@ -5,11 +5,9 @@ import { Directory } from "@/components/companies/directory";
 import { breadcrumbLd, JsonLd } from "@/components/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { track } from "@/lib/analytics";
-import { getSession } from "@/lib/auth";
 import { requireAccount } from "@/lib/members-only";
 import { parseCompanyFilters } from "@/lib/search-params";
 import { listingIndexing, pageMetadata } from "@/lib/seo";
-import { hasListParams } from "@/lib/tracking-params";
 
 export async function generateMetadata(props: PageProps<"/entreprises">) {
   const sp = await props.searchParams;
@@ -24,9 +22,8 @@ export async function generateMetadata(props: PageProps<"/entreprises">) {
 
 export default async function DirectoryPage(props: PageProps<"/entreprises">) {
   const sp = await props.searchParams;
-  // Première page ouverte à tous ; recherche, filtres et suite de la liste : inscription puis retour ici
-  if (hasListParams(Object.keys(sp))) await requireAccount("/entreprises", sp);
-  const session = await getSession();
+  // Recherche réservée aux membres : sans compte, inscription puis retour ici
+  await requireAccount("/entreprises", sp);
   const cf = parseCompanyFilters(sp);
   if (cf.page === 1 && (cf.q || cf.sector || cf.family || cf.department || cf.city || cf.show || cf.kind || cf.size || cf.skills.length))
     void track("search_companies", { has_query: Boolean(cf.q), sector: cf.sector ?? cf.family ?? null, department: cf.department ?? null });
@@ -64,7 +61,7 @@ export default async function DirectoryPage(props: PageProps<"/entreprises">) {
         </div>
       </section>
       <div className="container-page pb-12">
-        <Directory filters={cf} rawParams={sp} basePath="/entreprises" overlap preview={!session} />
+        <Directory filters={cf} rawParams={sp} basePath="/entreprises" overlap />
         <div className="mt-10">
           <FeaturedStrip kind="COMPANY" />
         </div>
@@ -91,7 +88,7 @@ export default async function DirectoryPage(props: PageProps<"/entreprises">) {
               <p className="mt-1 max-w-2xl text-sm text-white/80">Référencez gratuitement votre entreprise : les acheteurs vous trouvent ici, et vous recevez les opportunités de votre secteur.</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              {session ? <ButtonLink href="/dashboard/entreprise">Compléter ma fiche</ButtonLink> : <ButtonLink href="/inscription">Créer mon profil</ButtonLink>}
+              <ButtonLink href="/dashboard/entreprise">Compléter ma fiche</ButtonLink>
               <ButtonLink href="/publier" variant="outline" className="border-white/30 bg-white/5 text-white hover:bg-white/10">
                 Publier un besoin
               </ButtonLink>

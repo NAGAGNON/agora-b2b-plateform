@@ -12,23 +12,22 @@ async function companyOf(email: string) {
   return { user: u!.id as string, ...(m!.company as unknown as { id: string; slug: string; name: string }) };
 }
 
-test("annuaire sans compte : première page ouverte, recherche et suite après inscription", async ({ browser }) => {
+test("annuaire : recherche par métier et par ville", async ({ browser }) => {
   const page = await newPage(browser, { width: 390, height: 844 });
+  await login(page, "acheteur@demo.linkprob2b.test");
   expect((await page.goto("/entreprises"))!.status()).toBe(200);
-  await expect(page).toHaveURL(/\/entreprises$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trouvez l'entreprise qu'il vous faut");
   await expect(page.getByTestId("directory-companies").getByRole("article").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.getByLabel("Métier ou besoin").fill("nettoyage");
   await page.getByLabel("Ville ou département").fill("Rennes, 35");
   await page.getByRole("button", { name: "Rechercher" }).click();
-  await expect(page).toHaveURL(/\/inscription\?suite=%2Fentreprises%3Fq%3Dnettoyage/);
-  await page.goto("/entreprises?voir=certifiees");
-  await expect(page).toHaveURL(/\/inscription\?suite=/);
+  await expect(page).toHaveURL(/\/entreprises\?q=nettoyage/);
 });
 
 test("annuaire : une image refusée une fois revient toute seule", async ({ browser }) => {
   const page = await newPage(browser);
+  await login(page, "acheteur@demo.linkprob2b.test");
   let asked = 0;
   await page.route(/\/images\/secteurs\/industrie\.webp/, (route) => (asked++ === 0 ? route.fulfill({ status: 403, body: "" }) : route.continue()));
   await page.goto("/entreprises");

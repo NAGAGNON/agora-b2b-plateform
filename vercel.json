@@ -6,10 +6,6 @@
   ],
   "crons": [
     {
-      "path": "/api/cron/avis",
-      "schedule": "20 4,10,14,15,18,20 * * *"
-    },
-    {
       "path": "/api/cron/osm",
       "schedule": "40 */2 * * *"
     },

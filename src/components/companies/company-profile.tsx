@@ -1,3 +1,4 @@
+import { openingText } from "@/lib/format";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -7,7 +8,6 @@ import { PhotoGallery, type GalleryPhoto } from "@/components/companies/photo-ga
 import { SafeImage } from "@/components/ui/safe-image";
 import { SectionTabs } from "@/components/companies/section-tabs";
 import { DemoBadge } from "@/components/demo";
-import { openingText } from "@/components/opportunities/offer-facts";
 import { sectorPhoto } from "@/components/opportunities/sector-visual";
 import { COMPANY_KIND_LABELS, COMPANY_SIZE_LABELS, sectorLabel, type CompanyKind, type CompanySize } from "@/lib/constants";
 import { cleanItems, cleanTagline, cleanText, companyFacts, peopleLabel, placeLabel, withoutContacts, type CompanyFact } from "@/lib/company-display";
