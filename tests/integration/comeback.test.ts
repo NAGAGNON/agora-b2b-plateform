@@ -5,7 +5,7 @@ import { GET, POST } from "@/app/api/compte/desabonnement/route";
 import { COMEBACK, queueComeback } from "@/lib/comeback-send";
 import type { ComebackEmail } from "@/lib/email/comeback-template";
 import { recipientToken } from "@/lib/outreach/token";
-import { admin, cleanup, company, user } from "./helpers";
+import { RUN, admin, cleanup, company, days, user } from "./helpers";
 
 const DAY = new Date("2027-01-07T08:41:00Z");
 const OLD = "2026-11-10T10:00:00Z";
@@ -15,12 +15,22 @@ const people: Record<string, Awaited<ReturnType<typeof user>>> = {};
 
 beforeAll(async () => {
   for (const k of ["fiche", "rien", "vues", "revenu", "coupe", "veille", "retour"]) people[k] = await user(`retour-${k}`);
-  await company(people.fiche!.client, "Absente");
+  const absent = await company(people.fiche!.client, "Absente");
+  await admin.from("companies").update({ region: "Mayotte" }).eq("id", absent);
   const waiting = await company(people.retour!.client, "Attendue");
   await admin.from("company_contacts").insert({ company_id: waiting, name: "Prospect", company: "Prospect", email: "p@test.linkprob2b.test", message: "Pouvez-vous me rappeler ?" });
   await admin.from("veille_suppressions").upsert({ email: people.veille!.email.toLowerCase(), reason: "UNSUBSCRIBE" });
-  const { data: offer } = await admin.from("opportunities").select("id, sector_slug").eq("status", "PUBLISHED").not("sector_slug", "is", null).limit(1).single();
-  await admin.from("analytics_events").insert({ user_id: people.vues!.id, event_name: "view_opportunity", properties: { opportunity_id: offer!.id } });
+  // Trois marchés auxquels on peut répondre et deux projets à venir : seuls les trois premiers sont annoncés
+  const base = { origin: "EXTERNAL", status: "PUBLISHED", visibility: "PUBLIC", description: "Avis de test pour le message aux inscrits inactifs.", sector_slug: "maintenance-industrielle", region: "Mayotte", external_buyer_name: `IT ${RUN}`, published_at: new Date().toISOString() } as const;
+  const { data: offers, error } = await admin
+    .from("opportunities")
+    .insert([
+      ...[1, 2, 3].map((n) => ({ ...base, type: "PUBLIC_TENDER" as const, title: `IT ${RUN} Marché ${n}`, response_deadline: days(20) })),
+      ...[1, 2].map((n) => ({ ...base, type: "EXTERNAL_OPPORTUNITY" as const, title: `IT ${RUN} Projet ${n}` })),
+    ])
+    .select("id");
+  if (error) throw error;
+  await admin.from("analytics_events").insert({ user_id: people.vues!.id, event_name: "view_opportunity", properties: { opportunity_id: offers[0]!.id } });
   for (const [k, u] of Object.entries(people)) await age(u.id, k === "revenu" ? "2027-01-02T10:00:00Z" : k === "rien" ? null : OLD);
   await admin.from("users").update({ notify_email: false }).eq("id", people.coupe!.id);
 });
@@ -45,6 +55,10 @@ describe("message aux inscrits inactifs", () => {
       expect(m, k).toHaveLength(1);
       expect((m[0]!.payload as unknown as { comeback: ComebackEmail }).comeback.kind, k).toBe(kind);
     }
+    const fiche = ((await mails(people.fiche!.id))[0]!.payload as unknown as { comeback: ComebackEmail }).comeback;
+    const counted = /(\d+) marchés de maintenance sont ouverts en ce moment à Mayotte/.exec(fiche.after.join(" "));
+    const { count } = await admin.from("opportunities").select("id", { count: "exact", head: true }).eq("status", "PUBLISHED").eq("type", "PUBLIC_TENDER").eq("sector_slug", "maintenance-industrielle").eq("region", "Mayotte").gt("response_deadline", new Date().toISOString());
+    expect(Number(counted?.[1])).toBe(count);
     for (const k of ["revenu", "coupe", "veille", "retour"]) expect(await mails(people[k]!.id), k).toHaveLength(0);
     expect(COMEBACK.key).toBe("retour-2027-01");
   });

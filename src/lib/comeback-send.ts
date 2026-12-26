@@ -36,9 +36,9 @@ async function viewedTrade(db: Db, userId: string): Promise<{ sector: string; at
   return best ? { sector: best[0], at: new Date(best[1].at) } : null;
 }
 
-/** Marchés ouverts dans un métier et une région : le nombre affiché par la page vers laquelle mène le lien. */
+/** Marchés auxquels on peut répondre aujourd'hui dans un métier et une région (sans les projets à venir, que la page affiche aussi). */
 async function openIn(db: Db, sector: string, region: string): Promise<number> {
-  const { data, error } = await db.rpc("search_opportunities", { p_sector: sector, p_region: region, p_status: "OPEN", p_limit: 1, p_include_demo: false });
+  const { data, error } = await db.rpc("search_opportunities", { p_sector: sector, p_region: region, p_status: "OPEN", p_types: ["PUBLIC_TENDER"], p_limit: 1, p_include_demo: false });
   if (error) throw error;
   return data?.[0]?.total_count ?? 0;
 }

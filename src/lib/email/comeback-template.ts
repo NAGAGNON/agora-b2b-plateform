@@ -16,7 +16,7 @@ export type ComebackPerson = {
   viewedAt?: Date | null;
   sector: string | null;
   region: { name: string; slug: string } | null;
-  /** Marchés ouverts dans ce métier et cette région (le même nombre que sur la page) */
+  /** Marchés auxquels on peut répondre dans ce métier et cette région (hors projets à venir) */
   openInRegion: number;
   hasProfile: boolean;
 };
