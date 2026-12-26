@@ -63,6 +63,7 @@ import { boampId, ensureBrief, isCurrentBrief, storedBrief, tedId } from "@/lib/
 import { freeLaunch } from "@/lib/billing/entitlements";
 import { offerWhat } from "@/lib/offer-what";
 import type { NoticeFacts } from "@/lib/notice-facts";
+import { PREVIEW_COOKIE, previewUsed } from "@/lib/preview-offer";
 import { cache } from "react";
 import { after } from "next/server";
 import { NeedContactForm } from "@/components/opportunities/need-contact-form";
@@ -309,6 +310,9 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     // Besoin publié par une entreprise inscrite, encore ouvert : réponse possible sans compte
     const needOpen = o.origin === "INTERNAL" && o.status === "PUBLISHED" && !(o.response_deadline && new Date(o.response_deadline) < new Date());
     if (visitor && !prefetch) await trackOutreach(visitor, "GATE_VIEW", { opportunityId: o.id });
+    const isClosed = o.status !== "PUBLISHED" || Boolean(o.response_deadline && new Date(o.response_deadline) < new Date());
+    // Une seule offre en aperçu sans compte : pour les suivantes, ni résumé ni descriptif ne sont lus ni envoyés
+    const locked = o.origin === "EXTERNAL" && !isClosed && !visitor && previewUsed((await cookies()).get(PREVIEW_COOKIE)?.value, o.id);
     const location = (await getLocationLabel())(o.city, o.department_code);
     // Même page pour tous les visiteurs sans compte (moteurs de recherche compris) : informations
     // publiques de l'avis, fil d'Ariane et offres similaires (liens internes) ; le détail reste réservé.
@@ -317,7 +321,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
     const buyerPath = buyerName ? buyerSlug(buyerName) : null;
     // Ce que l'inscription apporte : offres ouvertes réelles du même métier, près de l'offre puis en France
     const sector = o.sector_slug ? sectorLabel(o.sector_slug, await getSectorLabels()) : null;
-    const [count, departments, notice] = await Promise.all([getOpenCounts(), getDepartments(), o.origin === "EXTERNAL" ? publicNotice(o.id) : null]);
+    const [count, departments, notice] = await Promise.all([getOpenCounts(), getDepartments(), o.origin === "EXTERNAL" && !locked ? publicNotice(o.id) : null]);
     const dep = departments.find((d) => d.code === o.department_code) ?? null;
     const gains = o.sector_slug
       ? {
@@ -338,6 +342,7 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
           token={visitor?.token ?? null}
           crumbs={crumbs}
           gains={gains}
+          locked={locked}
           offer={{
             id: o.id,
             title: o.title,
@@ -349,16 +354,16 @@ export default async function OpportunityPage(props: PageProps<"/opportunites/[i
             publishedAt: o.published_at,
             budget: o.budget_visible ? formatBudget(o.budget_min, o.budget_max) : null,
             // Avis public collecté (BOAMP, TED…) : début du descriptif en aperçu ; besoin d'entreprise : son résumé
-            excerpt: o.origin === "EXTERNAL" ? gateExcerpt(o.description) : needOpen ? o.summary : null,
+            excerpt: locked ? null : o.origin === "EXTERNAL" ? gateExcerpt(o.description) : needOpen ? o.summary : null,
             // Phrase construite avec l'intitulé : inutile quand la description de l'acheteur est affichée
-            summary: notice?.summary ?? (o.origin === "EXTERNAL" && !notice?.facts?.description ? offerWhat(o) : null),
+            summary: locked ? null : (notice?.summary ?? (o.origin === "EXTERNAL" && !notice?.facts?.description ? offerWhat(o) : null)),
             facts: notice?.facts ?? null,
             audience: notice?.audience ?? null,
             reference: notice?.reference ?? null,
             cpv: o.origin === "EXTERNAL" ? (o.cpv_codes ?? []).slice(0, 4) : [],
           }}
           contact={needOpen ? <NeedContactForm opportunityId={o.id} /> : undefined}
-          closed={o.status !== "PUBLISHED" || Boolean(o.response_deadline && new Date(o.response_deadline) < new Date())}
+          closed={isClosed}
         >
           {/* Pas prêt à créer un compte : les offres du même métier et du même lieu, juste avec son e-mail (comme sur les pages acheteurs) */}
           {!needOpen && !o.is_demo && o.visibility === "PUBLIC" && (
@@ -1263,7 +1268,7 @@ async function SimilarOpportunities({
       {!signedIn && (
         <div className="mt-6 flex flex-col items-start gap-3 rounded-2xl bg-sky p-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-semibold text-navy">Vous recherchez des opportunités similaires ? Créez votre compte LinkProB2B.</p>
-          <Link href="/inscription" className={buttonClasses()}>
+          <Link href={`/inscription?suite=${encodeURIComponent(`/opportunites/${id}`)}`} className={buttonClasses()}>
             Créer mon compte gratuitement
           </Link>
         </div>

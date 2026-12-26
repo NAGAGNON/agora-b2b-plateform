@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { GoogleButton } from "@/components/auth/google-button";
 import { OfferFacts } from "@/components/opportunities/offer-facts";
+import { PreviewMarker } from "@/components/opportunities/preview-marker";
 import type { NoticeFacts } from "@/lib/notice-facts";
 
 /**
@@ -22,6 +23,7 @@ export function OfferAccessGate({
   children,
   contact,
   closed = false,
+  locked = false,
 }: {
   token?: string | null;
   offer: {
@@ -59,6 +61,8 @@ export function OfferAccessGate({
   contact?: React.ReactNode;
   /** Offre clôturée (date limite dépassée ou consultation fermée) : elle ne doit jamais paraître ouverte */
   closed?: boolean;
+  /** Une autre offre a déjà été lue sans compte : celle-ci montre seulement son titre, son lieu et sa date limite */
+  locked?: boolean;
 }) {
   const path = `/opportunites/${offer.id}`;
   const suite = encodeURIComponent(path);
@@ -159,18 +163,26 @@ export function OfferAccessGate({
           {offerFirst ? (
             <>
               {offerHead}
-              <a href={go("inscription")} data-testid="gate-top-signup" className={buttonClasses({ size: "lg", className: "mt-5 w-full" })}>
-                Voir l&apos;offre complète
+              {locked ? (
+                <p className="mt-5 rounded-xl bg-teal-50 p-4 text-sm leading-relaxed text-navy ring-1 ring-teal/20" data-testid="gate-preview-used">
+                  <strong className="font-semibold">Vous avez déjà lu une offre sans compte.</strong> Pour ouvrir celle-ci, créez le vôtre : vous arrivez directement sur l&apos;offre.
+                </p>
+              ) : (
+                <PreviewMarker offerId={offer.id} />
+              )}
+              <a href={go("inscription")} data-testid="gate-top-signup" className={buttonClasses({ size: "lg", className: cn("w-full", locked ? "mt-4" : "mt-5") })}>
+                {locked ? "Créer mon compte et lire l'offre" : "Voir l'offre complète"}
               </a>
               <p className="mt-2 text-center text-sm text-slate-600">Inscription gratuite, sans carte bancaire, en moins d&apos;une minute</p>
-              <OfferFacts facts={offer.facts ?? null} summary={offer.summary ?? null} audience={offer.audience} />
-              {notice}
+              {!locked && <OfferFacts facts={offer.facts ?? null} summary={offer.summary ?? null} audience={offer.audience} />}
+              {!locked && notice}
               <section aria-labelledby="reserve" className="mt-8 rounded-2xl bg-sky/60 p-5 ring-1 ring-slate-200" data-testid="gate-locked">
                 <h2 id="reserve" className="flex items-center gap-2 text-lg font-bold text-navy">
                   <Lock className="size-5 shrink-0 text-teal-700" aria-hidden /> Créez votre compte pour accéder à cette offre
                 </h2>
                 <ul className="mt-3 grid gap-2 text-slate-700 sm:grid-cols-2">
                   {[
+                    ...(locked ? ["Ce que demande l'acheteur, expliqué simplement"] : []),
                     "Le lien officiel et le dossier de consultation",
                     offer.facts?.criteria.length ? `Comment l'offre est notée (${offer.facts.criteria.length} critère${offer.facts.criteria.length > 1 ? "s" : ""})` : "Comment l'offre est notée",
                     "Les conditions et les pièces à fournir",

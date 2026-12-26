@@ -46,3 +46,32 @@ test("offre sans compte : ce que demande l'acheteur est affiché, le reste deman
     await db.from("opportunity_facts").delete().eq("opportunity_id", o!.id);
   }
 });
+
+test("sans compte : une seule offre en aperçu, les suivantes demandent un compte", async ({ browser }) => {
+  const { data: rows } = await db.from("opportunities").select("id").eq("origin", "EXTERNAL").eq("status", "PUBLISHED").eq("visibility", "PUBLIC").gt("response_deadline", new Date().toISOString()).order("id").range(4, 5);
+  const [first, second] = rows!.map((r) => r.id as string);
+  const SECRET = "Texte de l'acheteur réservé aux membres, jamais envoyé.";
+  await db.from("opportunity_facts").upsert([first, second].map((opportunity_id) => ({ opportunity_id, facts: { description: SECRET, lots: [], lotsCount: 0, months: 12, amount: null, criteria: [], visit: false } })));
+  try {
+    const page = await newPage(browser, { width: 390, height: 844 });
+    await page.goto(`/opportunites/${first}`);
+    await expect(page.getByTestId("offer-facts")).toContainText(SECRET);
+    await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === "lp_apercu")?.value).toBe(first);
+    // Deuxième offre : titre et date limite seulement, le texte n'est même pas dans la page
+    await page.goto(`/opportunites/${second}`);
+    await expect(page.getByTestId("gate-preview-used")).toBeVisible();
+    await expect(page.getByTestId("gate-top-signup")).toBeInViewport();
+    await expect(page.getByTestId("gate-top-signup")).toHaveAttribute("href", new RegExp(`^/inscription\\?suite=.*${second}`));
+    await expect(page.getByTestId("offer-facts")).toHaveCount(0);
+    expect((await page.locator("main").innerHTML()).includes("réservé aux membres, jamais envoyé")).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // L'offre déjà lue reste lisible ; un nouveau visiteur (ou un moteur de recherche) voit l'aperçu de la deuxième
+    await page.goto(`/opportunites/${first}`);
+    await expect(page.getByTestId("offer-facts")).toContainText(SECRET);
+    const other = await newPage(browser);
+    await other.goto(`/opportunites/${second}`);
+    await expect(other.getByTestId("offer-facts")).toContainText(SECRET);
+  } finally {
+    await db.from("opportunity_facts").delete().in("opportunity_id", [first, second]);
+  }
+});
