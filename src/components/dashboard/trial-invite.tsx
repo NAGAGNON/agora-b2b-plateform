@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, Rocket } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { trialAllowed } from "@/lib/billing/discovery";
 import { cardTrial } from "@/lib/billing/card-trial";
 import { companyPlan } from "@/lib/billing/entitlements";
@@ -8,16 +7,13 @@ import { companyPlan } from "@/lib/billing/entitlements";
 /**
  * Lancement payant : invitation des membres en offre Gratuite à passer à Pro (essai seulement pour qui n'a pas
  * encore profité du gratuit).
- * N'apparaît que lorsque l'essai est ouvert, jamais pour une entreprise déjà abonnée ou en essai,
- * ni pour les membres pionniers (Pro déjà offert).
+ * N'apparaît que lorsque l'essai est ouvert, jamais pour une entreprise déjà abonnée ou en essai.
  */
 export async function TrialInvite({ userId, companyId }: { userId: string; companyId: string | null }) {
   if (!companyId) return null;
   const trial = await cardTrial();
   if (!trial.enabled) return null;
-  const supabase = await createClient();
-  const [plan, { data: pioneer }] = await Promise.all([companyPlan(companyId), supabase.from("pioneer_rewards").select("user_id").eq("user_id", userId).maybeSingle()]);
-  if (plan !== "FREE" || pioneer) return null;
+  if ((await companyPlan(companyId)) !== "FREE") return null;
   const withTrial = await trialAllowed(userId, companyId);
   return (
     <div className="flex flex-col gap-4 rounded-2xl bg-navy p-5 text-white sm:flex-row sm:items-center" data-testid="trial-invite">
